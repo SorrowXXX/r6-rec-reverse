@@ -1,0 +1,9 @@
+# Replays contain the names of every player: never commit them.
+*.rec
+*.bin
+dumps/
+# Build output
+/coverage
+/recdump
+*.json
+!data/*.json
