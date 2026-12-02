@@ -480,6 +480,13 @@ var boneHashes = map[uint32]string{
 // Bit 19 is [u32 n] n x (hash, f32). Bit 1 = aim quaternion (validated).
 var playerDBitSize = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 10: 24, 15: 1, 16: 1, 20: 8}
 
+// playerDOrder: order of the player D group fields in the file. Bits 15 and 16
+// (one byte each) are written after bits 19 (list) and 20.
+var playerDOrder = []int{1, 3, 4, 5, 6, 7, 8, 10, 19, 20, 15, 16}
+
+// playerDBit20Hash: the bit 20 field is [this hash u32][f32].
+const playerDBit20Hash = 0xA644FE30
+
 // class266DTag: value size per tag of the weapon D group (H-212; tags 0x06,
 // 0x09, 0x0A added in pass 2, H-229 probable).
 var class266DTag = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 46, 0x09: 10, 0x0A: 14}
