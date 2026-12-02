@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
+	"github.com/SorrowXXX/r6-rec-reverse/internal/rectest"
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
@@ -48,7 +49,7 @@ func TestWorldChannelRoundTrip(t *testing.T) {
 		HasPhaseMask:  true,
 		PhaseMask:     0x0008,
 	}
-	raw := format.EncodeWorldChannel(in)
+	raw := rectest.EncodeWorldChannel(in)
 	got, err := format.DecodeWorldChannel(raw)
 	if err != nil {
 		t.Fatalf("DecodeWorldChannel: %v", err)
@@ -94,7 +95,7 @@ func TestTimelineY11S1AndY11S3(t *testing.T) {
 		{Kind: 7, Tick: 1400, SourceID: 3, Actor: seatB, Target: seatB},
 		{Kind: 10, Tick: 1800, Actor: seatA, ActionKind: 0},
 	}
-	raw, err := format.EncodeTimelineY11S3(evs)
+	raw, err := rectest.EncodeTimelineY11S3(evs)
 	if err != nil {
 		t.Fatalf("EncodeTimelineY11S3: %v", err)
 	}
@@ -110,7 +111,7 @@ func TestDecalMarkerFXSoundChannels(t *testing.T) {
 		Decals:      []format.DecalRecord{{SurfaceUID: 0x123456789ABC, DecalType: 4, Pos: [3]float32{1, 2, 3}}},
 		FreezeZones: [][3]float32{{5, 6, 1.5}},
 	}
-	dfGot, err := format.DecodeDecalChannel(format.EncodeDecalChannel(df))
+	dfGot, err := format.DecodeDecalChannel(rectest.EncodeDecalChannel(df))
 	if err != nil || len(dfGot.Decals) != 1 || len(dfGot.FreezeZones) != 1 {
 		t.Fatalf("DecalChannel = (%+v, %v)", dfGot, err)
 	}
@@ -120,7 +121,7 @@ func TestDecalMarkerFXSoundChannels(t *testing.T) {
 		{Pos: [3]float32{10, 20, 3}, OwnerID: 0xF0000010, Channel: 3, KindCode: 6},
 		{Pos: [3]float32{-4, 8, 1.2}, OwnerID: 123456, Channel: 4, KindCode: 1},
 	}
-	mf, err := format.DecodeMarkerChannel(format.EncodeMarkerChannel(pings))
+	mf, err := format.DecodeMarkerChannel(rectest.EncodeMarkerChannel(pings))
 	if err != nil || len(mf.Pings) != 2 || mf.Pings[0].KindName() != "red" || mf.Pings[1].KindName() != "smart" {
 		t.Fatalf("MarkerChannel = (%+v, %v)", mf, err)
 	}
@@ -130,7 +131,7 @@ func TestDecalMarkerFXSoundChannels(t *testing.T) {
 		Hash: format.BloodVFXHash, SubHash: 0x11223344, EntityA: 0xF0000010,
 		InstanceID: 42, EntityB: 0xF0000020, HasPos: true, Pos: [3]float32{12.5, -4, 3.25},
 	}}
-	fxGot, err := format.DecodeFXSpawns(format.EncodeFXSpawns(fxIn))
+	fxGot, err := format.DecodeFXSpawns(rectest.EncodeFXSpawns(fxIn))
 	if err != nil || len(fxGot) != 1 || !fxGot[0].HasPos || fxGot[0].Pos[0] != 12.5 {
 		t.Fatalf("FXChannel = (%+v, %v)", fxGot, err)
 	}
@@ -144,7 +145,7 @@ func TestDecalMarkerFXSoundChannels(t *testing.T) {
 		}},
 		Positions: []format.SoundPosition{{SoundObj: 0xF0000099, Pos: [3]float32{4, 5, 1.5}}},
 	}
-	sfGot, err := format.DecodeSoundChannel(format.EncodeSoundChannel(sfIn))
+	sfGot, err := format.DecodeSoundChannel(rectest.EncodeSoundChannel(sfIn))
 	if err != nil || len(sfGot.Events) != 1 || sfGot.Events[0].WwiseEvent3P != 0x11112222 ||
 		math.Abs(float64(sfGot.Events[0].MaxDistance-25.0)) > 1e-3 || len(sfGot.Positions) != 1 {
 		t.Fatalf("SoundChannel = (%+v, %v)", sfGot, err)
@@ -308,7 +309,7 @@ func TestControllerChannelAllThreeSeasonalLayouts(t *testing.T) {
 					},
 				}},
 			}
-			raw, err := rec.EncodeV8(c, false)
+			raw, err := rectest.EncodeV8(c, false)
 			if err != nil {
 				t.Fatalf("EncodeV8: %v", err)
 			}
@@ -451,7 +452,7 @@ func TestV8ContainerFeedsFormatFrame(t *testing.T) {
 		Header:     rec.Header{Pairs: []rec.Pair{{Key: "version", Value: "Y11S1_Alpha03"}}},
 		FrameTimes: []rec.FrameTime{{Frame: 0, Seconds: 0}, {Frame: 1, Seconds: 0.016}},
 		RegistryRows: []rec.RegistryRow{
-			{Key: 1, Kind: format.WorldChannel, FirstFrame: 0, LastFrame: 1, BackingID: 1, Payload: format.EncodeWorldChannel(format.WorldFrame{HasPhaseMask: true, PhaseMask: 0x0004})},
+			{Key: 1, Kind: format.WorldChannel, FirstFrame: 0, LastFrame: 1, BackingID: 1, Payload: rectest.EncodeWorldChannel(format.WorldFrame{HasPhaseMask: true, PhaseMask: 0x0004})},
 		},
 		Blocks: []rec.Block{{
 			BlockKey: 0, BackingID: 0, FirstFrame: 0, LastFrame: 1,
@@ -459,12 +460,12 @@ func TestV8ContainerFeedsFormatFrame(t *testing.T) {
 				Kind: format.WorldChannel, Key: 1,
 				Records: []rec.Record{
 					{Frame: 0, Data: nil},
-					{Frame: 1, Data: format.EncodeWorldChannel(format.WorldFrame{HasPhaseMask: true, PhaseMask: 0x0008})},
+					{Frame: 1, Data: rectest.EncodeWorldChannel(format.WorldFrame{HasPhaseMask: true, PhaseMask: 0x0008})},
 				},
 			}},
 		}},
 	}
-	raw, err := rec.EncodeV8(c, true)
+	raw, err := rectest.EncodeV8(c, true)
 	if err != nil {
 		t.Fatalf("EncodeV8: %v", err)
 	}

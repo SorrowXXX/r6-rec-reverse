@@ -117,35 +117,6 @@ func DecodeWorldChannel(b []byte) (WorldFrame, error) {
 	return out, nil
 }
 
-// EncodeWorldChannel encodes a WorldFrame back into wire bytes.
-func EncodeWorldChannel(w WorldFrame) []byte {
-	var fl byte
-	if w.HasDuration {
-		fl |= 0x01
-	}
-	if w.HasRoundIndex {
-		fl |= 0x02
-	}
-	if w.HasPhaseMask {
-		fl |= 0x04
-	}
-	out := make([]byte, 0, 8)
-	out = append(out, fl)
-	var tmp [4]byte
-	if w.HasDuration {
-		binary.LittleEndian.PutUint32(tmp[:4], w.DurationMs)
-		out = append(out, tmp[:4]...)
-	}
-	if w.HasRoundIndex {
-		out = append(out, w.RoundIndex)
-	}
-	if w.HasPhaseMask {
-		binary.LittleEndian.PutUint16(tmp[:2], w.PhaseMask)
-		out = append(out, tmp[:2]...)
-	}
-	return out
-}
-
 // ============================================================================
 // TimelineChannel (0x832DE4EE) — Combat & Objective Timeline (Y11S1 & Y11S3+)
 // ============================================================================
@@ -281,61 +252,6 @@ func DecodeTimelineY11S3(b []byte) ([]TimelineEventY11S3, error) {
 	return out, nil
 }
 
-// EncodeTimelineY11S3 encodes Y11S3+ tagged-union TimelineChannel events.
-func EncodeTimelineY11S3(events []TimelineEventY11S3) ([]byte, error) {
-	if len(events) > maxAuxItems {
-		return nil, errors.New("timeline: too many events")
-	}
-	out := make([]byte, 0, 4+len(events)*64)
-	var tmp [8]byte
-	wU32 := func(v uint32) {
-		binary.LittleEndian.PutUint32(tmp[:4], v)
-		out = append(out, tmp[:4]...)
-	}
-	wU64 := func(v uint64) {
-		binary.LittleEndian.PutUint64(tmp[:8], v)
-		out = append(out, tmp[:8]...)
-	}
-	wSeat := func(s TimelineSeat) {
-		wU64(s.PlayerID)
-		wU64(s.ImageID)
-		wU32(s.Side)
-	}
-	wU32(uint32(len(events)))
-	for _, ev := range events {
-		out = append(out, ev.Kind)
-		wU32(ev.Tick)
-		switch ev.Kind {
-		case 1, 2:
-			wU64(ev.WeaponID)
-			wU64(ev.SourceID)
-			wSeat(ev.Actor)
-			wSeat(ev.Target)
-			if ev.Headshot {
-				out = append(out, 1)
-			} else {
-				out = append(out, 0)
-			}
-		case 3:
-			wU64(ev.WeaponID)
-			wU64(ev.SourceID)
-			wSeat(ev.Target)
-		case 5, 7:
-			wU64(ev.SourceID)
-			wSeat(ev.Actor)
-			wSeat(ev.Target)
-		case 9:
-			wU32(ev.PhaseRaw)
-		case 10:
-			wSeat(ev.Actor)
-			out = append(out, ev.ActionKind)
-		default:
-			return nil, errors.New("timeline: unknown Y11S3 event kind")
-		}
-	}
-	return out, nil
-}
-
 // ============================================================================
 // DecalChannel (0x6F97875F) — Impact Decals & Freeze Zones
 // ============================================================================
@@ -419,34 +335,6 @@ func DecodeDecalChannel(b []byte) (DecalFrame, error) {
 	return out, nil
 }
 
-// EncodeDecalChannel encodes a DecalFrame into wire bytes.
-func EncodeDecalChannel(f DecalFrame) []byte {
-	out := make([]byte, 0, 4+len(f.Decals)*82+4+len(f.FreezeZones)*29)
-	var tmp [4]byte
-	binary.LittleEndian.PutUint32(tmp[:], uint32(len(f.Decals)))
-	out = append(out, tmp[:]...)
-	for _, d := range f.Decals {
-		var rec [82]byte
-		binary.LittleEndian.PutUint64(rec[0:8], d.SurfaceUID)
-		binary.LittleEndian.PutUint32(rec[12:16], d.DecalType)
-		binary.LittleEndian.PutUint32(rec[32:36], math.Float32bits(d.Pos[0]))
-		binary.LittleEndian.PutUint32(rec[36:40], math.Float32bits(d.Pos[1]))
-		binary.LittleEndian.PutUint32(rec[40:44], math.Float32bits(d.Pos[2]))
-		out = append(out, rec[:]...)
-	}
-	binary.LittleEndian.PutUint32(tmp[:], uint32(len(f.FreezeZones)))
-	out = append(out, tmp[:]...)
-	for _, z := range f.FreezeZones {
-		var rec [29]byte
-		rec[0] = 1
-		binary.LittleEndian.PutUint32(rec[13:17], math.Float32bits(z[0]))
-		binary.LittleEndian.PutUint32(rec[17:21], math.Float32bits(z[1]))
-		binary.LittleEndian.PutUint32(rec[21:25], math.Float32bits(z[2]))
-		out = append(out, rec[:]...)
-	}
-	return out
-}
-
 // ============================================================================
 // MarkerChannel (0xC1C2B926) — Tactical Pings (Yellow / Smart / Red)
 // ============================================================================
@@ -517,31 +405,6 @@ func DecodeMarkerChannel(b []byte) (MarkerFrame, error) {
 		return MarkerFrame{Stride: sz, Pings: pings, SecondaryCount: cnt2}, nil
 	}
 	return MarkerFrame{}, errShort
-}
-
-// EncodeMarkerChannel encodes MarkerPing records in the compact 55-byte format.
-func EncodeMarkerChannel(pings []MarkerPing) []byte {
-	out := make([]byte, 0, 4+len(pings)*55)
-	var tmp [2]byte
-	binary.LittleEndian.PutUint16(tmp[:], uint16(len(pings)))
-	out = append(out, tmp[:]...)
-	for _, m := range pings {
-		var rec [55]byte
-		binary.LittleEndian.PutUint32(rec[0:4], math.Float32bits(m.Pos[0]))
-		binary.LittleEndian.PutUint32(rec[4:8], math.Float32bits(m.Pos[1]))
-		binary.LittleEndian.PutUint32(rec[8:12], math.Float32bits(m.Pos[2]))
-		binary.LittleEndian.PutUint32(rec[12:16], math.Float32bits(1.0))
-		binary.LittleEndian.PutUint64(rec[16:24], m.OwnerID)
-		binary.LittleEndian.PutUint32(rec[32:36], m.Flag)
-		binary.LittleEndian.PutUint32(rec[36:40], m.Channel)
-		binary.LittleEndian.PutUint32(rec[48:52], m.KindCode)
-		if m.Cleared {
-			rec[52] = 1
-		}
-		out = append(out, rec[:]...)
-	}
-	out = append(out, 0, 0) // secondary count = 0
-	return out
 }
 
 // ============================================================================
@@ -716,59 +579,6 @@ func decodeFXFlagged(b []byte, twoByte bool, stride int) ([]FXSpawn, bool) {
 	return spawns, true
 }
 
-// EncodeFXSpawns encodes FXSpawn records in Y10S4+ 36-byte format (bits 0 and 4).
-func EncodeFXSpawns(spawns []FXSpawn) []byte {
-	var fl byte
-	if len(spawns) > 0 {
-		fl |= 0x01
-	}
-	var posIdx []int
-	for i := range spawns {
-		if spawns[i].HasPos {
-			posIdx = append(posIdx, i)
-		}
-	}
-	if len(posIdx) > 0 {
-		fl |= 0x10
-	}
-	out := make([]byte, 0, 1+4+len(spawns)*36+4+len(posIdx)*24)
-	out = append(out, fl)
-	var tmp [8]byte
-	wU32 := func(v uint32) {
-		binary.LittleEndian.PutUint32(tmp[:4], v)
-		out = append(out, tmp[:4]...)
-	}
-	wU64 := func(v uint64) {
-		binary.LittleEndian.PutUint64(tmp[:8], v)
-		out = append(out, tmp[:8]...)
-	}
-	if len(spawns) > 0 {
-		wU32(uint32(len(spawns)))
-		for _, s := range spawns {
-			wU32(s.Hash)
-			wU32(s.SubHash)
-			wU64(s.EntityA)
-			wU32(s.InstanceID)
-			wU32(0)
-			wU64(s.EntityB)
-			wU32(0)
-		}
-	}
-	if len(posIdx) > 0 {
-		wU32(uint32(len(posIdx)))
-		for _, idx := range posIdx {
-			s := spawns[idx]
-			wU32(s.InstanceID)
-			wU32(VFXWorldPosHash)
-			wU32(math.Float32bits(s.Pos[0]))
-			wU32(math.Float32bits(s.Pos[1]))
-			wU32(math.Float32bits(s.Pos[2]))
-			wU32(math.Float32bits(1.0))
-		}
-	}
-	return out
-}
-
 // ============================================================================
 // SoundChannel (0xD354FE63) — List-0 Wwise Events & List-1 3D Positions
 // ============================================================================
@@ -904,64 +714,6 @@ func DecodeSoundChannel(b []byte) (SoundFrame, error) {
 		return SoundFrame{}, errShort
 	}
 	return out, nil
-}
-
-// EncodeSoundChannel encodes list-0 events and list-1 positions into a Y9S4+/Y11 payload.
-func EncodeSoundChannel(f SoundFrame) []byte {
-	var fl uint16
-	if len(f.Events) > 0 {
-		fl |= 0x0001
-	}
-	if len(f.Positions) > 0 {
-		fl |= 0x0002
-	}
-	out := make([]byte, 0, 2+len(f.Events)*140+len(f.Positions)*24)
-	var tmp [8]byte
-	binary.LittleEndian.PutUint16(tmp[:2], fl)
-	out = append(out, tmp[:2]...)
-	if len(f.Events) > 0 {
-		binary.LittleEndian.PutUint16(tmp[:2], uint16(len(f.Events)))
-		out = append(out, tmp[:2]...)
-		for _, ev := range f.Events {
-			var pref [56]byte
-			binary.LittleEndian.PutUint64(pref[0:8], ev.SoundObj)
-			binary.LittleEndian.PutUint64(pref[12:20], ev.SoundUID)
-			binary.LittleEndian.PutUint64(pref[20:28], ev.SoundUID)
-			binary.LittleEndian.PutUint32(pref[28:32], math.Float32bits(ev.PosXY[0]))
-			binary.LittleEndian.PutUint32(pref[32:36], math.Float32bits(ev.PosXY[1]))
-			binary.LittleEndian.PutUint16(pref[36:38], ev.KeyA)
-			binary.LittleEndian.PutUint16(pref[38:40], ev.Seq)
-			binary.LittleEndian.PutUint64(pref[40:48], ev.CarrierRef)
-			binary.LittleEndian.PutUint32(pref[48:52], ev.Category)
-			out = append(out, pref[:]...)
-			for i, w := range [2]uint32{ev.WwiseEvent3P, ev.WwiseEvent1P} {
-				if w == 0 {
-					out = append(out, 0)
-					continue
-				}
-				out = append(out, 1, 0)
-				var slot [38]byte
-				binary.LittleEndian.PutUint32(slot[0:4], w)
-				if i == 0 && ev.MaxDistance > 0 {
-					binary.LittleEndian.PutUint32(slot[8:12], math.Float32bits(ev.MaxDistance*ev.MaxDistance))
-				}
-				out = append(out, slot[:]...)
-			}
-		}
-	}
-	if len(f.Positions) > 0 {
-		binary.LittleEndian.PutUint16(tmp[:2], uint16(len(f.Positions)))
-		out = append(out, tmp[:2]...)
-		for _, pos := range f.Positions {
-			var rec [24]byte
-			binary.LittleEndian.PutUint64(rec[0:8], pos.SoundObj)
-			binary.LittleEndian.PutUint32(rec[8:12], math.Float32bits(pos.Pos[0]))
-			binary.LittleEndian.PutUint32(rec[12:16], math.Float32bits(pos.Pos[1]))
-			binary.LittleEndian.PutUint32(rec[16:20], math.Float32bits(pos.Pos[2]))
-			out = append(out, rec[:]...)
-		}
-	}
-	return out
 }
 
 // TimelineY11S2Frame holds the four sequential lists of the Y11S2 TimelineChannel format.

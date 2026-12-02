@@ -473,7 +473,7 @@ func parseBlockPayload(raw []byte, idPrefix int, totalRecords *int) (firstFrame,
 		return 0, 0, nil, ErrHeader
 	}
 	streamCnt, err := r.u64()
-	if err != nil || streamCnt > MaxRows {
+	if err != nil || streamCnt > MaxRows || streamCnt > uint64(r.rem()/(21+idPrefix)) {
 		return 0, 0, nil, ErrHeader
 	}
 	streams = make([]Stream, 0, streamCnt)
@@ -496,7 +496,7 @@ func parseBlockPayload(raw []byte, idPrefix int, totalRecords *int) (firstFrame,
 			return 0, 0, nil, err
 		}
 		recCnt, err := r.u64()
-		if err != nil || recCnt > MaxRecords {
+		if err != nil || recCnt > MaxRecords || recCnt > uint64(r.rem()/12) {
 			return 0, 0, nil, ErrHeader
 		}
 		if *totalRecords+int(recCnt) > MaxRecords {
@@ -536,7 +536,7 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 	if c.Version != 8 {
 		return nil, nil, ErrNotContainer
 	}
-	dec, err := zstd.NewReader(nil)
+	dec, err := zstd.NewReader(nil, zstd.WithDecodeAllCapLimit(true))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -694,15 +694,18 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 }
 
 func parseV7Container(raw []byte) (*Container, []byte, error) {
+	if len(raw) < 20 {
+		return nil, nil, ErrNotContainer
+	}
 	tableOff := binary.LittleEndian.Uint64(raw[len(raw)-16:])
-	if tableOff+4 > uint64(len(raw)-16) {
+	if tableOff > uint64(len(raw)-20) {
 		return nil, nil, ErrNotContainer
 	}
 	nFrames := binary.LittleEndian.Uint32(raw[tableOff:])
-	if nFrames == 0 || nFrames > MaxRows || tableOff+4+uint64(nFrames)*8 > uint64(len(raw)-16) {
+	if nFrames == 0 || nFrames > MaxRows || uint64(nFrames)*8 > uint64(len(raw)-16)-tableOff-4 {
 		return nil, nil, ErrNotContainer
 	}
-	dec, err := zstd.NewReader(nil)
+	dec, err := zstd.NewReader(nil, zstd.WithDecodeAllCapLimit(true))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -715,7 +718,7 @@ func parseV7Container(raw []byte) (*Container, []byte, error) {
 		csz := int(binary.LittleEndian.Uint32(raw[p:]))
 		usz := int(binary.LittleEndian.Uint32(raw[p+4:]))
 		p += 8
-		if csz <= 0 || usz < 0 || fpos+csz > int(tableOff) || len(blob)+usz > MaxDecodedBytes {
+		if csz <= 0 || usz < 0 || usz > MaxDecodedBytes || fpos+csz > int(tableOff) || len(blob)+usz > MaxDecodedBytes {
 			return nil, nil, ErrHeader
 		}
 		part, err := dec.DecodeAll(raw[fpos:fpos+csz], make([]byte, 0, usz))
@@ -869,190 +872,6 @@ func parseV7Container(raw []byte) (*Container, []byte, error) {
 		}
 	}
 	return c, streamBuf, nil
-}
-
-// EncodeV8 serializes a Container into a valid Dissect V8 .rec file.
-// When compressed is true, backings are wrapped in 200VRPMC ZSTD chunks (mode 1);
-// when false, direct uncompressed backings (mode 0) are written.
-func EncodeV8(c *Container, compressed bool) ([]byte, error) {
-	if c == nil || len(c.FrameTimes) == 0 {
-		return nil, errors.New("rec: container requires at least one FrameTime")
-	}
-	var enc *zstd.Encoder
-	if compressed {
-		var err error
-		enc, err = zstd.NewWriter(nil)
-		if err != nil {
-			return nil, err
-		}
-		defer enc.Close()
-	}
-
-	var buf bytes.Buffer
-	wU32 := func(v uint32) {
-		var b [4]byte
-		binary.LittleEndian.PutUint32(b[:], v)
-		buf.Write(b[:])
-	}
-	wU64 := func(v uint64) {
-		var b [8]byte
-		binary.LittleEndian.PutUint64(b[:], v)
-		buf.Write(b[:])
-	}
-	wStr64 := func(s string) {
-		wU64(uint64(len(s)))
-		buf.WriteString(s)
-	}
-
-	buf.Write(v8Magic)
-	wU32(8)
-	label := c.Label
-	if label == "" {
-		label = "UNKNOWN"
-	}
-	wStr64(label)
-	wU32(c.FirstFrame)
-	wU32(c.LastFrame)
-	wU64(uint64(len(c.Header.Pairs)))
-	for _, p := range c.Header.Pairs {
-		wStr64(p.Key)
-		wStr64(p.Value)
-	}
-	wU64(c.OpaqueHeaderValue)
-
-	// Frame Time Table.
-	wU32(uint32(len(c.FrameTimes)))
-	for _, ft := range c.FrameTimes {
-		wU32(ft.Frame)
-		wU64(math.Float64bits(ft.Seconds))
-	}
-
-	// Auxiliary table.
-	wU32(uint32(len(c.AuxRows)))
-	for _, a := range c.AuxRows {
-		wU32(a.F0)
-		wU64(a.F1)
-		wU64(a.F2)
-	}
-
-	writeDir := func(ids []uint32, payloads [][]byte) {
-		wU32(uint32(len(ids)))
-		encoded := make([][]byte, len(ids))
-		for i, raw := range payloads {
-			encoded[i] = encodeV8Backing(raw, enc)
-		}
-		dataOff := uint64(buf.Len()) + uint64(len(ids))*36
-		for i, id := range ids {
-			sz := uint64(len(encoded[i]))
-			wU32(id)
-			wU64(dataOff)
-			wU64(sz)
-			wU64(sz)
-			wU32(0)
-			wU32(0)
-			dataOff += sz
-		}
-		for _, eb := range encoded {
-			buf.Write(eb)
-		}
-	}
-
-	// History section.
-	wU32(uint32(len(c.HistoryRows)))
-	histIDs := make([]uint32, len(c.HistoryRows))
-	histPays := make([][]byte, len(c.HistoryRows))
-	for i, h := range c.HistoryRows {
-		wU64(h.Key)
-		wU32(h.Kind)
-		wU32(h.FirstFrame)
-		wU32(h.LastFrame)
-		wU32(h.BackingID)
-		histIDs[i] = h.BackingID
-		histPays[i] = wrapBasePayload(h.Payload)
-	}
-	writeDir(histIDs, histPays)
-
-	// Registry baseline section.
-	wU32(uint32(len(c.RegistryRows)))
-	regIDs := make([]uint32, len(c.RegistryRows))
-	regPays := make([][]byte, len(c.RegistryRows))
-	for i, rr := range c.RegistryRows {
-		wU64(rr.Key)
-		wU32(rr.Kind)
-		wU32(rr.FirstFrame)
-		wU32(rr.LastFrame)
-		buf.WriteByte(rr.Flag)
-		wU32(rr.BackingID)
-		regIDs[i] = rr.BackingID
-		regPays[i] = wrapBasePayload(rr.Payload)
-	}
-	writeDir(regIDs, regPays)
-
-	// Timed blocks section.
-	wU64(uint64(len(c.Blocks)))
-	blkIDs := make([]uint32, len(c.Blocks))
-	blkPays := make([][]byte, len(c.Blocks))
-	for i, bl := range c.Blocks {
-		wU32(bl.BlockKey)
-		wU32(bl.BackingID)
-		blkIDs[i] = bl.BackingID
-		blkPays[i] = encodeBlockPayload(bl)
-	}
-	writeDir(blkIDs, blkPays)
-
-	return buf.Bytes(), nil
-}
-
-func wrapBasePayload(payload []byte) []byte {
-	out := make([]byte, 8+len(payload))
-	binary.LittleEndian.PutUint64(out[:8], uint64(len(payload)))
-	copy(out[8:], payload)
-	return out
-}
-
-func encodeBlockPayload(bl Block) []byte {
-	var buf bytes.Buffer
-	var tmp [8]byte
-	binary.LittleEndian.PutUint32(tmp[:4], bl.FirstFrame)
-	buf.Write(tmp[:4])
-	binary.LittleEndian.PutUint32(tmp[:4], bl.LastFrame)
-	buf.Write(tmp[:4])
-	binary.LittleEndian.PutUint64(tmp[:8], uint64(len(bl.Streams)))
-	buf.Write(tmp[:8])
-	for _, st := range bl.Streams {
-		binary.LittleEndian.PutUint32(tmp[:4], st.Kind)
-		buf.Write(tmp[:4])
-		binary.LittleEndian.PutUint64(tmp[:8], st.Key)
-		buf.Write(tmp[:8])
-		buf.WriteByte(st.Flag)
-		binary.LittleEndian.PutUint64(tmp[:8], uint64(len(st.Records)))
-		buf.Write(tmp[:8])
-		for _, rec := range st.Records {
-			binary.LittleEndian.PutUint32(tmp[:4], rec.Frame)
-			buf.Write(tmp[:4])
-			binary.LittleEndian.PutUint64(tmp[:8], uint64(len(rec.Data)))
-			buf.Write(tmp[:8])
-			buf.Write(rec.Data)
-		}
-	}
-	return buf.Bytes()
-}
-
-func encodeV8Backing(raw []byte, enc *zstd.Encoder) []byte {
-	if enc == nil || len(raw) == 0 {
-		out := make([]byte, 4+len(raw))
-		binary.LittleEndian.PutUint32(out[:4], 0) // mode 0: uncompressed
-		copy(out[4:], raw)
-		return out
-	}
-	packed := enc.EncodeAll(raw, nil)
-	out := make([]byte, 4+16+len(packed))
-	binary.LittleEndian.PutUint32(out[:4], 1) // mode 1: 200VRPMC
-	copy(out[4:12], cmprV002)
-	binary.LittleEndian.PutUint32(out[12:16], uint32(len(raw)))
-	binary.LittleEndian.PutUint32(out[16:20], uint32(len(packed)))
-	copy(out[20:], packed)
-	return out
 }
 
 // MergeStreams combines timed records across all blocks per channel Kind,

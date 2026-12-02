@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
+	"github.com/SorrowXXX/r6-rec-reverse/internal/rectest"
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
@@ -20,22 +21,22 @@ func TestClassNamesCRC32(t *testing.T) {
 }
 
 func TestSyntheticV8CoverageAndShuffleControl(t *testing.T) {
-	worldPay := format.EncodeWorldChannel(format.WorldFrame{
+	worldPay := rectest.EncodeWorldChannel(format.WorldFrame{
 		HasDuration: true, DurationMs: 180000, HasRoundIndex: true, RoundIndex: 1, HasPhaseMask: true, PhaseMask: 0x0008,
 	})
-	decalPay := format.EncodeDecalChannel(format.DecalFrame{
+	decalPay := rectest.EncodeDecalChannel(format.DecalFrame{
 		Decals:      []format.DecalRecord{{SurfaceUID: 0x123456789ABC, DecalType: 4, Pos: [3]float32{1, 2, 3}}},
 		FreezeZones: [][3]float32{{5, 6, 1.5}},
 	})
-	markerPay := format.EncodeMarkerChannel([]format.MarkerPing{
+	markerPay := rectest.EncodeMarkerChannel([]format.MarkerPing{
 		{Pos: [3]float32{10, 20, 3}, OwnerID: 0xF0000010, Channel: 3, KindCode: 6},
 		{Pos: [3]float32{4, 5, 1}, OwnerID: 12345, Channel: 4, KindCode: 1},
 	})
-	fxPay := format.EncodeFXSpawns([]format.FXSpawn{{
+	fxPay := rectest.EncodeFXSpawns([]format.FXSpawn{{
 		Hash: format.BloodVFXHash, SubHash: 1, EntityA: 0xF0000010, InstanceID: 7, EntityB: 0xF0000020,
 		HasPos: true, Pos: [3]float32{12, -4, 3},
 	}})
-	soundPay := format.EncodeSoundChannel(format.SoundFrame{
+	soundPay := rectest.EncodeSoundChannel(format.SoundFrame{
 		Events: []format.SoundEvent{{
 			SoundObj: 0xF0000099, SoundUID: 0xAABBCCDDEEFF, PosXY: [2]float32{4, 5},
 			KeyA: 1, Seq: 2, CarrierRef: 0xF0000010, Category: 4,
@@ -43,7 +44,7 @@ func TestSyntheticV8CoverageAndShuffleControl(t *testing.T) {
 		}},
 		Positions: []format.SoundPosition{{SoundObj: 0xF0000099, Pos: [3]float32{4, 5, 1.5}}},
 	})
-	tlPay, err := format.EncodeTimelineY11S3([]format.TimelineEventY11S3{
+	tlPay, err := rectest.EncodeTimelineY11S3([]format.TimelineEventY11S3{
 		{Kind: 9, Tick: 1, PhaseRaw: 3},
 	})
 	if err != nil {
@@ -133,7 +134,7 @@ func TestSyntheticV8CoverageAndShuffleControl(t *testing.T) {
 			},
 		}},
 	}
-	raw, err := rec.EncodeV8(c, true)
+	raw, err := rectest.EncodeV8(c, true)
 	if err != nil {
 		t.Fatalf("EncodeV8: %v", err)
 	}
