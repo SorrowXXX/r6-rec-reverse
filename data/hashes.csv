@@ -209,7 +209,7 @@ hash,name,value,context,status
 0x41645E2F,DefusedBombLabel,4,"unknown in pass 0, 190 occ.; small u32 (max 0); expected false positives: 3.4",uncertain
 0xA24D3709,JoinedGrenadeed,1,"unknown in pass 0, 180 occ.; bool; expected false positives: 19",uncertain
 0xA24D3709,BarrelSkinsLook,1,"unknown in pass 0, 180 occ.; bool; expected false positives: 38",uncertain
-0x10C1AD60,WeaponsDeathPlanted,4,"unknown in pass 0, 158 occ.; small u32 (max 5); expected false positives: 38",uncertain
+0x10C1AD60,WinningVoteCount,4,"pass 4 draft: literal CRC32 HUD property (small u32 max 5, H-406)",probable
 0xE3BA4741,HostageTopHud,4,"unknown in pass 0, 146 occ.; small u32 (max 0); expected false positives: 38",uncertain
 0xE6A14C0A,FloresSoftHealth,4,"unknown in pass 0, 145 occ.; small u32 (max 2); expected false positives: 19; wrong: carrier class and value type match RadarThreatIndicator",wrong
 0x4C7ECCFE,ArchetypeDownOpacity,1,"unknown in pass 0, 114 occ.; bool; expected false positives: 38; wrong: carrier class and value type match StartFadeOut",wrong
@@ -223,7 +223,7 @@ hash,name,value,context,status
 0x719F8BAE,DistanceText,8,"unknown in pass 0, 46 occ.; u64 0/FF; expected false positives: 19",uncertain
 0x719F8BAE,DurationReplicatedPawn,8,"unknown in pass 0, 46 occ.; u64 0/FF; expected false positives: 38",uncertain
 0x1E974EE3,SignalLost,1,"unknown in pass 0, 42 occ.; bool; expected false positives: 19",uncertain
-0xF436CA5F,SocketSlotsProne,1,"unknown in pass 0, 37 occ.; expected false positives: 38",uncertain
+0xF436CA5F,IsOverdriveActivated,1,"pass 4 draft: literal CRC32 HUD property (bool, H-406)",probable
 0xCF972138,GasDestructionValue,4,"unknown in pass 0, 32 occ.; expected false positives: 19",uncertain
 0xF1E2874C,BurstNumChat,1,"unknown in pass 0, 32 occ.; expected false positives: 38",uncertain
 0x5E5679CF,GrimReticleType,4,"unknown in pass 0, 30 occ.; small u32 (max 1); expected false positives: 19",uncertain
@@ -245,7 +245,7 @@ hash,name,value,context,status
 0x0CC9B9B2,ScanVoicePre,?,pass-0 label (garbled doc row): / 146 / 0x133B519A / 0x0CC9B9B2 / Thunderbird Kóna Stati; expected false positives: 38,uncertain
 0x1DA32C08,CarriedFallTime,slot,slot table (category also cited in the docs); expected false positives: 19,uncertain
 0x219E95DE,AmmoIcon,8,pass-0 label: ammo: grand total; u64 id/ref; expected false positives: 19,uncertain
-0x2219EC10,FinishFavelaTotal,1,pass-0 label: kill: sub-stream flag; bool; expected false positives: 19,uncertain
+0x2219EC10,StartSlideUp,1,"pass 4 draft: literal CRC32 HUD ticker property (replaces uncertain pass-0 candidate, H-406)",probable
 0x29E29622,TeamDetonateLink,?,expected false positives: 19,uncertain
 0x3E6D5B6D,ShowTegulated,4,pass-0 label: ammo: loaded (mag + chambered); small u32 (max 200); expected false positives: 3.2,uncertain
 0x49CE4B2E,Parameters,slot,slot table (category 0: 81); expected false positives: 3.2,uncertain
@@ -510,3 +510,50 @@ hash,name,value,context,status
 0xB6C65665,Root,socket,pass 3: Transform S&0x10 child socket bone paired with LeftForeArm; expected false positives: 0.003,probable
 0x234C1E56,Team0Bans,ref,pass 4: property of OperatorBanningViewModel (array of 3 ban slots 0x04B2B2C7); validated across 9 Y11S4 rounds with progressive bans & side swaps (H-342),decoded
 0x1E2C37E6,Team1Bans,ref,pass 4: property of OperatorBanningViewModel (array of 3 ban slots 0x04B2B2C7); validated across 9 Y11S4 rounds with progressive bans & side swaps (H-342),decoded
+0xD961FC99,DamageTakenEvent,1,"pass 4 draft: literal CRC32 name for PlayerLifeViewModel hit flag (H-325, H-406)",probable
+0xD13DA88D,KillerCasterColor,4,pass 4 draft: literal CRC32 name for killer team + 1 (H-406),probable
+0x3187B853,VictimCasterColor,4,pass 4 draft: literal CRC32 name for victim team + 1 (H-406),probable
+0x0B64ADA5,BackgroundCasterColor,4,pass 4 draft: literal CRC32 name for pass-0 reserved kill field (H-406),probable
+0x0535B693,TachankaReticleType,4,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x05371E09,IsShowOpIconKillSwitchOn,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x05E69846,IsInCooldown,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x096A58DF,UnequippedEvent,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x0E056DCB,CurrentlySelectedGadget,ref,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x13287B8A,UbiConnectName,string,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x193B18AB,PassiveReloadProgress,4,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x1D8F92B4,Tablet,ref,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x1FDC0F3F,ClearanceLevelText,string,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x20434024,CurrentlySelectedPlayer,ref,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x20A415CB,ShouldShowKillerIcon,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x289F2C57,UbiConnectIcon,8,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x335EB177,GamerProfileVM,ref,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x3A4DD1BE,HasCommendStreak,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x44D559DE,IsHackingSomething,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x47500ADE,IsChatConsentForDisplayValid,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x4766DA41,ShowMultiKill,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x488A15F4,ObservationalToolIcon,8,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x4A279BFD,IsTabletAvailable,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x59C8B1A6,PlanningPhaseStage,4,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x69CD7FA0,OperatorGivenName,8,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x69E42CFB,ObservationalToolsVM,ref,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x832569B0,VideoCard,ref,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x86F3F519,IsRoundBased,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x8A11F241,HasBeenDiscovered,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x94C60334,HasNoAmmoCount,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x95431EE0,ProjectileRefillGroup,4,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xA1C06B06,ObservationalToolType,4,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xB16A3FC4,HasVictimOperatorIcon,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xB7A950DC,TrackablePlayers,ref,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xBDB9B0EE,PlayerNameLoc,8,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xBFF50FF5,AmmoIncreasedEvent,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xC9D2E2A6,IsInDroneCatcherWarningZone,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xD0E17A07,HasKillerOperatorIcon,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xDCFF86B1,IsBeingHacked,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xE2063A29,PlatformFamilyIcon,8,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xEA971FBE,ShouldShowVictimIcon,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xEF400254,MultiKillText,8,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xF799693C,HasSignalBeenLost,1,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0xFE3CED6F,MasteryStage,4,pass 4 draft: literal CRC32 HUD property (H-406),probable
+0x626B4FB9,GamerProfileViewModel,class,pass 4 draft: exact CRC32 for unnamed profile class 0x626B4FB9 (H-407),probable
+0x8BBEF1A7,TeamSharedLoadoutItemViewModel,class,pass 4 draft: exact CRC32 for GadgetStateList owner 0x8BBEF1A7 (H-407),probable
+0x72E235D1,ObservationalToolsViewModel,class,pass 4 draft: exact CRC32 targeted by ObservationalToolsVM (H-407),probable

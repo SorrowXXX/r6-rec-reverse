@@ -1,6 +1,10 @@
 package main
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+)
 
 // ---- HUDChannel 0x0BDD8FA9: property operation stream and its prelude block ----
 //
@@ -31,7 +35,12 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	save := c.e
 	c.e = end
 	defer func() { c.e = save }()
-	if c.u8() != 0x18 {
+	hdr := byte(c.u8())
+	switch hdr {
+	case 0x18:
+	case 0x19:
+		c.take(8, levelFramed) // explicit header receiver (H-406)
+	default:
 		c.bad = true
 		return
 	}
@@ -133,7 +142,11 @@ func (s *scanner) gD354(c *cur, _ string) {
 					kn := c.u8()
 					for x := 0; x < kn && !c.bad; x++ {
 						if c.u8() != 0xFF {
-							c.take(38, levelFramed)
+							// 38 B Wwise extension slot (H-408): wwise_event_id (4 B), pad (4 B), max_dist_sq (4 B), rest (26 B).
+							c.take(4, levelProbable) // Wwise v154 HIRC event ID
+							c.take(4, levelFramed)   // pad
+							c.take(4, levelProbable) // max_dist_sq
+							c.take(26, levelFramed)
 						}
 					}
 				}
@@ -277,21 +290,31 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 	}
 }
 
-// ---- ControllerChannel 0x35C4A4AC (H-326 Y11S1 / H-333 Y11S4, validated) ----
+// ---- ControllerChannel 0x35C4A4AC (H-326 Y11S1 / H-411 Y11S3 / H-333 Y11S4) ----
 //
-//	entry = [u8 n] n x element
-//	Y11S1: f&0x08 (1B), f&0x10 (1B), f&0x20 (1B h), f&0x40 (1B), f&0x80 (ref8 observed),
-//	       g&0x08 (2xf32), g&0x02 (ref8 pawn), g&0x04 (id64 spectated), g&0x10 ([u32 n][n x (id64, u8)])
-//	Y11S4: f&0x40 1-byte field removed; bits above f&0x20 shifted right by 1
-//	       (f&0x40 observed, g&0x04 2xf32, g&0x01 pawn, g&0x02 spectated, g&0x08 [u32 n][n x (id64, u8)]).
-func (s *scanner) g35C4(c *cur, _ string) {
-	c.try(true,
-		func() { g35C4Layout(c, true) },
-		func() { g35C4Layout(c, false) },
-	)
+// detectControllerLayout picks one seasonal layout file-wide using player SPAWN
+// ref matches and exact-entry counts so entries are never mis-attributed across
+// seasons by per-entry fallback.
+func (s *scanner) detectControllerLayout() {
+	if f, ok := format.Frame(s.b); ok {
+		s.ctrlLayout = format.DetectControllerLayout(s.b, f)
+	}
 }
 
-func g35C4Layout(c *cur, y11s4 bool) {
+func (s *scanner) g35C4(c *cur, _ string) {
+	switch s.ctrlLayout {
+	case format.ControllerLayoutY11S1:
+		g35C4Y11S1(c)
+	case format.ControllerLayoutY11S3:
+		g35C4Y11S3(c)
+	case format.ControllerLayoutY11S4:
+		g35C4Y11S4(c)
+	default:
+		c.bad = true
+	}
+}
+
+func g35C4Y11S1(c *cur) {
 	n := c.u8()
 	if c.bad || n == 0 || n > 32 {
 		c.bad = true
@@ -301,6 +324,10 @@ func g35C4Layout(c *cur, y11s4 bool) {
 		c.take(8, levelDecoded) // account id64
 		f := c.u8()
 		g := c.u8()
+		if g&0xE1 != 0 {
+			c.bad = true
+			return
+		}
 		if f&0x08 != 0 {
 			c.take(1, levelFramed)
 		}
@@ -310,60 +337,128 @@ func g35C4Layout(c *cur, y11s4 bool) {
 		if f&0x20 != 0 {
 			c.take(1, levelFramed)
 		}
-		if !y11s4 {
-			if f&0x40 != 0 {
-				c.take(1, levelFramed)
-			}
-			if f&0x80 != 0 {
-				c.take(8, levelProbable) // entity observed by this player
-			}
-			if g&0x08 != 0 {
-				c.take(8, levelProbable) // 2 x f32 (yaw/pitch)
-			}
-			if g&0x02 != 0 {
-				c.take(8, levelDecoded) // pawn entity ref (H-220)
-			}
-			if g&0x04 != 0 {
-				c.take(8, levelDecoded) // spectated player account id64 (H-333)
-			}
-			if g&0x10 != 0 {
-				cnt := int(c.u32())
-				if c.bad || cnt < 0 || cnt > (c.e-c.p)/9 {
-					c.bad = true
-					return
-				}
-				for j := 0; j < cnt && !c.bad; j++ {
-					c.take(8, levelProbable) // target account id64
-					c.take(1, levelFramed)
-				}
-			}
-		} else {
-			if f&0x80 != 0 || g&0xF0 != 0 {
+		if f&0x40 != 0 {
+			c.take(1, levelFramed)
+		}
+		if f&0x80 != 0 {
+			c.take(8, levelProbable) // entity observed by this player
+		}
+		if g&0x08 != 0 {
+			c.take(8, levelProbable) // 2 x f32 (yaw/pitch)
+		}
+		if g&0x02 != 0 {
+			c.take(8, levelDecoded) // pawn entity ref (H-220)
+		}
+		if g&0x04 != 0 {
+			c.take(8, levelDecoded) // spectated player account id64 (H-333)
+		}
+		if g&0x10 != 0 {
+			cnt := int(c.u32())
+			if c.bad || cnt < 0 || cnt > (c.e-c.p)/9 {
 				c.bad = true
 				return
 			}
-			if f&0x40 != 0 {
-				c.take(8, levelProbable) // entity observed by this player
+			for j := 0; j < cnt && !c.bad; j++ {
+				c.take(8, levelProbable) // target account id64
+				c.take(1, levelFramed)
 			}
-			if g&0x04 != 0 {
-				c.take(8, levelProbable) // 2 x f32 (yaw/pitch)
+		}
+	}
+}
+
+func g35C4Y11S3(c *cur) {
+	n := c.u8()
+	if c.bad || n == 0 || n > 32 {
+		c.bad = true
+		return
+	}
+	for i := 0; i < n && !c.bad; i++ {
+		c.take(8, levelDecoded) // account id64
+		f := c.u8()
+		g := c.u8()
+		flags := uint16(f) | uint16(g)<<8
+		if flags&0xC000 != 0 {
+			c.bad = true
+			return
+		}
+		for _, bit := range []uint16{0x0008, 0x0010, 0x0020, 0x0040, 0x0080} {
+			if flags&bit != 0 {
+				c.take(1, levelFramed)
 			}
-			if g&0x01 != 0 {
-				c.take(8, levelProbable) // pawn entity ref (Y11S4 shift, Pass B)
+		}
+		if flags&0x0100 != 0 {
+			c.take(8, levelProbable) // observed entity
+		}
+		if flags&0x1000 != 0 {
+			c.take(8, levelProbable) // 2 x f32 (before pawn)
+		}
+		if flags&0x0200 != 0 {
+			c.take(8, levelFramed) // binary E+0x28 (unobserved on wire)
+		}
+		if flags&0x0400 != 0 {
+			c.take(8, levelProbable) // pawn entity ref (Y11S3 shift)
+		}
+		if flags&0x0800 != 0 {
+			c.take(8, levelProbable) // spectated account id64 (Y11S3 shift)
+		}
+		if flags&0x2000 != 0 {
+			cnt := int(c.u32())
+			if c.bad || cnt < 0 || cnt > (c.e-c.p)/9 {
+				c.bad = true
+				return
 			}
-			if g&0x02 != 0 {
-				c.take(8, levelProbable) // spectated player account id64 (Y11S4 shift, Pass B)
+			for j := 0; j < cnt && !c.bad; j++ {
+				c.take(8, levelProbable)
+				c.take(1, levelFramed)
 			}
-			if g&0x08 != 0 {
-				cnt := int(c.u32())
-				if c.bad || cnt < 0 || cnt > (c.e-c.p)/9 {
-					c.bad = true
-					return
-				}
-				for j := 0; j < cnt && !c.bad; j++ {
-					c.take(8, levelProbable) // target account id64
-					c.take(1, levelFramed)
-				}
+		}
+	}
+}
+
+func g35C4Y11S4(c *cur) {
+	n := c.u8()
+	if c.bad || n == 0 || n > 32 {
+		c.bad = true
+		return
+	}
+	for i := 0; i < n && !c.bad; i++ {
+		c.take(8, levelDecoded) // account id64
+		f := c.u8()
+		g := c.u8()
+		if f&0x80 != 0 || g&0xF0 != 0 {
+			c.bad = true
+			return
+		}
+		if f&0x08 != 0 {
+			c.take(1, levelFramed)
+		}
+		if f&0x10 != 0 {
+			c.take(1, levelFramed)
+		}
+		if f&0x20 != 0 {
+			c.take(1, levelFramed)
+		}
+		if f&0x40 != 0 {
+			c.take(8, levelProbable) // entity observed by this player
+		}
+		if g&0x04 != 0 {
+			c.take(8, levelProbable) // 2 x f32 (yaw/pitch)
+		}
+		if g&0x01 != 0 {
+			c.take(8, levelProbable) // pawn entity ref (Y11S4 shift, Pass B)
+		}
+		if g&0x02 != 0 {
+			c.take(8, levelProbable) // spectated player account id64 (Y11S4 shift, Pass B)
+		}
+		if g&0x08 != 0 {
+			cnt := int(c.u32())
+			if c.bad || cnt < 0 || cnt > (c.e-c.p)/9 {
+				c.bad = true
+				return
+			}
+			for j := 0; j < cnt && !c.bad; j++ {
+				c.take(8, levelProbable) // target account id64
+				c.take(1, levelFramed)
 			}
 		}
 	}
@@ -373,9 +468,9 @@ func g35C4Layout(c *cur, y11s4 bool) {
 func gSmall(h uint32, c *cur) {
 	l := c.e - c.p
 	switch h {
-	case sec6F97: // DecalChannel: [u32 n][n x 82][u32] (H-337: framing validated, meaning probable)
+	case sec6F97: // DecalChannel: [u32 n][n x 82] + trailing [u32 zcnt] freeze-zone list (H-337, H-412)
 		n := int(c.u32())
-		if c.bad || l != 8+82*n {
+		if c.bad || n < 0 || n > (c.e-c.p)/82 {
 			c.bad = true
 			return
 		}
@@ -388,13 +483,36 @@ func gSmall(h uint32, c *cur) {
 			c.take(12, levelProbable) // decal scale (w, h, depth)
 			c.take(2, levelFramed)    // flags
 		}
-		c.take(4, levelFramed)
-	case sec832D: // TimelineChannel: Y11S4 typed events (H-334) or Y11S1 [u32 n][n x 57]
+		if c.p < c.e {
+			zcnt := int(c.u32())
+			if c.bad || zcnt < 0 || zcnt > 32 {
+				c.bad = true
+				return
+			}
+			for j := 0; j < zcnt && !c.bad; j++ {
+				tag := c.u8()
+				switch tag {
+				case 1: // 29 B freeze zone: [tag 1][12 B][XYZ 12 B][4 B]
+					c.take(12, levelFramed)
+					c.take(12, levelProbable)
+					c.take(4, levelFramed)
+				case 0: // 13 B zone removal
+					c.take(12, levelFramed)
+				default:
+					c.bad = true
+					return
+				}
+			}
+		}
+		if c.p != c.e {
+			c.bad = true
+		}
+	case sec832D: // TimelineChannel: Y11S3/Y11S4 typed events (H-334, H-414) or Y11S1 [u32 n][n x 57|41]
 		c.try(true,
 			func() { gTimelineTyped(c) },
 			func() {
 				n := int(c.u32())
-				if c.bad || l != 4+57*n {
+				if c.bad || (l != 4+57*n && l != 4+41*n) {
 					c.bad = true
 					return
 				}
@@ -420,9 +538,22 @@ func gSmall(h uint32, c *cur) {
 			c.take(8, levelFramed)
 			c.take(8, levelProbable) // account/target id64
 		}
-	case secC1C2: // MarkerChannel: [u16 n][n x 55 B][u16 m][m x 42 B] (H-340, second list probable)
+	case secC1C2: // MarkerChannel: [u16 n][n x (55|112) B][u16 m][m x 42 B] (H-340, H-413)
 		n := c.u16()
-		if c.bad || 4+55*n > l {
+		if c.bad {
+			return
+		}
+		stride := 55
+		if n > 0 && 4+55*n <= l {
+			m55 := int(binary.LittleEndian.Uint16(c.b[c.p+55*n:]))
+			if l != 4+55*n+42*m55 && 4+112*n <= l {
+				m112 := int(binary.LittleEndian.Uint16(c.b[c.p+112*n:]))
+				if l == 4+112*n+42*m112 {
+					stride = 112
+				}
+			}
+		}
+		if 4+stride*n > l {
 			c.bad = true
 			return
 		}
@@ -430,10 +561,10 @@ func gSmall(h uint32, c *cur) {
 			c.take(12, levelProbable) // XYZ
 			c.take(4, levelFramed)    // f32 (0 / 1.0)
 			c.take(8, levelProbable)  // entity ref / id64
-			c.take(31, levelFramed)
+			c.take(stride-24, levelFramed)
 		}
 		m := c.u16()
-		if c.bad || (n == 0 && m == 0) || l != 4+55*n+42*m {
+		if c.bad || (n == 0 && m == 0) || l != 4+stride*n+42*m {
 			c.bad = true
 			return
 		}
@@ -476,7 +607,7 @@ func gTimelineTyped(c *cur) {
 		kind := byte(c.u8())
 		c.take(4, levelProbable) // event tick
 		switch kind {
-		case 0x01: // kill (62 B): weapon u64, killer pawn, killer acct, killer op, team, victim acct, victim op, team, headshot u8
+		case 0x01, 0x02: // kill / team-kill (62 B): weapon u64, killer pawn, killer seat, victim seat, headshot u8
 			c.take(8, levelProbable) // weapon id
 			c.take(8, levelProbable) // killer pawn ref
 			c.take(8, levelProbable) // killer account id64
@@ -486,7 +617,12 @@ func gTimelineTyped(c *cur) {
 			c.take(8, levelProbable) // victim operator id
 			c.take(4, levelProbable) // victim team
 			c.take(1, levelProbable) // headshot flag
-		case 0x05: // DBNO (53 B)
+		case 0x03: // suicide (42 B): weapon u64, source u64, actor seat (20 B), hs u8
+			c.take(8, levelProbable)
+			c.take(8, levelProbable)
+			c.take(20, levelProbable)
+			c.take(1, levelProbable)
+		case 0x05, 0x07: // DBNO / revive (53 B)
 			c.take(8, levelProbable) // attacker pawn ref
 			c.take(8, levelProbable) // attacker account id64
 			c.take(8, levelProbable) // attacker operator id

@@ -3,6 +3,9 @@ package main
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
 // Entity records of section 0xE3C4A520 (and of its prelude block).
@@ -56,6 +59,12 @@ func (s *scanner) gRecords(c *cur, _ string) {
 				key = "update (empty)"
 			}
 			s.gUpdate(rc, s.classes[ref], s.classHash[ref])
+			if rc.bad || rc.p != end {
+				rc.restore(sp)
+				if markRealBlast(rc, q+12, end) {
+					key = "update (RealBlast)"
+				}
+			}
 		case archSpawn:
 			key = fmt.Sprintf("spawn size %d", size)
 			s.classes[ref] = size
@@ -324,6 +333,8 @@ func gLists(c *cur) {
 				} else {
 					c.markBack(c.p-4, levelDecoded) // exact CRC32 name (H-205)
 				}
+			} else if _, isHolster := holsterHashes[h]; isHolster {
+				c.markBack(c.p-4, levelProbable) // weapon holster slot (H-401)
 			}
 			if isBone && t == 0x00 && (bone == "LeftFoot" || bone == "RightFoot" || bone == "LeftToeBase" || bone == "RightToeBase") {
 				c.take(12, levelDecoded) // foot / toe position (H-205, H-115)
@@ -403,6 +414,23 @@ func gPacket(c *cur) {
 					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-237, H-238 (probable until Pass B)
 				}
 				c.o.spans = append(c.o.spans, span{start + 0x2C2, start + 0x2D2, levelProbable}) // sub-block 2: 2 x u64 asset slots (H-238)
+			} else if !c.bad && h != playerBlockHash {
+				// Multi-season player anim blob support (Y8S1-Y11S4 TS, H-401).
+				if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) {
+					c.o.spans = append(c.o.spans,
+						span{start, start + 2, levelProbable}, // len2
+						span{start + sc.Pitch - 4, start + sc.Pitch, levelProbable},
+						span{start + sc.StanceU32 - 4, start + sc.StanceU32, levelProbable},
+						span{start + sc.StanceF32 - 4, start + sc.StanceF32, levelProbable},
+						span{start + sc.Loco - 4, start + sc.Loco, levelProbable},
+						span{start + sc.LeanTgt - 4, start + sc.LeanTgt, levelProbable},
+						span{start + sc.ADSBlend - 4, start + sc.ADSBlend, levelProbable},
+						span{start + sc.Gait - 4, start + sc.Gait, levelProbable},
+					)
+					if sc.ADSBool >= 4 {
+						c.o.spans = append(c.o.spans, span{start + sc.ADSBool - 4, start + sc.ADSBool, levelProbable})
+					}
+				}
 			}
 			if !c.bad && h == weaponBlockHash && l-4 == 72 {
 				c.o.spans = append(c.o.spans, span{start + 0, start + 4, levelDecoded})    // sub-block 1 len (0x10, H-238 validated)
@@ -442,7 +470,71 @@ func gPacket(c *cur) {
 	}
 }
 
-// gPolyline reads the 0x40 polyline form [u32 n] n x (XYZ f32, f32).
+// markRealBlast parses a static-entity multi-group RealBlast destruction update
+// starting at archetype offset archOff ([0xFE857360][body]) and marks its
+// decoded hole records (H-402, probable).
+func markRealBlast(c *cur, archOff, end int) bool {
+	pay := c.b[archOff:end]
+	if _, ok := format.DecodeRealBlastHoles(pay); !ok {
+		return false
+	}
+	for _, off := range [3]int{5, 42, 8} {
+		if off+5 > len(pay) {
+			continue
+		}
+		groups := int(binary.LittleEndian.Uint32(pay[off:]))
+		if groups <= 0 || groups >= 512 {
+			continue
+		}
+		at := off + 4
+		ok := true
+		var spans []span
+		for g := 0; g < groups; g++ {
+			if at >= len(pay) {
+				ok = false
+				break
+			}
+			op := pay[at]
+			if op == 0xFE {
+				at++
+				continue
+			}
+			if op > 3 || at+109 > len(pay) {
+				ok = false
+				break
+			}
+			s := at + 101
+			n := int(binary.LittleEndian.Uint32(pay[s+4:]))
+			if n < 0 || n > 1024 || s+8+n*40 > len(pay) {
+				ok = false
+				break
+			}
+			spans = append(spans,
+				span{archOff + s - 52, archOff + s - 44, levelProbable},
+				span{archOff + s - 36, archOff + s, levelProbable},
+			)
+			base := s + 8
+			for k := 0; k < n; k++ {
+				hb := archOff + base + k*40
+				spans = append(spans,
+					span{hb, hb + 28, levelProbable},
+					span{hb + 32, hb + 40, levelProbable},
+				)
+			}
+			at = base + n*40
+		}
+		if ok && at == len(pay) {
+			c.o.spans = append(c.o.spans, spans...)
+			c.p = end
+			c.bad = false
+			return true
+		}
+	}
+	return false
+}
+
+// gPolyline reads the 0x40 rappel-rope polyline form [u32 n] n x (XYZ f32, w f32).
+// H-404: w encodes vertex role (0=anchor, 1=roof lip, 3=harness, 2/4=released).
 func gPolyline(c *cur) {
 	n := int(c.u32())
 	if c.bad || n == 0 || n > 64 {
@@ -451,7 +543,15 @@ func gPolyline(c *cur) {
 	}
 	for i := 0; i < n && !c.bad; i++ {
 		c.take(12, levelProbable)
-		c.take(4, levelFramed)
+		if !c.need(4) {
+			return
+		}
+		w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+		if !math.IsNaN(float64(w)) && (w == 0 || w == 1 || w == 2 || w == 3 || w == 4) {
+			c.take(4, levelProbable) // rope vertex role
+		} else {
+			c.take(4, levelFramed)
+		}
 	}
 }
 

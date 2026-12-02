@@ -1368,3 +1368,49 @@ Measured on **11 `Y11S4_Alpha05` rounds (3 matches, 2 game modes, 618.4 MB decom
 - **`Lists L` root `0x02325860` & structural constants (H-239, constants & root quat validated / root pos probable)**: `0x02325860` (type `0x04`, `X=2, a=2`) has identity rotation always and `(0,0,0)` in 98.04 % of cases (1–6 cm fixed offset on some pawns); `u32 0`, `weight ∈ [0,1]`, and `Y ∈ {0, 0x0101}` hold 100 %, and `f32 1.0` holds 99.99 % in Y11S1.
 - **`SoundChannel` List 3/4 ↔ Player D-group audio parameters (H-341, probable)**: List 4 hashes `0xA644FE30` and `0xDB16A235` are the same float parameter hashes replicated in Player D-group bits 20/19 (Y11S1) and 19/18 (Y11S4) (`0xA644FE30` speed `r = 0.615` in Y11S1, `r = +0.635` vs D bit 19 in Y11S4).
 - **Operator bans in `HUDChannel` (H-342, validated)**: `MatchViewModel` → `OperatorBanningVM` (`0xD1D14B6E`) → `OperatorBanningViewModel` (`0x6BE4022B`) carries two arrays `Team0Bans` (`0x234C1E56`) and `Team1Bans` (`0x1E2C37E6`) of class `0x04B2B2C7`. Active bans have `BanState` (`0xB5D53960`) `= 3` (`344 / 344` in Y11S1, `0 / 344` played), `ResultType` (`0xAADC3D32`) `= 1`, `HeroTeam` (`0x5ECAFF18`), `TeamColor` (`0xA9A2612E`), and `Operator` (`0x2ED0C5D7`) → `OperatorDetailViewModel` (`IsAttacker` `0x4A6A6FB3`, `OperatorPortraitSmall` `0x79A41321`, `OperatorInfo → BadgeIcon` `0xD51469DA`). Parsed by `format.OperatorBans(ops)` (deduplicating prelude vs post-side-swap updates).
+
+---
+
+## Pass 4 additions (draft contribution — V7/V8 container, Y8S1–Y11S3 schemas, RealBlast, Wwise & HUD catalog)
+
+> **Status note.** Built on top of Pass 3 (`origin/main`), all new semantic marks in `cmd/coverage` are kept at `probable` so independent corpus validation can verify them and `-shuffle` stays at `0.0%` decoded.
+
+### Dissect V7 / V8 container envelope (`rec/container.go`, H-400)
+
+The uncompressed prefix before the zstd frames in Y8S4+ (Dissect v8) is a 6-section container ending at exact EOF:
+
+```text
+1. Header:     "dissect\0" | version u32 (=8) | label Str64 | first_frame u32 | last_frame u32
+               metadata_count u64 | metadata_count x (key Str64, val Str64) | opaque_header u64
+2. Time table: time_count u32 | time_count x (frame u32, seconds f64)        [12 B each]
+3. Aux table:  aux_count u32  | aux_count x (f0 u32, f1 u64, f2 u64)         [20 B each]
+4. History:    history_count u32 | rows (24 B) | Directory + BasePayloads
+5. Registry:   registry_count u32 | rows (key u64, kind u32, first u32, last u32, flag u8, id u32 = 25 B)
+               | Directory + BasePayloads ([payload_len u64][payload])
+6. Blocks:     block_count u64 | headers (block_key u32, id u32 = 8 B)
+               | Directory + BlockPayloads ([first u32][last u32][stream_count u64] + streams)
+```
+
+Each Directory entry is 36 bytes (`[id u32][offset u64][size u64][size_copy u64][u32][u32]`). Each backing starts with `mode u32` (`0` = direct uncompressed range export; `1` = contiguous `200VRPMC` zstd envelopes). This explains the pass-1 file model (`H-300`): prelude blocks are registry `BasePayload`s with deterministic channel hashes in `registry_meta`; `(0, N, x, 0)` is `BlockPayload`'s `[first_frame u32][last_frame u32][stream_count u64]`; section `(a, b)` is `stream.key u64`; entry `flags=0` is the high u32 of `size u64`; and `frame` indexes the Frame Time Table (`seconds f64`).
+
+### `ControllerChannel` 3-season bit layouts (Y11S1 / Y11S3 / Y11S4, H-411)
+
+| Field | Y11S1 | Y11S3 | Y11S4 |
+|---|---|---|---|
+| one-byte fields | `08 10 20 40` | `08 10 20 40 80` | `08 10 20` |
+| observed entity (8 B) | `0x0080` | `0x0100` | `0x0040` |
+| *(unobserved 8 B gap)* | `0x0100` | `0x0200` (`E+0x28`) | `0x0080` |
+| pawn ref (8 B) | `0x0200` | `0x0400` | `0x0100` |
+| spectated account (8 B) | `0x0400` | `0x0800` | `0x0200` |
+| 2 × f32 (8 B, before pawn) | `0x0800` | `0x1000` | `0x0400` |
+| list (`4 + 9N` B) | `0x1000` | `0x2000` | `0x0800` |
+
+Across 34 non-empty `Y11S3_Alpha04` rounds (30 full 10-player + 4 solo rounds), the Y11S3 layout reads **32 630 / 32 630** entries exact and recovers **304 / 304** player pawn refs (`10/10` on every full round; Y11S1 & Y11S4 recover `0 / 304`). Both `format.ControllerElems` and `cmd/coverage` use file-wide `format.DetectControllerLayout` scoring `(distinct accounts with pawn matching an EntityChannel player SPAWN, exact entries)` instead of per-entry fallback.
+
+### Multi-season schemas, RealBlast, Wwise & auxiliary extensions (H-401..H-414)
+
+- **Multi-season player animation schemas (`format.AnimSchemas`, H-401)**: 9 verified schemas covering Y8S1–Y11S4 TS (`0x42D554AB` adds `+0x01C` `stanceU32`, `+0x0D4` ground `pitch` valid when `+0x064 loco == 0`, `+0x0E8` `stanceF32`, `+0x1D8` `adsBlend`).
+- **RealBlast destruction (`format.DecodeRealBlastHoles`, H-402)**: static-entity `0xFE857360` multi-group payloads (`u32 groups` at offset 5/42/8, `0xFE` skip or 108 B header with `src_uid` + 3×3 `cut_rot`, plus `n × 40 B` local hole records `[XYZ, rb_flag, unit dir, 0, htype, hscale]`; legacy pre-Y10S4 `DecodeRealBlastHolesLegacy` also provided).
+- **Rappel rope polyline (`format.DecodeRopeUpdate`, H-404)**: in `gPolyline` `(x, y, z, w)`, `w` encodes vertex role (`0=anchor, 1=roof lip, 3=harness, 2/4=released`).
+- **`SoundChannel` 38 B Wwise extensions (H-408)**: each non-`0xFF` 38-byte list-0 extension slot begins with `[wwise_event_id u32][pad u32][max_dist_sq f32]` (slot 0 = 3P, slot 1 = 1P), matching Wwise v154 SoundBank (`BKHD`/`HIRC`) Event IDs and Forge sound-notify definitions (`0x09F7D990` / `0xA26278FD`; 664 distinct Event IDs observed across 49 `Y11S3_Alpha04` rounds).
+- **`DecalChannel` freeze zones (H-412)**, **`MarkerChannel` 112 B extended stride (H-413)**, **`TimelineChannel` Y11S1 41 B / Y11S2 / kinds `0x02`/`0x03`/`0x07` (H-414)**, **`HUDChannel` `0x19` explicit-receiver headers & pooled ticker/reload/defuser helpers (`format/hud_state.go`, H-406/H-407)**, and **79-operator + Y10/Y11 map/weapon/gadget catalogs (`format/catalogs.go`)**.
