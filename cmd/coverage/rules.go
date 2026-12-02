@@ -547,14 +547,23 @@ var boneHashes = map[uint32]string{
 // Bit 19 is [u32 n] n x (hash, f32). Bit 1 = aim quaternion (validated).
 var playerDBitSize = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 10: 24, 15: 1, 16: 1, 20: 8}
 
-// playerDBitSizeY11S4: shifted Y11S4 player D group sizes (H-235): the 19-byte
-// bit 6 of Y11S1 was removed, shifting bits 7..20 down to bits 6..19 (bit 18 is
-// [u32 n] n x (0xDB16A235, f32), bit 19 is 0xA644FE30 + f32).
-var playerDBitSizeY11S4 = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 4, 7: 4, 9: 24, 14: 1, 15: 1, 19: 8}
+// playerDOrder: order of the player D group fields in the file. Bits 15 and 16
+// (one byte each) are written after bits 19 (list) and 20.
+var playerDOrder = []int{1, 3, 4, 5, 6, 7, 8, 10, 19, 20, 15, 16}
 
-// class266DTag: value size per tag of the weapon D group (H-212, H-229).
-// In Y11S4 (H-236), tag 0x06 expanded 46 -> 62 B (+16 zero bytes) and tag 0x09
-// expanded 10 -> 18 B (+8 zero bytes).
+// playerDBitSizeY11S4 / playerDOrderY11S4: shifted Y11S4 player D group (H-235):
+// the 19-byte bit 6 of Y11S1 was removed, shifting bits 7..20 down to 6..19
+// (bits 14 and 15 are written after bits 18 and 19).
+var (
+	playerDBitSizeY11S4 = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 4, 7: 4, 9: 24, 14: 1, 15: 1, 19: 8}
+	playerDOrderY11S4   = []int{1, 3, 4, 5, 6, 7, 9, 18, 19, 14, 15}
+)
+
+// playerDBit20Hash: the bit 20 (Y11S1) / bit 19 (Y11S4) field is [this hash u32][f32].
+const playerDBit20Hash = 0xA644FE30
+
+// class266DTag: value size per tag of the weapon D group (H-212; tags 0x06,
+// 0x09, 0x0A added in pass 2, H-229 probable; Y11S4 sizes H-236).
 var class266DTag = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 46, 0x09: 10, 0x0A: 14}
 var class266DTagY11S4 = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 62, 0x09: 18, 0x0A: 14}
 

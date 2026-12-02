@@ -462,11 +462,23 @@ Pass 2:
 **D properties, player** (H-208, probable; bit 1 validated, 22 rounds / 12 matches):
 
 ```
-[u32 mask] fields by increasing bit, then [u8 n][n bytes]
+[u32 mask] fields in this order of bits: 1, 3, 4, 5, 6, 7, 8, 10, 19, 20, 15, 16 ; then [u8 n][n bytes]
 bit 1: 16 aim quaternion (yaw = transform yaw, median 0.001°, p90 0.15°; pitch p10/p90 −6.9°/+8.7°)
 bit 3, 4, 7, 8: 4 ; bit 5: 8 ; bit 6: 19 ; bit 10: 24 ; bit 15, 16: 1
-bit 19: [u32 n] n × (0xDB16A235, f32) ; bit 20: 8 (0xA644FE30 + f32)
+bit 19: [u32 n] n × (hash, f32) ; hash = 0xDB16A235 (790 771 items) or 0x72803565 (2 807)
+bit 20: 8 (0xA644FE30 + f32)
 ```
+
+The order is **not** the increasing bit order: the one-byte fields of bits 15 and
+16 come after bits 19 and 20. Earlier versions of this document and of
+`cmd/coverage` read them in increasing order. Both orders consume the same number
+of bytes when bit 19 is absent, so the group still ended exactly, with the bit 20
+hash 1 or 2 bytes off in 31 252 of 248 100 groups (12.6 %, 79 rounds). With the
+order above, the hash is in place in 249 244 / 249 244 groups, and 1 247 more
+groups read exactly. Control, with bits 3 and 4 moved last instead: in place in
+183 419 groups only. `cmd/coverage` now also rejects a group whose bit 20 hash is
+not `0xA644FE30`. The relative order of bits 15 and 16 is not established, as both
+are one byte long.
 
 **D properties, weapons** (H-212, probable; class read from the last hash of
 the SPAWN class chain, `0xF8017953`, sizes 266 and 262): `[u8 n]` n ×

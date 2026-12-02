@@ -464,65 +464,58 @@ func gPolyline(c *cur) {
 	}
 }
 
-// gPlayerD reads the player D group (H-208 for Y11S1; H-235 for Y11S4 where
-// bit 6 was removed and bits 7..20 shifted down to bits 6..19):
-// [u32 mask] fields by increasing bit EXCEPT the two 1-byte fields (bits 15, 16
-// in Y11S1; bits 14, 15 in Y11S4) which are written after bits 19, 20 (Y11S1) /
-// 18, 19 (Y11S4), followed by [u8 n][n bytes].
-// Bit 1 is the aim quaternion (validated, H-209); bit 5 is an F0 entity ref.
+// gPlayerD reads the player D group (H-208 for Y11S1; H-235 for Y11S4):
+// [u32 mask], the fields of the set bits in wire order (playerDOrder /
+// playerDOrderY11S4), then [u8 n][n bytes]. Bit 1 is the aim quaternion
+// (validated, H-209); bit 5 is an F0 entity ref.
+//
+// The two one-byte fields (bits 15 and 16 in Y11S1; bits 14 and 15 in Y11S4)
+// come after the list and speed fields (bits 19 and 20 in Y11S1; 18 and 19 in
+// Y11S4). The speed hash (0xA644FE30) is checked on both layouts.
 func gPlayerD(c *cur, y11s4 bool) {
 	mask := c.u32()
+	order := playerDOrder
 	szMap := playerDBitSize
-	listBit := 19
-	late1, late2 := 15, 16
+	listBit, speedBit := 19, 20
 	if y11s4 {
+		order = playerDOrderY11S4
 		szMap = playerDBitSizeY11S4
-		listBit = 18
-		late1, late2 = 14, 15
+		listBit, speedBit = 18, 19
 	}
-	readBit := func(bit int) {
+	for _, bit := range order {
 		if mask>>uint(bit)&1 == 0 {
-			return
+			continue
 		}
-		if bit == listBit {
+		mask &^= 1 << uint(bit)
+		switch bit {
+		case 1:
+			c.take(szMap[bit], levelDecoded) // aim quaternion of the record's entity
+		case 5:
+			c.take(szMap[bit], levelProbable) // F0 observed/interacted entity ref
+		case listBit:
 			n := int(c.u32())
 			if n < 0 || n > 64 {
 				c.bad = true
 				return
 			}
 			c.take(8*n, levelFramed)
-			return
-		}
-		sz, ok := szMap[bit]
-		if !ok {
-			c.bad = true
-			return
-		}
-		switch bit {
-		case 1:
-			c.take(sz, levelDecoded) // aim quaternion of the record's entity
-		case 5:
-			c.take(sz, levelProbable) // F0 observed/interacted entity ref
-		default:
-			if (!y11s4 && bit == 20) || (y11s4 && bit == 19) {
-				c.take(4, levelProbable) // 0xA644FE30 audio speed parameter hash (H-341)
-				c.take(4, levelProbable) // movement speed parameter (H-341, probable)
-			} else {
-				c.take(sz, levelFramed)
+		case speedBit:
+			if !c.need(4) || binary.LittleEndian.Uint32(c.b[c.p:]) != playerDBit20Hash {
+				c.bad = true
+				return
 			}
+			c.take(4, levelProbable) // 0xA644FE30 audio speed parameter hash (H-341)
+			c.take(4, levelProbable) // movement speed parameter (H-341, probable)
+		default:
+			c.take(szMap[bit], levelFramed)
+		}
+		if c.bad {
+			return
 		}
 	}
-	for bit := 0; bit < 32 && !c.bad; bit++ {
-		if bit == late1 || bit == late2 {
-			continue
-		}
-		readBit(bit)
-	}
-	if !c.bad {
-		readBit(late1)
-	}
-	if !c.bad {
-		readBit(late2)
+	if mask != 0 { // a bit without a known field
+		c.bad = true
+		return
 	}
 	n := c.u8()
 	c.take(n, levelFramed)
