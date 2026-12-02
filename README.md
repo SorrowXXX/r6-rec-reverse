@@ -32,9 +32,9 @@ Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed, post-Pass-A vali
 
 | | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) |
 |---|---:|---:|
-| decoded | 4.8 % | **21.8 %** |
+| decoded | 4.8 % | **18.1 %** |
 | probable | 7.5 % | **24.6 %** |
-| framed | 87.7 % | **53.6 %** |
+| framed | 87.7 % | **57.3 %** |
 | unknown | 0.0 % | **0.0 %** |
 | exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
 
