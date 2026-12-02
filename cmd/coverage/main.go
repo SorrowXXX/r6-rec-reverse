@@ -117,17 +117,22 @@ func main() {
 	var gaps, runs []gap
 
 	for fi, path := range files {
-		raw, version, err := decompress(path)
+		repFile, err := rec.Open(path)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "skip %s: %v\n", path, err)
 			continue
 		}
+		raw, version := repFile.Data, repFile.Header.GameVersion()
 		if fi == 0 && *dump != "" {
 			if err := os.WriteFile(*dump, raw, 0o644); err != nil {
 				fmt.Fprintln(os.Stderr, err)
 			}
 		}
 		s := newScanner(raw)
+		if repFile.Container != nil {
+			s.preludeKinds = repFile.Container.PreludeKinds
+			s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
+		}
 		s.shuffle = *shuffle
 		s.run()
 		if !s.framed {
@@ -297,14 +302,6 @@ func collect(args []string) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-func decompress(path string) ([]byte, string, error) {
-	r, err := rec.Open(path)
-	if err != nil {
-		return nil, "", err
-	}
-	return r.Data, r.Header.GameVersion(), nil
 }
 
 func contains(xs []string, x string) bool {

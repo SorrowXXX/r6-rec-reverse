@@ -364,6 +364,58 @@ var knownHashes = map[uint32]knownHash{
 	0x719F8BAE: {"DistanceText", Probable},
 	0x76A5F09A: {"ReloadCooldownRatio", Probable},
 	0x7F5A56AC: {"Badges", Probable},
+	// Pass 4 (H-406, probable): additional literal IEEE CRC-32 HUD properties.
+	0x0535B693: {"TachankaReticleType", Probable},
+	0x05371E09: {"IsShowOpIconKillSwitchOn", Probable},
+	0x05E69846: {"IsInCooldown", Probable},
+	0x096A58DF: {"UnequippedEvent", Probable},
+	0x0A874E5A: {"MinimapBackgroundImage", Probable},
+	0x0E056DCB: {"CurrentlySelectedGadget", Probable},
+	0x10C1AD60: {"WinningVoteCount", Probable},
+	0x13287B8A: {"UbiConnectName", Probable},
+	0x193B18AB: {"PassiveReloadProgress", Probable},
+	0x1CE8C3FC: {"ShellLifeState", Probable},
+	0x1D8F92B4: {"Tablet", Probable},
+	0x1FDC0F3F: {"ClearanceLevelText", Probable},
+	0x20434024: {"CurrentlySelectedPlayer", Probable},
+	0x20A415CB: {"ShouldShowKillerIcon", Probable},
+	0x2872C859: {"ClosedIcon", Probable},
+	0x289F2C57: {"UbiConnectIcon", Probable},
+	0x335EB177: {"GamerProfileVM", Probable},
+	0x3A4DD1BE: {"HasCommendStreak", Probable},
+	0x44D559DE: {"IsHackingSomething", Probable},
+	0x47500ADE: {"IsChatConsentForDisplayValid", Probable},
+	0x4766DA41: {"ShowMultiKill", Probable},
+	0x488A15F4: {"ObservationalToolIcon", Probable},
+	0x4A279BFD: {"IsTabletAvailable", Probable},
+	0x59C8B1A6: {"PlanningPhaseStage", Probable},
+	0x5A5DB083: {"ContainerSize", Probable},
+	0x5F906197: {"UsedDrone", Probable},
+	0x69CD7FA0: {"OperatorGivenName", Probable},
+	0x69E42CFB: {"ObservationalToolsVM", Probable},
+	0x832569B0: {"VideoCard", Probable},
+	0x86F3F519: {"IsRoundBased", Probable},
+	0x8A11F241: {"HasBeenDiscovered", Probable},
+	0x94C60334: {"HasNoAmmoCount", Probable},
+	0x95431EE0: {"ProjectileRefillGroup", Probable},
+	0x99528BAE: {"IsRespawnPending", Probable},
+	0xA1C06B06: {"ObservationalToolType", Probable},
+	0xB16A3FC4: {"HasVictimOperatorIcon", Probable},
+	0xB7A950DC: {"TrackablePlayers", Probable},
+	0xBDB9B0EE: {"PlayerNameLoc", Probable},
+	0xBFF50FF5: {"AmmoIncreasedEvent", Probable},
+	0xC9D2E2A6: {"IsInDroneCatcherWarningZone", Probable},
+	0xCF972138: {"CookingStep", Probable},
+	0xD0E17A07: {"HasKillerOperatorIcon", Probable},
+	0xD1A5E2C2: {"GyroscopeAmount", Probable},
+	0xDCFF86B1: {"IsBeingHacked", Probable},
+	0xDFDC11A2: {"HackingInstanceType", Probable},
+	0xE2063A29: {"PlatformFamilyIcon", Probable},
+	0xEA971FBE: {"ShouldShowVictimIcon", Probable},
+	0xEF400254: {"MultiKillText", Probable},
+	0xF436CA5F: {"IsOverdriveActivated", Probable},
+	0xF799693C: {"HasSignalBeenLost", Probable},
+	0xFE3CED6F: {"MasteryStage", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
@@ -436,6 +488,10 @@ var classNames = map[uint32]string{
 	0x2E4D5152: "RadarMinimapMarkerViewModel",
 	0xCCFB2D68: "HudHackingGadgetViewModel",
 	0x884B6FEF: "GadgetThreatIndicatorItemViewModel",
+	// Pass 4 (H-407, probable): 3 additional HUD ViewModel classes.
+	0x626B4FB9: "GamerProfileViewModel",
+	0x8BBEF1A7: "TeamSharedLoadoutItemViewModel",
+	0x72E235D1: "ObservationalToolsViewModel",
 }
 
 // slotHashes are the equipment slot keys of the player SPAWN pairs
@@ -543,6 +599,13 @@ var boneHashes = map[uint32]string{
 	0xB6C65665: "Root",        // H-121, Transform S&0x10 child socket
 }
 
+// holsterHashes: weapon holster / mount socket hashes seen in Lists L (H-401).
+var holsterHashes = map[uint32]string{
+	0x20841450: "HolsterPrimaryBack",
+	0xA2A6A1D3: "HolsterPrimaryFront",
+	0x2C741A31: "HolsterSecondary",
+}
+
 // playerDBitSize: fixed field sizes of the player D group (group 0x08, H-208).
 // Bit 19 is [u32 n] n x (hash, f32). Bit 1 = aim quaternion (validated).
 var playerDBitSize = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 10: 24, 15: 1, 16: 1, 20: 8}
@@ -621,6 +684,11 @@ var playerBlockFields = []struct {
 	{0x08C, "state-name hash (Undefined)", levelProbable},
 	{0x098, "state-name hash (Undefined/Started/Finished cycle)", levelProbable},
 	{0x0CC, "state-name hash (Intro/Outro)", levelProbable},
+	// Pass 4 (H-401, probable): posture, ground aim pitch & ADS blend in 0x42D554AB.
+	{0x01C, "stance u32 (0=stand, 1=crouch, 2=prone)", levelProbable},
+	{0x0D4, "ground aim pitch deg (valid when +0x064 loco == 0)", levelProbable},
+	{0x0E8, "stance f32 (blended stance)", levelProbable},
+	{0x1D8, "ADS blend (0..1)", levelProbable},
 }
 
 // playerBlockFieldsY11S4: words of the 722-byte Y11S4 player block 0x1DA01F18

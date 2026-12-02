@@ -7,14 +7,15 @@ import (
 
 // HUDChannel operation codes (H-302, H-304, H-305).
 const (
-	OpSet       byte = 0x22 // 22 hash u8len val            : set a property of the current object
-	OpSetObj    byte = 0x23 // 23 ref8 hash u8len val       : same, on an explicit object (becomes current)
-	OpRef       byte = 0x1A // 1A hash ref8 hash2           : reference property (hash2 = class of the target)
-	OpRefObj    byte = 0x1B // 1B ref8 hash ref8 hash2      : same, on an explicit object (becomes current)
-	OpArraySet  byte = 0x26 // 26 hash u32idx u8len val     : array element value
-	OpArrayRef  byte = 0x1E // 1E hash u32idx ref8 hash2    : array element reference
-	lotMarker   byte = 0x18 // 18 ref8root u32class u32n    : lot header
-	preludeTick      = -1
+	OpSet         byte = 0x22 // 22 hash u8len val            : set a property of the current object
+	OpSetObj      byte = 0x23 // 23 ref8 hash u8len val       : same, on an explicit object (becomes current)
+	OpRef         byte = 0x1A // 1A hash ref8 hash2           : reference property (hash2 = class of the target)
+	OpRefObj      byte = 0x1B // 1B ref8 hash ref8 hash2      : same, on an explicit object (becomes current)
+	OpArraySet    byte = 0x26 // 26 hash u32idx u8len val     : array element value
+	OpArrayRef    byte = 0x1E // 1E hash u32idx ref8 hash2    : array element reference
+	lotMarker     byte = 0x18 // 18 ref8root u32class u32n    : lot header (implicit receiver)
+	lotMarkerRecv byte = 0x19 // 19 ref8recv ref8root u32class u32n : lot header (explicit receiver)
+	preludeTick        = -1
 )
 
 // Op is one property operation of the HUDChannel stream (prelude block or
@@ -91,12 +92,17 @@ func parseLot(c *cursor, end, tick, ch int, out []Op) []Op {
 	save := c.e
 	c.e = end
 	defer func() { c.e = save }()
-	if c.u8() != int(lotMarker) {
+	hdr := byte(c.u8())
+	switch hdr {
+	case lotMarker:
+	case lotMarkerRecv:
+		c.u64() // explicit header receiver (does not seed property ops)
+	default:
 		c.bad = true
 		return out
 	}
 	cur := c.u64()
-	c.u32() // class of the root
+	c.u32() // class of the root (obfuscated descriptor type_raw)
 	n := int(c.u32())
 	for i := 0; i < n && !c.bad; i++ {
 		op := Op{Tick: tick, Chan: ch, Off: c.p}

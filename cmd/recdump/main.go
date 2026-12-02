@@ -38,6 +38,11 @@ func main() {
 	fmt.Printf("version   %s (code %s)\n", r.Header.GameVersion(), r.Header.Get("code"))
 	fmt.Printf("worldid   %s   gamemodeid %s   round %s\n", r.Header.Get("worldid"), r.Header.Get("gamemodeid"), r.Header.Get("roundnumber"))
 	fmt.Printf("layout    chunked=%v   %d bytes decompressed\n", r.Chunked, len(r.Data))
+	if r.Container != nil {
+		fmt.Printf("container Dissect v%d   frames %d..%d (%d ticks, %.3fs)\n",
+			r.Container.Version, r.Container.FirstFrame, r.Container.LastFrame,
+			len(r.Container.FrameTimes), r.Container.DurationSeconds())
+	}
 
 	f, ok := format.Frame(r.Data)
 	if !ok {

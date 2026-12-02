@@ -1,0 +1,450 @@
+// Package rectest provides synthetic Dissect V8 and channel encoders used only
+// by unit tests. It lives under internal/ so the public packages remain strictly
+// read-only.
+package rectest
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"math"
+
+	"github.com/klauspost/compress/zstd"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+	"github.com/SorrowXXX/r6-rec-reverse/rec"
+)
+
+var (
+	v8Magic  = []byte("dissect\x00")
+	cmprV002 = []byte("200VRPMC") // LE "CMPRV002"
+)
+
+// EncodeV8 serializes a synthetic rec.Container into a Dissect V8 buffer for
+// unit tests (mode 1 single-chunk 200VRPMC zstd when compressed is true, mode 0
+// direct uncompressed backing when false).
+func EncodeV8(c *rec.Container, compressed bool) ([]byte, error) {
+	if c == nil || len(c.FrameTimes) == 0 {
+		return nil, errors.New("rectest: container requires at least one FrameTime")
+	}
+	var enc *zstd.Encoder
+	if compressed {
+		var err error
+		enc, err = zstd.NewWriter(nil)
+		if err != nil {
+			return nil, err
+		}
+		defer enc.Close()
+	}
+
+	var buf bytes.Buffer
+	wU32 := func(v uint32) {
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], v)
+		buf.Write(b[:])
+	}
+	wU64 := func(v uint64) {
+		var b [8]byte
+		binary.LittleEndian.PutUint64(b[:], v)
+		buf.Write(b[:])
+	}
+	wStr64 := func(s string) {
+		wU64(uint64(len(s)))
+		buf.WriteString(s)
+	}
+
+	buf.Write(v8Magic)
+	wU32(8)
+	label := c.Label
+	if label == "" {
+		label = "UNKNOWN"
+	}
+	wStr64(label)
+	wU32(c.FirstFrame)
+	wU32(c.LastFrame)
+	wU64(uint64(len(c.Header.Pairs)))
+	for _, p := range c.Header.Pairs {
+		wStr64(p.Key)
+		wStr64(p.Value)
+	}
+	wU64(c.OpaqueHeaderValue)
+
+	// Frame Time Table.
+	wU32(uint32(len(c.FrameTimes)))
+	for _, ft := range c.FrameTimes {
+		wU32(ft.Frame)
+		wU64(math.Float64bits(ft.Seconds))
+	}
+
+	// Auxiliary table.
+	wU32(uint32(len(c.AuxRows)))
+	for _, a := range c.AuxRows {
+		wU32(a.F0)
+		wU64(a.F1)
+		wU64(a.F2)
+	}
+
+	writeDir := func(ids []uint32, payloads [][]byte) {
+		wU32(uint32(len(ids)))
+		encoded := make([][]byte, len(ids))
+		for i, raw := range payloads {
+			encoded[i] = encodeV8Backing(raw, enc)
+		}
+		dataOff := uint64(buf.Len()) + uint64(len(ids))*36
+		for i, id := range ids {
+			sz := uint64(len(encoded[i]))
+			wU32(id)
+			wU64(dataOff)
+			wU64(sz)
+			wU64(sz)
+			wU32(0)
+			wU32(0)
+			dataOff += sz
+		}
+		for _, eb := range encoded {
+			buf.Write(eb)
+		}
+	}
+
+	// History section.
+	wU32(uint32(len(c.HistoryRows)))
+	histIDs := make([]uint32, len(c.HistoryRows))
+	histPays := make([][]byte, len(c.HistoryRows))
+	for i, h := range c.HistoryRows {
+		wU64(h.Key)
+		wU32(h.Kind)
+		wU32(h.FirstFrame)
+		wU32(h.LastFrame)
+		wU32(h.BackingID)
+		histIDs[i] = h.BackingID
+		histPays[i] = wrapBasePayload(h.Payload)
+	}
+	writeDir(histIDs, histPays)
+
+	// Registry baseline section.
+	wU32(uint32(len(c.RegistryRows)))
+	regIDs := make([]uint32, len(c.RegistryRows))
+	regPays := make([][]byte, len(c.RegistryRows))
+	for i, rr := range c.RegistryRows {
+		wU64(rr.Key)
+		wU32(rr.Kind)
+		wU32(rr.FirstFrame)
+		wU32(rr.LastFrame)
+		buf.WriteByte(rr.Flag)
+		wU32(rr.BackingID)
+		regIDs[i] = rr.BackingID
+		regPays[i] = wrapBasePayload(rr.Payload)
+	}
+	writeDir(regIDs, regPays)
+
+	// Timed blocks section.
+	wU64(uint64(len(c.Blocks)))
+	blkIDs := make([]uint32, len(c.Blocks))
+	blkPays := make([][]byte, len(c.Blocks))
+	for i, bl := range c.Blocks {
+		wU32(bl.BlockKey)
+		wU32(bl.BackingID)
+		blkIDs[i] = bl.BackingID
+		blkPays[i] = encodeBlockPayload(bl)
+	}
+	writeDir(blkIDs, blkPays)
+
+	return buf.Bytes(), nil
+}
+
+func wrapBasePayload(payload []byte) []byte {
+	out := make([]byte, 8+len(payload))
+	binary.LittleEndian.PutUint64(out[:8], uint64(len(payload)))
+	copy(out[8:], payload)
+	return out
+}
+
+func encodeBlockPayload(bl rec.Block) []byte {
+	var buf bytes.Buffer
+	var tmp [8]byte
+	binary.LittleEndian.PutUint32(tmp[:4], bl.FirstFrame)
+	buf.Write(tmp[:4])
+	binary.LittleEndian.PutUint32(tmp[:4], bl.LastFrame)
+	buf.Write(tmp[:4])
+	binary.LittleEndian.PutUint64(tmp[:8], uint64(len(bl.Streams)))
+	buf.Write(tmp[:8])
+	for _, st := range bl.Streams {
+		binary.LittleEndian.PutUint32(tmp[:4], st.Kind)
+		buf.Write(tmp[:4])
+		binary.LittleEndian.PutUint64(tmp[:8], st.Key)
+		buf.Write(tmp[:8])
+		buf.WriteByte(st.Flag)
+		binary.LittleEndian.PutUint64(tmp[:8], uint64(len(st.Records)))
+		buf.Write(tmp[:8])
+		for _, r := range st.Records {
+			binary.LittleEndian.PutUint32(tmp[:4], r.Frame)
+			buf.Write(tmp[:4])
+			binary.LittleEndian.PutUint64(tmp[:8], uint64(len(r.Data)))
+			buf.Write(tmp[:8])
+			buf.Write(r.Data)
+		}
+	}
+	return buf.Bytes()
+}
+
+func encodeV8Backing(raw []byte, enc *zstd.Encoder) []byte {
+	if enc == nil || len(raw) == 0 {
+		out := make([]byte, 4+len(raw))
+		binary.LittleEndian.PutUint32(out[:4], 0)
+		copy(out[4:], raw)
+		return out
+	}
+	packed := enc.EncodeAll(raw, nil)
+	out := make([]byte, 4+16+len(packed))
+	binary.LittleEndian.PutUint32(out[:4], 1)
+	copy(out[4:12], cmprV002)
+	binary.LittleEndian.PutUint32(out[12:16], uint32(len(raw)))
+	binary.LittleEndian.PutUint32(out[16:20], uint32(len(packed)))
+	copy(out[20:], packed)
+	return out
+}
+
+// EncodeWorldChannel encodes a WorldFrame into wire bytes for tests.
+func EncodeWorldChannel(w format.WorldFrame) []byte {
+	var fl byte
+	if w.HasDuration {
+		fl |= 0x01
+	}
+	if w.HasRoundIndex {
+		fl |= 0x02
+	}
+	if w.HasPhaseMask {
+		fl |= 0x04
+	}
+	out := make([]byte, 0, 8)
+	out = append(out, fl)
+	var tmp [4]byte
+	if w.HasDuration {
+		binary.LittleEndian.PutUint32(tmp[:4], w.DurationMs)
+		out = append(out, tmp[:4]...)
+	}
+	if w.HasRoundIndex {
+		out = append(out, w.RoundIndex)
+	}
+	if w.HasPhaseMask {
+		binary.LittleEndian.PutUint16(tmp[:2], w.PhaseMask)
+		out = append(out, tmp[:2]...)
+	}
+	return out
+}
+
+// EncodeTimelineY11S3 encodes Y11S3+ tagged-union TimelineChannel events for tests.
+func EncodeTimelineY11S3(events []format.TimelineEventY11S3) ([]byte, error) {
+	out := make([]byte, 0, 4+len(events)*64)
+	var tmp [8]byte
+	wU32 := func(v uint32) {
+		binary.LittleEndian.PutUint32(tmp[:4], v)
+		out = append(out, tmp[:4]...)
+	}
+	wU64 := func(v uint64) {
+		binary.LittleEndian.PutUint64(tmp[:8], v)
+		out = append(out, tmp[:8]...)
+	}
+	wSeat := func(s format.TimelineSeat) {
+		wU64(s.PlayerID)
+		wU64(s.ImageID)
+		wU32(s.Side)
+	}
+	wU32(uint32(len(events)))
+	for _, ev := range events {
+		out = append(out, ev.Kind)
+		wU32(ev.Tick)
+		switch ev.Kind {
+		case 1, 2:
+			wU64(ev.WeaponID)
+			wU64(ev.SourceID)
+			wSeat(ev.Actor)
+			wSeat(ev.Target)
+			if ev.Headshot {
+				out = append(out, 1)
+			} else {
+				out = append(out, 0)
+			}
+		case 3:
+			wU64(ev.WeaponID)
+			wU64(ev.SourceID)
+			wSeat(ev.Target)
+		case 5, 7:
+			wU64(ev.SourceID)
+			wSeat(ev.Actor)
+			wSeat(ev.Target)
+		case 9:
+			wU32(ev.PhaseRaw)
+		case 10:
+			wSeat(ev.Actor)
+			out = append(out, ev.ActionKind)
+		default:
+			return nil, errors.New("rectest: unknown Y11S3 timeline event kind")
+		}
+	}
+	return out, nil
+}
+
+// EncodeDecalChannel encodes a DecalFrame into wire bytes for tests.
+func EncodeDecalChannel(f format.DecalFrame) []byte {
+	out := make([]byte, 0, 4+len(f.Decals)*82+4+len(f.FreezeZones)*29)
+	var tmp [4]byte
+	binary.LittleEndian.PutUint32(tmp[:], uint32(len(f.Decals)))
+	out = append(out, tmp[:]...)
+	for _, d := range f.Decals {
+		var r [82]byte
+		binary.LittleEndian.PutUint64(r[0:8], d.SurfaceUID)
+		binary.LittleEndian.PutUint32(r[12:16], d.DecalType)
+		binary.LittleEndian.PutUint32(r[32:36], math.Float32bits(d.Pos[0]))
+		binary.LittleEndian.PutUint32(r[36:40], math.Float32bits(d.Pos[1]))
+		binary.LittleEndian.PutUint32(r[40:44], math.Float32bits(d.Pos[2]))
+		out = append(out, r[:]...)
+	}
+	binary.LittleEndian.PutUint32(tmp[:], uint32(len(f.FreezeZones)))
+	out = append(out, tmp[:]...)
+	for _, z := range f.FreezeZones {
+		var r [29]byte
+		r[0] = 1
+		binary.LittleEndian.PutUint32(r[13:17], math.Float32bits(z[0]))
+		binary.LittleEndian.PutUint32(r[17:21], math.Float32bits(z[1]))
+		binary.LittleEndian.PutUint32(r[21:25], math.Float32bits(z[2]))
+		out = append(out, r[:]...)
+	}
+	return out
+}
+
+// EncodeMarkerChannel encodes MarkerPing records in the compact 55-byte format for tests.
+func EncodeMarkerChannel(pings []format.MarkerPing) []byte {
+	out := make([]byte, 0, 4+len(pings)*55)
+	var tmp [2]byte
+	binary.LittleEndian.PutUint16(tmp[:], uint16(len(pings)))
+	out = append(out, tmp[:]...)
+	for _, m := range pings {
+		var r [55]byte
+		binary.LittleEndian.PutUint32(r[0:4], math.Float32bits(m.Pos[0]))
+		binary.LittleEndian.PutUint32(r[4:8], math.Float32bits(m.Pos[1]))
+		binary.LittleEndian.PutUint32(r[8:12], math.Float32bits(m.Pos[2]))
+		binary.LittleEndian.PutUint32(r[12:16], math.Float32bits(1.0))
+		binary.LittleEndian.PutUint64(r[16:24], m.OwnerID)
+		binary.LittleEndian.PutUint32(r[32:36], m.Flag)
+		binary.LittleEndian.PutUint32(r[36:40], m.Channel)
+		binary.LittleEndian.PutUint32(r[48:52], m.KindCode)
+		if m.Cleared {
+			r[52] = 1
+		}
+		out = append(out, r[:]...)
+	}
+	out = append(out, 0, 0)
+	return out
+}
+
+// EncodeFXSpawns encodes FXSpawn records in Y10S4+ 36-byte format (bits 0 and 4) for tests.
+func EncodeFXSpawns(spawns []format.FXSpawn) []byte {
+	var fl byte
+	if len(spawns) > 0 {
+		fl |= 0x01
+	}
+	var posIdx []int
+	for i := range spawns {
+		if spawns[i].HasPos {
+			posIdx = append(posIdx, i)
+		}
+	}
+	if len(posIdx) > 0 {
+		fl |= 0x10
+	}
+	out := make([]byte, 0, 1+4+len(spawns)*36+4+len(posIdx)*24)
+	out = append(out, fl)
+	var tmp [8]byte
+	wU32 := func(v uint32) {
+		binary.LittleEndian.PutUint32(tmp[:4], v)
+		out = append(out, tmp[:4]...)
+	}
+	wU64 := func(v uint64) {
+		binary.LittleEndian.PutUint64(tmp[:8], v)
+		out = append(out, tmp[:8]...)
+	}
+	if len(spawns) > 0 {
+		wU32(uint32(len(spawns)))
+		for _, s := range spawns {
+			wU32(s.Hash)
+			wU32(s.SubHash)
+			wU64(s.EntityA)
+			wU32(s.InstanceID)
+			wU32(0)
+			wU64(s.EntityB)
+			wU32(0)
+		}
+	}
+	if len(posIdx) > 0 {
+		wU32(uint32(len(posIdx)))
+		for _, idx := range posIdx {
+			s := spawns[idx]
+			wU32(s.InstanceID)
+			wU32(format.VFXWorldPosHash)
+			wU32(math.Float32bits(s.Pos[0]))
+			wU32(math.Float32bits(s.Pos[1]))
+			wU32(math.Float32bits(s.Pos[2]))
+			wU32(math.Float32bits(1.0))
+		}
+	}
+	return out
+}
+
+// EncodeSoundChannel encodes list-0 events and list-1 positions for tests.
+func EncodeSoundChannel(f format.SoundFrame) []byte {
+	var fl uint16
+	if len(f.Events) > 0 {
+		fl |= 0x0001
+	}
+	if len(f.Positions) > 0 {
+		fl |= 0x0002
+	}
+	out := make([]byte, 0, 2+len(f.Events)*140+len(f.Positions)*24)
+	var tmp [8]byte
+	binary.LittleEndian.PutUint16(tmp[:2], fl)
+	out = append(out, tmp[:2]...)
+	if len(f.Events) > 0 {
+		binary.LittleEndian.PutUint16(tmp[:2], uint16(len(f.Events)))
+		out = append(out, tmp[:2]...)
+		for _, ev := range f.Events {
+			var pref [56]byte
+			binary.LittleEndian.PutUint64(pref[0:8], ev.SoundObj)
+			binary.LittleEndian.PutUint64(pref[12:20], ev.SoundUID)
+			binary.LittleEndian.PutUint64(pref[20:28], ev.SoundUID)
+			binary.LittleEndian.PutUint32(pref[28:32], math.Float32bits(ev.PosXY[0]))
+			binary.LittleEndian.PutUint32(pref[32:36], math.Float32bits(ev.PosXY[1]))
+			binary.LittleEndian.PutUint16(pref[36:38], ev.KeyA)
+			binary.LittleEndian.PutUint16(pref[38:40], ev.Seq)
+			binary.LittleEndian.PutUint64(pref[40:48], ev.CarrierRef)
+			binary.LittleEndian.PutUint32(pref[48:52], ev.Category)
+			out = append(out, pref[:]...)
+			for i, w := range [2]uint32{ev.WwiseEvent3P, ev.WwiseEvent1P} {
+				if w == 0 {
+					out = append(out, 0)
+					continue
+				}
+				out = append(out, 1, 0)
+				var slot [38]byte
+				binary.LittleEndian.PutUint32(slot[0:4], w)
+				if i == 0 && ev.MaxDistance > 0 {
+					binary.LittleEndian.PutUint32(slot[8:12], math.Float32bits(ev.MaxDistance*ev.MaxDistance))
+				}
+				out = append(out, slot[:]...)
+			}
+		}
+	}
+	if len(f.Positions) > 0 {
+		binary.LittleEndian.PutUint16(tmp[:2], uint16(len(f.Positions)))
+		out = append(out, tmp[:2]...)
+		for _, pos := range f.Positions {
+			var r [24]byte
+			binary.LittleEndian.PutUint64(r[0:8], pos.SoundObj)
+			binary.LittleEndian.PutUint32(r[8:12], math.Float32bits(pos.Pos[0]))
+			binary.LittleEndian.PutUint32(r[12:16], math.Float32bits(pos.Pos[1]))
+			binary.LittleEndian.PutUint32(r[16:20], math.Float32bits(pos.Pos[2]))
+			out = append(out, r[:]...)
+		}
+	}
+	return out
+}

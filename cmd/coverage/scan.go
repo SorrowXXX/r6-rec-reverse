@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/rand"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
 // level is how well a byte is understood. Levels only ever go up.
@@ -72,11 +74,14 @@ type scanner struct {
 	stats   map[string]*grammarStat // by section name (+ "prelude blocks")
 	classes map[uint64]int          // entity ref -> SPAWN size (entity class)
 	// classHash: entity ref -> last hash of the SPAWN class chain
-	classHash map[uint64]uint32
-	secs      []section
-	blocks    []preludeBlock
-	framed    bool
-	shuffle   bool // control: shuffle entry payloads before reading them
+	classHash    map[uint64]uint32
+	secs         []section
+	blocks       []preludeBlock
+	preludeKinds []uint32                // deterministic channel hash per prelude block from V7/V8 Track Directory
+	hasTimeTable bool                    // true when entry ticks are calibrated by the V7/V8 Frame Time Table
+	ctrlLayout   format.ControllerLayout // file-wide ControllerChannel layout (Y11S1, Y11S3, or Y11S4)
+	framed       bool
+	shuffle      bool // control: shuffle entry payloads before reading them
 }
 
 func newScanner(b []byte) *scanner {
@@ -375,14 +380,15 @@ func (s *scanner) run() {
 	if s.shuffle {
 		s.shufflePayloads()
 	}
+	s.detectControllerLayout()
 	present := map[uint32]bool{}
 	for _, sc := range s.secs {
 		present[sc.hash] = true
 	}
 	var o out
 	// Prelude: one block per section (H-300a); each block is read by the
-	// grammar of its section (H-300b, probable). A block is attributed only
-	// when exactly one grammar reads it exactly.
+	// grammar of its section (H-300b, probable). When V7/V8 Track Directory
+	// metadata is present, preludeKinds gives the channel deterministically.
 	pst := s.stat("prelude blocks")
 	for i, bl := range s.blocks {
 		if bl.n == 0 {
@@ -392,21 +398,25 @@ func (s *scanner) run() {
 		pst.Bytes += int64(bl.n)
 		var owner uint32
 		hits := 0
-		for _, h := range []uint32{secRecords, secProps, secD354, sec3D6A, sec35C4, sec6F97, sec832D, secF43A, secC1C2, sec1C78} {
-			if !present[h] {
-				continue
-			}
-			if h == secRecords {
-				if _, ok := s.recordsFrame(bl.off, bl.off+bl.n); ok {
+		if len(s.preludeKinds) == len(s.blocks) && s.preludeKinds[i] != 0 && s.grammarFor(s.preludeKinds[i]) != nil {
+			owner, hits = s.preludeKinds[i], 1
+		} else {
+			for _, h := range []uint32{secRecords, secProps, secD354, sec3D6A, sec35C4, sec6F97, sec832D, secF43A, secC1C2, sec1C78} {
+				if !present[h] {
+					continue
+				}
+				if h == secRecords {
+					if _, ok := s.recordsFrame(bl.off, bl.off+bl.n); ok {
+						owner, hits = h, hits+1
+					}
+					continue
+				}
+				o.reset()
+				c := &cur{b: s.b, p: bl.off, e: bl.off + bl.n, o: &o}
+				s.grammarFor(h)(c, "prelude")
+				if !c.bad && c.p == c.e {
 					owner, hits = h, hits+1
 				}
-				continue
-			}
-			o.reset()
-			c := &cur{b: s.b, p: bl.off, e: bl.off + bl.n, o: &o}
-			s.grammarFor(h)(c, "prelude")
-			if !c.bad && c.p == c.e {
-				owner, hits = h, hits+1
 			}
 		}
 		if hits != 1 {

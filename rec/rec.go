@@ -59,9 +59,10 @@ func (h Header) GameVersion() string { return h.Get("version") }
 
 // Replay is a decoded .rec file.
 type Replay struct {
-	Header  Header
-	Data    []byte // decompressed stream, starting at the prelude
-	Chunked bool   // true for the Y8S4+ chunked layout
+	Header    Header
+	Data      []byte     // decompressed stream, starting at the prelude
+	Chunked   bool       // true for the Y8S4+ chunked layout
+	Container *Container // exact V7/V8 container metadata, Frame Time Table and stream tables (nil on legacy fallback)
 }
 
 // Open reads and decodes the .rec file at path.
@@ -87,6 +88,9 @@ func Decode(in io.Reader) (*Replay, error) {
 		if err != nil {
 			return nil, err
 		}
+		if c, data, err := DecodeContainer(raw); err == nil {
+			return &Replay{Header: c.Header, Data: data, Chunked: true, Container: c}, nil
+		}
 		h, off, err := readHeader(raw)
 		if err != nil {
 			return nil, err
@@ -97,20 +101,27 @@ func Decode(in io.Reader) (*Replay, error) {
 		}
 		return &Replay{Header: h, Data: data, Chunked: true}, nil
 	case bytes.Equal(magic, zstdMagic):
-		dec, err := zstd.NewReader(br)
+		raw, err := io.ReadAll(br)
+		if err != nil {
+			return nil, err
+		}
+		if c, data, err := DecodeContainer(raw); err == nil {
+			return &Replay{Header: c.Header, Data: data, Chunked: false, Container: c}, nil
+		}
+		dec, err := zstd.NewReader(bytes.NewReader(raw))
 		if err != nil {
 			return nil, err
 		}
 		defer dec.Close()
-		raw, err := io.ReadAll(dec)
-		if err != nil && !(len(raw) > 0 && errors.Is(err, zstd.ErrMagicMismatch)) {
+		decompressed, err := io.ReadAll(dec)
+		if err != nil && !(len(decompressed) > 0 && errors.Is(err, zstd.ErrMagicMismatch)) {
 			return nil, err
 		}
-		h, off, err := readHeader(raw)
+		h, off, err := readHeader(decompressed)
 		if err != nil {
 			return nil, err
 		}
-		return &Replay{Header: h, Data: raw[off:]}, nil
+		return &Replay{Header: h, Data: decompressed[off:]}, nil
 	}
 	return nil, ErrInvalidFile
 }
