@@ -60,16 +60,21 @@ func TestControllerElemsBothLayouts(t *testing.T) {
 		t.Fatalf("Y11S1 mismatch: %+v", elems1[0])
 	}
 
-	// Y11S4 layout: f=0x61 (0x40 obs + 0x20 h + 0x01), g=0x07 (0x04 2xf32 + 0x01 pawn + 0x02 spec)
-	// Verifies wire order: 2xf32 (g&0x04) precedes pawn (g&0x01) and spectated (g&0x02).
+	// Y11S4 layout: f=0x61 (0x40 obs + 0x20 h + 0x01), g=0x0F (0x04 2xf32 + 0x01 pawn + 0x02 spec + 0x08 var list n=2)
+	// Verifies wire order: 2xf32 (g&0x04) precedes pawn (g&0x01) and spectated (g&0x02), followed by variable-length list.
 	var e4 []byte
 	e4 = append(e4, 1)
 	e4 = binary.LittleEndian.AppendUint64(e4, acct)
-	e4 = append(e4, 0x61, 0x07, 0xFF) // f, g, h
+	e4 = append(e4, 0x61, 0x0F, 0xFF) // f, g, h
 	e4 = binary.LittleEndian.AppendUint64(e4, obs)
 	e4 = binary.LittleEndian.AppendUint64(e4, 0x3F800000BF800000) // 2 x f32 (g&0x04)
 	e4 = binary.LittleEndian.AppendUint64(e4, pawn)
 	e4 = binary.LittleEndian.AppendUint64(e4, spec)
+	e4 = binary.LittleEndian.AppendUint32(e4, 2) // variable list count = 2 (g&0x08)
+	e4 = binary.LittleEndian.AppendUint64(e4, 0x1111)
+	e4 = append(e4, 1)
+	e4 = binary.LittleEndian.AppendUint64(e4, 0x2222)
+	e4 = append(e4, 0)
 
 	raw4 := buildFile(nil, e4)
 	f4, ok := Frame(raw4)

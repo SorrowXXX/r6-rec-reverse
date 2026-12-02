@@ -281,9 +281,9 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 //
 //	entry = [u8 n] n x element
 //	Y11S1: f&0x08 (1B), f&0x10 (1B), f&0x20 (1B h), f&0x40 (1B), f&0x80 (ref8 observed),
-//	       g&0x08 (2xf32), g&0x02 (ref8 pawn), g&0x04 (id64 spectated), g&0x10 (13B)
+//	       g&0x08 (2xf32), g&0x02 (ref8 pawn), g&0x04 (id64 spectated), g&0x10 ([u32 n][n x (id64, u8)])
 //	Y11S4: f&0x40 1-byte field removed; bits above f&0x20 shifted right by 1
-//	       (f&0x40 observed, g&0x04 2xf32, g&0x01 pawn, g&0x02 spectated, g&0x08 13B).
+//	       (f&0x40 observed, g&0x04 2xf32, g&0x01 pawn, g&0x02 spectated, g&0x08 [u32 n][n x (id64, u8)]).
 func (s *scanner) g35C4(c *cur, _ string) {
 	c.try(true,
 		func() { g35C4Layout(c, true) },
@@ -327,9 +327,15 @@ func g35C4Layout(c *cur, y11s4 bool) {
 				c.take(8, levelDecoded) // spectated player account id64 (H-333)
 			}
 			if g&0x10 != 0 {
-				c.take(4, levelFramed)
-				c.take(8, levelProbable) // target account id64
-				c.take(1, levelFramed)
+				cnt := int(c.u32())
+				if c.bad || cnt < 0 || cnt > (c.e-c.p)/9 {
+					c.bad = true
+					return
+				}
+				for j := 0; j < cnt && !c.bad; j++ {
+					c.take(8, levelProbable) // target account id64
+					c.take(1, levelFramed)
+				}
 			}
 		} else {
 			if f&0x80 != 0 || g&0xF0 != 0 {
@@ -349,9 +355,15 @@ func g35C4Layout(c *cur, y11s4 bool) {
 				c.take(8, levelProbable) // spectated player account id64 (Y11S4 shift, Pass B)
 			}
 			if g&0x08 != 0 {
-				c.take(4, levelFramed)
-				c.take(8, levelProbable) // target account id64
-				c.take(1, levelFramed)
+				cnt := int(c.u32())
+				if c.bad || cnt < 0 || cnt > (c.e-c.p)/9 {
+					c.bad = true
+					return
+				}
+				for j := 0; j < cnt && !c.bad; j++ {
+					c.take(8, levelProbable) // target account id64
+					c.take(1, levelFramed)
+				}
 			}
 		}
 	}

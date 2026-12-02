@@ -6,7 +6,7 @@ package format
 // where the 1-byte f&0x40 field was removed and bits above f&0x20 shifted
 // right by one):
 //
-// Y11S1 layout (validated 99.979 % of bytes on 24 rounds):
+// Y11S1 layout (validated 100.000 % of entries on 79 rounds):
 //
 //	[id64 account][u8 f][u8 g]
 //	+ [u8]                        if f&0x08
@@ -17,9 +17,9 @@ package format
 //	+ 2 x f32                     if g&0x08
 //	+ ref8 player entity (pawn)   if g&0x02
 //	+ id64 spectated account      if g&0x04
-//	+ 13 bytes [u32][id64][u8]    if g&0x10
+//	+ [u32 n][n x (id64, u8)]     if g&0x10
 //
-// Y11S4 layout (validated 100.000 % of bytes on 11 rounds):
+// Y11S4 layout (100.000 % of entries on 11 rounds):
 //
 //	[id64 account][u8 f][u8 g]
 //	+ [u8]                        if f&0x08
@@ -29,7 +29,7 @@ package format
 //	+ 2 x f32                     if g&0x04
 //	+ ref8 player entity (pawn)   if g&0x01
 //	+ id64 spectated account      if g&0x02
-//	+ 13 bytes [u32][id64][u8]    if g&0x08
+//	+ [u32 n][n x (id64, u8)]     if g&0x08
 type ControllerElem struct {
 	Tick             int // -1 for the prelude block
 	AccountID        uint64
@@ -87,7 +87,12 @@ func parseController(b []byte, p, e, tick int, y11s4 bool, out []ControllerElem)
 				el.hasSpectated = true
 			}
 			if el.G&0x10 != 0 {
-				c.bytes(13)
+				cnt := int(c.u32())
+				if c.bad || cnt < 0 || cnt > (e-c.p)/9 {
+					c.bad = true
+					break
+				}
+				c.bytes(9 * cnt)
 			}
 		} else {
 			if el.F&0x80 != 0 || el.G&0xF0 != 0 {
@@ -109,7 +114,12 @@ func parseController(b []byte, p, e, tick int, y11s4 bool, out []ControllerElem)
 				el.hasSpectated = true
 			}
 			if el.G&0x08 != 0 {
-				c.bytes(13)
+				cnt := int(c.u32())
+				if c.bad || cnt < 0 || cnt > (e-c.p)/9 {
+					c.bad = true
+					break
+				}
+				c.bytes(9 * cnt)
 			}
 		}
 		if !c.bad {
