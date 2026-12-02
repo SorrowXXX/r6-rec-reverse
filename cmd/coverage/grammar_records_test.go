@@ -44,7 +44,7 @@ func dGroup(mask uint32, list int, bit20Hash uint32) []byte {
 
 func readsExactly(b []byte) bool {
 	c := &cur{b: b, e: len(b), o: &out{}}
-	gPlayerD(c, false)
+	gPlayerD(c, playerModeY11S1)
 	return !c.bad && c.p == c.e
 }
 

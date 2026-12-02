@@ -72,9 +72,9 @@ validated independently.
 
 | Season | State |
 |---|---|
-| Y11S1 | measured here, on 79 rounds |
-| Y11S3, Y11S4 | reported by contributors, not re-checked by the maintainer |
-| Older seasons | partly covered by a contributor, not re-checked by the maintainer |
+| Y11S1 | measured by the maintainer on 79 rounds |
+| Y11S4 | contributor-validated on 49 rounds / 7 matches (`27.0 %` decoded, `100 %` of `EntityChannel` records and all 11 channels) |
+| Y8S1–Y11S3 | contributor-tested across 38 historical fixtures (`100 %` exact across all 30 V8 `Y9S1`–`Y11S3` files; V7 `Y8S1`–`Y8S2` channel decoders included) |
 
 ## Good to know
 

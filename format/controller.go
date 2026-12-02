@@ -12,11 +12,12 @@ const (
 	// spectated 0x0400, variable list 0x1000. Bit 0x0100 (g&0x01) never occurs
 	// in 79 Y11S1 rounds and is rejected so Y11S1 cannot mis-parse Y11S4 pawns.
 	ControllerLayoutY11S1
-	// ControllerLayoutY11S3 (H-411): inserts a 5th one-byte field at 0x0080,
-	// shifting higher bits left by 1: observed 0x0100, 2xf32 0x1000 (wire-before
-	// 0x0200/0x0400), optional 8 B 0x0200 (binary E+0x28, unobserved on wire),
-	// pawn 0x0400, spectated 0x0800, variable list 0x2000.
-	// Verified on 34 Y11S3_Alpha04 rounds (32,630/32,630 exact, 304/304 pawns).
+	// ControllerLayoutY11S3 (H-411): introduced in Y11S2 and retained through Y11S3.
+	// Inserts a 5th one-byte field at 0x0080, shifting higher bits left by 1:
+	// observed 0x0100, 2xf32 0x1000 (wire-before 0x0200/0x0400), optional 8 B
+	// 0x0200 (binary E+0x28, unobserved on wire), pawn 0x0400, spectated 0x0800,
+	// variable list 0x2000.
+	// Verified on Y11S2 (12/12 fixtures, 13,868/13,868 exact) and Y11S3 (6/6 fixtures, 8,529/8,529 exact).
 	ControllerLayoutY11S3
 	// ControllerLayoutY11S4: removes two one-byte fields relative to Y11S3
 	// (3 one-byte fields: 0x0008..0x0020), shifting higher bits right by 2
@@ -64,6 +65,10 @@ type ControllerElem struct {
 	Tick             int // -1 for the prelude block
 	AccountID        uint64
 	F, G             byte
+	HasSeat          bool   // true when f&0x08 is set (within-team seat 0..4)
+	Seat             byte   // within-team seat index (mutable, 0..4)
+	HasTeam          bool   // true when f&0x10 is set (header team index 0/1)
+	Team             byte   // roster team index (0 or 1)
 	Observed         uint64 // entity observed by this player
 	Pawn             uint64 // entity ref of the player's pawn
 	SpectatedAccount uint64 // spectated player's account id64
@@ -122,10 +127,12 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 				break
 			}
 			if el.F&0x08 != 0 {
-				c.u8()
+				el.Seat = byte(c.u8())
+				el.HasSeat = true
 			}
 			if el.F&0x10 != 0 {
-				c.u8()
+				el.Team = byte(c.u8())
+				el.HasTeam = true
 			}
 			if el.F&0x20 != 0 {
 				c.u8()
@@ -157,10 +164,12 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 				break
 			}
 			if flags&0x0008 != 0 {
-				c.u8()
+				el.Seat = byte(c.u8())
+				el.HasSeat = true
 			}
 			if flags&0x0010 != 0 {
-				c.u8()
+				el.Team = byte(c.u8())
+				el.HasTeam = true
 			}
 			if flags&0x0020 != 0 {
 				c.u8()
@@ -198,10 +207,12 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 				break
 			}
 			if el.F&0x08 != 0 {
-				c.u8()
+				el.Seat = byte(c.u8())
+				el.HasSeat = true
 			}
 			if el.F&0x10 != 0 {
-				c.u8()
+				el.Team = byte(c.u8())
+				el.HasTeam = true
 			}
 			if el.F&0x20 != 0 {
 				c.u8()
@@ -265,16 +276,18 @@ func playerSpawnRefs(b []byte, f *File) map[uint64]bool {
 		q := p + 2
 		for i := 0; i < n && q+16 <= e; i++ {
 			ref := binary.LittleEndian.Uint64(b[q:])
-			sz := int(binary.LittleEndian.Uint32(b[q+8:]))
+			szU := binary.LittleEndian.Uint32(b[q+8:])
 			arch := binary.LittleEndian.Uint32(b[q+12:])
-			if sz < 4 || q+12+sz > e {
+			if szU < 4 || szU > uint32(e-q-12) {
 				break
 			}
+			sz := int(szU)
 			if arch == 0xFE857361 {
 				body := b[q+16 : q+12+sz]
 				if len(body) >= 53 {
-					cn := int(binary.LittleEndian.Uint32(body[49:]))
-					if cn > 0 && 53+4*cn <= len(body) {
+					cnU := binary.LittleEndian.Uint32(body[49:])
+					if cnU > 0 && cnU <= uint32((len(body)-53)/4) {
+						cn := int(cnU)
 						last := binary.LittleEndian.Uint32(body[53+4*(cn-1):])
 						if last == 0x8FC28A7A {
 							out[ref] = true

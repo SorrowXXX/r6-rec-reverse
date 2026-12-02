@@ -3,8 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/csv"
 	"hash/crc32"
 	"math"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
@@ -172,5 +177,304 @@ func TestSyntheticV8CoverageAndShuffleControl(t *testing.T) {
 	}
 	if shufTotal > 0 && shufOK*10 > shufTotal {
 		t.Fatalf("shuffle control accepted too many bytes: %d/%d", shufOK, shufTotal)
+	}
+}
+
+func TestBoneAndP2HashesCRC32(t *testing.T) {
+	for h, name := range boneHashes {
+		if got := crc32.ChecksumIEEE([]byte(name)); got != h {
+			t.Fatalf("boneHashes CRC-32 mismatch for %q: got 0x%08X, want 0x%08X", name, got, h)
+		}
+	}
+	for h, name := range p2CategoryHashes {
+		if got := crc32.ChecksumIEEE([]byte(name)); got != h {
+			t.Fatalf("p2CategoryHashes CRC-32 mismatch for %q: got 0x%08X, want 0x%08X", name, got, h)
+		}
+	}
+	for h, name := range p2ValueHashes {
+		if got := crc32.ChecksumIEEE([]byte(name)); got != h {
+			t.Fatalf("p2ValueHashes CRC-32 mismatch for %q: got 0x%08X, want 0x%08X", name, got, h)
+		}
+	}
+}
+
+func TestPass5PaddingGuardrails(t *testing.T) {
+	// 1. FXChannel List 7 kind 3: +9 is u8 in {0..3}; +10..+24 is 15 B uninit padding
+	//    which MUST remain strictly levelFramed (never probable/decoded).
+	var fx bytes.Buffer
+	fx.WriteByte(0x80) // bit 7 only
+	var tmp [4]byte
+	binary.LittleEndian.PutUint32(tmp[:], 1)
+	fx.Write(tmp[:])
+	rec := make([]byte, 41)
+	rec[0] = 3
+	binary.LittleEndian.PutUint32(rec[1:], 99)         // instance id
+	binary.LittleEndian.PutUint32(rec[5:], 0x66B0F313) // FX_TEAMCOLOR
+	rec[9] = 2                                         // u8 type == 2
+	// Put nonzero junk in +10..+24 (uninit padding that old code misread as u32+h13+target)
+	for i := 10; i < 25; i++ {
+		rec[i] = 0xAA
+	}
+	fx.Write(rec)
+
+	s := newScanner(fx.Bytes())
+	c := &cur{b: fx.Bytes(), e: fx.Len(), o: &out{}}
+	s.g3D6A(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatalf("g3D6A failed on valid kind-3 with nonzero padding: bad=%v p=%d e=%d", c.bad, c.p, c.e)
+	}
+	// Verify every byte in [5+10 : 5+25] is strictly levelFramed.
+	lv := make([]level, fx.Len())
+	for _, sp := range c.o.spans {
+		for p := sp.a; p < sp.z; p++ {
+			if sp.l > lv[p] {
+				lv[p] = sp.l
+			}
+		}
+	}
+	if lv[5+9] != levelDecoded {
+		t.Fatalf("FX L7k3 +9 u8 type should be levelDecoded, got %v", lv[5+9])
+	}
+	for off := 10; off < 25; off++ {
+		if lv[5+off] > levelFramed {
+			t.Fatalf("FX L7k3 +%d uninit padding leaked level %v (want <= levelFramed)", off, lv[5+off])
+		}
+	}
+
+	// 2. SoundChannel List 0 +28..+35 (H-309 falsified) MUST remain strictly <= levelFramed.
+	var snd bytes.Buffer
+	snd.Write([]byte{0x01, 0x00, 0x01, 0x00}) // mask=1, n=1
+	hdr := make([]byte, 56)
+	hdr[28] = 0x00
+	for i := 29; i < 36; i++ {
+		hdr[i] = 0xEE
+	}
+	snd.Write(hdr)
+	snd.Write([]byte{0, 0}) // kn=0, kn=0
+	cs := &cur{b: snd.Bytes(), e: snd.Len(), o: &out{}}
+	s.gD354(cs, "test")
+	if cs.bad || cs.p != cs.e {
+		t.Fatalf("gD354 failed on valid List 0 record")
+	}
+	slv := make([]level, snd.Len())
+	for _, sp := range cs.o.spans {
+		for p := sp.a; p < sp.z; p++ {
+			if sp.l > slv[p] {
+				slv[p] = sp.l
+			}
+		}
+	}
+	for off := 28; off < 36; off++ {
+		if slv[4+off] > levelFramed {
+			t.Fatalf("Sound L0 +%d padding leaked level %v (want <= levelFramed)", off, slv[4+off])
+		}
+	}
+
+	// 3. Transform S&0x10 kind=0 a==1 carries 64 B SE(3) rigid matrix (Discrepancy #1).
+	var tr bytes.Buffer
+	tr.Write([]byte{0x10, 0x01}) // S=0x10, cnt=1
+	var k0 [38]byte              // kind(4) + parent(8) + child(8) + 4*u32(16) + a(1) + b(1)
+	k0[36] = 1                   // a == 1
+	k0[37] = 1                   // b == 1
+	tr.Write(k0[:])
+	tr.Write(make([]byte, 64)) // 4x4 SE(3) matrix
+	ct := &cur{b: tr.Bytes(), e: tr.Len(), o: &out{}}
+	gTransform(ct, false)
+	if ct.bad || ct.p != ct.e {
+		t.Fatalf("gTransform failed on kind=0 a==1 64 B SE(3): bad=%v p=%d e=%d", ct.bad, ct.p, ct.e)
+	}
+
+	// 4. Y11S4 Player P-block (0x1DA01F18, 722 B): stained 1-byte lanes and [0x2C2, 0x2D2) tail
+	//    must stay <= levelFramed, and malformed inner n1/n2 splits must not mark fields.
+	buildPkt := func(n1, n2 uint32) []byte {
+		var p bytes.Buffer
+		p.WriteByte(0x04) // S = 0x04 (block only)
+		var t4 [4]byte
+		binary.LittleEndian.PutUint16(t4[:2], 4+722)
+		p.Write(t4[:2])
+		binary.LittleEndian.PutUint32(t4[:], playerBlockHashY11S4)
+		p.Write(t4[:])
+		blk := make([]byte, 722)
+		binary.LittleEndian.PutUint32(blk[0x000:], n1)
+		// Put nonzero junk in stained lanes (+0x018, +0x058, +0x059, +0x29C..+0x29F) and tail.
+		blk[0x018], blk[0x058], blk[0x059] = 0xCC, 0xDD, 0xEE
+		for off := 0x29C; off < 0x2A0; off++ {
+			blk[off] = 0xAA
+		}
+		if 4+int(n1)+4 <= len(blk) {
+			binary.LittleEndian.PutUint32(blk[4+int(n1):], n2)
+		}
+		p.Write(blk)
+		return p.Bytes()
+	}
+	goodPkt := buildPkt(698, 16)
+	cp := &cur{b: goodPkt, e: len(goodPkt), o: &out{}}
+	gPacket(cp)
+	if cp.bad || cp.p != cp.e {
+		t.Fatalf("gPacket failed on valid Y11S4 player P-block: bad=%v p=%d e=%d", cp.bad, cp.p, cp.e)
+	}
+	plv := make([]level, len(goodPkt))
+	for _, sp := range cp.o.spans {
+		for idx := sp.a; idx < sp.z; idx++ {
+			if sp.l > plv[idx] {
+				plv[idx] = sp.l
+			}
+		}
+	}
+	const blkBase = 7 // S(1) + len(2) + hash(4)
+	for _, off := range []int{0x018, 0x058, 0x059, 0x29C, 0x29D, 0x29E, 0x29F} {
+		if plv[blkBase+off] > levelFramed {
+			t.Fatalf("player P-block stained lane +0x%03X leaked level %v", off, plv[blkBase+off])
+		}
+	}
+	for off := 0x2C2; off < 0x2D2; off++ {
+		if plv[blkBase+off] > levelFramed {
+			t.Fatalf("player P-block tail +0x%03X leaked level %v", off, plv[blkBase+off])
+		}
+	}
+	// Malformed inner split n1=706, n2=8 (same total 722 B, shifts n2 header into tail).
+	badPkt := buildPkt(706, 8)
+	cpBad := &cur{b: badPkt, e: len(badPkt), o: &out{}}
+	gPacket(cpBad)
+	for _, sp := range cpBad.o.spans {
+		if sp.a >= blkBase && sp.l > levelFramed {
+			t.Fatalf("malformed player P-block (n1=706,n2=8) marked level %v at [%d,%d)", sp.l, sp.a, sp.z)
+		}
+	}
+
+	// 5. Y11S1 41-byte compact kill at tick 515 (low byte 0x03 == TimelineSuicide)
+	//    must be rejected by gTimelineTyped and accepted by gTimelineY11S1.
+	var tl bytes.Buffer
+	var t8 [8]byte
+	binary.LittleEndian.PutUint32(tmp[:], 1)
+	tl.Write(tmp[:])
+	binary.LittleEndian.PutUint32(tmp[:], 515)
+	tl.Write(tmp[:])
+	binary.LittleEndian.PutUint32(tmp[:], 1)
+	tl.Write(tmp[:])
+	binary.LittleEndian.PutUint64(t8[:], 0xF0001001)
+	tl.Write(t8[:])
+	binary.LittleEndian.PutUint64(t8[:], 101)
+	tl.Write(t8[:])
+	binary.LittleEndian.PutUint64(t8[:], 202)
+	tl.Write(t8[:])
+	binary.LittleEndian.PutUint64(t8[:], 77)
+	tl.Write(t8[:])
+	tl.WriteByte(1)
+	ctTyped := &cur{b: tl.Bytes(), e: tl.Len(), o: &out{}}
+	gTimelineTyped(ctTyped)
+	if !ctTyped.bad {
+		t.Fatalf("gTimelineTyped accepted Y11S1 41-byte kill at tick 515")
+	}
+	ctY1 := &cur{b: tl.Bytes(), e: tl.Len(), o: &out{}}
+	gTimelineY11S1(ctY1)
+	if ctY1.bad || ctY1.p != ctY1.e {
+		t.Fatalf("gTimelineY11S1 rejected valid 41-byte kill: bad=%v p=%d e=%d", ctY1.bad, ctY1.p, ctY1.e)
+	}
+}
+
+func TestRulesMatchesHashesCSV(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "data", "hashes.csv"))
+	if err != nil {
+		t.Fatalf("read hashes.csv: %v", err)
+	}
+	rows, err := csv.NewReader(bytes.NewReader(raw)).ReadAll()
+	if err != nil {
+		t.Fatalf("parse hashes.csv: %v", err)
+	}
+	csvStatus := make(map[uint32]string, len(rows))
+	for _, r := range rows[1:] {
+		if r[4] == "wrong" {
+			continue
+		}
+		h64, err := strconv.ParseUint(strings.TrimPrefix(strings.TrimPrefix(r[0], "0x"), "0X"), 16, 32)
+		if err != nil {
+			t.Fatalf("invalid hash %q: %v", r[0], err)
+		}
+		csvStatus[uint32(h64)] = r[4]
+	}
+	wantStr := func(lv level) string {
+		if lv == levelDecoded {
+			return "decoded"
+		}
+		return "probable"
+	}
+	checkMap := func(label string, m map[uint32]level) {
+		for h, lv := range m {
+			st, ok := csvStatus[h]
+			if !ok {
+				continue // behavioral / uncracked hashes not in hashes.csv
+			}
+			if want := wantStr(lv); st != want {
+				t.Errorf("%s 0x%08X: rules.go=%s vs hashes.csv=%s", label, h, want, st)
+			}
+		}
+	}
+	checkMap("soundSwitchGroups", soundSwitchGroups)
+	checkMap("soundSwitchEnums", soundSwitchEnums)
+	checkMap("soundRTPCs", soundRTPCs)
+	checkMap("fxParamHashes", fxParamHashes)
+
+	for h := range p2CategoryHashes {
+		st, ok := csvStatus[h]
+		if !ok {
+			t.Errorf("p2CategoryHashes 0x%08X missing from hashes.csv", h)
+			continue
+		}
+		// Launcher (0x82EA5743) is >=20r/3m as a WeaponType value even though <20r as a category.
+		if p2CategoryConfirmed[h] && st != "decoded" {
+			t.Errorf("p2CategoryConfirmed 0x%08X: hashes.csv=%s, want decoded", h, st)
+		}
+		if !p2CategoryConfirmed[h] && !p2ValueConfirmed[h] && st == "decoded" {
+			t.Errorf("p2CategoryHashes 0x%08X unconfirmed in rules.go but decoded in hashes.csv", h)
+		}
+	}
+	for h := range p2ValueHashes {
+		st, ok := csvStatus[h]
+		if !ok {
+			t.Errorf("p2ValueHashes 0x%08X missing from hashes.csv", h)
+			continue
+		}
+		want := "probable"
+		if p2ValueConfirmed[h] {
+			want = "decoded"
+		}
+		if st != want {
+			t.Errorf("p2ValueHashes 0x%08X: rules.go=%s vs hashes.csv=%s", h, want, st)
+		}
+	}
+	for h := range classConfirmed {
+		if st := csvStatus[h]; st != "decoded" {
+			t.Errorf("classConfirmed 0x%08X: hashes.csv=%s, want decoded", h, st)
+		}
+	}
+	// Every Pass 4 (H-406, 47 hashes) and Pass 5 (H-506, 20 hashes) HUD property
+	// in knownHashes must agree with data/hashes.csv.
+	for _, h := range []uint32{
+		// H-406 (47 properties: 35 decoded >=20r/3m + 12 probable <20r)
+		0xD13DA88D, 0x3187B853, 0x0B64ADA5, 0x2219EC10, 0xD961FC99,
+		0x0535B693, 0x05371E09, 0x05E69846, 0x096A58DF, 0x0E056DCB,
+		0x10C1AD60, 0x13287B8A, 0x193B18AB, 0x1D8F92B4, 0x1FDC0F3F,
+		0x20434024, 0x20A415CB, 0x289F2C57, 0x335EB177, 0x3A4DD1BE,
+		0x44D559DE, 0x47500ADE, 0x4766DA41, 0x488A15F4, 0x4A279BFD,
+		0x59C8B1A6, 0x69CD7FA0, 0x69E42CFB, 0x832569B0, 0x86F3F519,
+		0x8A11F241, 0x94C60334, 0x95431EE0, 0xA1C06B06, 0xB16A3FC4,
+		0xB7A950DC, 0xBDB9B0EE, 0xBFF50FF5, 0xC9D2E2A6, 0xD0E17A07,
+		0xDCFF86B1, 0xE2063A29, 0xEA971FBE, 0xEF400254, 0xF436CA5F,
+		0xF799693C, 0xFE3CED6F,
+		// H-506 (20 net-new properties: 13 decoded >=20r/3m + 7 probable <20r)
+		0x10145FEA, 0x27B31851, 0x595E515D, 0x80AE7750, 0x462DCD4A, 0x744ABA96,
+		0xBF36DF7F, 0xBEF4B548, 0xBF29B310, 0x82499AA0, 0xA0ADB131, 0x61236EF1,
+		0xD4396D75, 0x443FC874, 0x95082C6E, 0x857FB6C0, 0xA849510B, 0x03C74BCE,
+		0x84ECB690, 0x14C6C425,
+	} {
+		kh, ok := knownHashes[h]
+		if !ok {
+			t.Errorf("HUD hash 0x%08X missing from knownHashes", h)
+			continue
+		}
+		if st := csvStatus[h]; st != wantStr(kh.Confidence) {
+			t.Errorf("knownHashes 0x%08X (%s): rules.go=%s vs hashes.csv=%s", h, kh.Name, wantStr(kh.Confidence), st)
+		}
 	}
 }
