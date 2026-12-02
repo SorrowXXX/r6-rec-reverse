@@ -12,19 +12,19 @@ const (
 
 // TimelineEvent is one typed event from the cumulative TimelineChannel stream.
 type TimelineEvent struct {
-	Kind            byte
-	Tick            uint32
-	WeaponID        uint64 // TimelineKill
-	ActorPawn       uint64 // TimelineKill / TimelineDBNO
-	ActorAccount    uint64 // killer (Kill), attacker (DBNO), or actor (Objective)
-	ActorOperator   uint64
-	ActorTeam       uint32
-	VictimAccount   uint64 // TimelineKill / TimelineDBNO
-	VictimOperator  uint64
-	VictimTeam      uint32
-	IsHeadshot      bool   // TimelineKill
-	PhaseCode       uint32 // TimelinePhase
-	Flag            byte   // TimelineObjective
+	Kind           byte
+	Tick           uint32
+	WeaponID       uint64 // TimelineKill
+	ActorPawn      uint64 // TimelineKill / TimelineDBNO
+	ActorAccount   uint64 // killer (Kill), attacker (DBNO), or actor (Objective)
+	ActorOperator  uint64
+	ActorTeam      uint32
+	VictimAccount  uint64 // TimelineKill / TimelineDBNO
+	VictimOperator uint64
+	VictimTeam     uint32
+	IsHeadshot     bool   // TimelineKill
+	PhaseCode      uint32 // TimelinePhase
+	Flag           byte   // TimelineObjective
 }
 
 // parseTimelineTyped reads one Y11S4 typed TimelineChannel payload:
@@ -32,7 +32,7 @@ type TimelineEvent struct {
 func parseTimelineTyped(b []byte, p, e int) ([]TimelineEvent, bool) {
 	c := &cursor{b: b, p: p, e: e}
 	n := int(c.u32())
-	if c.bad || n < 0 {
+	if c.bad || n < 0 || n > (e-c.p)/9 {
 		return nil, false
 	}
 	out := make([]TimelineEvent, 0, n)

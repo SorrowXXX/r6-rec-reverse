@@ -170,6 +170,12 @@ func TestTimelineAndWorldEvents(t *testing.T) {
 	if len(wevs) != 1 || !wevs[0].HasDuration || wevs[0].DurationMs != 180000 || !wevs[0].HasPhase || wevs[0].Phase != PhaseAction {
 		t.Fatalf("unexpected world events: %+v", wevs)
 	}
+
+	// Corrupted huge event count must be rejected without attempting a huge allocation.
+	bad := binary.LittleEndian.AppendUint32(nil, 0x7FFFFFFF)
+	if evs, ok := parseTimelineTyped(bad, 0, len(bad)); ok || evs != nil {
+		t.Fatalf("expected huge count to be rejected, got ok=%v len=%d", ok, len(evs))
+	}
 }
 
 func TestOperatorBans(t *testing.T) {

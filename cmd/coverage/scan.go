@@ -83,6 +83,14 @@ func newScanner(b []byte) *scanner {
 	return &scanner{b: b, lv: make([]level, len(b)), stats: map[string]*grammarStat{}, classes: map[uint64]int{}, classHash: map[uint64]uint32{}}
 }
 
+func (s *scanner) isPlayerRef(ref uint64) bool {
+	if s.classHash[ref] == classPlayerHash {
+		return true
+	}
+	cls := s.classes[ref]
+	return cls == classPlayer || cls == classPlayerY11S4
+}
+
 func (s *scanner) mark(a, z int, l level) {
 	if a < 0 {
 		a = 0

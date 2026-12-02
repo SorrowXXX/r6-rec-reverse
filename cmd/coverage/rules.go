@@ -97,7 +97,7 @@ var knownHashes = map[uint32]knownHash{
 	0xD48DDCA4: {"CanFire", Probable},
 	0xA436B096: {"animation lerp", Probable},
 	0x88BE9E0E: {"session item id", Probable},
-	0xAFB7ACBC: {"IsSelectedEvent (H-120)", Probable},
+	0xAFB7ACBC: {"sub-stream presence marker", Probable},
 	0xD55F88F8: {"IsReloading", Probable},
 	0x78B46D4F: {"IsAiming", Probable},
 	0x4E254E7C: {"FrontTexture (H-120)", Probable},
@@ -314,9 +314,14 @@ var knownHashes = map[uint32]knownHash{
 	0xFF1B67B0: {"CooldownProgressRatio", Probable},
 	0x00DE4B70: {"LevelProgression", Probable},
 
+	// Pass 3/4, confirmed by Pass A (79 Y11S1 rounds, values cross-checked).
+	0xD51469DA: {"BadgeIcon", Confirmed},
+	0x5ECAFF18: {"HeroTeam", Confirmed},
+	0x234C1E56: {"Team0Bans", Confirmed},
+	0x1E2C37E6: {"Team1Bans", Confirmed},
+
 	// Pass 3, probable names (H-120: CRC-32 verified against ViewModel class & value type).
 	0x0CEF97B2: {"SmallIcon", Probable},
-	0xD51469DA: {"BadgeIcon", Probable},
 	0xB616D882: {"KillerOperatorIcon", Probable},
 	0xD79D9D41: {"VictimOperatorIcon", Probable},
 	0x7B6E4C2F: {"AltAmmoVM", Probable},
@@ -324,7 +329,6 @@ var knownHashes = map[uint32]knownHash{
 	0xC12FE397: {"DocPatchState", Probable},
 	0x1378F8D7: {"RadarGadget", Probable},
 	0xCC19AAE0: {"ShellLife", Probable},
-	0x1CE8C3FC: {"ShellLifeState", Probable},
 	0xF604A955: {"ControllableShellA", Probable},
 	0x6F0DF8EF: {"ControllableShellB", Probable},
 	0x8CD53D89: {"EnemyPlayers", Probable},
@@ -338,7 +342,6 @@ var knownHashes = map[uint32]knownHash{
 	0xD920DAF9: {"IsInfiniteBoost", Probable},
 	0xAAF6DECE: {"RadarMarkerType", Probable},
 	0x1CEE790A: {"IsInUse", Probable},
-	0x34ECD3F1: {"IsFiringDisabled", Probable},
 	0x89F0FBF5: {"CanUseCameras", Probable},
 	0x4C7ECCFE: {"StartFadeOut", Probable},
 	0xBFA23447: {"IsSwapAvailable", Probable},
@@ -354,23 +357,13 @@ var knownHashes = map[uint32]knownHash{
 	0x7F36F0E8: {"FloorIndex", Probable},
 	0x8A07681B: {"CallState", Probable},
 	0xC0E56557: {"TotalPlayers", Probable},
-	0x84ECB690: {"UpdateDisplayedHealth", Probable},
 	0xF479288F: {"PlayerVM", Probable},
-	0xD2641716: {"LegendaryHeroName", Probable},
-	0xDFDC11A2: {"HackingInstanceType", Probable},
 	0xE6A14C0A: {"RadarThreatIndicator", Probable},
-	0x0A874E5A: {"MinimapBackgroundImage", Probable},
 	0x15F24065: {"FlashbangEffectDuration", Probable},
 	0x1C6FDEB5: {"IsObjectiveDisplayed", Probable},
-	0x99528BAE: {"IsRespawnPending", Probable},
 	0x719F8BAE: {"DistanceText", Probable},
-	0x5ECAFF18: {"HeroTeam", Probable},
-	0x5F906197: {"UsedDrone", Probable},
 	0x76A5F09A: {"ReloadCooldownRatio", Probable},
 	0x7F5A56AC: {"Badges", Probable},
-	// Pass 4 (H-342, validated): OperatorBanningViewModel ban arrays.
-	0x234C1E56: {"Team0Bans", Confirmed},
-	0x1E2C37E6: {"Team1Bans", Confirmed},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
@@ -622,14 +615,15 @@ var playerBlockFields = []struct {
 }
 
 // playerBlockFieldsY11S4: words of the 722-byte Y11S4 player block 0x1DA01F18
-// (H-237, H-238). Sub-block 1 = [u32 0x02BA][698 B], sub-block 2 = [u32 0x10][16 B].
+// (H-237, H-238; all kept probable until Pass B).
+// Sub-block 1 = [u32 0x02BA][698 B], sub-block 2 = [u32 0x10][16 B].
 var playerBlockFieldsY11S4 = []struct {
 	Off   int
 	Name  string
 	Level level
 }{
-	{0x000, "sub-block 1 length header (0x02BA = 698 B)", levelDecoded},
-	{0x004, "death marker (0 -> 1 at death, 100%)", levelDecoded},
+	{0x000, "sub-block 1 length header (0x02BA = 698 B)", levelProbable},
+	{0x004, "death marker (0 -> 1 at death)", levelProbable},
 	{0x01C, "posture / death state word (r=+0.67 vs prone)", levelProbable},
 	{0x020, "posture / death state word (r=+0.53 vs prone)", levelProbable},
 	{0x02C, "last hit damage word (r=-0.46 vs health)", levelProbable},
@@ -637,30 +631,30 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x034, "movement direction deg (r=-0.880)", levelProbable},
 	{0x038, "last hit damage word (r=-0.812 vs health)", levelProbable},
 	{0x03C, "last hit zone (r=-0.744 vs health)", levelProbable},
-	{0x060, "-> 6 at death (100%)", levelDecoded},
+	{0x060, "-> 6 at death", levelProbable},
 	{0x068, "weapon ready blend (1.0 -> 0.0 on death/reload)", levelProbable},
 	{0x070, "equipped weapon state word (r=-0.58 vs EquippedWeaponType)", levelProbable},
 	{0x074, "equipped weapon blend 0..1 (r=+0.67 vs EquippedWeaponType)", levelProbable},
-	{0x08C, "0 -> 2 at death (100%)", levelProbable},
+	{0x08C, "0 -> 2 at death", levelProbable},
 	{0x094, "lean angle {-90, 0, 90}", levelProbable},
-	{0x098, "-> 5 at death (100%)", levelProbable},
+	{0x098, "-> 5 at death", levelProbable},
 	{0x0B8, "state-name hash (Undefined)", levelProbable},
 	{0x0BC, "state-name hash (Undefined/Started/Finished)", levelProbable},
 	{0x0D4, "state-name hash (Intro/Outro)", levelProbable},
-	{0x0E4, "aim pitch deg (r=+0.9957 vs D bit 1)", levelDecoded},
-	{0x104, "stance ratio (+1.0 stand / 0.0 crouch / -1.0 prone; validated vs Sound dZ)", levelDecoded},
+	{0x0E4, "aim pitch deg (r=+0.9957 vs D bit 1)", levelProbable},
+	{0x104, "stance ratio (+1.0 stand / 0.0 crouch / -1.0 prone)", levelProbable},
 	{0x134, "posture / death state word (r=+0.72 vs prone)", levelProbable},
-	{0x148, "horizontal speed m/s (r=+0.897 vs vxy)", levelDecoded},
+	{0x148, "horizontal speed m/s (r=+0.897 vs vxy)", levelProbable},
 	{0x14C, "movement direction copy (r=-0.879)", levelProbable},
 	{0x158, "ADS state {1, 2}", levelProbable},
 	{0x15C, "ADS flag {0, 1} (lockstep with +0x158)", levelProbable},
 	{0x188, "vertical velocity / fall speed (r=+0.633 vs vz)", levelProbable},
 	{0x1A0, "yaw angular speed opposite sign (r=-0.849)", levelProbable},
 	{0x208, "health/mobility scalar 0.5..1.0 (r=+0.777 vs Health)", levelProbable},
-	{0x25C, "f32 1.0 -> 0.0 at death (100%)", levelDecoded},
+	{0x25C, "f32 1.0 -> 0.0 at death", levelProbable},
 	{0x280, "reload blend weight 0..1 (r=+0.659)", levelProbable},
-	{0x28C, "reload flag (r=+0.9794 vs HUD IsReloading)", levelDecoded},
-	{0x2BE, "sub-block 2 length header (0x10 = 16 B, 97315/97315)", levelDecoded},
+	{0x28C, "reload flag (r=+0.9794 vs HUD IsReloading)", levelProbable},
+	{0x2BE, "sub-block 2 length header (0x10 = 16 B)", levelProbable},
 }
 
 // weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237):
@@ -678,15 +672,14 @@ const (
 	classHeldHash   = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
 )
 
-// SoundChannel List 4 RTPC hashes decoded by cross-channel correlation (H-341).
+// SoundChannel List 4 float parameter hashes shared with Player D (H-341, probable).
 const (
-	rtpcPawnSpeed  uint32 = 0xA644FE30 // also Player D bit 19/20 (r=+0.635 vs D, +0.630 vs PB +0x148, +0.559 vs vxy)
-	rtpcSpeed2     uint32 = 0x407A86F5 // speed RTPC (r=+0.374 vs D19, +0.355 vs vxy)
-	rtpcHeight     uint32 = 0xB6D72E81 // stance/entity height RTPC (r=+0.503 vs Sound dZ)
-	rtpcPawnList18 uint32 = 0xDB16A235 // also Player D bit 18/19 (0.0 / 100.0)
+	rtpcPawnSpeed  uint32 = 0xA644FE30 // also Player D bit 20 (Y11S1) / 19 (Y11S4); r=0.615 vs speed in Y11S1
+	rtpcSpeed2     uint32 = 0x407A86F5 // secondary speed parameter
+	rtpcPawnList18 uint32 = 0xDB16A235 // also Player D bit 19 (Y11S1) / 18 (Y11S4) (alongside 0x72803565)
 )
 
-// listRootOriginHash: Lists L item 0x02325860 (local X=2,a=2: exact (0,0,0) + identity quat 10000/10000, H-239).
+// listRootOriginHash: Lists L item 0x02325860 (local X=2,a=2: (0,0,0) in 98.04 %, 1-6 cm offset on some pawns; identity quat always, H-239).
 const listRootOriginHash uint32 = 0x02325860
 
 // ---- Other sections -------------------------------------------------------

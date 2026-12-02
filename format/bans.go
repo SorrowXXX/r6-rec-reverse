@@ -3,35 +3,35 @@ package format
 // HUDChannel hashes for OperatorBanningViewModel (H-342, validated across 9
 // Y11S4 Ranked/Unranked rounds with progressive bans and side swaps).
 const (
-	PropOperatorBanningVM    uint32 = 0xD1D14B6E // MatchViewModel -> OperatorBanningViewModel
-	ClassOperatorBanningVM   uint32 = 0x6BE4022B // OperatorBanningViewModel
-	PropTeam0Bans            uint32 = 0x234C1E56 // OperatorBanningViewModel: Team0Bans array
-	PropTeam1Bans            uint32 = 0x1E2C37E6 // OperatorBanningViewModel: Team1Bans array
-	ClassBanSlotVM           uint32 = 0x04B2B2C7 // ban slot element class
-	PropBanOperator          uint32 = 0x2ED0C5D7 // slot -> OperatorDetailViewModel (0x22778671)
-	PropBanHeroTeam          uint32 = 0x5ECAFF18 // slot: u32 HeroTeam {1, 2}
-	PropBanTeamColor         uint32 = 0xA9A2612E // slot: u32 TeamColor {1, 2}
-	PropBanState             uint32 = 0xB5D53960 // slot: u32 BanState (0 empty, 3 banned)
-	PropBanResultType        uint32 = 0xAADC3D32 // slot: u32 ResultType (0 none, 1 banned)
-	PropIsAttacker           uint32 = 0x4A6A6FB3 // OperatorDetailViewModel: u8 bool (1=ATK, 0=DEF)
-	PropOperatorPortraitSm   uint32 = 0x79A41321 // OperatorDetailViewModel: u64 OperatorPortraitSmall asset id
-	PropOperatorInfo         uint32 = 0x1AB28332 // OperatorDetailViewModel -> OperatorInfoViewModel
-	PropBadgeIcon            uint32 = 0xD51469DA // OperatorInfoViewModel: u64 BadgeIcon asset id
+	PropOperatorBanningVM  uint32 = 0xD1D14B6E // MatchViewModel -> OperatorBanningViewModel
+	ClassOperatorBanningVM uint32 = 0x6BE4022B // OperatorBanningViewModel
+	PropTeam0Bans          uint32 = 0x234C1E56 // OperatorBanningViewModel: Team0Bans array
+	PropTeam1Bans          uint32 = 0x1E2C37E6 // OperatorBanningViewModel: Team1Bans array
+	ClassBanSlotVM         uint32 = 0x04B2B2C7 // ban slot element class
+	PropBanOperator        uint32 = 0x2ED0C5D7 // slot -> OperatorDetailViewModel (0x22778671)
+	PropBanHeroTeam        uint32 = 0x5ECAFF18 // slot: u32 HeroTeam {1, 2}
+	PropBanTeamColor       uint32 = 0xA9A2612E // slot: u32 TeamColor {1, 2}
+	PropBanState           uint32 = 0xB5D53960 // slot: u32 BanState (0 empty, 3 banned)
+	PropBanResultType      uint32 = 0xAADC3D32 // slot: u32 ResultType (0 none, 1 banned)
+	PropIsAttacker         uint32 = 0x4A6A6FB3 // OperatorDetailViewModel: u8 bool (1=ATK, 0=DEF)
+	PropOperatorPortraitSm uint32 = 0x79A41321 // OperatorDetailViewModel: u64 OperatorPortraitSmall asset id
+	PropOperatorInfo       uint32 = 0x1AB28332 // OperatorDetailViewModel -> OperatorInfoViewModel
+	PropBadgeIcon          uint32 = 0xD51469DA // OperatorInfoViewModel: u64 BadgeIcon asset id
 )
 
 // OperatorBan is one active operator ban entry decoded from HUDChannel's
 // OperatorBanningViewModel (Team0Bans / Team1Bans).
 type OperatorBan struct {
-	Tick          int    // -1 for prelude; >= 0 for in-round update (e.g. post side-swap)
-	TeamSlot      int    // 0 for Team0Bans, 1 for Team1Bans
-	Index         uint32 // array index within Team0Bans / Team1Bans (0..2)
-	HeroTeam      uint32 // HeroTeam {1, 2}
-	TeamColor     uint32 // TeamColor {1, 2}
-	BanState      uint32 // BanState (3 = banned)
-	ResultType    uint32 // ResultType (1 = banned)
-	IsAttacker    bool   // true = attacker ban, false = defender ban
-	PortraitID    uint64 // OperatorPortraitSmall asset id (unique per operator)
-	BadgeIconID   uint64 // OperatorInfoViewModel.BadgeIcon asset id (unique per operator)
+	Tick        int    // -1 for prelude; >= 0 for in-round update (e.g. post side-swap)
+	TeamSlot    int    // 0 for Team0Bans, 1 for Team1Bans
+	Index       uint32 // array index within Team0Bans / Team1Bans (0..2)
+	HeroTeam    uint32 // HeroTeam {1, 2}
+	TeamColor   uint32 // TeamColor {1, 2}
+	BanState    uint32 // BanState (3 = banned)
+	ResultType  uint32 // ResultType (1 = banned)
+	IsAttacker  bool   // true = attacker ban, false = defender ban
+	PortraitID  uint64 // OperatorPortraitSmall asset id (unique per operator)
+	BadgeIconID uint64 // OperatorInfoViewModel.BadgeIcon asset id (unique per operator)
 }
 
 // OperatorBans extracts the active operator bans from HUDChannel operations.

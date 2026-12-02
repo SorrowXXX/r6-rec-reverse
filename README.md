@@ -28,19 +28,21 @@ Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
 | framed | 72.2 % | 78.6 % | 63.9 % |
 | unknown | 15.8 % | 0.0 % | **0.0 %** |
 
-Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed):
+Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed, post-Pass-A validation levels):
 
-| | Pass 2 (baseline) | Pass 3 | Pass 4 |
-|---|---:|---:|---:|
-| decoded | 4.8 % | 20.7 % | **28.1 %** |
-| probable | 7.5 % | 14.2 % | **18.3 %** |
-| framed | 87.7 % | 65.1 % | **53.6 %** |
-| unknown | 0.0 % | 0.0 % | **0.0 %** |
-| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
+| | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) |
+|---|---:|---:|
+| decoded | 4.8 % | **21.8 %** |
+| probable | 7.5 % | **24.6 %** |
+| framed | 87.7 % | **53.6 %** |
+| unknown | 0.0 % | **0.0 %** |
+| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
+
+*(Y11S1 table above reflects `main` before this branch; Y11S1 figures to be re-measured after Pass A/B validation.)*
 
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
 `SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
-and channel ids are the CRC-32 of their PascalCase names, which is how 520+
+and channel ids are the CRC-32 of their PascalCase names, which is how 500+
 hashes have been named so far.
 
 ## Layout
