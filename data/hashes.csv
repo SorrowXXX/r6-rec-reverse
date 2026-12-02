@@ -451,3 +451,79 @@ hash,name,value,context,status
 0x57626ED2,CanShootProjectile,1,"pass 2: property of 0xECF588A0, 2 occ.; bool in a reticle class; expected false positives: 0.878",uncertain
 0x857FB6C0,DeployedIcon,u64 id,"pass 2: HUDChannel property, absent from the 8 dumps (corpus: 4 occ., 4 rounds); expected false positives: 0.301; confirms the uncertain pass-1 name",uncertain
 0xEB0A9621,CCTVSeatIcon,SPAWN key,"pass 2: SPAWN pair key (category 0x0), 41 occ.; slot table (41 occ.); expected false positives: 0.702",uncertain
+0x7FC6E384,RamInteractionsViewModel,class,"pass 3: target-object class (hash2), 1 occ. (Y11S4); targeted by GadgetViewModel.Detail; <Operator>InteractionsViewModel family; expected false positives: 0.0001",probable
+0x0A5EC746,DocPatchViewModel,class,"pass 3: target-object class (hash2), 8 occ. (Y11S4); targeted by PlayerViewModel.DocPatchVM; carries DocPatchState; expected false positives: 0.041",probable
+0x3117AE4F,RadarGadgetViewModel,class,"pass 3: target-object class (hash2), 3 occ. (Y11S4); targeted by HudRadarMinimapViewModel.RadarGadget; carries BatteryProgressRatio, RadarThreatIndicator; expected false positives: 0.041",probable
+0xA2ED1E44,ShellLifeViewModel,class,"pass 3: target-object class (hash2), 4 occ. (Y11S4); targeted by ControllableShellViewModel.ShellLife; carries MaxHealth, DisplayedHealth, ShellLifeState, UpdateDisplayedHealth; expected false positives: 0.041",probable
+0xEEE8334E,ControllableShellViewModel,class,"pass 3: target-object class (hash2), 4 occ. (Y11S4); targeted by ControllableShellA/B; carries ShellState, ShieldState, HackStatus, ShellLife; expected false positives: 0.041",probable
+0x22C0EE4D,HudRadarMinimapViewModel,class,"pass 3: target-object class (hash2), 3 occ. (Y11S4); targeted by GadgetViewModel.Detail; carries ActiveMarkers, RadarGadget, MinimapBackgroundImage; expected false positives: 0.04",probable
+0x2E4D5152,RadarMinimapMarkerViewModel,class,"pass 3: target-object class (hash2), 60 occ. (Y11S4); targeted by HudRadarMinimapViewModel.ActiveMarkers and MarkerDataViewModel.AssociatedVM; carries MarkerDataVM, RadarMarkerType, IsInUse; expected false positives: 0.04",probable
+0xCCFB2D68,HudHackingGadgetViewModel,class,"pass 3: target-object class (hash2), 4 occ. (Y11S4); targeted by GadgetViewModel.Detail; carries CallState; expected false positives: 0.04",probable
+0x884B6FEF,GadgetThreatIndicatorItemViewModel,class,"pass 3: target-object class (hash2), Y11S4; targeted by DangerIndicatorsViewModel.GadgetThreatIndicatorsVM; expected false positives: 0.001",probable
+0xC845D4EE,OnlinePlayerID,8,"pass 3: property of PlayerViewModel (H-220 validated account id64 = header player id); exact CRC32; expected false positives: 0.03",decoded
+0xDE96CA77,AmmoInWeapon,4,"pass 3: property of WeaponAmmoViewModel (pass-0 ammo block 77 CA 96 DE); exact CRC32",probable
+0xE40B26A9,SmallPortrait,8,"pass 3: property of OperatorInfoViewModel (pass-0 operator swap pattern); u64 id; exact CRC32",probable
+0x4E254E7C,FrontTexture,8,"pass 3: property of OperatorCardPortraitElementViewModel (companion to MidTexture/BackTexture); u64 id; exact CRC32",probable
+0x0CEF97B2,SmallIcon,8,"pass 3: property of GadgetDetailViewModel/OperatorCardDetailViewModel, 1097 occ. (Y11S4); u64 id; expected false positives: 0.033",probable
+0xD51469DA,BadgeIcon,8,"pass 3: property of OperatorInfoViewModel, 282 occ. (Y11S4); u64 id; expected false positives: 0.033",probable
+0xB616D882,KillerOperatorIcon,8,"pass 3: property of HudTickerItemViewModel, 149 occ. (Y11S4); u64 id; symmetric pair with VictimOperatorIcon",probable
+0xD79D9D41,VictimOperatorIcon,8,"pass 3: property of HudTickerItemViewModel, 149 occ. (Y11S4); u64 id; symmetric pair with KillerOperatorIcon",probable
+0x7B6E4C2F,AltAmmoVM,ref,"pass 3: property of WeaponViewModel, 272 occ. (Y11S4); -> WeaponAmmoViewModel; expected false positives: 0.025",probable
+0xCE91504C,DocPatchVM,ref,"pass 3: property of PlayerViewModel, 128 occ. (Y11S4); -> DocPatchViewModel; expected false positives: 0.025",probable
+0xC12FE397,DocPatchState,4,"pass 3: property of DocPatchViewModel, 50 occ. (Y11S4); u32 0..3",probable
+0x1378F8D7,RadarGadget,ref,"pass 3: property of HudRadarMinimapViewModel, 3 occ. (Y11S4); -> RadarGadgetViewModel; expected false positives: 0.025",probable
+0xCC19AAE0,ShellLife,ref,"pass 3: property of ControllableShellViewModel, 4 occ. (Y11S4); -> ShellLifeViewModel; confirms uncertain pass-2 name",probable
+0x1CE8C3FC,ShellLifeState,4,"pass 3: property of ShellLifeViewModel, 5 occ. (Y11S4); u32 enum; confirms uncertain pass-2 name",probable
+0xF604A955,ControllableShellA,ref,"pass 3: property of 0x270F823D, 2 occ. (Y11S4); -> ControllableShellViewModel; symmetric pair with ControllableShellB",probable
+0x6F0DF8EF,ControllableShellB,ref,"pass 3: property of 0x270F823D, 2 occ. (Y11S4); -> ControllableShellViewModel; symmetric pair with ControllableShellA",probable
+0x8CD53D89,EnemyPlayers,ref,"pass 3: property of 0xD970E252, 24 occ. (Y11S4); -> 0xC099710F; expected false positives: 0.025",probable
+0x7B64C884,SelectedEnemyPlayer,ref,"pass 3: property of 0xD970E252, 4 occ. (Y11S4); -> 0xC099710F",probable
+0x17968B47,TeamSharedLoadoutVM,ref,"pass 3: property of TeamViewModel, 22 occ. (Y11S4)",probable
+0xED81DB85,GadgetThreatIndicatorsVM,ref,"pass 3: property of DangerIndicatorsViewModel, 142 occ. (Y11S4); -> GadgetThreatIndicatorItemViewModel",probable
+0x00A4B240,IsChatBlocked,1,"pass 3: property of profile class 0x626B4FB9, 114 occ. (Y11S4); bool next to IsBlocked",probable
+0x28A0F821,ShootingControllerType,4,"pass 3: property of BulletproofCameraViewModel/ControllableCameraViewModel/0x05F3B9D9, 1336 occ. (Y11S4); u32; twin of MovementControllerType",probable
+0x50CACC8F,MovementControllerType,4,"pass 3: property of DroneInfoViewModel/0x05F3B9D9, 985 occ. (Y11S4); u32 0..3; confirms uncertain pass-1 name",probable
+0x86D068CA,IsInfiniteJump,1,"pass 3: property of DroneInfoViewModel/0x05F3B9D9, 851 occ. (Y11S4); bool; twin of IsInfiniteBoost",probable
+0xD920DAF9,IsInfiniteBoost,1,"pass 3: property of DroneInfoViewModel/0x05F3B9D9, 851 occ. (Y11S4); bool; twin of IsInfiniteJump",probable
+0xAAF6DECE,RadarMarkerType,4,"pass 3: property of RadarMinimapMarkerViewModel, 58 occ. (Y11S4); u32 enum",probable
+0x1CEE790A,IsInUse,1,"pass 3: property of RadarMinimapMarkerViewModel, 58 occ. (Y11S4); bool",probable
+0x34ECD3F1,IsFiringDisabled,1,"pass 3: property of WeaponAmmoViewModel, 241 occ. (Y11S4); bool",probable
+0x89F0FBF5,CanUseCameras,1,"pass 3: property of PlayerViewModel, Y11S4; bool",probable
+0x4C7ECCFE,StartFadeOut,1,"pass 3: HUD property, Y11S4; bool",probable
+0xBFA23447,IsSwapAvailable,1,"pass 3: HUD property, Y11S4; bool",probable
+0x719514E9,CurrentCooldown,4,"pass 3: property of 0xC099710F, Y11S4; next to CooldownProgressRatio; expected false positives: 0.033",probable
+0x1CDC669A,OperatorWhiteIcon,8,"pass 3: property of 0xC099710F, 71 occ. (Y11S4); u64 id",probable
+0xF21139F9,WhiteOperatorIcon,8,"pass 3: property of PlayerViewModel, 124 occ. (Y11S4); u64 id",probable
+0x79A41321,OperatorPortraitSmall,8,"pass 3: property of OperatorDetailViewModel, 161 occ. (Y11S4); u64 id",probable
+0xBCBB5310,Direction,4,"pass 3: property of MarkerDataViewModel, 29 occ. (Y11S4); expected false positives: 0.000",probable
+0x290DE2E5,EquipState,4,"pass 3: property of 0xD970E252, 46 occ. (Y11S4); u32 0..3; expected false positives: 0.033",probable
+0x55579A35,CaptureProgress,4,"pass 3: property of 0xECA0ECA8, 5 occ. (Y11S4); twin of CaptureState; expected false positives: 0.033",probable
+0x957A372B,CaptureState,4,"pass 3: property of 0xECA0ECA8, 5 occ. (Y11S4); twin of CaptureProgress; expected false positives: 0.033",probable
+0x7C23642F,IsTracking,1,"pass 3: property of 0x900B6108, 4 occ. (Y11S4); bool; expected false positives: 0.033",probable
+0x7F36F0E8,FloorIndex,4,"pass 3: property of MarkerDataViewModel, 30 occ. (Y11S4); u32 0..2; expected false positives: 0.033",probable
+0x8A07681B,CallState,4,"pass 3: property of HudHackingGadgetViewModel, 26 occ. (Y11S4); u32 0..3; expected false positives: 0.033",probable
+0xC0E56557,TotalPlayers,4,"pass 3: property of 0xD970E252, 8 occ. (Y11S4); u32 {0, 10}; expected false positives: 0.033",probable
+0x84ECB690,UpdateDisplayedHealth,1,"pass 3: property of ShellLifeViewModel, 4 occ. (Y11S4); bool next to DisplayedHealth",probable
+0xF479288F,PlayerVM,8,"pass 3: property of 0x3823400D, 21 occ. (Y11S4); u64 ref",probable
+0xD2641716,LegendaryHeroName,string,"pass 3: property of OperatorDetailViewModel, 483 occ. (Y11S4); next to IsLegendary",probable
+0xDFDC11A2,HackingInstanceType,4,"pass 3: property of GadgetViewModel, 395 occ. (Y11S4); u32",probable
+0xE6A14C0A,RadarThreatIndicator,4,"pass 3: property of RadarGadgetViewModel, 19 occ. (Y11S4); u32 {0, 2}",probable
+0x7F5A56AC,Badges,ref,"pass 3: property of OperatorCardDetailViewModel, 484 occ. (Y11S4); -> GameObjectViewModel",probable
+0x0A874E5A,MinimapBackgroundImage,8,"pass 3: property of HudRadarMinimapViewModel, 3 occ. (Y11S4); u64 id; confirms uncertain pass-1 name",probable
+0x15F24065,FlashbangEffectDuration,4,"pass 3: property of PlayerViewModel, 143 occ. (Y11S4); f32; confirms uncertain pass-1 name",probable
+0x1C6FDEB5,IsObjectiveDisplayed,1,"pass 3: property of channel-3 lot 0x1A2BABC1, 14 occ. (Y11S4); bool; confirms uncertain pass-1 name",probable
+0x37BF3E90,TickerLogType,4,"pass 3: property of HudTickerItemViewModel (kill-type marker); confirms pass-2/3 name",probable
+0x653E26DD,IsAmmoCritical,1,"pass 3: property of WeaponAmmoViewModel; bool; confirms uncertain pass-1 name",probable
+0x219E95DE,AmmoIcon,8,"pass 3: property of WeaponAmmoViewModel; u64 id; confirms uncertain pass-1 name",probable
+0x65DD6CF8,WeaponIcon,8,"pass 3: property of HudTickerItemViewModel (canonical weapon hash); u64 id; confirms uncertain pass-1 name",probable
+0xA80080B0,CanDisplayReticle,1,"pass 3: property of *ReticleViewModel; bool; confirms uncertain pass-1 name",probable
+0xAFB7ACBC,IsSelectedEvent,1,"pass 3: companion to IsEquippedEvent; bool; confirms uncertain pass-1 name",probable
+0xEC0D4FF6,BatteryProgressRatio,4,"pass 3: property of RadarGadgetViewModel/GadgetViewModel; f32 0..1; confirms uncertain pass-1 name",probable
+0x99528BAE,IsRespawnPending,1,"pass 3: property of PlayerViewModel, 113 occ. (Y11S4); bool; confirms uncertain pass-1 name",probable
+0x8BE53459,BackgroundColor,4,"pass 3: property of HudTickerItemViewModel; u32; confirms uncertain pass-1 name",probable
+0x5ECAFF18,HeroTeam,4,"pass 3: property of TeamViewModel/0x04B2B2C7, 94 occ. (Y11S4); u32 {1, 2}; confirms uncertain pass-1 name",probable
+0x5F906197,UsedDrone,8,"pass 3: property of PlayerViewModel, 223 occ. (Y11S4); u64; confirms uncertain pass-1/2 name",probable
+0x76A5F09A,ReloadCooldownRatio,4,"pass 3: property of 0x6CA528DE, 143 occ. (Y11S4); f32 0..1; confirms uncertain pass-1/2 name",probable
+0x33E7DDEF,WeaponAttachmentSkinSet,SPAWN key,"pass 3: SPAWN pair key (category 0x0), 551 occ. (Y11S4); 8th weapon attachment key completing H-114 group; expected false positives: 0.0009",probable
+0x89B93A80,LeftForeArm,item,"pass 3: list item type 07 and Transform S&0x10 socket bone; Mixamo naming; expected false positives: 0.0001",validated
+0xB6C65665,Root,socket,"pass 3: Transform S&0x10 child socket bone paired with LeftForeArm; expected false positives: 0.003",validated

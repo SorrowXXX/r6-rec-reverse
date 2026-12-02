@@ -28,9 +28,19 @@ Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
 | framed | 72.2 % | 78.6 % | 63.9 % |
 | unknown | 15.8 % | 0.0 % | **0.0 %** |
 
-The whole file now splits into a prelude and 11 channels (`EntityChannel` 83 %,
-`SoundChannel` 12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
-and channel ids are the CRC-32 of their PascalCase names, which is how 344
+Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed):
+
+| | Pass 2 (baseline) | Pass 3 |
+|---|---:|---:|
+| decoded | 4.8 % | **20.7 %** |
+| probable | 7.5 % | **14.2 %** |
+| framed | 87.7 % | 65.1 % |
+| unknown | 0.0 % | **0.0 %** |
+| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 % (0.0 MB unparsed, 100/100 prelude blocks)** |
+
+The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
+`SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
+and channel ids are the CRC-32 of their PascalCase names, which is how 400+
 hashes have been named so far.
 
 ## Layout
@@ -38,7 +48,8 @@ hashes have been named so far.
 ```
 rec/                 open a .rec: text header + zstd decompression (adapted from r6-dissect, MIT)
 format/              exact parsers: prelude + channels, HUDChannel operations,
-                     ControllerChannel player table, player life timeline
+                     ControllerChannel player table (Y11S1 + Y11S4), player life timeline,
+                     TimelineChannel typed events, WorldChannel round phases
 cmd/coverage/        byte-level coverage of one or many replays (grammars + knowledge base in rules.go)
 cmd/recdump/         print a replay's layout, optionally write the decompressed stream
 docs/FORMAT.md       the format specification

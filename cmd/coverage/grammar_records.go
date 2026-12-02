@@ -85,12 +85,17 @@ func (s *scanner) gRecords(c *cur, _ string) {
 
 // gUpdate reads an FC-UPDATE body (H-200, probable): [M u8] then one group per
 // set bit of M, in the order 0x80, 0x40, 0x20, 0x10, 0x08, 0x04. The group
-// form of 0x40 / 0x20 / 0x08 depends on the entity class (SPAWN size, 0 when
-// unknown, and last hash of the SPAWN class chain).
+// form of 0x40 / 0x20 / 0x08 depends on the entity class (dispatched primarily
+// by SPAWN class hash so it stays valid across Y11S1 and Y11S4).
 func (s *scanner) gUpdate(c *cur, cls int, clsHash uint32) {
+	isPlayer := clsHash == classPlayerHash || cls == classPlayer || cls == classPlayerY11S4
+	isWeapon := clsHash == classWeaponHash || cls == class266
+	isDrone := clsHash == classDroneHash
+	isHeld := clsHash == classHeldHash
+
 	m := c.u8()
 	c.markBack(c.p-1, levelProbable) // group mask (H-200)
-	if c.bad || m&0x03 != 0 || (m&0x04 != 0 && cls != classPlayer) {
+	if c.bad || m&0x03 != 0 || (m&0x04 != 0 && !isPlayer) {
 		c.bad = true
 		return
 	}
@@ -98,39 +103,79 @@ func (s *scanner) gUpdate(c *cur, cls int, clsHash uint32) {
 		gTransform(c, false)
 	}
 	if m&0x40 != 0 && !c.bad {
-		if clsHash == classDroneHash {
-			c.try(false, func() { gDrone40(c) }, func() { gPacket(c) }, func() { gPolyline(c) })
-		} else {
-			c.try(false, func() { gPacket(c) }, func() { gPolyline(c) })
+		exact40 := m&0x3C == 0
+		switch {
+		case isPlayer:
+			c.take(12, levelFramed) // pawn group 0x40 (3 x u32, usually FFFFFFFF 0 0)
+		case isDrone:
+			c.try(exact40, func() { gDrone40(c) }, func() { gPacket(c) }, func() { gPolyline(c) })
+		default:
+			c.try(exact40, func() { gPolyline(c) }, func() { gPacket(c) })
 		}
 	}
 	if m&0x20 != 0 && !c.bad {
+		exact20 := m&0x1C == 0
 		switch {
-		case cls == classPlayer || cls == class266:
+		case isPlayer || isWeapon || isHeld:
 			gLists(c)
-		case cls != 0:
+		case isDrone:
+			c.try(exact20, func() { gDrone20(c) }, func() { gPacket(c) })
+		case cls != 0 || clsHash != 0:
 			gPacket(c)
 		default:
-			c.try(false, func() { gLists(c) }, func() { gPacket(c) })
+			c.try(exact20, func() { gLists(c) }, func() { gPacket(c) })
 		}
 	}
 	if m&0x10 != 0 && !c.bad {
 		gPacket(c)
 	}
 	if m&0x08 != 0 && !c.bad {
+		exact08 := m&0x04 == 0
 		switch {
-		case cls == classPlayer:
-			gPlayerD(c)
-		case cls == class266 || clsHash == classWeaponHash:
-			gD266(c)
-		case cls == 0:
-			c.try(true, func() { gPlayerD(c) }, func() { gD266(c) })
+		case isPlayer:
+			c.try(exact08, func() { gPlayerD(c, false) }, func() { gPlayerD(c, true) })
+		case isWeapon:
+			c.try(exact08, func() { gD266(c, true) }, func() { gD266(c, false) })
+		case cls == 0 && clsHash == 0:
+			c.try(exact08,
+				func() { gPlayerD(c, false) },
+				func() { gPlayerD(c, true) },
+				func() { gD266(c, true) },
+				func() { gD266(c, false) },
+			)
 		default:
 			c.bad = true // D group of other classes: not described
 		}
 	}
 	if m&0x04 != 0 && !c.bad {
 		gPawnM04(c)
+	}
+}
+
+// gDrone20 reads the M&0x20 group of drones (H-236, probable): [u8 mask]
+// bit 0x01: 16-byte drone camera aim quaternion; bit 0x02+0x04: [id64 driver][u32 4];
+// bit 0x04 (alone): u8; bit 0x08: u8; bit 0x20: u8.
+func gDrone20(c *cur) {
+	m := c.u8()
+	if c.bad || m == 0 || m&^0x2F != 0 {
+		c.bad = true
+		return
+	}
+	c.markBack(c.p-1, levelProbable)
+	if m&0x01 != 0 {
+		c.take(16, levelProbable) // drone camera orientation quaternion
+	}
+	if m&0x02 != 0 {
+		c.take(8, levelProbable) // driver account id64
+		c.take(4, levelFramed)   // u32 (= 4)
+	} else if m&0x04 != 0 {
+		c.take(1, levelFramed)
+	}
+	if m&0x08 != 0 {
+		c.take(1, levelFramed)
+	}
+	if m&0x20 != 0 {
+		c.take(1, levelFramed)
 	}
 }
 
@@ -191,16 +236,18 @@ func spawnClassHash(b []byte, p, e int) uint32 {
 	return binary.LittleEndian.Uint32(b[q+4+4*(n-1):])
 }
 
-// gTransform reads the transform group (H-201, H-202, validated):
-// [S u8] S&1: XYZ f32 + u32 0 ; S&2: quaternion ; S&4: u8 ; S&8: u16.
-// S&0x10 (attachment list) is not decoded, except the empty list of 0x62.
+// gTransform reads the transform group (H-201, H-202, H-232):
+// [S u8] S&1: XYZ f32 + u32 0 ; S&2: quaternion ; S&4: u8 ; S&8: u16 ;
+// S&0x10: attachment list [u8 cnt] cnt x ([u32 kind] + payload: kind 0 = 34 B
+// bone-to-bone socket attachment, kind 1 = 80 B parent/child + 4x4 matrix,
+// kind 2 = 0 B detach, kind 3 = 0 B flag).
 func gTransform(c *cur, in62 bool) {
 	lv := levelDecoded
 	if in62 {
 		lv = levelProbable // H-211 is probable
 	}
 	sb := c.u8()
-	if c.bad || sb&0xE0 != 0 || (sb&0x10 != 0 && !in62) {
+	if c.bad || sb&0xE0 != 0 {
 		c.bad = true
 		return
 	}
@@ -217,8 +264,32 @@ func gTransform(c *cur, in62 bool) {
 	if sb&8 != 0 {
 		c.take(2, levelFramed)
 	}
-	if sb&0x10 != 0 && c.u8() != 0 {
-		c.bad = true
+	if sb&0x10 != 0 {
+		cnt := c.u8()
+		if in62 && cnt != 0 {
+			c.bad = true
+			return
+		}
+		for i := 0; i < cnt && !c.bad; i++ {
+			kind := c.u32()
+			switch kind {
+			case 0: // socket attachment: [ref8 parent][ref8 child][4 x u32 bone/socket hash][u8 0][u8 1]
+				c.take(16, levelProbable) // parent, child refs
+				for j := 0; j < 4 && !c.bad; j++ {
+					h := c.u32()
+					if _, ok := boneHashes[h]; ok {
+						c.markBack(c.p-4, levelDecoded) // e.g. LeftForeArm -> Root (H-121)
+					}
+				}
+				c.take(2, levelFramed)
+			case 1: // matrix attachment: [ref8 parent][ref8 child][16 x f32 4x4 matrix]
+				c.take(16, levelProbable) // parent, child refs
+				c.take(64, levelProbable) // 4x4 homogeneous transform matrix
+			case 2, 3: // detach / flag (no payload)
+			default:
+				c.bad = true
+			}
+		}
 	}
 }
 
@@ -267,14 +338,20 @@ func gLists(c *cur) {
 	}
 }
 
-// gPacket reads a P packet (H-206, probable): [S u8] S&2: [u8 n] n x (u32 value,
-// u32 category) (H-231, probable) ; S&4: [u16 len][hash][len-4] fixed-size
-// block ; S&8: [u8 n] n x [hash u32][u32 1][f32] (camera item, H-209).
+// gPacket reads a P packet (H-206, H-231, H-233): [S u8]
+//   S&0x01: u8 flag
+//   S&0x02: [u8 n] n x (u32 value, u32 category) (animation tags)
+//   S&0x04: [u16 len] (if len > 0: [hash u32][len-4] fixed-size block)
+//   S&0x08: [u8 n] n x [hash u32][u32 1][f32] (0xA5B2F3A5 = aim pitch rate, H-234)
+//   S&0x10: [u8 n] n x [u16][u64][f32][u8] (15 B each, H-233)
 func gPacket(c *cur) {
 	sb := c.u8()
-	if c.bad || sb&^0x0E != 0 {
+	if c.bad || sb&^0x1F != 0 {
 		c.bad = true
 		return
+	}
+	if sb&1 != 0 {
+		c.take(1, levelFramed)
 	}
 	if sb&2 != 0 {
 		n := c.u8()
@@ -282,25 +359,51 @@ func gPacket(c *cur) {
 	}
 	if sb&4 != 0 {
 		l := c.u16()
-		h := c.u32()
-		if c.bad || l < 4 {
-			c.bad = true
+		if c.bad {
 			return
 		}
-		start := c.p
-		c.take(l-4, levelFramed)
-		if !c.bad && h == playerBlockHash && l-4 == 717 {
-			for _, f := range playerBlockFields {
-				c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-207, H-221..H-226
+		if l != 0 {
+			if l < 4 {
+				c.bad = true
+				return
 			}
-		}
-		if !c.bad && h == weaponBlockHash && l-4 >= 12 {
-			c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // H-228: state + duration
+			h := c.u32()
+			start := c.p
+			c.take(l-4, levelFramed)
+			if !c.bad && h == playerBlockHash && l-4 == 717 {
+				for _, f := range playerBlockFields {
+					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-207, H-221..H-226
+				}
+			}
+			if !c.bad && h == playerBlockHashY11S4 && l-4 == 722 {
+				for _, f := range playerBlockFieldsY11S4 {
+					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-237
+				}
+			}
+			if !c.bad && (h == weaponBlockHash || h == weaponBlockHashY11S4) && l-4 >= 12 {
+				c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // H-228: state + duration
+			}
 		}
 	}
 	if sb&8 != 0 {
 		n := c.u8()
-		c.take(12*n, levelFramed) // f32 of the camera item: meaning unknown (H-209)
+		for i := 0; i < n && !c.bad; i++ {
+			h := c.u32()
+			one := c.u32()
+			if one != 1 {
+				c.bad = true
+				return
+			}
+			if h == cameraItemHash {
+				c.take(4, levelProbable) // aim pitch angular velocity (-d(pitch)/dt, deg/s; H-234)
+			} else {
+				c.take(4, levelFramed)
+			}
+		}
+	}
+	if sb&0x10 != 0 {
+		n := c.u8()
+		c.take(15*n, levelFramed)
 	}
 }
 
@@ -317,27 +420,42 @@ func gPolyline(c *cur) {
 	}
 }
 
-// gPlayerD reads the player D group (H-208): [u32 mask] fields by increasing
-// bit, then [u8 n][n bytes]. Bit 1 is the aim quaternion (validated, H-209).
-func gPlayerD(c *cur) {
+// gPlayerD reads the player D group (H-208 for Y11S1; H-235 for Y11S4 where
+// bit 6 was removed and bits 7..20 shifted down to bits 6..19):
+// [u32 mask] fields by increasing bit, then [u8 n][n bytes].
+// Bit 1 is the aim quaternion (validated, H-209); bit 5 is an F0 entity ref.
+func gPlayerD(c *cur, y11s4 bool) {
 	mask := c.u32()
+	szMap := playerDBitSize
+	listBit := 19
+	if y11s4 {
+		szMap = playerDBitSizeY11S4
+		listBit = 18
+	}
 	for bit := 0; bit < 32 && !c.bad; bit++ {
 		if mask>>uint(bit)&1 == 0 {
 			continue
 		}
-		if bit == 19 {
+		if bit == listBit {
 			n := int(c.u32())
+			if n < 0 || n > 64 {
+				c.bad = true
+				return
+			}
 			c.take(8*n, levelFramed)
 			continue
 		}
-		sz, ok := playerDBitSize[bit]
+		sz, ok := szMap[bit]
 		if !ok {
 			c.bad = true
 			return
 		}
-		if bit == 1 {
+		switch bit {
+		case 1:
 			c.take(sz, levelDecoded) // aim quaternion of the record's entity
-		} else {
+		case 5:
+			c.take(sz, levelProbable) // F0 observed/interacted entity ref
+		default:
 			c.take(sz, levelFramed)
 		}
 	}
@@ -345,26 +463,31 @@ func gPlayerD(c *cur) {
 	c.take(n, levelFramed)
 }
 
-// gD266 reads the weapon D group (H-212, H-229): [u8 n] n x [u8 tag][value].
-// Tag 0x06 (46 bytes) is a shot trace: u16, origin XYZ, f32 1.0, unit
-// direction, f32 0, f32 range, f32, u32 (probable).
-func gD266(c *cur) {
+// gD266 reads the weapon D group (H-212, H-229, H-236): [u8 n] n x [u8 tag][value].
+// Tag 0x06 (46 B Y11S1 / 62 B Y11S4) is a shot trace: u16, origin XYZ, f32 1.0,
+// unit direction, f32 0, f32 range, f32, u32 (+16 B pad in Y11S4). Impact point
+// (origin + range*dir) cross-validated against DecalChannel XYZ (H-337).
+func gD266(c *cur, y11s4 bool) {
 	n := c.u8()
+	tagMap := class266DTag
+	if y11s4 {
+		tagMap = class266DTagY11S4
+	}
 	for i := 0; i < n && !c.bad; i++ {
 		tag := byte(c.u8())
-		sz, ok := class266DTag[tag]
+		sz, ok := tagMap[tag]
 		if !ok {
 			c.bad = true
 			return
 		}
 		if tag == 0x06 {
 			c.take(2, levelFramed)
-			c.take(12, levelProbable) // origin
+			c.take(12, levelDecoded) // origin (cross-validated via DecalChannel impact XYZ, H-337)
 			c.take(4, levelFramed)
-			c.take(12, levelProbable) // unit direction
+			c.take(12, levelDecoded) // unit direction
 			c.take(4, levelFramed)
-			c.take(4, levelProbable) // range
-			c.take(8, levelFramed)
+			c.take(4, levelDecoded) // range
+			c.take(sz-38, levelFramed)
 			continue
 		}
 		c.take(sz, levelFramed)

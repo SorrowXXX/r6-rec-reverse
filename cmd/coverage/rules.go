@@ -33,18 +33,18 @@ type knownHash struct {
 var knownHashes = map[uint32]knownHash{
 	// Semantics parsed by dissect listeners, not contradicted by pass 1.
 	0xDC9B9407: {"ReplayUserName (PlayerViewModel)", Confirmed},
-	0xE40B26A9: {"attacker operator swap", Confirmed},
+	0xE40B26A9: {"SmallPortrait (attacker operator swap, H-120)", Confirmed},
 	0xCA9998AF: {"LocationName (spawn point)", Confirmed},
 	0xC9EF071F: {"TimerInSeconds (countdown, s)", Confirmed},
-	0x8BE53459: {"match feedback (kill/DBNO/death)", Confirmed},
+	0x8BE53459: {"BackgroundColor (match feedback, H-120)", Confirmed},
 	0xD958C8A9: {"defuser timer", Confirmed},
 	0x804FDAEC: {"MatchScore (scoreboard score)", Confirmed},
 	0x9DB1D21C: {"MatchKills (scoreboard kills)", Confirmed},
 	0x9E7F734D: {"MatchAssists (scoreboard assists)", Confirmed},
-	0xDE96CA77: {"ammo block", Confirmed},
-	0x85CC855F: {"weapon init block", Confirmed},
-	0x219E95DE: {"ammo: grand total", Confirmed},
-	0x653E26DD: {"ammo: running total", Confirmed},
+	0xDE96CA77: {"AmmoInWeapon (ammo block, H-120)", Confirmed},
+	0x85CC855F: {"InventoryItemDetailViewModel (weapon init block)", Confirmed},
+	0x219E95DE: {"AmmoIcon (H-120)", Confirmed},
+	0x653E26DD: {"IsAmmoCritical (H-120)", Confirmed},
 
 	// Kill / killfeed operations (channels 1 and 3 of 0x0BDD8FA9, H-306).
 	0xBA3C13D9: {"KillerName", Confirmed},
@@ -52,15 +52,15 @@ var knownHashes = map[uint32]knownHash{
 	0x4EA45BC3: {"IsHeadshot", Confirmed},
 	0xD13DA88D: {"kill: killer team + 1", Confirmed}, // validated 220/220 (D-3)
 	0x3187B853: {"kill: victim team + 1", Confirmed},
-	0x65DD6CF8: {"kill: canonical weapon hash", Confirmed},
+	0x65DD6CF8: {"WeaponIcon (kill canonical weapon hash, H-120)", Confirmed},
 	0x56B4E07A: {"kill: DBNO knocker team", Confirmed},
 	0xD241FB6C: {"kill: DBNO finisher team", Confirmed},
 	0x8F0292B5: {"kill: reserved (always 0)", Confirmed},
-	0x37BF3E90: {"kill: kill-type marker (always 1)", Confirmed},
+	0x37BF3E90: {"TickerLogType (kill-type marker, H-120)", Confirmed},
 	0x0B64ADA5: {"kill: reserved (always 0)", Confirmed},
 	0x6C463718: {"TimerInMilliseconds (countdown, ms; not elapsed time, H-113)", Probable},
 	0x2219EC10: {"kill: sub-stream flag", Confirmed},
-	0x5BC4BC84: {"kill: Y11 metadata 1/2 (semantics unknown)", Probable},
+	0x5BC4BC84: {"TickerItemState (H-113)", Probable},
 	0xEDB81094: {"kill: extra enum A", Probable},
 	0x694D0B82: {"kill: extra enum B", Probable},
 	// D-3 corrections: these are not team / damage / range / hit zone.
@@ -83,9 +83,9 @@ var knownHashes = map[uint32]knownHash{
 	0x4FBDD114: {"Ammo", Probable},
 	0x44186B66: {"Count", Probable},
 
-	// Per-entity catalogue (pass 0 guesses, renamed by pass 1 when a name exists).
+	// Per-entity catalogue (pass 0 guesses, renamed by pass 1/3 when a name exists).
 	0xA374F4B6: {"entity tick / sequence counter", Probable},
-	0xA80080B0: {"entity active flag", Probable},
+	0xA80080B0: {"CanDisplayReticle (H-120)", Probable},
 	0xD373835C: {"ProgressRatio", Probable},
 	0x54E5D055: {"RefillRatio", Probable},
 	0xC13FD73B: {"IsEquipped", Probable},
@@ -93,14 +93,14 @@ var knownHashes = map[uint32]knownHash{
 	0x0AD3AA3E: {"UniqueID", Probable},
 	0x6252FDFF: {"State", Probable},
 	0x2477AC66: {"EquippedWeaponType", Probable},
-	0xEC0D4FF6: {"lerp 0..1 (defuser/drone?)", Probable},
+	0xEC0D4FF6: {"BatteryProgressRatio (H-120)", Probable},
 	0xD48DDCA4: {"CanFire", Probable},
 	0xA436B096: {"animation lerp", Probable},
 	0x88BE9E0E: {"session item id", Probable},
-	0xAFB7ACBC: {"sub-stream presence marker", Probable},
+	0xAFB7ACBC: {"IsSelectedEvent (H-120)", Probable},
 	0xD55F88F8: {"IsReloading", Probable},
 	0x78B46D4F: {"IsAiming", Probable},
-	0x4E254E7C: {"operator role-portrait id", Probable},
+	0x4E254E7C: {"FrontTexture (H-120)", Probable},
 
 	// Names from data/hashes.csv, status "probable" (H-100, H-102..H-108).
 	0xB5F44CC8: {"CooldownRatio", Probable},
@@ -232,7 +232,7 @@ var knownHashes = map[uint32]knownHash{
 
 	// Pass 2, validated (H-220, H-320): player <-> life / stats objects and
 	// the account id64 that links a player name to its pawn.
-	0xC845D4EE: {"account id64 (PlayerViewModel, = header player id)", Confirmed},
+	0xC845D4EE: {"OnlinePlayerID (PlayerViewModel, = header player id, H-120)", Confirmed},
 	0xC4DC5441: {"PlayerLifeVM (-> PlayerLifeViewModel)", Confirmed},
 	0x389B21EB: {"PlayerStatsVM (-> PlayerStatsViewModel)", Confirmed},
 
@@ -313,6 +313,61 @@ var knownHashes = map[uint32]knownHash{
 	0xEA971725: {"IsInventoryReady", Probable},
 	0xFF1B67B0: {"CooldownProgressRatio", Probable},
 	0x00DE4B70: {"LevelProgression", Probable},
+
+	// Pass 3, probable names (H-120: CRC-32 verified against ViewModel class & value type).
+	0x0CEF97B2: {"SmallIcon", Probable},
+	0xD51469DA: {"BadgeIcon", Probable},
+	0xB616D882: {"KillerOperatorIcon", Probable},
+	0xD79D9D41: {"VictimOperatorIcon", Probable},
+	0x7B6E4C2F: {"AltAmmoVM", Probable},
+	0xCE91504C: {"DocPatchVM", Probable},
+	0xC12FE397: {"DocPatchState", Probable},
+	0x1378F8D7: {"RadarGadget", Probable},
+	0xCC19AAE0: {"ShellLife", Probable},
+	0x1CE8C3FC: {"ShellLifeState", Probable},
+	0xF604A955: {"ControllableShellA", Probable},
+	0x6F0DF8EF: {"ControllableShellB", Probable},
+	0x8CD53D89: {"EnemyPlayers", Probable},
+	0x7B64C884: {"SelectedEnemyPlayer", Probable},
+	0x17968B47: {"TeamSharedLoadoutVM", Probable},
+	0xED81DB85: {"GadgetThreatIndicatorsVM", Probable},
+	0x00A4B240: {"IsChatBlocked", Probable},
+	0x28A0F821: {"ShootingControllerType", Probable},
+	0x50CACC8F: {"MovementControllerType", Probable},
+	0x86D068CA: {"IsInfiniteJump", Probable},
+	0xD920DAF9: {"IsInfiniteBoost", Probable},
+	0xAAF6DECE: {"RadarMarkerType", Probable},
+	0x1CEE790A: {"IsInUse", Probable},
+	0x34ECD3F1: {"IsFiringDisabled", Probable},
+	0x89F0FBF5: {"CanUseCameras", Probable},
+	0x4C7ECCFE: {"StartFadeOut", Probable},
+	0xBFA23447: {"IsSwapAvailable", Probable},
+	0x719514E9: {"CurrentCooldown", Probable},
+	0x1CDC669A: {"OperatorWhiteIcon", Probable},
+	0xF21139F9: {"WhiteOperatorIcon", Probable},
+	0x79A41321: {"OperatorPortraitSmall", Probable},
+	0xBCBB5310: {"Direction", Probable},
+	0x290DE2E5: {"EquipState", Probable},
+	0x55579A35: {"CaptureProgress", Probable},
+	0x957A372B: {"CaptureState", Probable},
+	0x7C23642F: {"IsTracking", Probable},
+	0x7F36F0E8: {"FloorIndex", Probable},
+	0x8A07681B: {"CallState", Probable},
+	0xC0E56557: {"TotalPlayers", Probable},
+	0x84ECB690: {"UpdateDisplayedHealth", Probable},
+	0xF479288F: {"PlayerVM", Probable},
+	0xD2641716: {"LegendaryHeroName", Probable},
+	0xDFDC11A2: {"HackingInstanceType", Probable},
+	0xE6A14C0A: {"RadarThreatIndicator", Probable},
+	0x0A874E5A: {"MinimapBackgroundImage", Probable},
+	0x15F24065: {"FlashbangEffectDuration", Probable},
+	0x1C6FDEB5: {"IsObjectiveDisplayed", Probable},
+	0x99528BAE: {"IsRespawnPending", Probable},
+	0x719F8BAE: {"DistanceText", Probable},
+	0x5ECAFF18: {"HeroTeam", Probable},
+	0x5F906197: {"UsedDrone", Probable},
+	0x76A5F09A: {"ReloadCooldownRatio", Probable},
+	0x7F5A56AC: {"Badges", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
@@ -375,6 +430,16 @@ var classNames = map[uint32]string{
 	0x685A7998: "OperatorCardDetailViewModel",
 	0x88EEDF38: "OperatorCardElementViewModel",
 	0x4F3DD833: "FriendlyFireFeedbackViewModel",
+	// Pass 3 (H-119, probable): 9 additional HUD ViewModel classes.
+	0x7FC6E384: "RamInteractionsViewModel",
+	0x0A5EC746: "DocPatchViewModel",
+	0x3117AE4F: "RadarGadgetViewModel",
+	0xA2ED1E44: "ShellLifeViewModel",
+	0xEEE8334E: "ControllableShellViewModel",
+	0x22C0EE4D: "HudRadarMinimapViewModel",
+	0x2E4D5152: "RadarMinimapMarkerViewModel",
+	0xCCFB2D68: "HudHackingGadgetViewModel",
+	0x884B6FEF: "GadgetThreatIndicatorItemViewModel",
 }
 
 // slotHashes are the equipment slot keys of the player SPAWN pairs
@@ -411,6 +476,8 @@ var slotHashes = map[uint32]knownHash{
 	0x0D5A8D79: {"ProjectileSkin", Probable},
 	0x433ED9B4: {"GadgetPropSkin", Probable},
 	0x76F16CA7: {"MVPData", Probable},
+	// Pass 3 (H-118, probable): 8th weapon attachment slot key.
+	0x33E7DDEF: {"WeaponAttachmentSkinSet", Probable},
 }
 
 // Section hashes (pass 1 file model, H-300a) = crc32("<Name>Channel") (H-110,
@@ -455,18 +522,20 @@ const (
 	archDestroy = 0x63 // destruction, no body
 )
 
-// Entity classes = SPAWN size field (function of n, m; H-210).
+// Entity classes = SPAWN size field (Y11S1: 494 player, 266 weapon; Y11S4:
+// 478 player, 250 weapon). Prefer class hash dispatch (classPlayerHash,
+// classWeaponHash, classDroneHash, classHeldHash) so parsing is season-agnostic.
 const (
-	classPlayer = 494
-	class266    = 266
+	classPlayer      = 494
+	classPlayerY11S4 = 478
+	class266         = 266
 )
 
 // listItemSize: payload size per list item type (H-203, H-204).
 var listItemSize = map[byte]int{0x00: 36, 0x04: 36, 0x03: 18, 0x07: 18, 0x0B: 22}
 
-// boneHashes: list item hashes named by exact CRC32 (H-205). The pass-0
-// "head" / "chest" bones (BMA 02 00 70 88 98 58, BMB 00 2C 36 14 9B) are the
-// LeftFoot / RightFoot items.
+// boneHashes: list item and transform-attachment socket hashes named by exact
+// CRC32 (H-205, H-115, H-121).
 var boneHashes = map[uint32]string{
 	0x58988870: "LeftFoot",
 	0x9B14362C: "RightFoot",
@@ -474,25 +543,36 @@ var boneHashes = map[uint32]string{
 	0x42BE0FCB: "RightToeBase", // H-115
 	0xB675F36C: "LeftHand",
 	0x75F94D30: "RightHand",
+	0x89B93A80: "LeftForeArm", // H-121, also in Transform S&0x10 socket attachments
+	0xB6C65665: "Root",        // H-121, Transform S&0x10 child socket
 }
 
 // playerDBitSize: fixed field sizes of the player D group (group 0x08, H-208).
 // Bit 19 is [u32 n] n x (hash, f32). Bit 1 = aim quaternion (validated).
 var playerDBitSize = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 10: 24, 15: 1, 16: 1, 20: 8}
 
-// class266DTag: value size per tag of the weapon D group (H-212; tags 0x06,
-// 0x09, 0x0A added in pass 2, H-229 probable).
+// playerDBitSizeY11S4: shifted Y11S4 player D group sizes (H-235): the 19-byte
+// bit 6 of Y11S1 was removed, shifting bits 7..20 down to bits 6..19 (bit 18 is
+// [u32 n] n x (0xDB16A235, f32), bit 19 is 0xA644FE30 + f32).
+var playerDBitSizeY11S4 = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 4, 7: 4, 9: 24, 14: 1, 15: 1, 19: 8}
+
+// class266DTag: value size per tag of the weapon D group (H-212, H-229).
+// In Y11S4 (H-236), tag 0x06 expanded 46 -> 62 B (+16 zero bytes) and tag 0x09
+// expanded 10 -> 18 B (+8 zero bytes).
 var class266DTag = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 46, 0x09: 10, 0x0A: 14}
+var class266DTagY11S4 = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 62, 0x09: 18, 0x0A: 14}
 
 // cameraItemHash is the only hash seen in the P-packet S&8 item list
-// [n u8] n x [hash u32][u32 1][f32] (H-206). Pass 0 read "A5B2F3A5 01 .. 02
-// quat" as a recorder camera frame; it is this item followed by the player D
-// group with mask 2, i.e. the aim quaternion of the record's own entity (H-209).
-// The f32 of the item is not the pitch (unknown).
+// [n u8] n x [hash u32][u32 1][f32] (H-206, H-209). Pass 3 (H-234): the f32
+// is aim pitch angular velocity (-d(pitch)/dt, deg/s; r = -0.7725, n = 21 299).
 const cameraItemHash = 0xA5B2F3A5
 
-// playerBlockHash is the 717-byte player block of P packets (H-206, H-207).
-const playerBlockHash = 0x42D554AB
+// playerBlockHash is the 717-byte player block of P packets in Y11S1 (H-206, H-207).
+// playerBlockHashY11S4 is the 722-byte Y11S4 schema of the same block (H-237).
+const (
+	playerBlockHash      = 0x42D554AB
+	playerBlockHashY11S4 = 0x1DA01F18
+)
 
 // playerBlockFields: words of the player block (offsets after the block hash).
 // +0x004 goes 0 -> 1 at the death (PlayerLifeState -> 4, 172/172, pass 2);
@@ -538,15 +618,50 @@ var playerBlockFields = []struct {
 	{0x0CC, "state-name hash (Intro/Outro)", levelProbable},
 }
 
-// weaponBlockHash is the weapon block of P packets (H-228, probable):
-// +0x04 weapon state (0 idle, 4 <-> 5 per shot, 3 after a burst, 0x23 -> 1 -> 2
-// reload?), +0x08 f32 duration of the state (interval between shots).
-const weaponBlockHash = 0xAA075363
+// playerBlockFieldsY11S4: words of the 722-byte Y11S4 player block 0x1DA01F18
+// (H-237). Includes newly decoded aim pitch (+0x0E4, r=+0.9957) and reload
+// flag (+0x28C, r=+0.9794 vs HUD IsReloading).
+var playerBlockFieldsY11S4 = []struct {
+	Off   int
+	Name  string
+	Level level
+}{
+	{0x000, "sub-block length header (len - 24 = 0x02BA)", levelProbable},
+	{0x004, "death marker (0 -> 1 at death, 100%)", levelDecoded},
+	{0x030, "target speed (r=+0.749 vs vxy)", levelProbable},
+	{0x034, "movement direction deg (r=-0.880)", levelProbable},
+	{0x060, "-> 6 at death (100%)", levelProbable},
+	{0x068, "1.0 -> 0.0 at death / reload", levelProbable},
+	{0x08C, "0 -> 2 at death (100%)", levelProbable},
+	{0x094, "lean angle {-90, 0, 90}", levelProbable},
+	{0x098, "-> 5 at death (100%)", levelProbable},
+	{0x0B8, "state-name hash (Undefined)", levelProbable},
+	{0x0BC, "state-name hash (Undefined/Started/Finished)", levelProbable},
+	{0x0D4, "state-name hash (Intro/Outro)", levelProbable},
+	{0x0E4, "aim pitch deg (r=+0.9957 vs D bit 1)", levelDecoded},
+	{0x148, "horizontal speed m/s (r=+0.897 vs vxy)", levelProbable},
+	{0x14C, "movement direction copy (r=-0.879)", levelProbable},
+	{0x158, "ADS state {1, 2}", levelProbable},
+	{0x15C, "ADS flag {0, 1} (lockstep with +0x158)", levelProbable},
+	{0x1A0, "yaw angular speed opposite sign (r=-0.849)", levelProbable},
+	{0x25C, "f32 1.0 -> 0.0 at death (100%)", levelProbable},
+	{0x280, "reload blend weight 0..1 (r=+0.659)", levelProbable},
+	{0x28C, "reload flag (r=+0.9794 vs HUD IsReloading)", levelDecoded},
+}
+
+// weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237):
+// +0x04 weapon state (0 idle, 4 <-> 5 per shot, 3 after burst), +0x08 f32 duration.
+const (
+	weaponBlockHash      = 0xAA075363 // Y11S1 (72 B)
+	weaponBlockHashY11S4 = 0x3D215B63 // Y11S4 (88 B)
+)
 
 // Entity class hashes (last hash of the SPAWN class chain).
 const (
-	classWeaponHash = 0xF8017953 // weapons (SPAWN 266 / 262): D group read by gD266 (H-229)
-	classDroneHash  = 0x16F69084 // drones (SPAWN 154): long 0x40 group (H-230)
+	classPlayerHash = 0x8FC28A7A // players (SPAWN 494 Y11S1 / 478 Y11S4)
+	classWeaponHash = 0xF8017953 // weapons (SPAWN 266/262 Y11S1 / 250/234 Y11S4)
+	classDroneHash  = 0x16F69084 // drones (SPAWN 154)
+	classHeldHash   = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
 )
 
 // ---- Other sections -------------------------------------------------------

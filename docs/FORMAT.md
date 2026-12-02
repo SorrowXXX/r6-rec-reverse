@@ -1306,3 +1306,46 @@ Hashes with no name found (H-117, > 2.5 G candidates): entity classes of the
 SPAWN chains (`0x8FC28A7A`, `0xF8017953`, `0x16F69084`…), P blocks
 (`0x42D554AB`, `0xAA075363`…), 20 list items, the keys of the SoundChannel
 and FXChannel lists (Wwise FNV-1 does not match either).
+
+---
+
+## Pass 3 additions (Y11S4 cross-season compatibility, remaining channels & semantics)
+
+Measured on **11 `Y11S4_Alpha05` rounds (3 matches, 2 game modes, 618.4 MB decompressed)**; every grammar stays backwards-compatible with Y11S1 and passes `-shuffle` (`0.000 %` exact on Entity/HUD/Controller/Decal/Timeline/Marker/World).
+
+### Season drift (Y11S1 → Y11S4)
+
+| Area | Y11S1 | Y11S4 | Notes |
+|---|---|---|---|
+| Player SPAWN size | `494` (`n=5, m=24`) | `478` (`n=5, m=23`) | Dispatch on class hash `0x8FC28A7A` instead of SPAWN size (H-235) |
+| Weapon SPAWN size | `266` / `262` | `250` / `234` / `238` | Dispatch on class hash `0xF8017953` (H-235) |
+| `ControllerChannel` bitmask | `f&0x40` 1 B, `f&0x80` obs, `g&0x02` pawn, `g&0x04` spec, `g&0x08` 2×f32, `g&0x10` 13 B | `f&0x40` obs, `g&0x01` pawn, `g&0x02` spec, `g&0x04` 2×f32, `g&0x08` 13 B | 1-byte `f&0x40` removed; bits above `f&0x20` shifted right by 1; `f&0x18` splits into `f&0x08` (1 B) + `f&0x10` (1 B) (H-333) |
+| Player D-group (`M&0x08`) | bit 6 = 19 B, bits 7..20 | bit 6 removed, bits 7..20 shifted to 6..19 | Bit 18 = list `0xDB16A235`, bit 19 = `0xA644FE30` + f32 (H-235) |
+| Weapon D-group (`gD266`) | tag `0x06` = 46 B, `0x09` = 10 B | tag `0x06` = 62 B (+16 B pad), `0x09` = 18 B (+8 B pad) | H-236 |
+| Player / Weapon P-block | `0x42D554AB` (717 B) / `0xAA075363` (72 B) | `0x1DA01F18` (722 B) / `0x3D215B63` (88 B) | Hashes are structural schema hashes; `+0x000 = len − 24` (H-237) |
+| `TimelineChannel` | `[u32 n][n × 57 B]` | `[u32 n]` + typed events (`0x01` 62 B, `0x05` 53 B, `0x09` 9 B, `0x0A` 26 B) | H-334 |
+
+### Newly decoded structures & corrections
+
+- **Transform attachment list (`S&0x10`, H-232, validated 2 143 / 2 143)**: `[u8 cnt]` + `cnt` items `[u32 kind]`:
+  - `kind 0` (38 B): `[u32 0][ref8 parent][ref8 child][4 × u32 bone/socket hash][00 01]` — e.g. `LeftForeArm` (`0x89B93A80`) → `Root` (`0xB6C65665`) (H-121).
+  - `kind 1` (84 B): `[u32 1][ref8 parent][ref8 child][16 × f32 4×4 matrix]`.
+  - `kind 2` (4 B): detach; `kind 3` (4 B): flag.
+- **P-packet (`gPacket`, H-233, validated)**: `S&0x01` = 1 B flag before `S&0x02`; `S&0x04` allows `len = 0` (empty block); `S&0x10` = `[u8 n]` + `n × 15 B` (`[u16][u64][f32][u8]`). All short drone `M=0x40` records (16/17/19/20/27/28/35 B) are standard P packets.
+- **Camera item `0xA5B2F3A5` (`f32`, H-234, probable)**: aim pitch angular velocity (`-d(pitch)/dt`, deg/s; `r = -0.7725` over 21 299 frames).
+- **Player block Y11S4 `0x1DA01F18` (722 B, H-237, validated)**: new decoded words `+0x0E4` f32 = **aim pitch in degrees** (`r = +0.9957` vs D-bit-1 quaternion), `+0x28C` u32 = **reload flag** (`r = +0.9794` vs HUD `IsReloading`), `+0x280` f32 = reload blend weight `[0, 1]`; plus shifted speed (`+0x030`, `+0x148`), direction (`+0x034`, `+0x14C`), lean (`+0x094`), ADS (`+0x158`/`+0x15C`), yaw rate (`+0x1A0`), and death markers (`+0x004`, `+0x060`, `+0x08C`, `+0x098`, `+0x25C`).
+- **Drone `M&0x20` (H-236, validated 20 209 / 20 209)**: `[u8 mask]` with `0x01` = 16 B drone camera quaternion, `0x02` = `[id64 driver][u32 4]`, `0x04/0x08/0x20` = 1 B flags. Pawn `M&0x40` = 12 B (`3 × u32`). Held prop class `0x24A9CE56` carries standard `gLists` on `M&0x20`.
+- **`SoundChannel` Lists 1, 2, 5 (H-336, validated)**: List 1 XYZ = entity audio position (pawns: torso `+0.87 m` above root, `dXY = 0.15 m`; non-pawns: `0.11 m` 3D). **List 2 is NOT a quaternion** — it is the **3D unit forward vector `(fx, fy, fz, 0) = rotate((0,1,0), entity_quat)`** (`median = 0.597°` vs `90.0°` control, `n = 50 000`). List 5 (11 B) = `[f32][u16 a][u16 seq][3 B]` referencing an active List 0 sound (`1 694 / 1 698` vs `0 / 1 698` control).
+- **`FXChannel` Lists 0–6 (H-338)**: `0` create (36 B: `[u64 asset][u64 owner][u32 fx_id][16 B]`), `1` flags (7 B), `2`/`3` u32/f32 param (12 B), `4` world XYZ (24 B), `5` unit quaternion (24 B; unit norm `3 688 / 3 688`), `6` point array (`[u32 fx_id][u32 param][u32 k][k × (XYZ, 1.0)]`).
+- **`ControllerChannel` spectated account (H-333, validated)**: `g&0x04` (Y11S1) / `g&0x02` (Y11S4) is the **spectated player's account id64** when dead (`404 / 404` dead observers).
+- **`TimelineChannel` (H-334, validated 80 / 80)**: cumulative scrubber timeline — `0x01` kill (62 B: `73 / 73` match `PlayerLifeState → 4`, `72 / 72` match `IsHeadshot`), `0x05` DBNO (53 B: `16 / 16` match `PlayerLifeState → 3`), `0x09` phase start (9 B), `0x0A` round/objective event (26 B).
+- **`WorldChannel` (H-335, validated 36 / 36 + 11 / 11 prelude)**: `[u8 mask]` (`&1` `u32 duration_ms`, `&2` `u8` prelude flag, `&4` `u16 phase`: `0x0004` prep 45 s, `0x0008` action 180 s, `0x0010` end 3 s). Action start matches HUD `Clock.ActionStart` at exact `0`-tick offset on `11 / 11` rounds.
+- **`DecalChannel` (H-337, validated)**: 82 B = `[u64 target][u64 asset][4 × 1.0][XYZ impact][vec3 surface normal][3 × 0][vec3 scale][2 B flags]`; impact XYZ cross-validated against weapon shot trace `origin + range * dir` (`median 0.67 m` vs `17.72 m` control).
+- **`CameraEffectChannel` (H-339, validated 10 / 10 + prelude)** & **`MarkerChannel` (H-340, validated 315 / 315 + prelude)**: `CameraEffectChannel` carries `[u32 n_end][n_end × 16 B][u32 n_start][n_start × 16 B]`; `MarkerChannel` carries `[u16 n][n × 55 B][u16]`.
+
+### Named hashes (pass 3, H-118..H-121)
+
+- **Validated**: `OnlinePlayerID` `0xC845D4EE` (account id64 on `PlayerViewModel`), `LeftForeArm` `0x89B93A80`, `Root` `0xB6C65665`.
+- **SPAWN key**: `WeaponAttachmentSkinSet` `0x33E7DDEF` (completes the 8-key weapon attachment group of H-114).
+- **9 ViewModel classes**: `RamInteractionsViewModel` `0x7FC6E384`, `DocPatchViewModel` `0x0A5EC746`, `RadarGadgetViewModel` `0x3117AE4F`, `ShellLifeViewModel` `0xA2ED1E44`, `ControllableShellViewModel` `0xEEE8334E`, `HudRadarMinimapViewModel` `0x22C0EE4D`, `RadarMinimapMarkerViewModel` `0x2E4D5152`, `HudHackingGadgetViewModel` `0xCCFB2D68`, `GadgetThreatIndicatorItemViewModel` `0x884B6FEF`.
+- **Properties & refs** (full list with context in `data/hashes.csv`): `AmmoInWeapon` `0xDE96CA77`, `SmallPortrait` `0xE40B26A9`, `FrontTexture` `0x4E254E7C`, `SmallIcon` `0x0CEF97B2`, `BadgeIcon` `0xD51469DA`, `KillerOperatorIcon` `0xB616D882`, `VictimOperatorIcon` `0xD79D9D41`, `AltAmmoVM` `0x7B6E4C2F`, `DocPatchVM` `0xCE91504C`, `DocPatchState` `0xC12FE397`, `RadarGadget` `0x1378F8D7`, `ShellLife` `0xCC19AAE0`, `ShellLifeState` `0x1CE8C3FC`, `ControllableShellA` `0xF604A955`, `ControllableShellB` `0x6F0DF8EF`, `EnemyPlayers` `0x8CD53D89`, `SelectedEnemyPlayer` `0x7B64C884`, `TeamSharedLoadoutVM` `0x17968B47`, `GadgetThreatIndicatorsVM` `0xED81DB85`, `IsChatBlocked` `0x00A4B240`, `ShootingControllerType` `0x28A0F821`, `MovementControllerType` `0x50CACC8F`, `IsInfiniteJump` `0x86D068CA`, `IsInfiniteBoost` `0xD920DAF9`, `RadarMarkerType` `0xAAF6DECE`, `IsInUse` `0x1CEE790A`, `IsFiringDisabled` `0x34ECD3F1`, `CanUseCameras` `0x89F0FBF5`, `StartFadeOut` `0x4C7ECCFE`, `IsSwapAvailable` `0xBFA23447`, `CurrentCooldown` `0x719514E9`, `OperatorWhiteIcon` `0x1CDC669A`, `WhiteOperatorIcon` `0xF21139F9`, `OperatorPortraitSmall` `0x79A41321`, `Direction` `0xBCBB5310`, `EquipState` `0x290DE2E5`, `CaptureProgress` `0x55579A35`, `CaptureState` `0x957A372B`, `IsTracking` `0x7C23642F`, `FloorIndex` `0x7F36F0E8`, `CallState` `0x8A07681B`, `TotalPlayers` `0xC0E56557`, `UpdateDisplayedHealth` `0x84ECB690`, `PlayerVM` `0xF479288F`, `LegendaryHeroName` `0xD2641716`, `HackingInstanceType` `0xDFDC11A2`, `RadarThreatIndicator` `0xE6A14C0A`, `Badges` `0x7F5A56AC`, plus 15 pass-1/2 uncertain names confirmed in their exact classes (`MinimapBackgroundImage`, `FlashbangEffectDuration`, `IsObjectiveDisplayed`, `TickerLogType`, `IsAmmoCritical`, `AmmoIcon`, `WeaponIcon`, `CanDisplayReticle`, `IsSelectedEvent`, `BatteryProgressRatio`, `IsRespawnPending`, `BackgroundColor`, `HeroTeam`, `UsedDrone`, `ReloadCooldownRatio`).

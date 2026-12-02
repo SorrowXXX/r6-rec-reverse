@@ -384,7 +384,7 @@ func (s *scanner) run() {
 		pst.Bytes += int64(bl.n)
 		var owner uint32
 		hits := 0
-		for _, h := range []uint32{secRecords, secProps, secD354, sec3D6A, sec35C4, sec6F97, sec832D, secF43A, secC1C2} {
+		for _, h := range []uint32{secRecords, secProps, secD354, sec3D6A, sec35C4, sec6F97, sec832D, secF43A, secC1C2, sec1C78} {
 			if !present[h] {
 				continue
 			}
