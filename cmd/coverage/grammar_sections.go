@@ -270,7 +270,7 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 //	Y11S1: f&0x08 (1B), f&0x10 (1B), f&0x20 (1B h), f&0x40 (1B), f&0x80 (ref8 observed),
 //	       g&0x08 (2xf32), g&0x02 (ref8 pawn), g&0x04 (id64 spectated), g&0x10 (13B)
 //	Y11S4: f&0x40 1-byte field removed; bits above f&0x20 shifted right by 1
-//	       (f&0x40 observed, g&0x01 pawn, g&0x02 spectated, g&0x04 2xf32, g&0x08 13B).
+//	       (f&0x40 observed, g&0x04 2xf32, g&0x01 pawn, g&0x02 spectated, g&0x08 13B).
 func (s *scanner) g35C4(c *cur, _ string) {
 	c.try(true,
 		func() { g35C4Layout(c, true) },
@@ -326,14 +326,14 @@ func g35C4Layout(c *cur, y11s4 bool) {
 			if f&0x40 != 0 {
 				c.take(8, levelProbable) // entity observed by this player
 			}
+			if g&0x04 != 0 {
+				c.take(8, levelProbable) // 2 x f32 (yaw/pitch)
+			}
 			if g&0x01 != 0 {
 				c.take(8, levelDecoded) // pawn entity ref (H-220)
 			}
 			if g&0x02 != 0 {
 				c.take(8, levelDecoded) // spectated player account id64 (H-333)
-			}
-			if g&0x04 != 0 {
-				c.take(8, levelProbable) // 2 x f32 (yaw/pitch)
 			}
 			if g&0x08 != 0 {
 				c.take(4, levelFramed)

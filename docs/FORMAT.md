@@ -1319,7 +1319,7 @@ Measured on **11 `Y11S4_Alpha05` rounds (3 matches, 2 game modes, 618.4 MB decom
 |---|---|---|---|
 | Player SPAWN size | `494` (`n=5, m=24`) | `478` (`n=5, m=23`) | Dispatch on class hash `0x8FC28A7A` instead of SPAWN size (H-235) |
 | Weapon SPAWN size | `266` / `262` | `250` / `234` / `238` | Dispatch on class hash `0xF8017953` (H-235) |
-| `ControllerChannel` bitmask | `f&0x40` 1 B, `f&0x80` obs, `g&0x02` pawn, `g&0x04` spec, `g&0x08` 2×f32, `g&0x10` 13 B | `f&0x40` obs, `g&0x01` pawn, `g&0x02` spec, `g&0x04` 2×f32, `g&0x08` 13 B | 1-byte `f&0x40` removed; bits above `f&0x20` shifted right by 1; `f&0x18` splits into `f&0x08` (1 B) + `f&0x10` (1 B) (H-333) |
+| `ControllerChannel` bitmask | `f&0x40` 1 B, `f&0x80` obs, `g&0x08` 2×f32, `g&0x02` pawn, `g&0x04` spec, `g&0x10` 13 B | `f&0x40` obs, `g&0x04` 2×f32, `g&0x01` pawn, `g&0x02` spec, `g&0x08` 13 B | 1-byte `f&0x40` removed; bits above `f&0x20` shifted right by 1 (preserving wire order: 2×f32 before pawn); `f&0x18` splits into `f&0x08` (1 B) + `f&0x10` (1 B) (H-333) |
 | Player D-group (`M&0x08`) | bit 6 = 19 B, bits 7..20 | bit 6 removed, bits 7..20 shifted to 6..19 | Bit 18 = list `0xDB16A235`, bit 19 = `0xA644FE30` + f32 (H-235) |
 | Weapon D-group (`gD266`) | tag `0x06` = 46 B, `0x09` = 10 B | tag `0x06` = 62 B (+16 B pad), `0x09` = 18 B (+8 B pad) | H-236 |
 | Player / Weapon P-block | `0x42D554AB` (717 B) / `0xAA075363` (72 B) | `0x1DA01F18` (722 B) / `0x3D215B63` (88 B) | Hashes are structural schema hashes; `+0x000 = len − 24` (H-237) |

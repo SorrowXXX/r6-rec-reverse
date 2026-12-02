@@ -26,9 +26,9 @@ package format
 //	+ [u8]                        if f&0x10
 //	+ [u8 h]                      if f&0x20
 //	+ ref8 observed entity        if f&0x40
+//	+ 2 x f32                     if g&0x04
 //	+ ref8 player entity (pawn)   if g&0x01
 //	+ id64 spectated account      if g&0x02
-//	+ 2 x f32                     if g&0x04
 //	+ 13 bytes [u32][id64][u8]    if g&0x08
 type ControllerElem struct {
 	Tick             int // -1 for the prelude block
@@ -97,6 +97,9 @@ func parseController(b []byte, p, e, tick int, y11s4 bool, out []ControllerElem)
 			if el.F&0x40 != 0 {
 				el.Observed = c.u64()
 			}
+			if el.G&0x04 != 0 {
+				c.bytes(8)
+			}
 			if el.G&0x01 != 0 {
 				el.Pawn = c.u64()
 				el.hasPawn = true
@@ -104,9 +107,6 @@ func parseController(b []byte, p, e, tick int, y11s4 bool, out []ControllerElem)
 			if el.G&0x02 != 0 {
 				el.SpectatedAccount = c.u64()
 				el.hasSpectated = true
-			}
-			if el.G&0x04 != 0 {
-				c.bytes(8)
 			}
 			if el.G&0x08 != 0 {
 				c.bytes(13)
