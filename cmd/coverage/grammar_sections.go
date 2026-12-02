@@ -145,6 +145,22 @@ func (s *scanner) gD354(c *cur, _ string) {
 				c.take(8, levelProbable)
 				c.take(12, levelDecoded)
 				c.take(4, levelFramed)
+			case 3: // [id8][switch_group u32][switch_val u32]: Wwise switch state (H-341)
+				c.take(8, levelProbable)
+				c.take(8, levelFramed)
+			case 4: // [id8][rtpc_hash u32][f32 val]: Wwise RTPC float parameter (H-341)
+				c.take(8, levelProbable)
+				h := c.u32()
+				switch h {
+				case rtpcPawnSpeed:
+					c.markBack(c.p-4, levelProbable)
+					c.take(4, levelDecoded) // movement speed RTPC (matches Player D bit 19/20, r=+0.635)
+				case rtpcSpeed2, rtpcHeight, rtpcPawnList18:
+					c.markBack(c.p-4, levelProbable)
+					c.take(4, levelProbable)
+				default:
+					c.take(4, levelFramed)
+				}
 			case 5: // [f32 param][u16 a][u16 seq][3B flags]: parameter on active List 0 sound (H-336 validated: 1694/1698 vs 0/1698 control)
 				c.take(4, levelProbable)
 				c.take(4, levelDecoded)

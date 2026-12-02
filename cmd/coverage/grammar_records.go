@@ -315,24 +315,41 @@ func gLists(c *cur) {
 			}
 			if isBone && t == 0x00 && (bone == "LeftFoot" || bone == "RightFoot" || bone == "LeftToeBase" || bone == "RightToeBase") {
 				c.take(12, levelDecoded) // foot / toe position (H-205, H-115)
-				c.take(4, levelProbable) // f32 1.0
+				c.take(4, levelDecoded)  // f32 1.0 pad (490113/490113, H-239)
 				c.take(16, levelDecoded) // foot orientation
-				c.take(4, levelProbable) // weight in [0, 1]
+				c.take(4, levelDecoded)  // weight in [0, 1] (305466/305466, H-239)
+				continue
+			}
+			if h == listRootOriginHash && t == 0x04 {
+				// H-239: character root/origin transform (local X=2,a=2: exact (0,0,0) + identity quat 10000/10000).
+				c.take(12, levelDecoded)
+				c.take(4, levelDecoded) // f32 1.0
+				c.take(16, levelDecoded)
+				c.take(4, levelFramed) // u32 0xFFFFFFxx
 				continue
 			}
 			if t == 0x00 || t == 0x04 {
-				// H-204 (probable): XYZ, f32 1.0, quaternion, then weight / u32 0xFFFFFFxx.
+				// H-204 / H-239: XYZ, f32 1.0 (100%), quaternion, then weight [0,1] / u32 0xFFFFFFxx.
 				c.take(12, levelProbable)
-				c.take(4, levelFramed)
+				c.take(4, levelDecoded)
 				c.take(16, levelProbable)
-				c.take(4, levelFramed)
+				if t == 0x00 {
+					c.take(4, levelDecoded) // weight in [0, 1]
+				} else {
+					c.take(4, levelFramed)
+				}
 				continue
 			}
 			// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227,
-			// validated 6 619 228/6 619 228), u32 0, f32 / u32.
+			// validated 6 619 228/6 619 228), u32 0 (817192/817192, H-239), f32 1.0 (0x03) / u32.
 			c.take(2, levelFramed)
 			c.take(8, levelDecoded)
-			c.take(n-10, levelFramed)
+			c.take(4, levelDecoded) // u32 0 pad (100.000%)
+			if t == 0x03 {
+				c.take(4, levelDecoded) // f32 1.0 (100.000%)
+			} else {
+				c.take(n-14, levelFramed)
+			}
 		}
 		c.take(2, levelFramed) // Y
 	}
@@ -377,11 +394,23 @@ func gPacket(c *cur) {
 			}
 			if !c.bad && h == playerBlockHashY11S4 && l-4 == 722 {
 				for _, f := range playerBlockFieldsY11S4 {
-					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-237
+					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-237, H-238
 				}
+				c.o.spans = append(c.o.spans, span{start + 0x2C2, start + 0x2D2, levelProbable}) // sub-block 2: 2 x u64 asset slots (always 0, H-238)
 			}
-			if !c.bad && (h == weaponBlockHash || h == weaponBlockHashY11S4) && l-4 >= 12 {
-				c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // H-228: state + duration
+			if !c.bad && h == weaponBlockHash && l-4 == 72 {
+				c.o.spans = append(c.o.spans, span{start + 0, start + 4, levelDecoded})    // sub-block 1 len (0x10)
+				c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable})  // H-228: state + duration
+				c.o.spans = append(c.o.spans, span{start + 20, start + 24, levelDecoded})  // sub-block 2 len (0x30)
+				c.o.spans = append(c.o.spans, span{start + 24, start + 72, levelProbable}) // 6 x u64 asset ids (H-238)
+			}
+			if !c.bad && h == weaponBlockHashY11S4 && l-4 == 88 {
+				c.o.spans = append(c.o.spans, span{start + 0, start + 4, levelDecoded})    // sub-block 1 len (0x20, 100%)
+				c.o.spans = append(c.o.spans, span{start + 4, start + 8, levelProbable})   // weapon state (0 idle, 4<->5 shot, 3 burst)
+				c.o.spans = append(c.o.spans, span{start + 12, start + 16, levelDecoded})  // state duration (60/+0x0C = RPM, med 769, H-238)
+				c.o.spans = append(c.o.spans, span{start + 24, start + 36, levelProbable}) // elapsed time, equip dur, reload dur (2.2/2.7 s)
+				c.o.spans = append(c.o.spans, span{start + 36, start + 40, levelDecoded})  // sub-block 2 len (0x30 = 48 B, 100%)
+				c.o.spans = append(c.o.spans, span{start + 40, start + 88, levelProbable}) // 6 x u64 40-bit weapon asset ids (H-238)
 			}
 		}
 	}
@@ -456,7 +485,12 @@ func gPlayerD(c *cur, y11s4 bool) {
 		case 5:
 			c.take(sz, levelProbable) // F0 observed/interacted entity ref
 		default:
-			c.take(sz, levelFramed)
+			if (!y11s4 && bit == 20) || (y11s4 && bit == 19) {
+				c.take(4, levelProbable) // 0xA644FE30 audio speed RTPC hash (H-341)
+				c.take(4, levelDecoded)  // movement speed RTPC (r=+0.635 vs SoundChannel, +0.630 vs PB +0x148)
+			} else {
+				c.take(sz, levelFramed)
+			}
 		}
 	}
 	n := c.u8()

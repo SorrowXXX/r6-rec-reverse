@@ -619,19 +619,25 @@ var playerBlockFields = []struct {
 }
 
 // playerBlockFieldsY11S4: words of the 722-byte Y11S4 player block 0x1DA01F18
-// (H-237). Includes newly decoded aim pitch (+0x0E4, r=+0.9957) and reload
-// flag (+0x28C, r=+0.9794 vs HUD IsReloading).
+// (H-237, H-238). Sub-block 1 = [u32 0x02BA][698 B], sub-block 2 = [u32 0x10][16 B].
 var playerBlockFieldsY11S4 = []struct {
 	Off   int
 	Name  string
 	Level level
 }{
-	{0x000, "sub-block length header (len - 24 = 0x02BA)", levelProbable},
+	{0x000, "sub-block 1 length header (0x02BA = 698 B)", levelDecoded},
 	{0x004, "death marker (0 -> 1 at death, 100%)", levelDecoded},
+	{0x01C, "posture / death state word (r=+0.67 vs prone)", levelProbable},
+	{0x020, "posture / death state word (r=+0.53 vs prone)", levelProbable},
+	{0x02C, "last hit damage word (r=-0.46 vs health)", levelProbable},
 	{0x030, "target speed (r=+0.749 vs vxy)", levelProbable},
 	{0x034, "movement direction deg (r=-0.880)", levelProbable},
-	{0x060, "-> 6 at death (100%)", levelProbable},
-	{0x068, "1.0 -> 0.0 at death / reload", levelProbable},
+	{0x038, "last hit damage word (r=-0.812 vs health)", levelProbable},
+	{0x03C, "last hit zone (r=-0.744 vs health)", levelProbable},
+	{0x060, "-> 6 at death (100%)", levelDecoded},
+	{0x068, "weapon ready blend (1.0 -> 0.0 on death/reload)", levelProbable},
+	{0x070, "equipped weapon state word (r=-0.58 vs EquippedWeaponType)", levelProbable},
+	{0x074, "equipped weapon blend 0..1 (r=+0.67 vs EquippedWeaponType)", levelProbable},
 	{0x08C, "0 -> 2 at death (100%)", levelProbable},
 	{0x094, "lean angle {-90, 0, 90}", levelProbable},
 	{0x098, "-> 5 at death (100%)", levelProbable},
@@ -639,14 +645,19 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x0BC, "state-name hash (Undefined/Started/Finished)", levelProbable},
 	{0x0D4, "state-name hash (Intro/Outro)", levelProbable},
 	{0x0E4, "aim pitch deg (r=+0.9957 vs D bit 1)", levelDecoded},
-	{0x148, "horizontal speed m/s (r=+0.897 vs vxy)", levelProbable},
+	{0x104, "stance ratio (+1.0 stand / 0.0 crouch / -1.0 prone; validated vs Sound dZ)", levelDecoded},
+	{0x134, "posture / death state word (r=+0.72 vs prone)", levelProbable},
+	{0x148, "horizontal speed m/s (r=+0.897 vs vxy)", levelDecoded},
 	{0x14C, "movement direction copy (r=-0.879)", levelProbable},
 	{0x158, "ADS state {1, 2}", levelProbable},
 	{0x15C, "ADS flag {0, 1} (lockstep with +0x158)", levelProbable},
+	{0x188, "vertical velocity / fall speed (r=+0.633 vs vz)", levelProbable},
 	{0x1A0, "yaw angular speed opposite sign (r=-0.849)", levelProbable},
-	{0x25C, "f32 1.0 -> 0.0 at death (100%)", levelProbable},
+	{0x208, "health/mobility scalar 0.5..1.0 (r=+0.777 vs Health)", levelProbable},
+	{0x25C, "f32 1.0 -> 0.0 at death (100%)", levelDecoded},
 	{0x280, "reload blend weight 0..1 (r=+0.659)", levelProbable},
 	{0x28C, "reload flag (r=+0.9794 vs HUD IsReloading)", levelDecoded},
+	{0x2BE, "sub-block 2 length header (0x10 = 16 B, 97315/97315)", levelDecoded},
 }
 
 // weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237):
@@ -663,6 +674,17 @@ const (
 	classDroneHash  = 0x16F69084 // drones (SPAWN 154)
 	classHeldHash   = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
 )
+
+// SoundChannel List 4 RTPC hashes decoded by cross-channel correlation (H-341).
+const (
+	rtpcPawnSpeed  uint32 = 0xA644FE30 // also Player D bit 19/20 (r=+0.635 vs D, +0.630 vs PB +0x148, +0.559 vs vxy)
+	rtpcSpeed2     uint32 = 0x407A86F5 // speed RTPC (r=+0.374 vs D19, +0.355 vs vxy)
+	rtpcHeight     uint32 = 0xB6D72E81 // stance/entity height RTPC (r=+0.503 vs Sound dZ)
+	rtpcPawnList18 uint32 = 0xDB16A235 // also Player D bit 18/19 (0.0 / 100.0)
+)
+
+// listRootOriginHash: Lists L item 0x02325860 (local X=2,a=2: exact (0,0,0) + identity quat 10000/10000, H-239).
+const listRootOriginHash uint32 = 0x02325860
 
 // ---- Other sections -------------------------------------------------------
 

@@ -30,17 +30,17 @@ Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
 
 Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed):
 
-| | Pass 2 (baseline) | Pass 3 |
-|---|---:|---:|
-| decoded | 4.8 % | **20.7 %** |
-| probable | 7.5 % | **14.2 %** |
-| framed | 87.7 % | 65.1 % |
-| unknown | 0.0 % | **0.0 %** |
-| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 % (0.0 MB unparsed, 100/100 prelude blocks)** |
+| | Pass 2 (baseline) | Pass 3 | Pass 4 |
+|---|---:|---:|---:|
+| decoded | 4.8 % | 20.7 % | **28.1 %** |
+| probable | 7.5 % | 14.2 % | **18.3 %** |
+| framed | 87.7 % | 65.1 % | **53.6 %** |
+| unknown | 0.0 % | 0.0 % | **0.0 %** |
+| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
 
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
 `SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
-and channel ids are the CRC-32 of their PascalCase names, which is how 400+
+and channel ids are the CRC-32 of their PascalCase names, which is how 520+
 hashes have been named so far.
 
 ## Layout
@@ -88,7 +88,7 @@ what is only probable and what was rejected.
 - Name hashes: `crc32("SomeFieldName")` with Python's `zlib.crc32`; see
   `data/hashes.csv` for the `uncertain` ones to confirm.
 - Record a controlled replay from `docs/CONTROLLED_REPLAYS.md`.
-- Replays from other seasons are welcome: every result so far is from Y11S1.
+- Replays from other seasons are welcome: results so far cover Y11S1 and Y11S4.
 
 Do not commit `.rec` files: they contain the names of every player in the
 match. Share them only with the agreement of the players.
