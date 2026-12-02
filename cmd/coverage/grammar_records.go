@@ -317,29 +317,43 @@ func gPolyline(c *cur) {
 	}
 }
 
-// gPlayerD reads the player D group (H-208): [u32 mask] fields by increasing
-// bit, then [u8 n][n bytes]. Bit 1 is the aim quaternion (validated, H-209).
+// gPlayerD reads the player D group (H-208): [u32 mask], the fields of the set
+// bits in wire order (playerDOrder), then [u8 n][n bytes]. Bit 1 is the aim
+// quaternion (validated, H-209).
+//
+// The one-byte fields of bits 15 and 16 come after bits 19 and 20. Reading them
+// in increasing bit order consumes the same number of bytes, so the group still
+// ended exactly while bit 20 was 1 or 2 bytes off. The bit 20 hash is therefore
+// checked: it is in place in 249 244 / 249 244 groups (79 rounds).
 func gPlayerD(c *cur) {
 	mask := c.u32()
-	for bit := 0; bit < 32 && !c.bad; bit++ {
+	for _, bit := range playerDOrder {
 		if mask>>uint(bit)&1 == 0 {
 			continue
 		}
-		if bit == 19 {
+		mask &^= 1 << uint(bit)
+		switch bit {
+		case 1:
+			c.take(playerDBitSize[bit], levelDecoded) // aim quaternion of the record's entity
+		case 19:
 			n := int(c.u32())
 			c.take(8*n, levelFramed)
-			continue
+		case 20:
+			if !c.need(4) || binary.LittleEndian.Uint32(c.b[c.p:]) != playerDBit20Hash {
+				c.bad = true
+				return
+			}
+			c.take(playerDBitSize[bit], levelFramed)
+		default:
+			c.take(playerDBitSize[bit], levelFramed)
 		}
-		sz, ok := playerDBitSize[bit]
-		if !ok {
-			c.bad = true
+		if c.bad {
 			return
 		}
-		if bit == 1 {
-			c.take(sz, levelDecoded) // aim quaternion of the record's entity
-		} else {
-			c.take(sz, levelFramed)
-		}
+	}
+	if mask != 0 { // a bit without a known field
+		c.bad = true
+		return
 	}
 	n := c.u8()
 	c.take(n, levelFramed)
