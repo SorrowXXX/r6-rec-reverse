@@ -171,3 +171,40 @@ func TestTimelineAndWorldEvents(t *testing.T) {
 		t.Fatalf("unexpected world events: %+v", wevs)
 	}
 }
+
+func TestOperatorBans(t *testing.T) {
+	u32b := func(v uint32) []byte { return binary.LittleEndian.AppendUint32(nil, v) }
+	u64b := func(v uint64) []byte { return binary.LittleEndian.AppendUint64(nil, v) }
+
+	// Simulate prelude (tick -1) + in-round post-swap update (tick 49) with 1 active ban and 1 empty slot.
+	ops := []Op{
+		// Prelude (old half, should be superseded by tick 49)
+		{Tick: -1, Code: OpArrayRef, Obj: 0x100, Hash: PropTeam0Bans, Idx: 0, Ref2: 0x200, Hash2: ClassBanSlotVM},
+		{Tick: -1, Code: OpRefObj, Obj: 0x200, Hash: PropBanOperator, Ref2: 0x201},
+		{Tick: -1, Code: OpSet, Obj: 0x200, Hash: PropBanState, Val: u32b(3)},
+		{Tick: -1, Code: OpSet, Obj: 0x201, Hash: PropOperatorPortraitSm, Val: u64b(0xAAAA)},
+		// Tick 49 (latest half)
+		{Tick: 49, Code: OpArrayRef, Obj: 0x100, Hash: PropTeam0Bans, Idx: 0, Ref2: 0x300, Hash2: ClassBanSlotVM},
+		{Tick: 49, Code: OpArrayRef, Obj: 0x100, Hash: PropTeam0Bans, Idx: 1, Ref2: 0x305, Hash2: ClassBanSlotVM},
+		{Tick: 49, Code: OpRefObj, Obj: 0x300, Hash: PropBanOperator, Ref2: 0x301},
+		{Tick: 49, Code: OpSet, Obj: 0x301, Hash: PropIsAttacker, Val: []byte{1}},
+		{Tick: 49, Code: OpSet, Obj: 0x301, Hash: PropOperatorPortraitSm, Val: u64b(0x64D62DC518)},
+		{Tick: 49, Code: OpRef, Obj: 0x301, Hash: PropOperatorInfo, Ref2: 0x302},
+		{Tick: 49, Code: OpSetObj, Obj: 0x302, Hash: PropBadgeIcon, Val: u64b(0x660F6BBE21)},
+		{Tick: 49, Code: OpSetObj, Obj: 0x300, Hash: PropBanHeroTeam, Val: u32b(1)},
+		{Tick: 49, Code: OpSet, Obj: 0x300, Hash: PropBanTeamColor, Val: u32b(2)},
+		{Tick: 49, Code: OpSet, Obj: 0x300, Hash: PropBanState, Val: u32b(3)},
+		{Tick: 49, Code: OpSet, Obj: 0x300, Hash: PropBanResultType, Val: u32b(1)},
+		// Empty slot (BanState=0)
+		{Tick: 49, Code: OpSet, Obj: 0x305, Hash: PropBanState, Val: u32b(0)},
+	}
+
+	bans := OperatorBans(ops)
+	if len(bans) != 1 {
+		t.Fatalf("got %d bans, want 1: %+v", len(bans), bans)
+	}
+	b := bans[0]
+	if b.Tick != 49 || b.TeamSlot != 0 || !b.IsAttacker || b.BanState != 3 || b.PortraitID != 0x64D62DC518 || b.BadgeIconID != 0x660F6BBE21 {
+		t.Fatalf("unexpected ban: %+v", b)
+	}
+}

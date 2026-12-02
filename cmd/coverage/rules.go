@@ -368,6 +368,9 @@ var knownHashes = map[uint32]knownHash{
 	0x5F906197: {"UsedDrone", Probable},
 	0x76A5F09A: {"ReloadCooldownRatio", Probable},
 	0x7F5A56AC: {"Badges", Probable},
+	// Pass 4 (H-342, validated): OperatorBanningViewModel ban arrays.
+	0x234C1E56: {"Team0Bans", Confirmed},
+	0x1E2C37E6: {"Team1Bans", Confirmed},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference

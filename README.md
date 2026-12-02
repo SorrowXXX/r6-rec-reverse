@@ -47,7 +47,7 @@ hashes have been named so far.
 
 ```
 rec/                 open a .rec: text header + zstd decompression (adapted from r6-dissect, MIT)
-format/              exact parsers: prelude + channels, HUDChannel operations,
+format/              exact parsers: prelude + channels, HUDChannel operations & operator bans,
                      ControllerChannel player table (Y11S1 + Y11S4), player life timeline,
                      TimelineChannel typed events, WorldChannel round phases
 cmd/coverage/        byte-level coverage of one or many replays (grammars + knowledge base in rules.go)
