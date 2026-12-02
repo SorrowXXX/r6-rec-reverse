@@ -83,6 +83,14 @@ func newScanner(b []byte) *scanner {
 	return &scanner{b: b, lv: make([]level, len(b)), stats: map[string]*grammarStat{}, classes: map[uint64]int{}, classHash: map[uint64]uint32{}}
 }
 
+func (s *scanner) isPlayerRef(ref uint64) bool {
+	if s.classHash[ref] == classPlayerHash {
+		return true
+	}
+	cls := s.classes[ref]
+	return cls == classPlayer || cls == classPlayerY11S4
+}
+
 func (s *scanner) mark(a, z int, l level) {
 	if a < 0 {
 		a = 0
@@ -384,7 +392,7 @@ func (s *scanner) run() {
 		pst.Bytes += int64(bl.n)
 		var owner uint32
 		hits := 0
-		for _, h := range []uint32{secRecords, secProps, secD354, sec3D6A, sec35C4, sec6F97, sec832D, secF43A, secC1C2} {
+		for _, h := range []uint32{secRecords, secProps, secD354, sec3D6A, sec35C4, sec6F97, sec832D, secF43A, secC1C2, sec1C78} {
 			if !present[h] {
 				continue
 			}

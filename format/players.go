@@ -5,7 +5,7 @@ import "sort"
 // Property hashes of the HUDChannel stream used by the analyzer.
 const (
 	PropReplayUserName  uint32 = 0xDC9B9407 // PlayerViewModel: player name (string)
-	PropAccountID       uint32 = 0xC845D4EE // PlayerViewModel: account id64 (unnamed hash, H-220)
+	PropAccountID       uint32 = 0xC845D4EE // PlayerViewModel: OnlinePlayerID, account id64 (H-120, H-220)
 	PropPlayerLifeVM    uint32 = 0xC4DC5441 // PlayerViewModel -> PlayerLifeViewModel (H-112, H-320)
 	PropPlayerStatsVM   uint32 = 0x389B21EB // PlayerViewModel -> PlayerStatsViewModel (H-320)
 	PropHealth          uint32 = 0xC9762625 // PlayerLifeViewModel: u32

@@ -28,17 +28,30 @@ Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
 | framed | 72.2 % | 78.6 % | 63.9 % |
 | unknown | 15.8 % | 0.0 % | **0.0 %** |
 
-The whole file now splits into a prelude and 11 channels (`EntityChannel` 83 %,
-`SoundChannel` 12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
-and channel ids are the CRC-32 of their PascalCase names, which is how 344
+Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed, post-Pass-A validation levels):
+
+| | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) |
+|---|---:|---:|
+| decoded | 4.8 % | **18.1 %** |
+| probable | 7.5 % | **24.6 %** |
+| framed | 87.7 % | **57.3 %** |
+| unknown | 0.0 % | **0.0 %** |
+| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
+
+*(Y11S1 table above reflects `main` before this branch; Y11S1 figures to be re-measured after Pass A/B validation.)*
+
+The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
+`SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
+and channel ids are the CRC-32 of their PascalCase names, which is how 500+
 hashes have been named so far.
 
 ## Layout
 
 ```
 rec/                 open a .rec: text header + zstd decompression (adapted from r6-dissect, MIT)
-format/              exact parsers: prelude + channels, HUDChannel operations,
-                     ControllerChannel player table, player life timeline
+format/              exact parsers: prelude + channels, HUDChannel operations & operator bans,
+                     ControllerChannel player table (Y11S1 + Y11S4), player life timeline,
+                     TimelineChannel typed events, WorldChannel round phases
 cmd/coverage/        byte-level coverage of one or many replays (grammars + knowledge base in rules.go)
 cmd/recdump/         print a replay's layout, optionally write the decompressed stream
 docs/FORMAT.md       the format specification
@@ -77,7 +90,7 @@ what is only probable and what was rejected.
 - Name hashes: `crc32("SomeFieldName")` with Python's `zlib.crc32`; see
   `data/hashes.csv` for the `uncertain` ones to confirm.
 - Record a controlled replay from `docs/CONTROLLED_REPLAYS.md`.
-- Replays from other seasons are welcome: every result so far is from Y11S1.
+- Replays from other seasons are welcome: results so far cover Y11S1 and Y11S4.
 
 Do not commit `.rec` files: they contain the names of every player in the
 match. Share them only with the agreement of the players.

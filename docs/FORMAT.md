@@ -1318,3 +1318,53 @@ Hashes with no name found (H-117, > 2.5 G candidates): entity classes of the
 SPAWN chains (`0x8FC28A7A`, `0xF8017953`, `0x16F69084`…), P blocks
 (`0x42D554AB`, `0xAA075363`…), 20 list items, the keys of the SoundChannel
 and FXChannel lists (Wwise FNV-1 does not match either).
+
+---
+
+## Pass 3 additions (Y11S4 cross-season compatibility, remaining channels & semantics)
+
+Measured on **11 `Y11S4_Alpha05` rounds (3 matches, 2 game modes, 618.4 MB decompressed)**; every grammar stays backwards-compatible with Y11S1 and passes `-shuffle` (`0.000 %` exact on Entity/HUD/Controller/Decal/Timeline/Marker/World).
+
+### Season drift (Y11S1 → Y11S4)
+
+| Area | Y11S1 | Y11S4 | Notes |
+|---|---|---|---|
+| Player SPAWN size | `494` (`n=5, m=24`) | `478` (`n=5, m=23`) | Dispatch on class hash `0x8FC28A7A` instead of SPAWN size (H-235) |
+| Weapon SPAWN size | `266` / `262` | `250` / `234` / `238` | Dispatch on class hash `0xF8017953` (H-235) |
+| `ControllerChannel` bitmask | `f&0x40` 1 B, `f&0x80` obs, `g&0x08` 2×f32, `g&0x02` pawn, `g&0x04` spec, `g&0x10` `[u32 n][n×9 B]` | `f&0x40` obs, `g&0x04` 2×f32, `g&0x01` pawn, `g&0x02` spec, `g&0x08` `[u32 n][n×9 B]` | 1-byte `f&0x40` removed; bits above `f&0x20` shifted right by 1 (preserving wire order: 2×f32 before pawn); `f&0x18` splits into `f&0x08` (1 B) + `f&0x10` (1 B) (H-333) |
+| Player D-group (`M&0x08`) | bit 6 = 19 B, bits 7..20 (bits 15, 16 written after 19, 20) | bit 6 removed, bits 7..20 shifted to 6..19 (bits 14, 15 written after 18, 19) | Bit 19/18 = list (`0xDB16A235`, `0x72803565`), bit 20/19 = `0xA644FE30` + f32 (H-208, H-235) |
+| Weapon D-group (`gD266`) | tag `0x06` = 46 B, `0x09` = 10 B | tag `0x06` = 62 B (+16 B pad), `0x09` = 18 B (+8 B pad) | H-236 (Y11S4 only, Pass B pending) |
+| Player / Weapon P-block | `0x42D554AB` (717 B) / `0xAA075363` (72 B) | `0x1DA01F18` (722 B) / `0x3D215B63` (88 B) | Hashes are structural schema hashes; `+0x000 = len − 24` (H-237, H-238) |
+| `TimelineChannel` | `[u32 n][n × 57 B]` | `[u32 n]` + typed events (`0x01` 62 B, `0x05` 53 B, `0x09` 9 B, `0x0A` 26 B) | H-334 (Pass B pending) |
+
+### Newly decoded structures & corrections
+
+- **Transform attachment list (`S&0x10`, H-232, framing validated / meaning probable)**: `[u8 cnt]` + `cnt` items `[u32 kind]`:
+  - `kind 0` (38 B, or 102 B when trailing bytes are `01 00` + 64 B): `[u32 0][ref8 parent][ref8 child][4 × u32 bone/socket hash][u8][u8]` — e.g. `LeftForeArm` (`0x89B93A80`) → `Root` (`0xB6C65665`) (H-121, probable).
+  - `kind 1` (84 B): `[u32 1][ref8 parent][ref8 child][16 × f32 4×4 matrix]` (identity in Y11S1).
+  - `kind 2` (4 B): detach; `kind 3` (4 B): flag.
+- **P-packet (`gPacket`, H-233, `S&0x10` & `len=0` framing validated; `S&0x01` probable)**: `S&0x01` = 1 B flag before `S&0x02` (does not apply in several non-player/non-drone classes); `S&0x04` allows `len = 0` (empty block); `S&0x10` = `[u8 n]` + `n × 15 B` (`[u16][u64][f32][u8]`). Explains many short drone `M=0x40` records.
+- **Camera item `0xA5B2F3A5` (`f32`, H-234, probable)**: aim pitch angular velocity (`-d(pitch)/dt`, deg/s; `r = -0.631` in Y11S1, `r = -0.7725` in Y11S4).
+- **Player block Y11S4 `0x1DA01F18` (722 B, H-237, probable until Pass B)**: candidate words `+0x0E4` f32 = aim pitch in degrees (`r = +0.9957`), `+0x28C` u32 = reload flag (`r = +0.9794` vs HUD `IsReloading`), `+0x280` f32 = reload blend weight `[0, 1]`; plus shifted speed (`+0x030`, `+0x148`), direction (`+0x034`, `+0x14C`), lean (`+0x094`), ADS (`+0x158`/`+0x15C`), yaw rate (`+0x1A0`), and death markers (`+0x004`, `+0x060`, `+0x08C`, `+0x098`, `+0x25C`).
+- **Drone `M&0x20` (H-236, Y11S4 only, probable until Pass B)**: `[u8 mask]` with `0x01` = 16 B drone camera quaternion, `0x02` = `[id64 driver][u32 4]`, `0x04/0x08/0x20` = 1 B flags (reads only 44.8 % of Y11S1 drone `M&0x20` records tested). Pawn `M&0x40` = 12 B (`3 × u32`). Held prop class `0x24A9CE56` carries standard `gLists` on `M&0x20`.
+- **`SoundChannel` Lists 1, 2, 5 (H-336, validated for player pawns & List 5 link)**: For **player pawns**, List 1 XYZ = emitter position (`< 1 m` 99.80 % in Y11S1; 4th word not always 0), and **List 2 is NOT a quaternion** (`7 454 208 / 7 454 208`) — it is the **3D unit forward vector `(fx, fy, fz, 0) = rotate((0,1,0), entity_quat)`** (`< 15°` 99.91 % in Y11S1; drones probable, other classes weak). List 5 (11 B) = `[f32][u16 a][u16 seq][3 B]` referencing an active List 0 sound (`18 339 / 18 339` in Y11S1; `f32` meaning open).
+- **`FXChannel` Lists 0–6 (H-338, framing & List 5 quat validated; meaning probable)**: `0` create (36 B: `[u64 asset][u64 owner][u32 fx_id][16 B]`), `1` **end of FX instance** (7 B: `167 227 / 167 227` in Y11S1, no params after), `2`/`3` u32/f32 param (12 B), `4` world XYZ (24 B; trailing word 0 in 79.9 %, matches decal in 15.6 %), `5` unit quaternion (24 B, validated), `6` point array (`[u32 fx_id][u32 param][u32 k][k × (XYZ, 1.0)]`).
+- **`ControllerChannel` spectated account (H-333, validated)**: `g&0x04` (Y11S1) / `g&0x02` (Y11S4) is the **spectated player's account id64** when dead (`528 / 528` dead observers and `411 / 411` living players in Y11S1).
+- **`TimelineChannel` (H-334, probable until Pass B)**: Y11S4 cumulative scrubber timeline — `0x01` kill (62 B), `0x05` DBNO (53 B), `0x09` phase start (9 B), `0x0A` round/objective event (26 B).
+- **`WorldChannel` (H-335, validated)**: `[u8 mask]` (`&1` `u32 duration_ms` = 45 s prep / 180 s action / 3 s or 12 s end, `&2` `u8` 0-based **round index** — 79 / 79 in Y11S1, 11 / 11 in Y11S4, `&4` `u16 phase`: `0x0004` prep, `0x0008` action, `0x0010` end, rarely `0`). Phase `0x0008` matches `Clock.ActionStart` on 79 / 79 Y11S1 + 11 / 11 Y11S4 rounds.
+- **`DecalChannel` (H-337, framing validated / meaning probable)**: 82 B = `[u64 target][u64 asset][4 × f32 (93.3 % 1.0)][XYZ impact][vec3 surface normal][3 × f32 (96.4 % 0)][vec3 scale][2 B flags]`; impact XYZ within 1 m of weapon shot trace `origin + range * dir` in 95.1 % of Y11S1 hits.
+- **`CameraEffectChannel` (H-339, probable)** & **`MarkerChannel` (H-340, probable)**: `CameraEffectChannel` carries `[u32 n_end][n_end × 16 B][u32 n_start][n_start × 16 B]` (`76 / 76` entries in 18 Y11S1 rounds); `MarkerChannel` carries `[u16 n][n × 55 B][u16 m][m × 42 B]` (`2 064 / 2 064` Y11S1 entries; `315 / 315` Y11S4 entries with `m = 0`).
+
+### Named hashes (pass 3/4, H-118..H-121, H-342)
+
+- **Validated (`decoded` in `data/hashes.csv`, confirmed by values on Y11S1)**: `OnlinePlayerID` `0xC845D4EE`, `BadgeIcon` `0xD51469DA`, `HeroTeam` `0x5ECAFF18`, `Team0Bans` `0x234C1E56`, `Team1Bans` `0x1E2C37E6`.
+- **Probable**: `WeaponAttachmentSkinSet` `0x33E7DDEF` (8th weapon attachment key), `LeftForeArm` `0x89B93A80`, `Root` `0xB6C65665`, 9 ViewModel classes (`RamInteractionsViewModel`, `DocPatchViewModel`, `RadarGadgetViewModel`, `ShellLifeViewModel`, `ControllableShellViewModel`, `HudRadarMinimapViewModel`, `RadarMinimapMarkerViewModel`, `HudHackingGadgetViewModel`, `GadgetThreatIndicatorItemViewModel`), `SmallPortrait` `0xE40B26A9` (`PlayerViewModel` in Y11S1, 299 / 299), `StartFadeOut` `0x4C7ECCFE`, `RadarThreatIndicator` `0xE6A14C0A`, and class-verified HUD properties/refs (full list with status in `data/hashes.csv`; `ArchetypeDownOpacity` and `FloresSoftHealth` marked `wrong`; 9 constant/unlinked rows kept `uncertain`).
+
+### Additional Pass 3/4 structures (H-238, H-239, H-341, H-342)
+
+- **P-block two-sub-block layout (H-238, Y11S1 sizes validated / Y11S4 probable until Pass B)**: Both Player and Weapon P-blocks serialize as `[u32 len1][len1 B state/floats][u32 len2][len2 B = (len2/8) × u64 asset IDs]`:
+  - Y11S1 (validated 100 % of 2.5 M player + 2.5 M weapon blocks): Player `0x42D554AB` (717 B = `0x02B5` + `0x10`), Weapon `0xAA075363` (72 B = `0x10` + `0x30`).
+  - Y11S4 (probable until Pass B): Player `0x1DA01F18` (722 B = `0x02BA` + `0x10`), Weapon `0x3D215B63` (88 B = `0x20` + `0x30`, with `+0x0C` shot interval, `+0x18` elapsed, `+0x1C` equip, `+0x20` reload). Candidate Y11S4 Player Block fields: `+0x104` stance ratio (`+1.0` stand / `0.0` crouch / `-1.0` prone), `+0x188` (`vz`), `+0x208` (health scalar), `+0x074`/`+0x068`/`+0x070` (weapon ready blend); 55 of 180 u32 words are identically `0x00000000` across 97 315 blocks.
+- **`Lists L` root `0x02325860` & structural constants (H-239, constants & root quat validated / root pos probable)**: `0x02325860` (type `0x04`, `X=2, a=2`) has identity rotation always and `(0,0,0)` in 98.04 % of cases (1–6 cm fixed offset on some pawns); `u32 0`, `weight ∈ [0,1]`, and `Y ∈ {0, 0x0101}` hold 100 %, and `f32 1.0` holds 99.99 % in Y11S1.
+- **`SoundChannel` List 3/4 ↔ Player D-group audio parameters (H-341, probable)**: List 4 hashes `0xA644FE30` and `0xDB16A235` are the same float parameter hashes replicated in Player D-group bits 20/19 (Y11S1) and 19/18 (Y11S4) (`0xA644FE30` speed `r = 0.615` in Y11S1, `r = +0.635` vs D bit 19 in Y11S4).
+- **Operator bans in `HUDChannel` (H-342, validated)**: `MatchViewModel` → `OperatorBanningVM` (`0xD1D14B6E`) → `OperatorBanningViewModel` (`0x6BE4022B`) carries two arrays `Team0Bans` (`0x234C1E56`) and `Team1Bans` (`0x1E2C37E6`) of class `0x04B2B2C7`. Active bans have `BanState` (`0xB5D53960`) `= 3` (`344 / 344` in Y11S1, `0 / 344` played), `ResultType` (`0xAADC3D32`) `= 1`, `HeroTeam` (`0x5ECAFF18`), `TeamColor` (`0xA9A2612E`), and `Operator` (`0x2ED0C5D7`) → `OperatorDetailViewModel` (`IsAttacker` `0x4A6A6FB3`, `OperatorPortraitSmall` `0x79A41321`, `OperatorInfo → BadgeIcon` `0xD51469DA`). Parsed by `format.OperatorBans(ops)` (deduplicating prelude vs post-side-swap updates).
