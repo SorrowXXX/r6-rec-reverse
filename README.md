@@ -21,14 +21,16 @@ Every byte of a decompressed replay is given a level:
 
 Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
 
-| | Pass 0 | Pass 1 | Pass 2 |
-|---|---:|---:|---:|
-| decoded | 11.5 % | 11.0 % | **16.6 %** |
-| probable | 0.5 % | 10.4 % | **19.4 %** |
-| framed | 72.2 % | 78.6 % | 63.9 % |
-| unknown | 15.8 % | 0.0 % | **0.0 %** |
+| | Pass 0 | Pass 1 | Pass 2 | After #1 |
+|---|---:|---:|---:|---:|
+| decoded | 11.5 % | 11.0 % | 16.6 % | **19.3 %** |
+| probable | 0.5 % | 10.4 % | 19.4 % | **23.2 %** |
+| framed | 72.2 % | 78.6 % | 63.9 % | 57.5 % |
+| unknown | 15.8 % | 0.0 % | 0.0 % | **0.0 %** |
 
-Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed, post-Pass-A validation levels):
+Y11S4, **reported by the contributor of #1 and not reproduced by the maintainer**
+(11 rounds, 3 matches, 618.4 MB decompressed, levels after the validation of
+pass A). The Y11S4-only hypotheses stay `probable`:
 
 | | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) |
 |---|---:|---:|
@@ -37,8 +39,6 @@ Measured on 11 rounds (3 matches, Y11S4, 618.4 MB decompressed, post-Pass-A vali
 | framed | 87.7 % | **57.3 %** |
 | unknown | 0.0 % | **0.0 %** |
 | exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
-
-*(Y11S1 table above reflects `main` before this branch; Y11S1 figures to be re-measured after Pass A/B validation.)*
 
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
 `SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
