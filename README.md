@@ -1,77 +1,114 @@
 # r6-rec-reverse
 
-Reverse engineering of the Rainbow Six Siege `.rec` replay format.
+**What is inside a Rainbow Six Siege replay file (`.rec`), and how to read it.**
 
-This repository is only about the file format: how a replay is laid out, what
-each byte means, and how sure we are. It does not compute match statistics or
-build a viewer. Tools that do (for example
-[wnc-replay/replay-tool](https://github.com/wnc-replay/replay-tool)) can use the
-decoder and the specification from here.
+When you save a match replay, the game writes one `.rec` file per round. Ubisoft
+does not document that format. This project works it out, and shares what it finds.
 
-## Status
+It is not a replay viewer and it does not compute statistics. It is the
+groundwork that such tools can build on (for example
+[wnc-replay/replay-tool](https://github.com/wnc-replay/replay-tool)).
 
-Every byte of a decompressed replay is given a level:
+## Where we are
 
-| Level | Meaning |
+- We can split **the whole file** into its parts. No zone is unreadable any more.
+- We know for sure what about **19 %** of the data means, and we have a good idea
+  for another **24 %**.
+- For the remaining **56 %**, we know how it is cut up, but not yet what it is for.
+
+Measured on 79 rounds of Y11S1. The detailed numbers are in
+[docs/STATUS.md](docs/STATUS.md).
+
+## What you can get from a replay
+
+### Confirmed
+
+Re-tested on many rounds.
+
+| Information | Details |
 |---|---|
-| decoded | meaning confirmed and parsed |
-| probable | meaning inferred, not yet cross-validated |
-| framed | structure known (boundaries, types), meaning unknown |
-| unknown | not readable yet |
+| Match | map, mode, date, game version, round number, score, team names |
+| Players | name, team, operator, and which character on the map is theirs |
+| Operator bans | for both teams |
+| Round timer | preparation, action and end of round |
+| Positions | where players, drones and objects are, and which way they face |
+| Aim | where each player is looking |
+| Feet | position of the feet and toes |
+| Health | alive, overhealed, wounded, down, dead, and the moment of death |
+| Kill feed | killer, victim, teams, headshot |
+| Scoreboard | score, kills, assists, deaths |
+| Objects | when and where something appears on the map |
+| Spectating | which player someone is watching |
 
-Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
+### Probable
 
-| | Pass 0 | Pass 1 | Pass 2 | After #1 | After #2 |
-|---|---:|---:|---:|---:|---:|
-| decoded | 11.5 % | 11.0 % | 16.6 % | 19.3 % | **19.3 %** |
-| probable | 0.5 % | 10.4 % | 19.4 % | 23.2 % | **24.4 %** |
-| framed | 72.2 % | 78.6 % | 63.9 % | 57.5 % | 56.2 % |
-| unknown | 15.8 % | 0.0 % | 0.0 % | 0.0 % | **0.0 %** |
+It reads well and the values make sense, but the meaning still has to be
+validated independently.
 
-By channel, after #2 (same 79 rounds). Every entry of every channel is read
-exactly to its last byte; what is missing is the meaning of the `framed` bytes.
+| Information | Details |
+|---|---|
+| Exact time | the second at which each thing happens |
+| Posture | standing, crouched, prone, on a rope, down |
+| Movement | speed, direction, walking or sprinting, leaning, aiming down sights |
+| Shots | where they start, their direction and their range |
+| Ammo | ammo left, reloads |
+| Equipment | weapon attachments and skins |
+| Gadgets | which gadget and where (30 types seen so far) |
+| Reinforcements and barricades | where they are placed |
+| Destruction | holes in walls |
+| Pings | position and type |
+| Bullet impacts | position and surface |
+| Sounds | start, position and category |
+| Visual effects | when, and often where |
+| Defuser | when it is planted |
 
-| Channel | Share of the file | decoded | probable | framed |
-|---|---:|---:|---:|---:|
-| `EntityChannel` | 83.3 % | 21.7 % | 16.7 % | 61.6 % |
-| `SoundChannel` | 11.6 % | 8.4 % | 68.8 % | 22.8 % |
-| `FXChannel` | 3.4 % | 3.7 % | 44.6 % | 51.7 % |
-| `HUDChannel` | 1.2 % | 5.4 % | 66.6 % | 28.0 % |
-| `ControllerChannel` | 0.2 % | 60.5 % | 9.2 % | 30.3 % |
-| `DecalChannel` | 0.1 % | 0.0 % | 58.3 % | 41.7 % |
+### Not yet
 
-The other channels and the prelude are 0.2 % of the file or less. New with #2:
+- Most of what is stored about players and weapons besides the list above.
+- What operator abilities do, in detail.
+- Where exactly a player was hit.
 
-- **Exact time of every entry.** The container holds a frame time table (frame
-  → seconds). All 1 352 036 entries of the 79 rounds have an exact time, checked
-  against the round timer.
-- **Three `ControllerChannel` layouts** (Y11S1, Y11S3, Y11S4), detected per file.
-  Only Y11S1 was re-measured by the maintainer (65 013 / 65 013 entries).
-- **`probable`, not validated yet** (H-400 to H-414): destruction holes, rappel
-  rope, Wwise event ids, decal freeze zones, timeline variants, 50 property names.
+### Which seasons?
 
-The Y11S3 results (49 rounds) are **reported by the contributor of #2 and not
-reproduced by the maintainer**.
+| Season | State |
+|---|---|
+| Y11S1 | measured here, on 79 rounds |
+| Y11S3, Y11S4 | reported by contributors, not re-checked by the maintainer |
+| Older seasons | partly covered by a contributor, not re-checked by the maintainer |
 
-The biggest open area is `EntityChannel`, mostly the player and weapon updates.
-Controlled replays (`docs/CONTROLLED_REPLAYS.md`) are what would help most.
+## Good to know
 
-Y11S4, **reported by the contributor of #1 and not reproduced by the maintainer**
-(11 rounds, 3 matches, 618.4 MB decompressed, levels after the validation of
-pass A). The Y11S4-only hypotheses stay `probable`:
+- There is no "export everything" command yet. The information above is read by
+  separate Go functions, or described in the documentation.
+- Player movement is documented and read by the coverage tool, but there is no
+  ready-made function for it yet.
+- The names of weapons and gadgets come from contributed tables that have not
+  been checked independently yet.
 
-| | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) |
-|---|---:|---:|
-| decoded | 4.8 % | **18.1 %** |
-| probable | 7.5 % | **24.6 %** |
-| framed | 87.7 % | **57.3 %** |
-| unknown | 0.0 % | **0.0 %** |
-| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
+## How to help
 
-The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
-`SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
-and channel ids are the CRC-32 of their PascalCase names, which is how 500+
-hashes have been named so far.
+You do not need to know reverse engineering:
+
+- **Record a test replay.** In a custom game, do one simple action at a precise
+  time (crouch, reload, throw a drone…). That is the fastest way to understand
+  what is left. The list is in
+  [docs/CONTROLLED_REPLAYS.md](docs/CONTROLLED_REPLAYS.md).
+- **Have replays from another season?** Open an issue.
+- **Found a mistake?** Open an issue too.
+
+**Never post a `.rec` file publicly.** It contains the names of every player in
+the match. Share it only with their agreement.
+
+---
+
+# For developers
+
+| File | Content |
+|---|---|
+| [docs/STATUS.md](docs/STATUS.md) | coverage numbers and known issues |
+| [docs/FORMAT.md](docs/FORMAT.md) | the format specification |
+| [data/HYPOTHESES.md](data/HYPOTHESES.md) | every hypothesis, its evidence and its status |
+| [data/hashes.csv](data/hashes.csv) | named hashes |
 
 ## Layout
 
@@ -84,6 +121,7 @@ format/              exact parsers: prelude + channels, HUDChannel operations & 
 internal/rectest/    synthetic data for the tests only
 cmd/coverage/        byte-level coverage of one or many replays (grammars + knowledge base in rules.go)
 cmd/recdump/         print a replay's layout, optionally write the decompressed stream
+docs/STATUS.md       coverage numbers and known issues
 docs/FORMAT.md       the format specification
 docs/CONTROLLED_REPLAYS.md   custom-game protocols that would settle the remaining fields
 data/HYPOTHESES.md   every hypothesis tested so far, with its evidence and status
@@ -122,8 +160,7 @@ what is only probable and what was rejected.
 - Record a controlled replay from `docs/CONTROLLED_REPLAYS.md`.
 - Replays from other seasons are welcome: results so far cover Y11S1, Y11S3 and Y11S4.
 
-Do not commit `.rec` files: they contain the names of every player in the
-match. Share them only with the agreement of the players.
+Do not commit `.rec` files.
 
 ## Credits
 
