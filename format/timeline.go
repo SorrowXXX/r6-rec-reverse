@@ -5,6 +5,9 @@ package format
 // IsHeadshot, 16/16 DBNOs match PlayerLifeState -> 3).
 const (
 	TimelineKill      byte = 0x01 // 62 bytes: kill with weapon, killer/victim accounts, headshot flag
+	TimelineTeamKill  byte = 0x02 // 62 bytes: same layout as a kill (H-414, probable)
+	TimelineSuicide   byte = 0x03 // 41 bytes: weapon, source, victim (H-414, probable, never seen by the maintainer)
+	TimelineRevive    byte = 0x07 // 53 bytes: same layout as a DBNO, actor = reviver (H-414, probable: 1 case)
 	TimelineDBNO      byte = 0x05 // 53 bytes: DBNO with attacker/victim accounts
 	TimelinePhase     byte = 0x09 // 9 bytes: phase marker (e.g. action phase start)
 	TimelineObjective byte = 0x0A // 26 bytes: round / objective event with actor account
@@ -40,7 +43,7 @@ func parseTimelineTyped(b []byte, p, e int) ([]TimelineEvent, bool) {
 		kind := byte(c.u8())
 		ev := TimelineEvent{Kind: kind, Tick: c.u32()}
 		switch kind {
-		case TimelineKill:
+		case TimelineKill, TimelineTeamKill:
 			ev.WeaponID = c.u64()
 			ev.ActorPawn = c.u64()
 			ev.ActorAccount = c.u64()
@@ -50,7 +53,13 @@ func parseTimelineTyped(b []byte, p, e int) ([]TimelineEvent, bool) {
 			ev.VictimOperator = c.u64()
 			ev.VictimTeam = c.u32()
 			ev.IsHeadshot = c.u8() != 0
-		case TimelineDBNO:
+		case TimelineSuicide:
+			ev.WeaponID = c.u64()
+			ev.ActorPawn = c.u64()
+			ev.VictimAccount = c.u64()
+			ev.VictimOperator = c.u64()
+			ev.VictimTeam = c.u32()
+		case TimelineDBNO, TimelineRevive:
 			ev.ActorPawn = c.u64()
 			ev.ActorAccount = c.u64()
 			ev.ActorOperator = c.u64()
@@ -80,8 +89,9 @@ func parseTimelineTyped(b []byte, p, e int) ([]TimelineEvent, bool) {
 
 // TimelineEvents returns the typed events from the last non-empty
 // TimelineChannel entry (the channel re-sends the full cumulative list on each
-// update). Returns nil if the section is absent or uses the older untyped
-// 57-byte Y11S1 layout.
+// update). Returns nil if the section is absent, uses the older untyped
+// 57-byte Y11S1 layout, or if that last entry does not read exactly: an earlier
+// entry would silently miss the latest events.
 func TimelineEvents(b []byte, f *File) []TimelineEvent {
 	sc := f.Section(TimelineChannel)
 	if sc == nil {
@@ -92,9 +102,8 @@ func TimelineEvents(b []byte, f *File) []TimelineEvent {
 		if en.Len == 0 {
 			continue
 		}
-		if evs, ok := parseTimelineTyped(b, en.Off, en.Off+en.Len); ok {
-			return evs
-		}
+		evs, _ := parseTimelineTyped(b, en.Off, en.Off+en.Len)
+		return evs
 	}
 	return nil
 }

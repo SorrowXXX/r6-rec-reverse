@@ -325,7 +325,11 @@ func EncodeMarkerChannel(pings []format.MarkerPing) []byte {
 		binary.LittleEndian.PutUint32(r[4:8], math.Float32bits(m.Pos[1]))
 		binary.LittleEndian.PutUint32(r[8:12], math.Float32bits(m.Pos[2]))
 		binary.LittleEndian.PutUint32(r[12:16], math.Float32bits(1.0))
-		binary.LittleEndian.PutUint64(r[16:24], m.OwnerID)
+		id := m.OwnerID
+		if m.Flag != 0 {
+			id = m.TargetRef
+		}
+		binary.LittleEndian.PutUint64(r[16:24], id)
 		binary.LittleEndian.PutUint32(r[32:36], m.Flag)
 		binary.LittleEndian.PutUint32(r[36:40], m.Channel)
 		binary.LittleEndian.PutUint32(r[48:52], m.KindCode)

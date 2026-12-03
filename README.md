@@ -16,8 +16,8 @@ groundwork that such tools can build on (for example
   for another **24 %**.
 - For the remaining **56 %**, we know how it is cut up, but not yet what it is for.
 
-Measured on 79 rounds of Y11S1. The detailed numbers are in
-[docs/STATUS.md](docs/STATUS.md).
+Measured on 79 rounds of Y11S1. On 47 rounds of Y11S3, the same figures are 19 %,
+19 % and 61 %. The detailed numbers are in [docs/STATUS.md](docs/STATUS.md).
 
 ## What you can get from a replay
 
@@ -39,6 +39,8 @@ Re-tested on many rounds.
 | Scoreboard | score, kills, assists, deaths |
 | Objects | when and where something appears on the map |
 | Spectating | which player someone is watching |
+| Exact time | the second at which each thing happens |
+| Defuser planted | when the plant is finished (checked on Y11S3) |
 
 ### Probable
 
@@ -47,7 +49,7 @@ validated independently.
 
 | Information | Details |
 |---|---|
-| Exact time | the second at which each thing happens |
+| Revives | when a downed player is picked up (few cases seen so far) |
 | Posture | standing, crouched, prone, on a rope, down |
 | Movement | speed, direction, walking or sprinting, leaning, aiming down sights |
 | Shots | where they start, their direction and their range |
@@ -60,7 +62,7 @@ validated independently.
 | Bullet impacts | position and surface |
 | Sounds | start, position and category |
 | Visual effects | when, and often where |
-| Defuser | when it is planted |
+| Defuser disabled | when the defuser is disabled |
 
 ### Not yet
 
@@ -73,7 +75,8 @@ validated independently.
 | Season | State |
 |---|---|
 | Y11S1 | measured here, on 79 rounds |
-| Y11S3, Y11S4 | reported by contributors, not re-checked by the maintainer |
+| Y11S3 | measured here, on 47 rounds recorded by a spectator |
+| Y11S4 | reported by a contributor, not re-checked by the maintainer |
 | Older seasons | partly covered by a contributor, not re-checked by the maintainer |
 
 ## Good to know

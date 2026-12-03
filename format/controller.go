@@ -252,8 +252,13 @@ func readControllerList(c *cursor) []ControllerListItem {
 	return items
 }
 
+// minPlayerSlots is the minimum number of loadout slots (m) of a player SPAWN.
+// Players have 23 or 24; some deployed objects (e.g. Flores drones, m = 3) end
+// their class chain with the same player hash.
+const minPlayerSlots = 10
+
 // playerSpawnRefs collects EntityChannel SPAWN refs whose final class hash is
-// the player archetype (0x8FC28A7A). Used to disambiguate seasonal
+// the player archetype (0x8FC28A7A), without the deployed objects that share it. Used to disambiguate seasonal
 // ControllerChannel bit layouts without false positives.
 func playerSpawnRefs(b []byte, f *File) map[uint64]bool {
 	out := map[uint64]bool{}
@@ -276,7 +281,8 @@ func playerSpawnRefs(b []byte, f *File) map[uint64]bool {
 					cn := int(binary.LittleEndian.Uint32(body[49:]))
 					if cn > 0 && 53+4*cn <= len(body) {
 						last := binary.LittleEndian.Uint32(body[53+4*(cn-1):])
-						if last == 0x8FC28A7A {
+						mOff := 53 + 4*cn + 12 // asset id u64, u32 0, then [u32 m]
+						if last == 0x8FC28A7A && mOff+4 <= len(body) && binary.LittleEndian.Uint32(body[mOff:]) >= minPlayerSlots {
 							out[ref] = true
 						}
 					}

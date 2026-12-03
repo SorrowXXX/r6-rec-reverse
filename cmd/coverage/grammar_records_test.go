@@ -79,3 +79,33 @@ func TestPlayerDRejects(t *testing.T) {
 		t.Error("a mask with an unknown bit must be rejected")
 	}
 }
+
+func TestDroneForm40FieldOfView(t *testing.T) {
+	for _, tc := range []struct {
+		fov  float32
+		want bool
+	}{{60, true}, {65, true}, {61, false}, {0, false}} {
+		b := make([]byte, 120)
+		binary.LittleEndian.PutUint32(b[9:], math.Float32bits(tc.fov))
+		c := &cur{b: b, e: len(b), o: &out{}}
+		gDrone40(c, levelProbable)
+		if got := !c.bad && c.p == c.e; got != tc.want {
+			t.Errorf("f32 %v: read exactly = %v, want %v", tc.fov, got, tc.want)
+		}
+	}
+}
+
+func TestWeaponDLongTags(t *testing.T) {
+	long2 := append([]byte{1, 0x02, 0x00, 0x10}, make([]byte, 32)...)
+	longA := append([]byte{1, 0x0A, 0x00, 0x00, 8, 0, 0, 0}, make([]byte, 16)...)
+	shortA := append([]byte{1, 0x0A, 0x00, 0x00, 4, 0, 0, 0}, make([]byte, 8)...)
+	for name, b := range map[string][]byte{
+		"tag 02 long": long2, "tag 02": {1, 0x02, 0x00, 0x00}, "tag 0A long": longA, "tag 0A": shortA,
+	} {
+		c := &cur{b: b, e: len(b), o: &out{}}
+		gD266(c, true)
+		if c.bad || c.p != c.e {
+			t.Errorf("%s: not read exactly (bad %v, %d of %d)", name, c.bad, c.p, c.e)
+		}
+	}
+}

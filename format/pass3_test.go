@@ -166,7 +166,10 @@ func buildPlayerSpawnPayload(refs []uint64) []byte {
 		body.Write(tmp[:4]) // +49 class count = 1
 		binary.LittleEndian.PutUint32(tmp[:4], 0x8FC28A7A)
 		body.Write(tmp[:4])          // +53 player class hash
-		body.Write(make([]byte, 33)) // asset id + 0 + m=0 + 17 B tail
+		body.Write(make([]byte, 12)) // asset id + 0
+		binary.LittleEndian.PutUint32(tmp[:4], 23)
+		body.Write(tmp[:4])                // m = 23 loadout slots, as a real player
+		body.Write(make([]byte, 23*16+17)) // slots + 17 B tail
 
 		binary.LittleEndian.PutUint64(tmp[:8], ref)
 		b.Write(tmp[:8])
@@ -416,12 +419,17 @@ func TestEntityAnimRealBlastBulletRayRope(t *testing.T) {
 	binary.LittleEndian.PutUint32(blk[11:15], math.Float32bits(1.5))
 	binary.LittleEndian.PutUint32(blk[15:19], 0x3F800000)
 	binary.LittleEndian.PutUint32(blk[19:23], math.Float32bits(1.0))
-	binary.LittleEndian.PutUint32(blk[35:39], math.Float32bits(18.5))
+	binary.LittleEndian.PutUint32(blk[35:39], math.Float32bits(21.0)) // longer distance, not the impact
+	binary.LittleEndian.PutUint32(blk[39:43], math.Float32bits(18.5)) // distance to the impact
 	copy(blk[63:66], []byte{0x03, 0x10, 0x00})
 	ray.Write(blk[:])
 	rays := format.DecodeBulletRays(ray.Bytes())
 	if len(rays) != 1 || !rays[0].Wide66 || rays[0].DistM != 18.5 {
 		t.Fatalf("DecodeBulletRays = %+v", rays)
+	}
+	// The same trace at the end of the payload, without the next tag.
+	if rays := format.DecodeBulletRays(ray.Bytes()[:6+63]); len(rays) != 1 || rays[0].DistM != 18.5 {
+		t.Fatalf("DecodeBulletRays without the next tag = %+v", rays)
 	}
 
 	// 4. Rappel rope polyline.

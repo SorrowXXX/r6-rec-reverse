@@ -637,8 +637,10 @@ const cameraItemHash = 0xA5B2F3A5
 
 // playerBlockHash is the 717-byte player block of P packets in Y11S1 (H-206, H-207).
 // playerBlockHashY11S4 is the 722-byte Y11S4 schema of the same block (H-237).
+// playerBlockHashY11S3 is the 718-byte Y11S3 schema (H-401).
 const (
 	playerBlockHash      = 0x42D554AB
+	playerBlockHashY11S3 = 0x2405010A
 	playerBlockHashY11S4 = 0x1DA01F18
 )
 
@@ -734,6 +736,32 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x2BE, "sub-block 2 length header (0x10 = 16 B)", levelProbable},
 }
 
+// playerBlockFieldsY11S3: words of the 718-byte Y11S3 player block 0x2405010A
+// (H-401, retested on 47 rounds from 4 matches, all recorded by a spectator).
+// The aim pitch (+220) is added by gPacket when loco (+60) is 0.
+var playerBlockFieldsY11S3 = []struct {
+	Off   int
+	Name  string
+	Level level
+}{
+	{12, "death flag (256 at the death, 335/336)", levelDecoded},
+	{24, "stance u32 (0=stand, 1=crouch, 2=prone)", levelProbable},
+	{40, "last hit damage type", levelProbable},
+	{44, "target speed (r=0.766)", levelProbable},
+	{52, "last hit side (1=front, 2=back, 3=left, 4=right)", levelProbable},
+	{56, "last hit zone ({1, 17} = head, 273/275)", levelDecoded},
+	{60, "locomotion state (6 = dead, 7 = DBNO, 12 = rappel)", levelProbable},
+	{132, "lean angle {-90, 0, 90}", levelProbable},
+	{140, "gait", levelProbable},
+	{220, "ground aim pitch deg", levelProbable},
+	{244, "stance f32", levelProbable},
+	{248, "yaw angular speed (r=-0.670)", levelProbable},
+	{324, "horizontal speed (r=0.864)", levelProbable},
+	{344, "ADS flag", levelProbable},
+	{416, "yaw angular speed (r=-0.698)", levelProbable},
+	{480, "ADS blend 0..1", levelProbable},
+}
+
 // weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237):
 // +0x04 weapon state (0 idle, 4 <-> 5 per shot, 3 after burst), +0x08 f32 duration.
 const (
@@ -746,7 +774,11 @@ const (
 	classPlayerHash = 0x8FC28A7A // players (SPAWN 494 Y11S1 / 478 Y11S4)
 	classWeaponHash = 0xF8017953 // weapons (SPAWN 266/262 Y11S1 / 250/234 Y11S4)
 	classDroneHash  = 0x16F69084 // drones (SPAWN 154)
-	classHeldHash   = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
+	// classDeployedHash is not a game hash: it replaces the player or weapon hash
+	// of a SPAWN with at most maxDeployedSlots loadout slots.
+	classDeployedHash = 0x00000001
+	maxDeployedSlots  = 4
+	classHeldHash     = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
 )
 
 // SoundChannel List 4 float parameter hashes shared with Player D (H-341, probable).

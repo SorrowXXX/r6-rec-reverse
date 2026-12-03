@@ -186,14 +186,40 @@ func ReloadEvents(ops []Op) []ReloadInterval {
 type DefuserState struct {
 	Planted        bool
 	PlantTick      int
-	EndTick        int // -1 if never cleared after plant
+	EndTick        int // IsDefuserStarted back to 0 after the plant, -1 if never written (it misses some disables, see DisabledTick)
+	LastRatioTick  int // last tick where DefuserTimerRatio was written after the plant, -1 if none
 	RatioSamples   [][2]float64
 	LastTimerState int // -1 if never seen
 }
 
+// DisabledTick returns the tick where the planted defuser was disabled, or -1.
+// endPhaseTick is the tick of the WorldChannel phase 0x10 (round end).
+//
+// EndTick is used when it exists, but the game does not always write it (1 of 6
+// disables missed on 47 Y11S3 rounds). In that case the countdown stops before
+// the end phase when the defuser is disabled, and goes on after it otherwise.
+// Probable: this rule was found on the 14 Y11S3 plants and agrees with the 6
+// Y11S1 plants. No plant in these rounds reached the end of the countdown, so
+// a ratio of 0.99 or more is never reported as a disable.
+func (s DefuserState) DisabledTick(endPhaseTick int) int {
+	if !s.Planted {
+		return -1
+	}
+	if s.EndTick >= 0 {
+		return s.EndTick
+	}
+	if endPhaseTick < 0 || s.LastRatioTick < 0 || s.LastRatioTick >= endPhaseTick {
+		return -1
+	}
+	if n := len(s.RatioSamples); n > 0 && s.RatioSamples[n-1][1] >= 0.99 {
+		return -1
+	}
+	return s.LastRatioTick
+}
+
 // DefuserTimeline derives the defuser plant/end ticks and countdown progress.
 func DefuserTimeline(ops []Op) DefuserState {
-	st := DefuserState{PlantTick: -1, EndTick: -1, LastTimerState: -1}
+	st := DefuserState{PlantTick: -1, EndTick: -1, LastRatioTick: -1, LastTimerState: -1}
 	prevByObj := map[uint64]bool{}
 	var plantObj uint64
 	for i := range ops {
@@ -220,6 +246,9 @@ func DefuserTimeline(ops []Op) DefuserState {
 			if op.Tick > 0 {
 				if f, ok := op.F32(); ok {
 					st.RatioSamples = append(st.RatioSamples, [2]float64{float64(op.Tick), float64(f)})
+					if st.Planted {
+						st.LastRatioTick = op.Tick
+					}
 				}
 			}
 		case PropTimerState:

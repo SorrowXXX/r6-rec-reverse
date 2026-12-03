@@ -97,6 +97,9 @@ func (s *scanner) gRecords(c *cur, _ string) {
 // form of 0x40 / 0x20 / 0x08 depends on the entity class (dispatched primarily
 // by SPAWN class hash so it stays valid across Y11S1 and Y11S4).
 func (s *scanner) gUpdate(c *cur, cls int, clsHash uint32) {
+	// Deployed objects reuse the player or weapon class hash with few loadout
+	// slots (e.g. Flores drones): they are not read as a player or a weapon.
+	isDeployed := clsHash == classDeployedHash
 	isPlayer := clsHash == classPlayerHash || cls == classPlayer || cls == classPlayerY11S4
 	isWeapon := clsHash == classWeaponHash || cls == class266
 	isDrone := clsHash == classDroneHash
@@ -117,16 +120,19 @@ func (s *scanner) gUpdate(c *cur, cls int, clsHash uint32) {
 		case isPlayer:
 			c.take(12, levelFramed) // pawn group 0x40 (3 x u32, usually FFFFFFFF 0 0)
 		case isDrone:
-			c.try(exact40, func() { gDrone40(c) }, func() { gPacket(c) }, func() { gPolyline(c) })
+			c.try(exact40, func() { gDrone40(c, levelDecoded) }, func() { gPacket(c) }, func() { gPolyline(c) })
 		default:
-			c.try(exact40, func() { gPolyline(c) }, func() { gPacket(c) })
+			// The drone form is also used by cameras created with archetype 0x62.
+			c.try(exact40, func() { gPolyline(c) }, func() { gDrone40(c, levelProbable) }, func() { gPacket(c) })
 		}
 	}
 	if m&0x20 != 0 && !c.bad {
 		exact20 := m&0x1C == 0
 		switch {
-		case isPlayer || isWeapon || isHeld:
+		case isPlayer || isHeld:
 			gLists(c)
+		case isWeapon: // lists, or a P packet with the weapon block (seen in Y11S3)
+			c.try(exact20, func() { gLists(c) }, func() { gPacket(c) })
 		case isDrone:
 			c.try(exact20, func() { gDrone20(c) }, func() { gPacket(c) })
 		case cls != 0 || clsHash != 0:
@@ -145,7 +151,7 @@ func (s *scanner) gUpdate(c *cur, cls int, clsHash uint32) {
 			c.try(exact08, func() { gPlayerD(c, false) }, func() { gPlayerD(c, true) })
 		case isWeapon:
 			c.try(exact08, func() { gD266(c, true) }, func() { gD266(c, false) })
-		case cls == 0 && clsHash == 0:
+		case cls == 0 && clsHash == 0 || isDeployed:
 			c.try(exact08,
 				func() { gPlayerD(c, false) },
 				func() { gPlayerD(c, true) },
@@ -215,24 +221,28 @@ func gPawnM04(c *cur) {
 }
 
 // gDrone40 reads the long 0x40 group of drones (H-230, validated): 120 bytes
-// [ref8 = own entity][u8 0][f32 60.0][01 00 01][8 x id64][15 x 0][XYZ f32][13 x 0].
-func gDrone40(c *cur) {
+// [ref8 = own entity][u8 0][f32 60.0 or 65.0][01 00 01][8 x id64][15 x 0][XYZ f32][13 x 0].
+// The f32 is 60.0 for nearly all drones. It is 65.0 for one object per map in
+// spectator recordings, which jumps between players: probably the spectator
+// camera, and the f32 its field of view (H-230).
+func gDrone40(c *cur, posLevel level) {
 	if !c.need(120) {
 		return
 	}
-	if binary.LittleEndian.Uint32(c.b[c.p+9:]) != 0x42700000 { // f32 60.0
+	if v := binary.LittleEndian.Uint32(c.b[c.p+9:]); v != 0x42700000 && v != 0x42820000 { // f32 60.0, 65.0
 		c.bad = true
 		return
 	}
 	c.take(8, levelProbable) // own entity ref
-	c.take(16, levelFramed)  // u8 0, f32 60.0, 01 00 01 + 8 bytes
+	c.take(16, levelFramed)  // u8 0, f32, 01 00 01 + 8 bytes
 	c.take(56, levelFramed)  // rest of the 8 ids (not player accounts, meaning unknown)
 	c.take(15, levelFramed)
-	c.take(12, levelDecoded) // drone position (within 0.5 m of the transform, 27 259/27 271)
+	c.take(12, posLevel) // position (drones: within 0.5 m of the transform, 27 259/27 271)
 	c.take(13, levelFramed)
 }
 
-// spawnClassHash returns the last hash of the class chain of a SPAWN body.
+// spawnClassHash returns the last hash of the class chain of a SPAWN body, or
+// classDeployedHash when a player or weapon hash comes with few loadout slots.
 func spawnClassHash(b []byte, p, e int) uint32 {
 	q := p + 8 + 4 + 12 + 16 + 1 + 8
 	if q+4 > e {
@@ -242,7 +252,14 @@ func spawnClassHash(b []byte, p, e int) uint32 {
 	if n <= 0 || q+4+4*n > e {
 		return 0
 	}
-	return binary.LittleEndian.Uint32(b[q+4+4*(n-1):])
+	h := binary.LittleEndian.Uint32(b[q+4+4*(n-1):])
+	if h == classPlayerHash || h == classWeaponHash {
+		mOff := q + 4 + 4*n + 12 // asset id u64, u32 0, then [u32 m]
+		if mOff+4 <= e && binary.LittleEndian.Uint32(b[mOff:]) <= maxDeployedSlots {
+			return classDeployedHash
+		}
+	}
+	return h
 }
 
 // gTransform reads the transform group (H-201, H-202, H-232):
@@ -414,6 +431,14 @@ func gPacket(c *cur) {
 					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-237, H-238 (probable until Pass B)
 				}
 				c.o.spans = append(c.o.spans, span{start + 0x2C2, start + 0x2D2, levelProbable}) // sub-block 2: 2 x u64 asset slots (H-238)
+			} else if !c.bad && h == playerBlockHashY11S3 && l-4 == 718 {
+				c.o.spans = append(c.o.spans, span{start, start + 2, levelProbable}) // len2
+				for _, f := range playerBlockFieldsY11S3 {
+					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-401
+				}
+				if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
+					c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
+				}
 			} else if !c.bad && h != playerBlockHash {
 				// Multi-season player anim blob support (Y8S1-Y11S4 TS, H-401).
 				if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) {
@@ -629,14 +654,21 @@ func gD266(c *cur, y11s4 bool) {
 			c.bad = true
 			return
 		}
+		// Longer forms of tags 0x02 and 0x0A (H-229, probable).
+		if tag == 0x02 && c.p+2 <= c.e && c.b[c.p+1] == 0x10 {
+			sz += 32 // 4 x id64
+		} else if tag == 0x0A && c.p+6 <= c.e && binary.LittleEndian.Uint32(c.b[c.p+2:]) == 8 {
+			sz += 8
+		}
 		if tag == 0x06 {
 			c.take(2, levelFramed)
 			c.take(12, levelProbable) // origin (H-337, probable)
 			c.take(4, levelFramed)
 			c.take(12, levelProbable) // unit direction
 			c.take(4, levelFramed)
-			c.take(4, levelProbable) // range
-			c.take(sz-38, levelFramed)
+			c.take(4, levelFramed)   // longer distance, meaning unknown
+			c.take(4, levelProbable) // distance to the impact (H-229, H-337)
+			c.take(sz-42, levelFramed)
 			continue
 		}
 		c.take(sz, levelFramed)

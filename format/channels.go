@@ -341,12 +341,13 @@ func DecodeDecalChannel(b []byte) (DecalFrame, error) {
 
 // MarkerPing is one tactical ping from MarkerChannel.
 type MarkerPing struct {
-	Pos      [3]float32
-	OwnerID  uint64
-	Flag     uint32
-	Channel  uint32
-	KindCode uint32 // 6 = red, 1 = smart, other = yellow
-	Cleared  bool
+	Pos       [3]float32
+	OwnerID   uint64 // account of the player who pinged; 0 when Flag != 0
+	TargetRef uint64 // when Flag != 0: marked entity (KindCode 6: an enemy pawn, 837/837 on 47 Y11S3 rounds)
+	Flag      uint32
+	Channel   uint32 // side of the ping: 3 or 4, as the header "alliance" (961/961 player pings)
+	KindCode  uint32 // 6 = red (marker on a spotted enemy), 1 = smart, other = yellow (colours not checked)
+	Cleared   bool
 }
 
 // KindName returns "red", "smart", or "yellow".
@@ -393,14 +394,19 @@ func DecodeMarkerChannel(b []byte) (MarkerFrame, error) {
 			if !validWorldPos(x, y, z) {
 				continue
 			}
-			pings = append(pings, MarkerPing{
+			ping := MarkerPing{
 				Pos:      [3]float32{x, y, z},
-				OwnerID:  binary.LittleEndian.Uint64(b[it+16:]),
 				Flag:     binary.LittleEndian.Uint32(b[it+32:]),
 				Channel:  binary.LittleEndian.Uint32(b[it+36:]),
 				KindCode: binary.LittleEndian.Uint32(b[it+48:]),
 				Cleared:  b[it+52] == 1,
-			})
+			}
+			if id := binary.LittleEndian.Uint64(b[it+16:]); ping.Flag == 0 {
+				ping.OwnerID = id
+			} else {
+				ping.TargetRef = id
+			}
+			pings = append(pings, ping)
 		}
 		return MarkerFrame{Stride: sz, Pings: pings, SecondaryCount: cnt2}, nil
 	}
@@ -586,9 +592,9 @@ func decodeFXFlagged(b []byte, twoByte bool, stride int) ([]FXSpawn, bool) {
 // SoundEvent is one decoded SoundChannel list-0 record, including any inline
 // 38-byte Wwise extension slots (3P and 1P event IDs + max audible distance).
 type SoundEvent struct {
-	SoundObj     uint64 // emitter ref (joined by List 1 positions and List 7 stop events)
-	SoundUID     uint64 // Forge Sound-Notify / sound asset UID
-	PosXY        [2]float32
+	SoundObj     uint64     // emitter ref (joined by List 1 positions and List 7 stop events)
+	SoundUID     uint64     // Forge Sound-Notify / sound asset UID
+	PosXY        [2]float32 // Y11S1 only: in Y11S3 these 8 bytes are not a position (0/592 222), use SoundFrame.Positions
 	KeyA         uint16
 	Seq          uint16
 	CarrierRef   uint64
