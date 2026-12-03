@@ -43,6 +43,9 @@ func main() {
 			r.Container.Version, r.Container.FirstFrame, r.Container.LastFrame,
 			len(r.Container.FrameTimes), r.Container.DurationSeconds())
 	}
+	if r.ContainerErr != nil {
+		fmt.Printf("container did not parse (%v); legacy layout used, no frame time table\n", r.ContainerErr)
+	}
 
 	f, ok := format.Frame(r.Data)
 	if !ok {
