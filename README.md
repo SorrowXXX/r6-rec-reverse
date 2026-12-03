@@ -41,10 +41,10 @@ Re-tested on many rounds.
 | Spectating | which player someone is watching |
 | Exact time | the second at which each thing happens |
 | Defuser planted | who plants, when it starts and when it is finished (checked on Y11S3) |
-| Item in hand | which gadget, ability or drone a player is handling (Y11S3; probable in Y11S4) |
-| Reloading | when a player reloads (Y11S3; probable in Y11S4) |
-| Throws | when a gadget is thrown or a drone launched (Y11S3; probable in Y11S4) |
-| On a drone or camera | when a player looks through one; some cases are missed (Y11S3; probable in Y11S4) |
+| Item in hand | which gadget, ability or drone a player is handling (Y11S3 only; Y11S4 under Probable) |
+| Reloading | when a player reloads (Y11S3 only; Y11S4 under Probable) |
+| Throws | when a gadget is thrown or a drone launched (Y11S3 only; Y11S4 under Probable) |
+| On a drone or camera | when a player looks through one; some cases are missed (Y11S3 only; Y11S4 under Probable) |
 
 ### Probable
 
@@ -54,6 +54,7 @@ validated independently.
 | Information | Details |
 |---|---|
 | Revives | who revives whom, and when (16 cases seen so far, all consistent) |
+| Actions in Y11S4 | item in hand and its name, throws, deploys, abilities, reloads, drone or camera view (11 rounds, 3 matches, one recorder) |
 | Posture | standing, crouched, prone, on a rope, down |
 | Movement | speed, direction, walking or sprinting, leaning, aiming down sights |
 | Shots | where they start, their direction and their range |
@@ -188,7 +189,7 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `effect_points.csv` | points of a cloud (gas, fire, swarm): `t`, `effect`, `x`, `y`, `z` |
 | `pings.csv` | `t`, `player`, `kind` (`yellow`, `red` or `smart`), `x`, `y`, `z` |
 | `posture.csv` | `t`, `player`, `stance`, `lean` (`-1`, `0`, `1`), `ads` (aims down sights), `gait`, `movement`. One row per change |
-| `actions.csv` | Y11S3 and Y11S4: `t`, `player`, `action` (`throw`, `deploy`, `drone`, `ability`, `none`), `phase` (`take_out`, `hold`, `release`, `placing`, `put_away`, or the game's number), `item_id`, `item` (gadget or ability name, empty if not named yet). One row per change |
+| `actions.csv` | Y11S3 and Y11S4 (Y11S4 probable): `t`, `player`, `action` (`throw`, `deploy`, `drone`, `ability`, `none`), `phase` (`take_out`, `hold`, `release`, `placing`, `put_away`, or the game's number), `item_id`, `item` (gadget or ability name, empty if not named yet). One row per change |
 | `watching.csv` | camera or drone a living player looks at: `t`, `player`, `object`, or `x`, `y`, `z` for a camera of the map. All empty = back to the character |
 | `inventory.csv` | `t`, `player`, `slot`, `count` (rounds in the weapon, or gadgets left), `reserve`, `max` |
 | `reloads.csv` | `t`, `t_end`, `player`, `slot` |
