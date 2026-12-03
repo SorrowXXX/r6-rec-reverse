@@ -222,3 +222,23 @@ All figures are from the 144 rounds. *validated* = at least 99 % there, a contro
 Rejected as first written: `+76` is 0 for every other operator (Fuze, IQ, Kali are not), `+300` is a hit pulse (61 % of the pulses), `+552` is the distance to the start of the rappel (84 %), `+176` = 14 is a fast drop (46 %), `+32` = 0 means "never on rappel", `+668` is about shields only.
 
 Open: 84 of the 133 words that vary still have no explanation. The records of a Skopós player are only partly read (see `docs/STATUS.md`).
+
+## H-447: the pass-6 actions in the Y11S4 player block `0x1DA01F18` (contributor)
+
+11 `Y11S4_Alpha05` rounds (3 matches, recorded by a player), 350 175 player blocks. Offsets are in bytes after the hash, as in pass 6. Y11S4 reorders the first 200 bytes and inserts 4 bytes before the weapon words; the meaning of each field is the pass-6 one, found again by checking each candidate against a signal read elsewhere in the file. Read by `format.DecodeY11S4PlayerActions`.
+
+| Id | Claim (Y11S3 offset → Y11S4) | Evidence on the 11 rounds | Status |
+|---|---|---|---|
+| H-447 | Item: category `+64` → `+72`, phase `+68` → `+84`, id `+72` → `+68` | most frequent (category, phase, id): (8, 12, 207) reinforcement 11 454, (8, 12, 212/230/209/541/201/213…) deployables, (7, 1 and 3, 300) drone launch, (1, 2, id) throws; 78.2 % of the 36 460 non-zero ids are in `ItemIcons` or 207/213/300 | probable |
+| H-447 | (8, 12, 213) = plant | the last such block is 0.07 s before the HUD plant time in both rounds with a plant (2/2); one more round has it without a HUD plant (a cancelled plant, not checked) | probable (2 cases) |
+| H-447 | Reload phase `+648` → `+652` | ≠ 0 against HUD `IsReloading`: precision 95.28 %, recall 99.86 %; value 2: precision 98.83 % | probable |
+| H-447 | Hands `+112` (same offset) | = 2 against HUD `IsReloading`: precision 93.72 %, recall 99.86 % | probable |
+| H-447 | Observation phase `+104` → `+100` | = 2 against ControllerChannel observed entity = a camera or drone (living players): precision 83.0 %, recall 97.95 % | probable |
+| H-447 | Locomotion `+60` → `+96` | the `Loco` offset of `AnimSchemas` for this block | probable |
+| H-447 | Rappel phase `+176` (same offset), rappel state `+32` → `+36` | `+176` = 3 only on rappel (precision 100 %, recall 32.9 %); `+36` = 1 on rappel: precision 93.0 %, recall 58.3 % | probable |
+| H-447 | Has rappelled: low byte of `+520` → `+564` | 0 before the first rappel of the player, non-zero from it on: 100.00 % of the blocks (bytes `+496`, `+552`..`+563` agree too) | probable |
+| H-447 | Weapon class `+428` (same offset), fire mode `+608` → `+612` | at most 3 class values per player-round (1: 32, 2: 54, 3: 21); the mode is fixed per class: 4, 7, 8, 2 → 3 (semi-automatic or pump), 1, 3, 6 → 0 (automatic) | probable |
+| H-447 | Shot phase `+604` → `+608` | {1, 2} per shot, 3 at the end of a burst; 97.9 % with the held weapon's firing states (PR #6) | probable |
+| H-447 | Pickup id `+96` → `+64` | 156 non-zero blocks, all item ids (544, 132, 300, 583, 206); no defuser disable in these rounds | probable (few cases) |
+
+Not mapped: swap phase (no candidate passed against HUD `EquippedSlot` changes), revive role (no revive in these rounds), move direction. Rejected: `+588` as the action duration (`+584` in Y11S3): at the end of a HUD reload it is 0.49 s longer (median) and within 0.35 s for 94/331 reloads only.

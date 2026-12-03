@@ -41,10 +41,10 @@ Re-tested on many rounds.
 | Spectating | which player someone is watching |
 | Exact time | the second at which each thing happens |
 | Defuser planted | who plants, when it starts and when it is finished (checked on Y11S3) |
-| Item in hand | which gadget, ability or drone a player is handling (Y11S3 only) |
-| Reloading | when a player reloads (Y11S3 only) |
-| Throws | when a gadget is thrown or a drone launched (Y11S3 only) |
-| On a drone or camera | when a player looks through one; some cases are missed (Y11S3 only) |
+| Item in hand | which gadget, ability or drone a player is handling (Y11S3; probable in Y11S4) |
+| Reloading | when a player reloads (Y11S3; probable in Y11S4) |
+| Throws | when a gadget is thrown or a drone launched (Y11S3; probable in Y11S4) |
+| On a drone or camera | when a player looks through one; some cases are missed (Y11S3; probable in Y11S4) |
 
 ### Probable
 
@@ -58,9 +58,9 @@ validated independently.
 | Movement | speed, direction, walking or sprinting, leaning, aiming down sights |
 | Shots | where they start, their direction and their range |
 | Ammo | ammo left, reloads |
-| Reload type | empty magazine, rounds left, shell by shell (Y11S3 only) |
-| Rappel | on the rope, moving or still, and since when (Y11S3 only) |
-| Weapon in hand | putting away, drawing, shots, class and fire mode (Y11S3 only) |
+| Reload type | empty magazine, rounds left, shell by shell (Y11S3 and Y11S4) |
+| Rappel | on the rope, moving or still, and since when (Y11S3 and Y11S4) |
+| Weapon in hand | putting away, drawing, shots, class and fire mode (Y11S3; Y11S4 without putting away and drawing) |
 | Equipment | weapon attachments and skins |
 | Gadgets | which gadget and where (30 types seen so far) |
 | Reinforcements and barricades | where they are placed |
@@ -92,7 +92,8 @@ validated independently.
   [Export your replays](#export-your-replays). The rest is read by separate Go
   functions, or described in the documentation.
 - What a player is doing (item, reload, rope, revive…) is read by
-  `format.DecodeY11S3PlayerActions`, for Y11S3 only. It is not in the export.
+  `format.DecodeY11S3PlayerActions` (Y11S3) and `format.DecodeY11S4PlayerActions`
+  (Y11S4, probable). It is not in the export.
 - Player positions and aim are read by `format.PlayerSamples`.
 - The names of weapons and gadgets come from contributed tables that have not
   been checked independently yet.

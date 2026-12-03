@@ -123,8 +123,9 @@ hashes have been named so far.
 - Skopós (4 rounds seen): 3 300 to 6 000 records of that player per round do not
   follow the known layout (`M` = `0xDC`, `0xD8`, `0x9C`, `0x18`, `0x1C`…). `DetectAnimBlob`
   still finds the player block in them.
-- `DecodeY11S3PlayerActions` only reads the Y11S3 block. The same words exist at other
-  offsets in other seasons and were not mapped.
+- `DecodeY11S4PlayerActions` reads the same actions in the Y11S4 block (H-447,
+  probable, 11 rounds recorded by a player). Swap phase, revive role, move
+  direction and action duration are not mapped there. Other seasons are not mapped.
 - All Y11S3 rounds measured here were recorded by a spectator. A recording made
   by a player may differ.
 - The names of weapons, gadgets, reinforcements and barricades in
