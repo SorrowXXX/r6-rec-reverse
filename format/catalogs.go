@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 287 verified HUDChannel (0x0BDD8FA9) property hashes
-// (263 literal IEEE CRC-32 names + 24 behavioral aliases).
+// HUDPropertyCatalog holds 292 verified HUDChannel (0x0BDD8FA9) property hashes
+// (270 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x00A4B240, "IsChatBlocked", true},
 	{0x00DE4B70, "LevelProgression", true},
@@ -471,11 +471,12 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x5B35A4C7, "OverlayType", true},
 	{0x5B4093CD, "ActiveMarkers", true},
 	{0x5C23374C, "EffectsVM", true},
+	{0x5E3A5273, "HasUnlimitedAmmo", true},
 	{0x5E5679CF, "GrimReticleType", true},
 	{0x5ECAFF18, "HeroTeam", true},
 	{0x5F906197, "UsedDrone", true},
 	{0x60A8C6FC, "~IsReinforcing", false},
-	{0x61236EF1, "~Team1RoundResult", false},
+	{0x61236EF1, "Team1RoundState", true},
 	{0x6252FDFF, "State", true},
 	{0x653E26DD, "IsAmmoCritical", true},
 	{0x65DD6CF8, "WeaponIcon", true},
@@ -506,6 +507,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x7F5A56AC, "Badges", true},
 	{0x80229E37, "OperatorVM", true},
 	{0x804FDAEC, "MatchScore", true},
+	{0x82499AA0, "Team1Role", true},
 	{0x82FAC0D0, "IsLegendary", true},
 	{0x831A1DF8, "IsCritical", true},
 	{0x832569B0, "VideoCard", true},
@@ -535,7 +537,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x9DB1D21C, "MatchKills", true},
 	{0x9E7F734D, "MatchAssists", true},
 	{0x9E86393A, "IsVisible", true},
-	{0xA0ADB131, "~Team0RoundResult", false},
+	{0xA0ADB131, "Team0RoundState", true},
 	{0xA1C06B06, "ObservationalToolType", true},
 	{0xA24D3709, "IsCooking", true},
 	{0xA2A7AB58, "ShowTargetLocation", true},
@@ -561,6 +563,9 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xBA3C13D9, "KillerName", true},
 	{0xBCBB5310, "Direction", true},
 	{0xBDB9B0EE, "PlayerNameLoc", true},
+	{0xBEF4B548, "Team1VM", true},
+	{0xBF29B310, "Team0Role", true},
+	{0xBF36DF7F, "Team0VM", true},
 	{0xBFA23447, "IsSwapAvailable", true},
 	{0xBFF50FF5, "AmmoIncreasedEvent", true},
 	{0xC0E56557, "TotalPlayers", true},

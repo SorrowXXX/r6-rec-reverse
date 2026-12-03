@@ -566,3 +566,14 @@ hash,name,value,context,status
 0xA5B2F3A5,PawnRotation_Aim_Pitch_Speed,4,"P-packet S&8 item hash (cameraItemHash, H-206/H-234); literal string in the game data; the name matches H-234 (f32 = aim pitch angular velocity); expected false positives: 0.006",probable
 0x38DD50E8,IsDSEG,1,"HUDChannel bool, 113 occ. (Y11S4), always 0; literal string in the game data; meaning of DSEG unknown; expected false positives: 0.006",uncertain
 0x57606B10,OperatorVideoCard,8,"u64 read as GadgetSkinUID in format/entity.go; literal string in the game data; the two labels disagree; expected false positives: 0.006",uncertain
+0xA0ADB131,Team0RoundState,4,"HUDChannel u32 (Y11S4), round result 2/3/4 (H-449); CRC search over its view model's words; digit pair with Team1RoundState (H-450)",probable
+0x61236EF1,Team1RoundState,4,"HUDChannel u32 (Y11S4), round result 2/3/4 (H-449); CRC search over its view model's words; digit pair with Team0RoundState (H-450)",probable
+0xBF36DF7F,Team0VM,ref,"HUDChannel view-model reference (Y11S4); same type descriptor as EnemyTeamVM in RainbowSix.exe; digit pair with Team1VM (H-450)",probable
+0xBEF4B548,Team1VM,ref,"HUDChannel view-model reference (Y11S4); same type descriptor as EnemyTeamVM in RainbowSix.exe; digit pair with Team0VM (H-450)",probable
+0xBF29B310,Team0Role,4,"HUDChannel u32 (Y11S4), 1 or 2, opposite to Team1Role; digit pair with Team1Role (H-450)",probable
+0x82499AA0,Team1Role,4,"HUDChannel u32 (Y11S4), 1 or 2, opposite to Team0Role; digit pair with Team0Role (H-450)",probable
+0x5E3A5273,HasUnlimitedAmmo,1,"HUDChannel bool, 241 occ. (Y11S4); same type descriptor as HideAmmoLeft/IsAmmoCritical in RainbowSix.exe (H-450)",probable
+0xF13733D8,AdditionalNicknameLoc,8,"HUDChannel (Y11S4); single CRC hit, type neighbour PlayerNameLoc (H-450); about one random hit expected over the search",uncertain
+0xF0CDFA1C,ScreenDistortionEnabled,1,"HUDChannel bool (Y11S4); single CRC hit, type neighbour IsScreenActive (H-450); about one random hit expected over the search",uncertain
+0x6F9A07B3,VsText,8,"HUDChannel string id (Y11S4); single CRC hit, type neighbour KillerName (H-450); about one random hit expected over the search",uncertain
+0x8335321A,LegendaryCollectionIcon,8,"HUDChannel icon id (Y11S4); single CRC hit, type neighbour GadgetIcon (H-450); about one random hit expected over the search",uncertain

@@ -268,5 +268,17 @@ Same 11 Y11S4 rounds. Each property's value changes were compared with the round
 |---|---|---|---|
 | H-449 | `0xFC462AA6` `~IsPrepPhase`: 1 from the round start to the end of the 45 s preparation | set to 1 at 0.03 to 0.26 s and back to 0 at the preparation end (41.6 to 45.2 s), 10/10 rounds with a preparation | probable |
 | H-449 | `0xE760662E` `~IsPrepCountdown`: 1 for the last 3 s of the preparation | 1 from 41.6..42.1 s to the preparation end, 10/10 | probable |
-| H-449 | `0xA0ADB131` / `0x61236EF1` `~Team0RoundResult` / `~Team1RoundResult`: 2 lost, 3 won, 4 won with the defuser planted | written once at each round end; the winning team (header scores) has 3 or 4 and the other 2 in 10/10 round ends; 4 only in the 2 rounds won after a plant (a round with only `plant_started` has 3) | probable |
+| H-449 | `0xA0ADB131` / `0x61236EF1` `Team0RoundState` / `Team1RoundState` (literal names in H-450): 2 lost, 3 won, 4 won with the defuser planted | written once at each round end; the winning team (header scores) has 3 or 4 and the other 2 in 10/10 round ends; 4 only in the 2 rounds won after a plant (a round with only `plant_started` has 3) | probable |
 | H-449 | `0xF9FADCDD` `~RoundEndMessage`: -1 match over, 7 match point | -1 at the 2 match-ending rounds, 7 at the 2 rounds that bring a team to match point; 4 and 5 (5 after a plant) at the other Bomb rounds, 3 at the one Quick Match round end | probable (-1, 7) / uncertain (3, 4, 5) |
+
+## H-450: HUD names from the view model that uses each hash (contributor)
+
+The property hashes are 4-byte constants in `RainbowSix.exe`. Each one sits in the same functions as known properties of one view model, and in a small initialiser that pairs it with a type descriptor shared by properties of the same type. A CRC-32 search per hash, built only from the words of its own view model and type, gave these names. Team0/Team1 pairs differ only in that digit: the XOR of the two hashes is the CRC-32 of the `0`/`1` difference at that distance from the end, which holds for no other pair that includes one of the 123 unnamed hashes.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-450 | `0xA0ADB131` / `0x61236EF1` `Team0RoundState` / `Team1RoundState` | digit pair; same type descriptor; values as in H-449 | probable |
+| H-450 | `0xBF36DF7F` / `0xBEF4B548` `Team0VM` / `Team1VM` | digit pair; same type descriptor as `EnemyTeamVM` and `LocalPlayerTeamVM`; values are view-model references | probable |
+| H-450 | `0xBF29B310` / `0x82499AA0` `Team0Role` / `Team1Role` | digit pair; values 1 or 2, always opposite between the two (0 on some objects); which value is attack is not settled | probable |
+| H-450 | `0x5E3A5273` `HasUnlimitedAmmo` | same type descriptor as `HideAmmoLeft`, `IsAmmoCritical`, `IsFiringDisabled`; bool | probable |
+| H-450 | `0xF13733D8` `AdditionalNicknameLoc`, `0xF0CDFA1C` `ScreenDistortionEnabled`, `0x6F9A07B3` `VsText`, `0x8335321A` `LegendaryCollectionIcon` | one hit each in a larger search (about one random hit expected over all hashes); each fits its type neighbours (`PlayerNameLoc`; `IsScreenActive`; `KillerName`; `GadgetIcon`) | uncertain |

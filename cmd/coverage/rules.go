@@ -423,9 +423,19 @@ var knownHashes = map[uint32]knownHash{
 	0x9322B31F: {"IsMasteryHidden", Probable},
 	0xFC462AA6: {"~IsPrepPhase (1 from the round start to the end of the 45 s preparation)", Probable},
 	0xE760662E: {"~IsPrepCountdown (1 for the last 3 s of the preparation)", Probable},
-	0xA0ADB131: {"~Team0RoundResult (2 lost, 3 won, 4 won with the defuser planted)", Probable},
-	0x61236EF1: {"~Team1RoundResult (2 lost, 3 won, 4 won with the defuser planted)", Probable},
 	0xF9FADCDD: {"~RoundEndMessage (-1 match over, 7 match point)", Probable},
+
+	// H-450 (Y11S4): names found by searching each hash's own view-model
+	// vocabulary; the class comes from the executable functions that use the
+	// hash next to known property hashes. Team0/Team1 pairs differ only in
+	// that digit (checked through CRC-32 linearity).
+	0xA0ADB131: {"Team0RoundState (2 lost, 3 won, 4 won with the defuser planted)", Probable},
+	0x61236EF1: {"Team1RoundState (2 lost, 3 won, 4 won with the defuser planted)", Probable},
+	0xBF36DF7F: {"Team0VM", Probable},
+	0xBEF4B548: {"Team1VM", Probable},
+	0xBF29B310: {"Team0Role (1 or 2, opposite to Team1Role)", Probable},
+	0x82499AA0: {"Team1Role (1 or 2, opposite to Team0Role)", Probable},
+	0x5E3A5273: {"HasUnlimitedAmmo", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
