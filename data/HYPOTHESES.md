@@ -239,9 +239,11 @@ Open: 84 of the 133 words that vary still have no explanation. The records of a 
 | H-447 | Has rappelled: low byte of `+520` → `+564` | 0 before the first rappel of the player, non-zero from it on: 100.00 % of the blocks (bytes `+496`, `+552`..`+563` agree too) | probable |
 | H-447 | Weapon class `+428` (same offset), fire mode `+608` → `+612` | at most 3 class values per player-round (1: 32, 2: 54, 3: 21); the mode is fixed per class: 4, 7, 8, 2 → 3 (semi-automatic or pump), 1, 3, 6 → 0 (automatic) | probable |
 | H-447 | Shot phase `+604` → `+608` | {1, 2} per shot, 3 at the end of a burst; 97.9 % with the held weapon's firing states (PR #6) | probable |
+| H-447 | Move direction `+48` → `+52` (f32, degrees) | body yaw (transform quaternion) − direction of movement (players faster than 1.5 m/s): within 20° for 94.3 % of 154 141 blocks (`+332` agrees, like `+328` in Y11S3) | probable |
+| H-447 | Swap phase `+128` → `+140`, values exchanged | at each of the 43 weapon swaps (weapon class `+428` changes between two non-zero values) `+140` goes 0 → 2 → 1 → 0 (38/43 exactly, all 43 with 2 then 1), from 0.35 s before (median); 2 on the last block with the old weapon 43/43, 1 on the first block with the new one 43/43. So 2 = putting away, 1 = drawing; `DecodeY11S4PlayerActions` returns them in the Y11S3 convention (1 putting away, 2 drawing) | probable |
 | H-447 | Pickup id `+96` → `+64` | 156 non-zero blocks, all item ids (544, 132, 300, 583, 206); no defuser disable in these rounds | probable (few cases) |
 
-Not mapped: swap phase (no candidate passed against HUD `EquippedSlot` changes), revive role (no revive in these rounds), move direction. Rejected: `+588` as the action duration (`+584` in Y11S3): at the end of a HUD reload it is 0.49 s longer (median) and within 0.35 s for 94/331 reloads only.
+Not mapped: revive role (no revive in these rounds). HUD `EquippedSlot` only logs the recording player's swaps (3 primary↔secondary swaps in 11 rounds), which is why the swap check uses the weapon class word. Rejected: `+588` as the action duration (`+584` in Y11S3): at the end of a HUD reload it is 0.49 s longer (median) and within 0.35 s for 94/331 reloads only.
 
 ## H-448: names of the item ids (contributor)
 

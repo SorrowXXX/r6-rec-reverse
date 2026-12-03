@@ -61,7 +61,7 @@ validated independently.
 | Ammo | ammo left, reloads |
 | Reload type | empty magazine, rounds left, shell by shell (Y11S3 and Y11S4) |
 | Rappel | on the rope, moving or still, and since when (Y11S3 and Y11S4) |
-| Weapon in hand | putting away, drawing, shots, class and fire mode (Y11S3; Y11S4 without putting away and drawing) |
+| Weapon in hand | putting away, drawing, shots, class and fire mode (Y11S3 and Y11S4) |
 | Equipment | weapon attachments and skins |
 | Gadgets | which gadget and where (30 types seen so far) |
 | Reinforcements and barricades | where they are placed |

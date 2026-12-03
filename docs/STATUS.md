@@ -124,8 +124,8 @@ hashes have been named so far.
   follow the known layout (`M` = `0xDC`, `0xD8`, `0x9C`, `0x18`, `0x1C`…). `DetectAnimBlob`
   still finds the player block in them.
 - `DecodeY11S4PlayerActions` reads the same actions in the Y11S4 block (H-447,
-  probable, 11 rounds recorded by a player). Swap phase, revive role, move
-  direction and action duration are not mapped there. Other seasons are not mapped.
+  probable, 11 rounds recorded by a player). Revive role and action duration
+  are not mapped there. Other seasons are not mapped.
 - All Y11S3 rounds measured here were recorded by a spectator. A recording made
   by a player may differ.
 - The names of weapons, gadgets, reinforcements and barricades in

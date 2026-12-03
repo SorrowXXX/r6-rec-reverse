@@ -16,16 +16,28 @@ const (
 // DecodeY11S4PlayerActions reads the actions from a Y11S4 player block as
 // returned by DetectAnimBlob. ok is false for any other block.
 //
-// Not mapped in Y11S4, left at 0: SwapPhase (no HUD signal was precise enough),
-// ReviveRole (no revive in the measured rounds), MoveDir and ActionDuration (no
-// candidate passed the check).
+// SwapPhase is given in the Y11S3 convention (1 putting away, 2 drawing): the
+// Y11S4 word +140 holds 2 on the last block with the old weapon and 1 on the
+// first block with the new one, so the two values are exchanged here.
+//
+// Not mapped in Y11S4, left at 0: ReviveRole (no revive in the measured rounds)
+// and ActionDuration (+588 was tested and rejected).
 func DecodeY11S4PlayerActions(blob []byte) (a PlayerActions, ok bool) {
 	if len(blob) != y11s4PlayerBlockLen || binary.LittleEndian.Uint32(blob) != y11s4PlayerBlockHash {
 		return a, false
 	}
 	// Offsets start after the hash, as in DecodeY11S3PlayerActions.
 	w := func(off int) uint32 { return binary.LittleEndian.Uint32(blob[4+off:]) }
+	swap := w(140)
+	switch swap {
+	case 1:
+		swap = 2
+	case 2:
+		swap = 1
+	}
 	return PlayerActions{
+		SwapPhase:        swap,
+		MoveDir:          f32(blob, 4+52),
 		ItemCategory:     w(72),
 		ItemPhase:        w(84),
 		ItemID:           w(68),
