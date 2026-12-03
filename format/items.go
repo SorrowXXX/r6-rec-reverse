@@ -36,6 +36,7 @@ var ItemNames = map[uint32]ItemName{
 	300: {"Drone", "", false},
 	301: {"Shock Drone", "Twitch", false},
 	504: {"Flash Shield", "Blitz", false},
+	506: {"Electronics Detector", "IQ", false},
 	520: {"Logic Bomb", "Dokkaebi", false},
 	526: {"Glance Smart Glasses", "Warden", false},
 	533: {"Banshee", "Melusi", false},
@@ -46,5 +47,6 @@ var ItemNames = map[uint32]ItemName{
 	554: {"R.O.U. Projector System", "Sens", false},
 	562: {"BU-GI Auto Breacher", "Ram", true},
 	565: {"DeathMARK Tracker", "Deimos", false},
+	569: {"H.U.L.L. Adaptable Shield", "Blackbeard", false},
 	576: {"T.R.I.P. Connector", "Denari", true},
 }
