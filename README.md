@@ -81,8 +81,15 @@ validated independently.
 
 ## Good to know
 
-- There is no "export everything" command yet. The information above is read by
-  separate Go functions, or described in the documentation.
+- `cmd/recexport` writes everything the parsers can decode today (header,
+  players, bans, kill feed, defuser timeline, world and timeline events, the
+  entity record index and SPAWN headers) as one JSON document. Anything not
+  listed there is still read by separate Go functions, or described in the
+  documentation. V7-container replays, whose stream does not follow the
+  prelude + sections model, are exported from the container's merged
+  streams instead (record index, SPAWN headers, world events; the
+  HUD-derived fields are absent) — the document's `source` field says
+  which path produced it.
 - Player movement is documented and read by the coverage tool, but there is no
   ready-made function for it yet.
 - The names of weapons and gadgets come from contributed tables that have not
@@ -124,6 +131,7 @@ format/              exact parsers: prelude + channels, HUDChannel operations & 
 internal/rectest/    synthetic data for the tests only
 cmd/coverage/        byte-level coverage of one or many replays (grammars + knowledge base in rules.go)
 cmd/recdump/         print a replay's layout, optionally write the decompressed stream
+cmd/recexport/       write everything decodable from a replay as one JSON document
 docs/STATUS.md       coverage numbers and known issues
 docs/FORMAT.md       the format specification
 docs/CONTROLLED_REPLAYS.md   custom-game protocols that would settle the remaining fields
@@ -137,6 +145,7 @@ Requires Go 1.23+.
 
 ```bash
 go run ./cmd/recdump -o round.bin path/to/Match-…-R01.rec
+go run ./cmd/recexport -o round.json path/to/Match-…-R01.rec
 go run ./cmd/coverage -top 30 path/to/replay-folder
 ```
 
