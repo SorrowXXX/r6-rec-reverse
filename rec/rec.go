@@ -62,7 +62,7 @@ type Replay struct {
 	Header    Header
 	Data      []byte     // decompressed stream, starting at the prelude
 	Chunked   bool       // true for the Y8S4+ chunked layout
-	Container *Container // exact V7/V8 container metadata, Frame Time Table and stream tables (nil on legacy fallback)
+	Container *Container // exact V4/V7/V8 container metadata, Frame Time Table and stream tables (nil on legacy fallback)
 }
 
 // Open reads and decodes the .rec file at path.

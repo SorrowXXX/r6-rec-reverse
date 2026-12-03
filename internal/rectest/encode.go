@@ -1,6 +1,6 @@
-// Package rectest provides synthetic Dissect V8 and channel encoders used only
-// by unit tests. It lives under internal/ so the public packages remain strictly
-// read-only.
+// Package rectest provides synthetic Dissect container and channel encoders
+// used only by unit tests. It lives under internal/ so the public packages
+// remain strictly read-only.
 package rectest
 
 import (
@@ -16,8 +16,9 @@ import (
 )
 
 var (
-	v8Magic  = []byte("dissect\x00")
-	cmprV002 = []byte("200VRPMC") // LE "CMPRV002"
+	v8Magic      = []byte("dissect\x00")
+	cmprV002     = []byte("200VRPMC") // LE "CMPRV002"
+	v4TrailerMag = []byte{0x49, 0xCC, 0xD5, 0x76, 0xF4, 0x05, 0x5A, 0x22}
 )
 
 // EncodeV8 serializes a synthetic rec.Container into a Dissect V8 buffer for
@@ -150,6 +151,164 @@ func EncodeV8(c *rec.Container, compressed bool) ([]byte, error) {
 	writeDir(blkIDs, blkPays)
 
 	return buf.Bytes(), nil
+}
+
+// EncodeV4 serializes a synthetic rec.Container into a Dissect V4 buffer
+// for unit tests: the decompressed blob (header, (seconds, frame) time
+// table, auxiliary table, 29-byte registry rows, opening payloads, block
+// table and block payloads with 4-byte stream prefixes) is split into
+// 256 KiB zstd frames followed by the V4 trailer frame table.
+func EncodeV4(c *rec.Container) ([]byte, error) {
+	if c == nil || len(c.FrameTimes) == 0 {
+		return nil, errors.New("rectest: container requires at least one FrameTime")
+	}
+	enc, err := zstd.NewWriter(nil)
+	if err != nil {
+		return nil, err
+	}
+	defer enc.Close()
+
+	var blob bytes.Buffer
+	wU32 := func(v uint32) {
+		var b [4]byte
+		binary.LittleEndian.PutUint32(b[:], v)
+		blob.Write(b[:])
+	}
+	wU64 := func(v uint64) {
+		var b [8]byte
+		binary.LittleEndian.PutUint64(b[:], v)
+		blob.Write(b[:])
+	}
+	wStr64 := func(s string) {
+		wU64(uint64(len(s)))
+		blob.WriteString(s)
+	}
+
+	blob.Write(v8Magic)
+	wU32(4)
+	label := c.Label
+	if label == "" {
+		label = "Unofficial_4.4.2"
+	}
+	wStr64(label)
+	wU32(c.FirstFrame)
+	wU32(c.LastFrame)
+	wU64(uint64(len(c.Header.Pairs)))
+	for _, p := range c.Header.Pairs {
+		wStr64(p.Key)
+		wStr64(p.Value)
+	}
+
+	// Frame Time Table: u64 count, (seconds, frame) entries.
+	wU64(uint64(len(c.FrameTimes)))
+	for _, ft := range c.FrameTimes {
+		wU64(math.Float64bits(ft.Seconds))
+		wU32(ft.Frame)
+	}
+
+	// Auxiliary table.
+	wU32(uint32(len(c.AuxRows)))
+	for _, a := range c.AuxRows {
+		wU32(a.F0)
+		wU64(a.F1)
+		wU64(a.F2)
+	}
+
+	// Channel registry: 29-byte rows with the 0xFFFFFFFF prefix.
+	wU32(uint32(len(c.RegistryRows)))
+	for _, rr := range c.RegistryRows {
+		wU64(rr.Key)
+		wU32(0xFFFFFFFF)
+		wU32(rr.Kind)
+		wU32(rr.FirstFrame)
+		wU32(rr.LastFrame)
+		blob.WriteByte(rr.Flag)
+		wU32(rr.BackingID)
+	}
+
+	// Opening payloads, in registry order.
+	wU32(uint32(len(c.RegistryRows)))
+	for _, rr := range c.RegistryRows {
+		pay := wrapBasePayload(rr.Payload)
+		wU32(uint32(len(pay)))
+		wU32(rr.BackingID)
+		blob.Write(pay)
+	}
+
+	// Timed blocks: table, then payloads in table order.
+	wU64(uint64(len(c.Blocks)))
+	for _, bl := range c.Blocks {
+		wU32(bl.BlockKey)
+		wU32(bl.BackingID)
+	}
+	wU32(uint32(len(c.Blocks)))
+	for _, bl := range c.Blocks {
+		pay := encodeBlockPayloadV4(bl)
+		wU32(uint32(len(pay)))
+		wU32(bl.BackingID)
+		blob.Write(pay)
+	}
+
+	// Split the blob into 256 KiB zstd frames and append the trailer:
+	// frame count, (compressed, uncompressed) size pairs, table offset,
+	// trailer magic.
+	data := blob.Bytes()
+	var out bytes.Buffer
+	type sizePair struct{ compressed, uncompressed uint32 }
+	var pairs []sizePair
+	for off := 0; off < len(data); off += 256 << 10 {
+		end := off + (256 << 10)
+		if end > len(data) {
+			end = len(data)
+		}
+		packed := enc.EncodeAll(data[off:end], nil)
+		out.Write(packed)
+		pairs = append(pairs, sizePair{uint32(len(packed)), uint32(end - off)})
+	}
+	tableOff := uint64(out.Len())
+	var tmp [8]byte
+	binary.LittleEndian.PutUint32(tmp[:4], uint32(len(pairs)))
+	out.Write(tmp[:4])
+	for _, p := range pairs {
+		binary.LittleEndian.PutUint32(tmp[:4], p.compressed)
+		out.Write(tmp[:4])
+		binary.LittleEndian.PutUint32(tmp[:4], p.uncompressed)
+		out.Write(tmp[:4])
+	}
+	binary.LittleEndian.PutUint64(tmp[:8], tableOff)
+	out.Write(tmp[:8])
+	out.Write(v4TrailerMag)
+	return out.Bytes(), nil
+}
+
+func encodeBlockPayloadV4(bl rec.Block) []byte {
+	var buf bytes.Buffer
+	var tmp [8]byte
+	binary.LittleEndian.PutUint32(tmp[:4], bl.FirstFrame)
+	buf.Write(tmp[:4])
+	binary.LittleEndian.PutUint32(tmp[:4], bl.LastFrame)
+	buf.Write(tmp[:4])
+	binary.LittleEndian.PutUint64(tmp[:8], uint64(len(bl.Streams)))
+	buf.Write(tmp[:8])
+	for _, st := range bl.Streams {
+		binary.LittleEndian.PutUint32(tmp[:4], 0xFFFFFFFF) // stream prefix
+		buf.Write(tmp[:4])
+		binary.LittleEndian.PutUint32(tmp[:4], st.Kind)
+		buf.Write(tmp[:4])
+		binary.LittleEndian.PutUint64(tmp[:8], st.Key)
+		buf.Write(tmp[:8])
+		buf.WriteByte(st.Flag)
+		binary.LittleEndian.PutUint64(tmp[:8], uint64(len(st.Records)))
+		buf.Write(tmp[:8])
+		for _, r := range st.Records {
+			binary.LittleEndian.PutUint32(tmp[:4], r.Frame)
+			buf.Write(tmp[:4])
+			binary.LittleEndian.PutUint64(tmp[:8], uint64(len(r.Data)))
+			buf.Write(tmp[:8])
+			buf.Write(r.Data)
+		}
+	}
+	return buf.Bytes()
 }
 
 func wrapBasePayload(payload []byte) []byte {
