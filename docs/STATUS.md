@@ -103,7 +103,7 @@ pass A). The Y11S4-only hypotheses stay `probable`:
 | | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) | Current (Y11S4 audit + movement/RealBlast/hit/anim/audio/FX update) |
 |---|---:|---:|---:|
 | decoded | 4.8 % | 18.1 % | **18.1 %** |
-| probable | 7.5 % | 24.6 % | **50.3 %** |
+| probable | 7.5 % | 24.6 % | **50.2 %** |
 | framed | 87.7 % | 57.3 % | **31.7 %** |
 | unknown | 0.0 % | 0.0 % | **0.0 %** |
 | exact grammar bytes | 99.97 % (0.2 MB unparsed) | 100.00 % (0.0 MB unparsed, 100/100 prelude blocks) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
@@ -138,6 +138,10 @@ Cross-check of PR #2 decoders & new Y11S4 findings on the 11 Y11S4 rounds (contr
   and 35/35 timeline weapons matched; `HolsterSlotHashes` `0x6FA387E3` /
   `0xFB24C4BB` confirmed active on every pawn (`cmd/coverage` updated to match);
   added `GameModes[400321940654] = "QuickMatchSecureArea"`.
+- `cmd/recexport` on the 11 real Y11S4 rounds (after rebasing on pass 6): 3
+  matches, 11 rounds, 0 files skipped; 217 446 positions read, 73 kills, 73
+  deaths, 16 DBNO, 5 defuser events, 32 phases. Header `matchtype=22` (both
+  Bomb matches) is not in `format.MatchTypes` yet.
 - `-shuffle` anti-chance control remains `0.0 %` decoded / `0.1 %` probable.
 
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
