@@ -218,8 +218,9 @@ var ReinforcementArchetypes = map[uint64]bool{
 	0x005E73D168B3: true, 0x005E73D15F3F: true, 0x0054206C60A1: true,
 }
 
-// GadgetArchetypes maps 41 deployed gadget SPAWN archetype UIDs to their names and classes.
+// GadgetArchetypes maps 42 deployed gadget SPAWN archetype UIDs to their names and classes.
 var GadgetArchetypes = map[uint64]GadgetArchetypeInfo{
+	0x005917D2F8F3: {"Shock Wire", "unique"}, // H-448: Bandit's loadout slot; SPAWN after 9 of his item-209 deploys
 	0x0055192E34C1: {"Razorbloom Shell", "unique"},
 	0x0037802D1E3A: {"Signal Disruptor", "unique"},
 	0x0037802D1A46: {"Grzmot Mine", "unique"},

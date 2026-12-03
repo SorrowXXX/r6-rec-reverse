@@ -254,4 +254,6 @@ Same 11 Y11S4 rounds. For each item id read by `DecodeY11S4PlayerActions`, the o
 | H-448 | Shared grenades, named by the first effect kind 0.2 to 6 s after the throw (`effects.csv`): 100 Frag Grenade (Gridlock, Lion, Solid Snake, Striker), 101 Stun Grenade (Buck, Hibana, Nomad, Striker), 102 Smoke Grenade (Dokkaebi, Thermite), 116 Impact Grenade | frag 6/7, stun 7/8, smoke 3/3, impact 13/13 | probable |
 | H-448 | Shared ids: 104 Nitro Cell (Bandit, Kaid, Valkyrie, Warden; no effect follows the throw, it is detonated later), 206 Barbed Wire (Thorn) | 206: Barbed Wire archetype in the player's loadout slot 11/11 uses (H-210 slot values are gadget SPAWN archetypes) | probable |
 
+Shock Wire SPAWN archetype `0x005917D2F8F3` (added to `GadgetArchetypes`): the value of Bandit's loadout slot (H-210), and the object that appears after 9 of his item-209 deploys.
+
 Not named yet: 200, 204 (attacker deployables), 201, 231 (defender deployables), 128 (Castle, 1 use), 226 (Jager), 231 (Jager, Lesion), 502 (Buck, Nomad: launcher), 568 (Skopos), 578 (Solid Snake).

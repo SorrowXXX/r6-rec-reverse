@@ -28,7 +28,7 @@ var ItemNames = map[uint32]ItemName{
 	205: {"Exothermic Charge", "Thermite", false},
 	206: {"Barbed Wire", "", true},
 	207: {"Reinforcement", "", false},
-	209: {"Shock Wire", "Bandit", false},
+	209: {"Shock Wire", "Bandit", true},
 	212: {"Active Defense System", "Jager", true},
 	213: {"Defuser", "", false},
 	219: {"Black Mirror", "Mira", false},
