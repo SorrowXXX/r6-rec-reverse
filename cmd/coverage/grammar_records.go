@@ -385,7 +385,7 @@ func gLists(c *cur) {
 				c.take(4, levelFramed) // u32 0
 				w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
 				if !math.IsNaN(float64(w)) && w >= 0 && w <= 1 {
-					c.take(4, levelProbable) // attachment blend weight (1.0 in 100%, H-418)
+					c.take(4, levelProbable) // attachment blend weight (1.0 in 100%, H-441)
 				} else {
 					c.take(4, levelFramed)
 				}
@@ -394,7 +394,7 @@ func gLists(c *cur) {
 				w1 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
 				w2 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+4:]))
 				if !math.IsNaN(float64(w1)) && w1 >= 0 && w1 <= 1 && !math.IsNaN(float64(w2)) && w2 >= 0 && w2 <= 1 {
-					c.take(8, levelProbable) // holster/socket blend weight pair (H-418)
+					c.take(8, levelProbable) // holster/socket blend weight pair (H-441)
 				} else {
 					c.take(8, levelFramed)
 				}
@@ -495,7 +495,7 @@ func gPacket(c *cur) {
 				c.o.spans = append(c.o.spans, span{start + 36, start + 40, levelProbable}) // sub-block 2 len (0x30 = 48 B, H-238)
 				c.o.spans = append(c.o.spans, span{start + 40, start + 88, levelProbable}) // 6 x u64 40-bit weapon asset ids (H-238)
 			} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S4 && h != weaponBlockHash && l-4 >= 8 {
-				// Universal AnvilNext two-subblock anim-graph framing (H-238, H-419):
+				// Universal AnvilNext two-subblock anim-graph framing (H-238, H-442):
 				// [u32 sub1_len][sub1 vars][u32 sub2_len][sub2 = (sub2_len/8) x u64 asset slots].
 				bodyLen := l - 4
 				s1 := int(binary.LittleEndian.Uint32(c.b[start:]))
@@ -509,7 +509,7 @@ func gPacket(c *cur) {
 						if s2 > 0 {
 							c.o.spans = append(c.o.spans, span{start + 8 + s1, start + 8 + s1 + s2, levelProbable}) // u64 asset slots
 						}
-						// Known non-player anim-graph sub1 scalar fields (H-422, probable).
+						// Known non-player anim-graph sub1 scalar fields (H-445, probable).
 						switch h {
 						case 0xF288B395:
 							if s1 == 8 {
@@ -690,7 +690,7 @@ func gPlayerD(c *cur, y11s4 bool) {
 			for j := 0; j < n && !c.bad; j++ {
 				h := c.u32()
 				if h == rtpcPawnList18 || h == rtpcPawnList18B {
-					c.markBack(c.p-4, levelProbable) // OperatorArmorRTPC (0/50/100) / secondary RTPC (H-418)
+					c.markBack(c.p-4, levelProbable) // OperatorArmorRTPC (0/50/100) / secondary RTPC (H-441)
 					c.take(4, levelProbable)
 				} else {
 					c.take(4, levelFramed)

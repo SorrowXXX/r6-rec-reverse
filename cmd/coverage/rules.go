@@ -611,7 +611,7 @@ var boneHashes = map[uint32]string{
 	0xB6C65665: "Root",        // H-121, Transform S&0x10 child socket
 }
 
-// holsterHashes: weapon holster / mount socket hashes seen in Lists L (H-401, H-418).
+// holsterHashes: weapon holster / mount socket hashes seen in Lists L (H-401, H-441).
 // Wire hashes 0x6FA387E3 / 0xFB24C4BB / 0x83D81C2B (players) and 0x092BA12D
 // (weapon holder attach, type 0x03) account for >1.1M Lists L items in Y11S4.
 var holsterHashes = map[uint32]string{
@@ -916,7 +916,7 @@ const (
 	classHeldHash     = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
 )
 
-// SoundChannel List 4 float parameter hashes shared with Player D (H-341, H-418 probable).
+// SoundChannel List 4 float parameter hashes shared with Player D (H-341, H-441 probable).
 const (
 	rtpcPawnSpeed   uint32 = 0xA644FE30 // also Player D bit 20 (Y11S1) / 19 (Y11S4); r=0.615 vs speed in Y11S1
 	rtpcSpeed2      uint32 = 0x407A86F5 // secondary speed parameter

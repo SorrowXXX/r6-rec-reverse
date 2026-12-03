@@ -174,7 +174,7 @@ func (s *scanner) gD354(c *cur, _ string) {
 					c.take(12, levelProbable)
 				}
 				c.take(4, levelFramed)
-			case 3: // [id8][group u32][val u32]: audio switch state (H-341, H-421)
+			case 3: // [id8][group u32][val u32]: audio switch state (H-341, H-444)
 				c.take(8, levelProbable)
 				grp := c.u32()
 				switch grp {
@@ -188,7 +188,7 @@ func (s *scanner) gD354(c *cur, _ string) {
 				default:
 					c.take(4, levelFramed)
 				}
-			case 4: // [id8][param_hash u32][f32 val]: audio float parameter (H-341, H-421, H-423 probable)
+			case 4: // [id8][param_hash u32][f32 val]: audio float parameter (H-341, H-444, H-446 probable)
 				c.take(8, levelProbable)
 				h := c.u32()
 				switch h {
@@ -210,7 +210,7 @@ func (s *scanner) gD354(c *cur, _ string) {
 				default:
 					c.take(4, levelFramed)
 				}
-			case 5: // [f32 fade_time][u16 a][u16 seq][3B flags]: links to active List 0 sound (H-336 validated 18 339/18 339; f32 fade time 0..0.30s H-423)
+			case 5: // [f32 fade_time][u16 a][u16 seq][3B flags]: links to active List 0 sound (H-336 validated 18 339/18 339; f32 fade time 0..0.30s H-446)
 				c.take(4, levelProbable)
 				c.take(4, levelDecoded)
 				c.take(3, levelFramed)
@@ -251,7 +251,7 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 			case 1: // 7 B: [u32 fx_id][3 x u8 flags] — end of FX instance (H-338: 167 227/167 227 in Y11S1, no params after)
 				c.take(4, levelProbable)
 				c.take(3, levelFramed)
-			case 2: // 12 B: [u32 fx_id][u32 param_hash][u32 value] (H-338, H-423)
+			case 2: // 12 B: [u32 fx_id][u32 param_hash][u32 value] (H-338, H-446)
 				c.take(4, levelProbable)
 				h := c.u32()
 				switch h {
@@ -262,7 +262,7 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 				default:
 					c.take(4, levelFramed)
 				}
-			case 3: // 12 B: [u32 fx_id][u32 param_hash][f32 value] (H-338, H-418, H-423)
+			case 3: // 12 B: [u32 fx_id][u32 param_hash][f32 value] (H-338, H-441, H-446)
 				c.take(4, levelProbable)
 				h := c.u32()
 				switch h {
@@ -276,7 +276,7 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 				default:
 					c.take(4, levelFramed)
 				}
-			case 4: // 24 B: [u32 fx_id][u32 param_hash][vec3 XYZ][f32 0] (H-338, H-423)
+			case 4: // 24 B: [u32 fx_id][u32 param_hash][vec3 XYZ][f32 0] (H-338, H-446)
 				c.take(4, levelProbable)
 				h := c.u32()
 				if h == format.VFXWorldPosHash || h == 0x300BCC9A {
@@ -284,7 +284,7 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 				}
 				c.take(12, levelProbable)
 				c.take(4, levelFramed)
-			case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338: unit norm 3688/3688; H-423: 100.00% unit across 39,824 Y11S4 recs)
+			case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338: unit norm 3688/3688; H-446: 100.00% unit across 39,824 Y11S4 recs)
 				c.take(4, levelProbable)
 				h := c.u32()
 				if h == 0x5EE5E952 || h == 0xB20CBA99 || h == 0xD096B6C7 {
@@ -322,14 +322,14 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 					c.take(1, levelFramed)
 				case 3:
 					op := binary.LittleEndian.Uint32(c.b[c.p+5:])
-					typ := c.b[c.p+9] // low byte is value type (2=vec4/pos/RGBA, 3=unit quat); +10..+12 is stack padding (H-423)
+					typ := c.b[c.p+9] // low byte is value type (2=vec4/pos/RGBA, 3=unit quat); +10..+12 is stack padding (H-446)
 					c.take(1, levelFramed)
 					c.take(4, levelProbable) // instance id
 					knownOp := (typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C || op == 0x89ABADD3 ||
 						op == format.VFXWorldPosHash || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA)) ||
 						(typ == 3 && op == 0x5EE5E952)
 					if knownOp {
-						c.take(4, levelProbable) // known parameter hash (H-328, H-418, H-423)
+						c.take(4, levelProbable) // known parameter hash (H-328, H-441, H-446)
 						c.take(1, levelProbable) // value type byte
 						c.take(3, levelFramed)   // stack padding
 					} else {
@@ -339,12 +339,12 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 					c.take(8, levelProbable) // target id
 					switch {
 					case typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C || op == 0x89ABADD3):
-						c.take(16, levelProbable) // RGBA colour (x intensity), H-328 / H-418
+						c.take(16, levelProbable) // RGBA colour (x intensity), H-328 / H-441
 					case typ == 2 && (op == format.VFXWorldPosHash || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA):
-						c.take(12, levelProbable) // world XYZ position (H-418, H-423)
+						c.take(12, levelProbable) // world XYZ position (H-441, H-446)
 						c.take(4, levelFramed)    // 0.0 / 1.0 homogeneous
 					case typ == 3 && op == 0x5EE5E952:
-						c.take(16, levelProbable) // unit orientation quaternion (H-418)
+						c.take(16, levelProbable) // unit orientation quaternion (H-441)
 					default:
 						c.take(16, levelFramed)
 					}
@@ -545,7 +545,7 @@ func gSmall(h uint32, c *cur) {
 			c.take(16, levelFramed)   // 4 x f32 (mostly 1.0)
 			c.take(12, levelProbable) // impact XYZ (H-337, probable)
 			c.take(12, levelProbable) // unit surface normal
-			c.take(12, levelProbable) // optional unit tangent / orientation axis (100% unit when non-zero, H-423)
+			c.take(12, levelProbable) // optional unit tangent / orientation axis (100% unit when non-zero, H-446)
 			c.take(12, levelProbable) // decal scale (w, h, depth)
 			c.take(2, levelFramed)    // flags
 		}

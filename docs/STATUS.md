@@ -100,13 +100,45 @@ Y11S4, **reported by the contributor of #1 and not reproduced by the maintainer*
 (11 rounds, 3 matches, 618.4 MB decompressed, levels after the validation of
 pass A). The Y11S4-only hypotheses stay `probable`:
 
-| | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) |
-|---|---:|---:|
-| decoded | 4.8 % | **18.1 %** |
-| probable | 7.5 % | **24.6 %** |
-| framed | 87.7 % | **57.3 %** |
-| unknown | 0.0 % | **0.0 %** |
-| exact grammar bytes | 99.97 % (0.2 MB unparsed) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
+| | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) | Current (Y11S4 audit + movement/RealBlast/hit/anim/audio/FX update) |
+|---|---:|---:|---:|
+| decoded | 4.8 % | 18.1 % | **18.1 %** |
+| probable | 7.5 % | 24.6 % | **50.3 %** |
+| framed | 87.7 % | 57.3 % | **31.7 %** |
+| unknown | 0.0 % | 0.0 % | **0.0 %** |
+| exact grammar bytes | 99.97 % (0.2 MB unparsed) | 100.00 % (0.0 MB unparsed, 100/100 prelude blocks) | **100.00 %** (0.0 MB unparsed, 100/100 prelude blocks) |
+
+By channel on the same 11 Y11S4 rounds (contributor-measured):
+
+| Channel | Share of the file | decoded | probable | framed |
+|---|---:|---:|---:|---:|
+| `EntityChannel` | 85.0 % | 19.9 % | 45.7 % | 34.4 % |
+| `SoundChannel` | 10.7 % | 8.5 % | 78.7 % | 12.9 % |
+| `FXChannel` | 2.7 % | 3.8 % | 75.2 % | 21.0 % |
+| `HUDChannel` | 1.1 % | 2.6 % | 66.1 % | 31.3 % |
+| `ControllerChannel` | 0.2 % | 60.5 % | 9.3 % | 30.2 % |
+| `DecalChannel` | 0.1 % | 0.0 % | 70.8 % | 29.2 % |
+| `TimelineChannel` | 0.0 % | 0.0 % | 92.1 % | 7.9 % |
+| `prelude` | 0.1 % | 16.1 % | 64.3 % | 19.6 % |
+
+Cross-check of PR #2 decoders & new Y11S4 findings on the 11 Y11S4 rounds (contributor-measured):
+- `rec.DecodeContainer` V8: 11/11 rounds (`FrameTimes` exact on all rounds).
+- Channel decoders: `WorldChannel` 36/36, `TimelineY11S3` 80/80 (414 events),
+  `SoundChannel` 52 425/52 425, `FXChannel` 23 190/23 190, `DecalChannel`
+  3 067/3 067, `MarkerChannel` 315/315, `DecodeSpawnHeader` 5 692/5 692.
+- `format.DetectAnimBlob` (fixed): 350 932/350 932 (100.00 %, up from 0.48 %
+  when scanning for `AnimTableMarker` `0x4CB9B20C`).
+- `format.DecodeRealBlastHoles` (Y11S4 5-byte gap added): 4 696 updates /
+  10 445 destruction holes (up from 0 on Y11S4).
+- `format.PlayerMovement`: 107/107 player pawns matched (350 293 samples,
+  `mean|aim_pitch - posture_pitch| = 0.000°` over 165 243 paired samples);
+  `format.EntityMovement` tracks all 581 spawned drones (35 348 positions,
+  20 166 camera orientations).
+- `format/catalogs.go` spot-check on 11 Y11S4 rounds: 47/47 observed operators
+  and 35/35 timeline weapons matched; `HolsterSlotHashes` `0x6FA387E3` /
+  `0xFB24C4BB` confirmed active on every pawn (`cmd/coverage` updated to match);
+  added `GameModes[400321940654] = "QuickMatchSecureArea"`.
+- `-shuffle` anti-chance control remains `0.0 %` decoded / `0.1 %` probable.
 
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
 `SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
@@ -128,5 +160,14 @@ hashes have been named so far.
 - All Y11S3 rounds measured here were recorded by a spectator. A recording made
   by a player may differ.
 - The names of weapons, gadgets, reinforcements and barricades in
-  `format/catalogs.go` come from contributed tables and have not been checked
-  independently yet.
+  `format/catalogs.go` come from contributed tables and have only been
+  spot-checked on 11 Y11S4 rounds so far (full independent validation pending).
+- `format.DetectAnimBlob` matches the `[len1 u16][schemaHash u32][len2 u16]`
+  header directly, without the optional `0x4CB9B20C` tag (maintainer fix in
+  pass 5). On the 11 Y11S4 rounds it finds 350 932/350 932 player blobs
+  (contributor-measured; the old marker scan found 0.48 %).
+- Roughly 23.4 % of the 722-byte Y11S4 player animation block (`0x1DA01F18`, 41
+  of 175 words) is always zero across the 11 observed rounds and stays `framed`
+  until controlled replays exercise the corresponding states/abilities; another
+  11 words are non-zero constants across all observed rounds, leaving only ~6
+  active dynamic words still unexplained in the player block.
