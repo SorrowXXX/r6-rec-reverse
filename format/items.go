@@ -10,8 +10,12 @@ type ItemName struct {
 // ItemNames names the ItemIDs seen on 11 Y11S4 rounds (H-448, probable).
 // Each operator-specific id is used by one operator only; Spawned marks ids
 // whose throw or deploy is followed within 1.5 s by a SPAWN of the named
-// GadgetArchetypes entry. The ids are shared with Y11S3 (ItemIcons).
+// GadgetArchetypes entry. Shared grenades are named by the effect kind that
+// follows the throw (effects.csv). The ids are shared with Y11S3 (ItemIcons).
 var ItemNames = map[uint32]ItemName{
+	100: {"Frag Grenade", "", false},
+	101: {"Stun Grenade", "", false},
+	102: {"Smoke Grenade", "", false},
 	104: {"Nitro Cell", "", false},
 	112: {"Black Eye", "Valkyrie", false},
 	115: {"Grzmot Mine", "Ela", true},
