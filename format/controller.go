@@ -76,10 +76,14 @@ type ControllerElem struct {
 	Layout           ControllerLayout
 	hasPawn          bool
 	hasSpectated     bool
+	hasObserved      bool
 }
 
 // HasPawn reports whether the element carries the pawn reference.
 func (e *ControllerElem) HasPawn() bool { return e.hasPawn }
+
+// HasObserved reports whether the element carries the observed entity.
+func (e *ControllerElem) HasObserved() bool { return e.hasObserved }
 
 // HasSpectated reports whether the element carries the spectated account id64.
 func (e *ControllerElem) HasSpectated() bool { return e.hasSpectated }
@@ -142,6 +146,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 			}
 			if el.F&0x80 != 0 {
 				el.Observed = c.u64()
+				el.hasObserved = true
 			}
 			if el.G&0x08 != 0 {
 				c.bytes(8)
@@ -182,6 +187,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 			}
 			if flags&0x0100 != 0 {
 				el.Observed = c.u64()
+				el.hasObserved = true
 			}
 			if flags&0x1000 != 0 {
 				c.bytes(8)
@@ -219,6 +225,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 			}
 			if el.F&0x40 != 0 {
 				el.Observed = c.u64()
+				el.hasObserved = true
 			}
 			if el.G&0x04 != 0 {
 				c.bytes(8)
@@ -263,8 +270,13 @@ func readControllerList(c *cursor) []ControllerListItem {
 	return items
 }
 
+// minPlayerSlots is the minimum number of loadout slots (m) of a player SPAWN.
+// Players have 23 or 24; some deployed objects (e.g. Flores drones, m = 3) end
+// their class chain with the same player hash.
+const minPlayerSlots = 10
+
 // playerSpawnRefs collects EntityChannel SPAWN refs whose final class hash is
-// the player archetype (0x8FC28A7A). Used to disambiguate seasonal
+// the player archetype (0x8FC28A7A), without the deployed objects that share it. Used to disambiguate seasonal
 // ControllerChannel bit layouts without false positives.
 func playerSpawnRefs(b []byte, f *File) map[uint64]bool {
 	out := map[uint64]bool{}
@@ -289,7 +301,8 @@ func playerSpawnRefs(b []byte, f *File) map[uint64]bool {
 					if cnU > 0 && cnU <= uint32((len(body)-53)/4) {
 						cn := int(cnU)
 						last := binary.LittleEndian.Uint32(body[53+4*(cn-1):])
-						if last == 0x8FC28A7A {
+						mOff := 53 + 4*cn + 12 // asset id u64, u32 0, then [u32 m]
+						if last == 0x8FC28A7A && mOff+4 <= len(body) && binary.LittleEndian.Uint32(body[mOff:]) >= minPlayerSlots {
 							out[ref] = true
 						}
 					}

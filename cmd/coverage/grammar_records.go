@@ -1028,7 +1028,18 @@ func gPacket(c *cur) {
 					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, f.Level})
 				}
 				// Note: +0x2C2..+0x2D2 (16 B) is all-zero in every sampled season -> stays levelFramed.
-			} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S4 {
+			} else if !c.bad && h == playerBlockHashY11S3 && sz == 718 && hasTwoSub && n1 == 694 && n2 == 16 {
+				for _, f := range playerBlockFieldsY11S3 {
+					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-401
+				}
+				c.o.spans = append(c.o.spans,
+					span{start + 88, start + 89, levelProbable},   // shield in hand (H-435)
+					span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
+					span{start + 532, start + 533, levelProbable}) // same
+				if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
+					c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
+				}
+			} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 {
 				if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) && binary.LittleEndian.Uint32(c.b[start:]) == uint32(sc.Len2) {
 					c.o.spans = append(c.o.spans,
 						span{start, start + 2, levelProbable},

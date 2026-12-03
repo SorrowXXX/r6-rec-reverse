@@ -383,7 +383,8 @@ func DecodeDecalChannel(b []byte) (DecalFrame, error) {
 // MarkerPing is one tactical ping from MarkerChannel.
 type MarkerPing struct {
 	Pos            [3]float32
-	OwnerID        uint64 // Header.Player.ID for account pings (flag==0), pawn EntityID for red scans (kind==6)
+	OwnerID        uint64 // account of the player who pinged (Header.Player.ID); 0 when Flag != 0
+	TargetRef      uint64 // when Flag != 0: marked entity (KindCode 6: an enemy pawn, 837/837 on 47 Y11S3 rounds)
 	TargetObjectID uint64 // +24 static gadget / Comms Wheel target ID (see MarkerTargetObjects)
 	Flag           uint32 // +32: 0=player, 1=red_scan, 2=live_track
 	Channel        uint32 // +36: header alliance (3=Attack, 4=Defense, 5=All, 0=clear)
@@ -449,9 +450,8 @@ func DecodeMarkerChannel(b []byte) (MarkerFrame, error) {
 			if !validWorldPos(x, y, z) {
 				continue
 			}
-			pings = append(pings, MarkerPing{
+			ping := MarkerPing{
 				Pos:            [3]float32{x, y, z},
-				OwnerID:        binary.LittleEndian.Uint64(b[it+16:]),
 				TargetObjectID: binary.LittleEndian.Uint64(b[it+24:]),
 				Flag:           binary.LittleEndian.Uint32(b[it+32:]),
 				Channel:        binary.LittleEndian.Uint32(b[it+36:]),
@@ -459,7 +459,13 @@ func DecodeMarkerChannel(b []byte) (MarkerFrame, error) {
 				PingNumber:     binary.LittleEndian.Uint32(b[it+44:]),
 				KindCode:       binary.LittleEndian.Uint32(b[it+48:]),
 				Cleared:        b[it+52] == 1,
-			})
+			}
+			if id := binary.LittleEndian.Uint64(b[it+16:]); ping.Flag == 0 {
+				ping.OwnerID = id
+			} else {
+				ping.TargetRef = id
+			}
+			pings = append(pings, ping)
 		}
 		var secondary []MarkerTrackedEntity
 		if cnt2 > 0 {
@@ -797,10 +803,20 @@ type SoundPosition struct {
 	Pos      [3]float32
 }
 
-// SoundFrame holds list-0 sound start events and list-1 3D sound positions.
+// SoundStop is one list-7 record: the end of the list-0 sound with the same
+// SoundObj, KeyA and Seq (H-330).
+type SoundStop struct {
+	SoundObj uint64
+	KeyA     uint16
+	Seq      uint16
+}
+
+// SoundFrame holds list-0 sound start events, list-1 3D sound positions and
+// list-7 sound ends.
 type SoundFrame struct {
 	Events    []SoundEvent
 	Positions []SoundPosition
+	Stops     []SoundStop // DecodeSoundChannel only
 }
 
 // DecodeSoundChannel decodes list-0 sound starts (including 38-byte Wwise
@@ -906,6 +922,16 @@ func DecodeSoundChannel(b []byte) (SoundFrame, error) {
 		cur += 2
 		if cur+n*remSizes[bit-2] > len(b) {
 			return SoundFrame{}, errShort
+		}
+		if bit == 7 {
+			for i := 0; i < n; i++ {
+				r := b[cur+12*i:]
+				out.Stops = append(out.Stops, SoundStop{
+					SoundObj: binary.LittleEndian.Uint64(r),
+					KeyA:     binary.LittleEndian.Uint16(r[8:]),
+					Seq:      binary.LittleEndian.Uint16(r[10:]),
+				})
+			}
 		}
 		cur += n * remSizes[bit-2]
 	}

@@ -5,10 +5,10 @@ package format
 // match PlayerLifeState -> 3, 49/49 phases match WorldChannel action start).
 const (
 	TimelineKill      byte = 0x01 // 62 bytes: kill with weapon, killer/victim accounts, headshot flag
-	TimelineTeamKill  byte = 0x02 // 62 bytes: teamkill with weapon, killer/victim accounts, headshot flag
-	TimelineSuicide   byte = 0x03 // 41 bytes: suicide with weapon, source, victim seat (no headshot byte)
+	TimelineTeamKill  byte = 0x02 // 62 bytes: same layout as a kill (H-414, probable)
+	TimelineSuicide   byte = 0x03 // 41 bytes: weapon, source, victim, no headshot byte (H-414, probable, never seen by the maintainer)
 	TimelineDBNO      byte = 0x05 // 53 bytes: DBNO with attacker/victim accounts
-	TimelineRevive    byte = 0x07 // 53 bytes: revive with reviver/victim accounts
+	TimelineRevive    byte = 0x07 // 53 bytes: revive with reviver/victim accounts (H-414 and H-433, probable: 16 cases in Y11S3)
 	TimelinePhase     byte = 0x09 // 9 bytes: phase marker (e.g. action phase start)
 	TimelineObjective byte = 0x0A // 26 bytes: round / objective event with actor account
 )

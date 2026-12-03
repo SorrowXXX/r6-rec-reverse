@@ -197,7 +197,9 @@ func DetectAnimBlob(pay []byte) (blob []byte, schema AnimSchema, ok bool) {
 
 // DeathReaction holds the Y11S3 (0x2405010A) death-graph inputs captured at the death tick.
 // DamageType: 0=AR, 1=SMG, 2=LMG, 3=DMR, 4=pistol, 5=shotgun, 6=machine_pistol, 9=explosive.
-// HitSide: 1=front, 2=back, 3=left, 4=right, 6=gadget_blast. HitZone: 1 or 17 = head.
+// HitSide: 1=front, 2=back, 3=left, 4=right, 6=gadget_blast (probable: 251/275
+// kills on 47 Y11S3 rounds, 218/275 with 2 and 3 swapped). HitZone: 1 or 17 = head
+// (validated, 273/275).
 type DeathReaction struct {
 	DamageType uint32
 	HitSide    uint32
@@ -403,7 +405,7 @@ func DecodeRealBlastHoles(pay []byte) ([]RealBlastHole, bool) {
 
 var (
 	rayPrefix  = []byte{0x06, 0x00, 0x00}
-	rayTrailer = []byte{0x03, 0x10, 0x00}
+	rayTrailer = []byte{0x03, 0x10, 0x00} // next tag, often but not always present
 )
 
 // BulletRay is one decoded weapon shot trace (supports both the 50-byte V7/early-V8
@@ -411,35 +413,35 @@ var (
 type BulletRay struct {
 	Origin  [3]float32
 	Dir     [3]float32
-	DistM   float32 // ImpactM when valid (>0.01..300), else RangeM
+	DistM   float32 // distance to the impact: ImpactM when valid (Origin + DistM*Dir is < 0.3 m from a decal in 80 % of the traces), else RangeM
 	RangeM  float32 // +35 ray/penetration range (m)
 	ImpactM float32 // +39 primary impact distance (m)
-	Wide66  bool    // true for the Y11S1+ 66-byte variant
+	Wide66  bool    // true for the 66-byte variant (Y11S3, Y11S4), only known when the trace is followed by tag 0x03
 }
 
+// rayLen is the length of the part common to both variants: tag, u16, origin,
+// 1.0, unit direction, 0, two distances and a u32.
+const rayLen = 47
+
 // DecodeBulletRays scans a weapon 0xFE857360 update payload for valid shot traces.
+// Both variants start with the same 47 bytes. The tag that usually follows is
+// not required: about 12 % of the Y11S3 traces are last or followed by another tag.
 func DecodeBulletRays(pay []byte) []BulletRay {
-	if len(pay) < 56 || binary.LittleEndian.Uint32(pay[:4]) != 0xFE857360 {
+	if len(pay) < 6+rayLen || binary.LittleEndian.Uint32(pay[:4]) != 0xFE857360 {
 		return nil
 	}
 	var out []BulletRay
 	p := 6
-	for p+50 <= len(pay) {
+	for p+rayLen <= len(pay) {
 		idx := bytes.Index(pay[p:], rayPrefix)
 		if idx < 0 {
 			break
 		}
 		p += idx
-		if p+50 > len(pay) {
+		if p+rayLen > len(pay) {
 			break
 		}
 		if binary.LittleEndian.Uint32(pay[p+15:]) != 0x3F800000 || binary.LittleEndian.Uint32(pay[p+31:]) != 0 {
-			p++
-			continue
-		}
-		has50 := bytes.Equal(pay[p+47:p+50], rayTrailer)
-		has66 := !has50 && p+66 <= len(pay) && bytes.Equal(pay[p+63:p+66], rayTrailer)
-		if !has50 && !has66 {
 			p++
 			continue
 		}
@@ -447,28 +449,28 @@ func DecodeBulletRays(pay []byte) []BulletRay {
 		dx, dy, dz := f32(pay, p+19), f32(pay, p+23), f32(pay, p+27)
 		da, db := f32(pay, p+35), f32(pay, p+39)
 		mag := math.Sqrt(float64(dx)*float64(dx) + float64(dy)*float64(dy) + float64(dz)*float64(dz))
-		if validWorldPos(ox, oy, oz) && mag >= 0.95 && mag <= 1.05 && da > 0.01 && da <= 300 {
-			inv := float32(1.0 / mag)
-			dist := da
-			if db > 0.01 && db <= 300 {
-				dist = db
-			}
-			out = append(out, BulletRay{
-				Origin:  [3]float32{ox, oy, oz},
-				Dir:     [3]float32{dx * inv, dy * inv, dz * inv},
-				DistM:   dist,
-				RangeM:  da,
-				ImpactM: db,
-				Wide66:  has66,
-			})
-			if has66 {
-				p += 66
-			} else {
-				p += 50
-			}
+		if !validWorldPos(ox, oy, oz) || !(mag >= 0.95 && mag <= 1.05) || !(da > 0.01 && da <= 300) {
+			p++
 			continue
 		}
-		p++
+		has50 := p+50 <= len(pay) && bytes.Equal(pay[p+47:p+50], rayTrailer)
+		has66 := !has50 && p+66 <= len(pay) && bytes.Equal(pay[p+63:p+66], rayTrailer)
+		inv := float32(1.0 / mag)
+		// The second distance ends on the impact decal (80 % within 0.3 m in
+		// Y11S1 and Y11S3); the first one, usually longer, does not (12-14 %).
+		dist := da
+		if db > 0 && db <= 300 {
+			dist = db
+		}
+		out = append(out, BulletRay{
+			Origin:  [3]float32{ox, oy, oz},
+			Dir:     [3]float32{dx * inv, dy * inv, dz * inv},
+			DistM:   dist,
+			RangeM:  da,
+			ImpactM: db,
+			Wide66:  has66,
+		})
+		p += rayLen
 	}
 	return out
 }

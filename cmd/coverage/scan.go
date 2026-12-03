@@ -101,9 +101,17 @@ func newScanner(b []byte) *scanner {
 	}
 }
 
+// isPlayerRef reports whether ref is a player pawn. Some deployed objects (e.g.
+// Flores drones) end their chain with the same hash: they have no player
+// component (0xDDA8C5A6).
 func (s *scanner) isPlayerRef(ref uint64) bool {
-	if s.classHash[ref] == classPlayerHash {
-		return true
+	if chain := s.spawnChain[ref]; len(chain) > 0 {
+		for _, h := range chain {
+			if h == 0xDDA8C5A6 {
+				return s.classHash[ref] == classPlayerHash
+			}
+		}
+		return false
 	}
 	cls := s.classes[ref]
 	return cls == classPlayer || cls == classPlayerY11S4
