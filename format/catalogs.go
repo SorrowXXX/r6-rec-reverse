@@ -48,6 +48,7 @@ var GameModes = map[uint64]string{
 	1983085217:   "SecureArea",
 	2838806006:   "Hostage",
 	400168582901: "QuickMatchBomb",
+	400321940654: "QuickMatchSecureArea",
 }
 
 // Worlds maps the plain-text header "worldid" value to the map name.
