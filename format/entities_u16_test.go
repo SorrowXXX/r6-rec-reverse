@@ -144,3 +144,35 @@ func TestWalkEntitiesU16OnSyntheticReplay(t *testing.T) {
 		t.Fatalf("u32 WalkEntities read %d records of a u16 file, want 0", n)
 	}
 }
+
+func TestEntityRecordsInEntryForCode(t *testing.T) {
+	u16Payload := entryOf(recordU16(0x1, 0xFE857361, []byte{1, 2, 3, 4}))
+	u32Payload := entryOf(recordU32(0x1, 0xFE857361, []byte{1, 2, 3, 4}))
+	// Measured u16 codes (Y8S4, Y9S1): u16 accepted, u32 rejected.
+	for _, code := range []int{7958800, 8211379} {
+		if _, ok := format.EntityRecordsInEntryForCode(u16Payload, 0, code); !ok {
+			t.Fatalf("code %d: u16 entry rejected", code)
+		}
+		if _, ok := format.EntityRecordsInEntryForCode(u32Payload, 0, code); ok {
+			t.Fatalf("code %d: u32 entry accepted under the u16 layout", code)
+		}
+	}
+	// Measured u32 codes (Y10S3, Y11S1): u32 accepted, u16 rejected.
+	for _, code := range []int{9319182, 9540659} {
+		if _, ok := format.EntityRecordsInEntryForCode(u32Payload, 0, code); !ok {
+			t.Fatalf("code %d: u32 entry rejected", code)
+		}
+		if _, ok := format.EntityRecordsInEntryForCode(u16Payload, 0, code); ok {
+			t.Fatalf("code %d: u16 entry accepted under the u32 layout", code)
+		}
+	}
+	// Unmeasured window and unknown code: exactness decides, both fit.
+	for _, code := range []int{0, 8800000} {
+		if _, ok := format.EntityRecordsInEntryForCode(u16Payload, 0, code); !ok {
+			t.Fatalf("code %d: u16 entry rejected in the auto window", code)
+		}
+		if _, ok := format.EntityRecordsInEntryForCode(u32Payload, 0, code); !ok {
+			t.Fatalf("code %d: u32 entry rejected in the auto window", code)
+		}
+	}
+}

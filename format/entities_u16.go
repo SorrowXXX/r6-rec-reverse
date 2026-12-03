@@ -15,9 +15,15 @@ import "encoding/binary"
 // total — where the u32 layout reads none of them. On the Y9S1
 // file's section entries the u16 walk is exact on 5,014/5,016 (the
 // 2 others are empty specials the container stream table also
-// skips). Where the width changed between Y9S1 (code 8211379) and
-// Y11S1 is not yet measured, so the layout is chosen explicitly by
-// calling the U16 functions, never guessed from the version.
+// skips).
+//
+// The width switch is bracketed by measurement: u16 is confirmed
+// at code 7958800 (Y8S4, 169,179 records) and 8211379 (Y9S1), u32
+// at code 9319182 (Y10S3, 135,182 records) and 9540659 (Y11S1).
+// The exact switch code inside (8211379, 9319182] is not yet
+// measured, so callers either pick a layout explicitly or use the
+// ForCode selection, which falls back to per-entry exactness
+// inside the unmeasured window instead of guessing.
 
 // WalkEntitiesU16 is WalkEntities for a file whose EntityChannel
 // records use the pre-Y10 (u16 size) layout.
@@ -76,6 +82,30 @@ func EntityRecordsInEntryAuto(payload []byte, tick int) ([]EntityRecord, bool) {
 		return recs, true
 	}
 	return EntityRecordsInEntryU16(payload, tick)
+}
+
+// Measured layout bounds, by header code: the u16 layout is
+// confirmed up to codeY9S1 and the u32 layout from codeY10S3 on.
+// The window between them is unmeasured.
+const (
+	codeLastU16  = 8211379 // Y9S1
+	codeFirstU32 = 9319182 // Y10S3
+)
+
+// EntityRecordsInEntryForCode frames one entry payload in the
+// layout measured for the given header code: u16 up to
+// codeLastU16, u32 from codeFirstU32. Inside the unmeasured
+// window — and for an unknown code (0) — it falls back to
+// EntityRecordsInEntryAuto, where per-entry exactness decides.
+func EntityRecordsInEntryForCode(payload []byte, tick int, codeVer int) ([]EntityRecord, bool) {
+	switch {
+	case codeVer > 0 && codeVer <= codeLastU16:
+		return EntityRecordsInEntryU16(payload, tick)
+	case codeVer >= codeFirstU32:
+		return EntityRecordsInEntry(payload, tick)
+	default:
+		return EntityRecordsInEntryAuto(payload, tick)
+	}
 }
 
 func entityRecordsInEntry(payload []byte, tick int, u16Size bool) ([]EntityRecord, bool) {
