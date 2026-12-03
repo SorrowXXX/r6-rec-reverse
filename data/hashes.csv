@@ -175,29 +175,29 @@ hash,name,value,context,status
 0xFB9DBF08,HealthRatio,4,pass-0 label: kill: range factor; f32 0..1; expected false positives: 0.51,probable
 0x6ACB69B6,IsEquippedEvent,1,"unknown in pass 0, 9592 occ.; bool; expected false positives: 19",uncertain
 0x50CACC8F,MovementControllerType,4,"unknown in pass 0, 9287 occ.; small u32 (max 3); expected false positives: 19; pass 3: property of DroneInfoViewModel/0x05F3B9D9, 985 occ. (Y11S4); u32 0..3; confirms uncertain pass-1 name",probable
-0x01820DFD,HardbreacherBonusSlot,1,"unknown in pass 0, 8375 occ.; bool; expected false positives: 19",uncertain
-0x9A52D8F5,PlanterReasonCounter,1,"unknown in pass 0, 5803 occ.; bool; expected false positives: 38",uncertain
-0x133AE83C,StateValidHeat,1,"unknown in pass 0, 5773 occ.; bool; expected false positives: 38",uncertain
+0x01820DFD,HardbreacherBonusSlot,1,"unknown in pass 0, 8375 occ.; bool; expected false positives: 19; wrong, replaced by IsDeployed",wrong
+0x9A52D8F5,PlanterReasonCounter,1,"unknown in pass 0, 5803 occ.; bool; expected false positives: 38; wrong, replaced by IsRefilling",wrong
+0x133AE83C,StateValidHeat,1,"unknown in pass 0, 5773 occ.; bool; expected false positives: 38; wrong, replaced by HasGauge",wrong
 0x49FA10B0,GadgetStates,1,"unknown in pass 0, 4569 occ.; bool; expected false positives: 19",uncertain
-0x09CAAEDE,CounterDetonateBullet,1,"unknown in pass 0, 4249 occ.; bool; expected false positives: 38",uncertain
+0x09CAAEDE,CounterDetonateBullet,1,"unknown in pass 0, 4249 occ.; bool; expected false positives: 38; wrong, replaced by IsOwner",wrong
 0xA684E3FC,IsPrimaryAmmo,1,"unknown in pass 0, 4217 occ.; bool; expected false positives: 19",uncertain
 0x4F60D849,ObjectInnerMove,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38",uncertain
 0x4F60D849,ShotsObservedScanned,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38",uncertain
-0xF3944B39,ShotSuppressedLoadout,1,"unknown in pass 0, 1916 occ.; bool; expected false positives: 38",uncertain
+0xF3944B39,ShotSuppressedLoadout,1,"unknown in pass 0, 1916 occ.; bool; expected false positives: 38; wrong, replaced by HideAmmoLeft",wrong
 0x5F906197,ProneToastArray,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19",uncertain
 0x5F906197,UsedDrone,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19",uncertain
 0xEA971725,IsInventoryReady,1,"unknown in pass 0, 1600 occ.; bool; expected false positives: 19",uncertain
-0x4A6A6FB3,CrossplayHasPos,1,"unknown in pass 0, 1550 occ.; bool; expected false positives: 19",uncertain
+0x4A6A6FB3,CrossplayHasPos,1,"unknown in pass 0, 1550 occ.; bool; expected false positives: 19; wrong, replaced by IsAttacker",wrong
 0xE733C242,DroneStates,1,"unknown in pass 0, 1444 occ.; bool; expected false positives: 19",uncertain
 0x7BCFAD80,ExtraHealthRatio,4,"unknown in pass 0, 1046 occ.; small u32 (max 0); expected false positives: 19",uncertain
 0x15F24065,FlashbangEffectDuration,4,"unknown in pass 0, 994 occ.; f32 [0..2.8]; expected false positives: 19; pass 3: property of PlayerViewModel, 143 occ. (Y11S4); f32; confirms uncertain pass-1 name",probable
 0x25F36D5D,HasHitIndicators,1,"unknown in pass 0, 979 occ.; bool; expected false positives: 19",uncertain
 0x5ECAFF18,HeroTeam,4,"unknown in pass 0, 926 occ.; small u32 (max 2); expected false positives: 3.2; pass 3: property of TeamViewModel/0x04B2B2C7, 94 occ. (Y11S4); u32 {1, 2}; confirms uncertain pass-1 name",decoded
 0x5B13EF5E,EdgeServerDefused,1,"unknown in pass 0, 842 occ.; bool; expected false positives: 38",uncertain
-0x18FCD47D,DroppedSelectionFade,4,"unknown in pass 0, 798 occ.; small u32 (max 0); expected false positives: 38",uncertain
-0x6C4335CA,CanceledAreaMovement,1,"unknown in pass 0, 796 occ.; bool; expected false positives: 38",uncertain
+0x18FCD47D,DroppedSelectionFade,4,"unknown in pass 0, 798 occ.; small u32 (max 0); expected false positives: 38; wrong, replaced by PlayerPlatform",wrong
+0x6C4335CA,CanceledAreaMovement,1,"unknown in pass 0, 796 occ.; bool; expected false positives: 38; wrong, replaced by HasLeft",wrong
 0x744ABA96,CarryTimelineClutch,4,"unknown in pass 0, 796 occ.; small u32 (max 3); expected false positives: 3.4",uncertain
-0x87B26BAF,ElectricSafetyHatches,4,"unknown in pass 0, 796 occ.; small u32 (max 2); expected false positives: 38",uncertain
+0x87B26BAF,ElectricSafetyHatches,4,"unknown in pass 0, 796 occ.; small u32 (max 2); expected false positives: 38; wrong, replaced by SquadStatus",wrong
 0x99528BAE,IsRespawnPending,1,"unknown in pass 0, 796 occ.; bool; expected false positives: 19; pass 3: property of PlayerViewModel, 113 occ. (Y11S4); bool; confirms uncertain pass-1 name",uncertain
 0x9181A950,GadgetStateList,1,"unknown in pass 0, 651 occ.; bool; expected false positives: 19",uncertain
 0xFF1B67B0,CooldownProgressRatio,4,"unknown in pass 0, 597 occ.; expected false positives: 19",uncertain
@@ -205,16 +205,16 @@ hash,name,value,context,status
 0x31C825EC,ConnectingPlacementImpact,4,"unknown in pass 0, 383 occ.; small u32 (max 5); expected false positives: 3.4",uncertain
 0xB53D3EFA,HintHeardMin,4,"unknown in pass 0, 333 occ.; small u32 (max 5); expected false positives: 19",uncertain
 0x76A5F09A,ReloadCooldownRatio,4,"unknown in pass 0, 215 occ.; expected false positives: 19",uncertain
-0x76A5F09A,ResetCookEffect,4,"unknown in pass 0, 215 occ.; expected false positives: 38",uncertain
+0x76A5F09A,ResetCookEffect,4,"unknown in pass 0, 215 occ.; expected false positives: 38; wrong, replaced by ReloadCooldownRatio",wrong
 0x41645E2F,DefusedBombLabel,4,"unknown in pass 0, 190 occ.; small u32 (max 0); expected false positives: 3.4",uncertain
-0xA24D3709,JoinedGrenadeed,1,"unknown in pass 0, 180 occ.; bool; expected false positives: 19",uncertain
-0xA24D3709,BarrelSkinsLook,1,"unknown in pass 0, 180 occ.; bool; expected false positives: 38",uncertain
+0xA24D3709,JoinedGrenadeed,1,"unknown in pass 0, 180 occ.; bool; expected false positives: 19; wrong, replaced by IsCooking",wrong
+0xA24D3709,BarrelSkinsLook,1,"unknown in pass 0, 180 occ.; bool; expected false positives: 38; wrong, replaced by IsCooking",wrong
 0x10C1AD60,WinningVoteCount,4,"pass 4 draft: literal CRC32 HUD property (small u32 max 5, H-406)",probable
-0xE3BA4741,HostageTopHud,4,"unknown in pass 0, 146 occ.; small u32 (max 0); expected false positives: 38",uncertain
+0xE3BA4741,HostageTopHud,4,"unknown in pass 0, 146 occ.; small u32 (max 0); expected false positives: 38; wrong, replaced by CookingTime",wrong
 0xE6A14C0A,FloresSoftHealth,4,"unknown in pass 0, 145 occ.; small u32 (max 2); expected false positives: 19; wrong: carrier class and value type match RadarThreatIndicator",wrong
 0x4C7ECCFE,ArchetypeDownOpacity,1,"unknown in pass 0, 114 occ.; bool; expected false positives: 38; wrong: carrier class and value type match StartFadeOut",wrong
 0x22747CC0,Messages,1,"unknown in pass 0, 90 occ.; bool; expected false positives: 0.51",uncertain
-0x9CE0E389,ValidMuteLoadout,4,"unknown in pass 0, 90 occ.; small u32 (max 1); expected false positives: 38",uncertain
+0x9CE0E389,ValidMuteLoadout,4,"unknown in pass 0, 90 occ.; small u32 (max 1); expected false positives: 38; wrong, replaced by GameModeType",wrong
 0xD1A5E2C2,GyroscopeAmount,4,"unknown in pass 0, 89 occ.; small u32 (max 0); expected false positives: 3.2",uncertain
 0x039758B9,Operators,1,"unknown in pass 0, 80 occ.; bool; expected false positives: 0.51",uncertain
 0x13B42D95,WallStateList,1,"unknown in pass 0, 79 occ.; bool; expected false positives: 19",uncertain
@@ -225,16 +225,16 @@ hash,name,value,context,status
 0x1E974EE3,SignalLost,1,"unknown in pass 0, 42 occ.; bool; expected false positives: 19",uncertain
 0xF436CA5F,IsOverdriveActivated,1,"pass 4 draft: literal CRC32 HUD property (bool, H-406)",probable
 0xCF972138,GasDestructionValue,4,"unknown in pass 0, 32 occ.; expected false positives: 19",uncertain
-0xF1E2874C,BurstNumChat,1,"unknown in pass 0, 32 occ.; expected false positives: 38",uncertain
+0xF1E2874C,BurstNumChat,1,"unknown in pass 0, 32 occ.; expected false positives: 38; wrong, replaced by IsExtended",wrong
 0x5E5679CF,GrimReticleType,4,"unknown in pass 0, 30 occ.; small u32 (max 1); expected false positives: 19",uncertain
 0x5E5679CF,WasTimeClubhouse,4,"unknown in pass 0, 30 occ.; small u32 (max 1); expected false positives: 19; pass 2: wrong, replaced by GrimReticleType",wrong
 0xC6EEF0DD,HibanaReticleType,4,"unknown in pass 0, 27 occ.; small u32 (max 2); expected false positives: 19",uncertain
-0x33DF4ED9,OwnerSpawnedReticle,1,"unknown in pass 0, 26 occ.; expected false positives: 19",uncertain
+0x33DF4ED9,OwnerSpawnedReticle,1,"unknown in pass 0, 26 occ.; expected false positives: 19; wrong, replaced by IsRappeling",wrong
 0x58DF9C63,SoundMirrorMultiplier,4,"unknown in pass 0, 25 occ.; expected false positives: 19",uncertain
 0x0A874E5A,MinimapBackgroundImage,8,"unknown in pass 0, 23 occ.; u64 0/FF; expected false positives: 38; pass 3: property of HudRadarMinimapViewModel, 3 occ. (Y11S4); u64 id; confirms uncertain pass-1 name",uncertain
 0xC4283015,StunnedDisruptOptic,4,"unknown in pass 0, 20 occ.; expected false positives: 38; pass 2: wrong, replaced by MaxHackedItemCount",wrong
 0x329DDC53,IsValidTarget,1,"unknown in pass 0, 13 occ.; expected false positives: 19",uncertain
-0xF81C1A0B,ForfeitResultSkins,1,"unknown in pass 0, 9 occ.; expected false positives: 38",uncertain
+0xF81C1A0B,ForfeitResultSkins,1,"unknown in pass 0, 9 occ.; expected false positives: 38; wrong, replaced by IsPierceable",wrong
 0x2872C859,ClosedIcon,8,"unknown in pass 0, 4 occ.; expected false positives: 19",uncertain
 0x857FB6C0,DeployedIcon,8,"unknown in pass 0, 4 occ.; expected false positives: 19",uncertain
 0x857FB6C0,RoundSuicidesFortress,8,"unknown in pass 0, 4 occ.; expected false positives: 19",uncertain
@@ -243,15 +243,15 @@ hash,name,value,context,status
 0x3646C17B,BlindThrowableing,1,"unknown in pass 0, 1 occ.; expected false positives: 19",uncertain
 0x5C000096,OutsettlementKind,4,"unknown in pass 0, 1 occ.; expected false positives: 3.2",uncertain
 0x0CC9B9B2,ScanVoicePre,?,pass-0 label (garbled doc row): / 146 / 0x133B519A / 0x0CC9B9B2 / Thunderbird Kóna Stati; expected false positives: 38,uncertain
-0x1DA32C08,CarriedFallTime,slot,slot table (category also cited in the docs); expected false positives: 19,uncertain
+0x1DA32C08,CarriedFallTime,slot,"slot table (category also cited in the docs); expected false positives: 19; wrong, replaced by PrimaryGadget",wrong
 0x219E95DE,AmmoIcon,8,pass-0 label: ammo: grand total; u64 id/ref; expected false positives: 19,uncertain
 0x2219EC10,StartSlideUp,1,"pass 4 draft: literal CRC32 HUD ticker property (replaces uncertain pass-0 candidate, H-406)",probable
 0x29E29622,TeamDetonateLink,?,expected false positives: 19,uncertain
-0x3E6D5B6D,ShowTegulated,4,pass-0 label: ammo: loaded (mag + chambered); small u32 (max 200); expected false positives: 3.2,uncertain
+0x3E6D5B6D,ShowTegulated,4,"pass-0 label: ammo: loaded (mag + chambered); small u32 (max 200); expected false positives: 3.2; wrong, replaced by AmmoLeft",wrong
 0x49CE4B2E,Parameters,slot,slot table (category 0: 81); expected false positives: 3.2,uncertain
 0x56B4E07A,FirstTeamFeedback,4,pass-0 label: kill: DBNO knocker team; small u32 (max 2); expected false positives: 38,uncertain
 0x5BC4BC84,Eohippuser,4,"pass-0 label: kill: Y11 metadata 1/2 (semantics unknown); small u32 (max 2); expected false positives: 3.2; pass 2: wrong, replaced by TickerItemState",wrong
-0x6252FDFF,CosmeticScopedThrown,4,pass-0 label: state enum 0..2; small u32 (max 4); expected false positives: 38,uncertain
+0x6252FDFF,CosmeticScopedThrown,4,"pass-0 label: state enum 0..2; small u32 (max 4); expected false positives: 38; wrong, replaced by State",wrong
 0x653E26DD,IsAmmoCritical,1,pass-0 label: ammo: running total; bool; expected false positives: 19,uncertain
 0x65DD6CF8,WeaponIcon,8,pass-0 label: kill: canonical weapon hash; u64 id/ref; expected false positives: 19,uncertain
 0x694D0B82,EntitiesSpectateOutcome,4,pass-0 label: kill: extra enum B; small u32 (max 5); expected false positives: 38,uncertain
@@ -259,16 +259,16 @@ hash,name,value,context,status
 0x85CC855F,TargetPingedDid,?,"pass-0 label: weapon init block; expected false positives: 19; pass 2: wrong, replaced by InventoryItemDetailViewModel (class)",wrong
 0x88BE9E0E,WoundsPistolTotal,8,pass-0 label: session item id; u64 id/ref; expected false positives: 19,uncertain
 0x8BE53459,BackgroundColor,4,pass-0 label: match feedback (kill/DBNO/death); small u32 (max 2); expected false positives: 19,uncertain
-0xA5F688E7,TopBannedWeights,4,pass-0 label: kill: hit zone; small u32 (max 4); expected false positives: 38,uncertain
+0xA5F688E7,TopBannedWeights,4,"pass-0 label: kill: hit zone; small u32 (max 4); expected false positives: 38; wrong, replaced by PlayerLifeState",wrong
 0xA80080B0,CanDisplayReticle,1,pass-0 label: entity active flag; bool; expected false positives: 19,uncertain
 0xAFB7ACBC,IsSelectedEvent,1,pass-0 label: sub-stream presence marker; bool; expected false positives: 19,uncertain
-0xC13FD73B,MovingReserveSecondary,1,pass-0 label: visibility flag; bool; expected false positives: 38,uncertain
-0xC470472F,TeamPacksUse,4,pass-0 label: kill: extra enum C; small u32 (max 3); expected false positives: 19,uncertain
-0xC9527BDD,LivesAccountDoor,4,pass-0 label: kill: damage / max health; f32 0..1; expected false positives: 38,uncertain
+0xC13FD73B,MovingReserveSecondary,1,"pass-0 label: visibility flag; bool; expected false positives: 38; wrong, replaced by IsEquipped",wrong
+0xC470472F,TeamPacksUse,4,"pass-0 label: kill: extra enum C; small u32 (max 3); expected false positives: 19; wrong, replaced by KillCount",wrong
+0xC9527BDD,LivesAccountDoor,4,"pass-0 label: kill: damage / max health; f32 0..1; expected false positives: 38; wrong, replaced by PreviousHealthRatio",wrong
 0xD241FB6C,SecondTeamFeedback,4,pass-0 label: kill: DBNO finisher team; small u32 (max 2); expected false positives: 38,uncertain
 0xD801464E,PossessedMarkedBanner,slot,slot table (category 2: 81); expected false positives: 38,uncertain
 0xEC0D4FF6,BatteryProgressRatio,4,pass-0 label: lerp 0..1 (defuser/drone?); f32 0..1; expected false positives: 19; pass 3: property of RadarGadgetViewModel/GadgetViewModel; f32 0..1; confirms uncertain pass-1 name,probable
-0xEC0D4FF6,DefuseKillsVfx,4,pass-0 label: lerp 0..1 (defuser/drone?); f32 0..1; expected false positives: 38,uncertain
+0xEC0D4FF6,DefuseKillsVfx,4,"pass-0 label: lerp 0..1 (defuser/drone?); f32 0..1; expected false positives: 38; wrong, replaced by BatteryProgressRatio",wrong
 0xE3C4A520,EntityChannel,section,"pass 2: section hash, 8 occ.; entity records section; expected false positives: 0.011",probable
 0xD354FE63,SoundChannel,section,"pass 2: section hash, 8 occ.; per-entity lists: position, quaternion, enumerated and float parameters; expected false positives: 0.011",probable
 0x1C78F6E3,WorldChannel,section,"pass 2: section hash, 8 occ.; small section, 3–7 bytes; expected false positives: 0.011",probable
