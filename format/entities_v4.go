@@ -261,9 +261,11 @@ func eventLenV4(b []byte) int {
 // stateBlockLenV4 returns the length of the player state block, or -1.
 // Only the minimal form is decoded: a fixed 78-byte block whose header is
 // [01 01 00 00 00 00 00 01 00 00 00 01], followed by a per-stream constant
-// hash stored twice and a 0xF001xxxx UID. The block also has an extended
-// form (a bone array, seen at round starts and in full-pose updates) that
-// is not decoded yet; records carrying it do not frame.
+// hash stored twice and a 0xF001xxxx UID. The block also has a 275-byte
+// extended form (a fixed 197-byte template + the minimal block, seen at
+// round starts) that is not decoded yet; records carrying it outside the
+// animation form do not frame. The bone array itself is decoded as the
+// animation form of the 0x40 group (see playerAnimLenV4).
 func stateBlockLenV4(b []byte) int {
 	if len(b) < 78 {
 		return -1
@@ -279,6 +281,145 @@ func stateBlockLenV4(b []byte) int {
 	return 78
 }
 
+// playerAnimLenV4 returns the length of the player 0x40 group in its
+// animation form, bounded by endLimit (the group's end offset within b),
+// or -1. The group is a full-pose (bone array) serialisation:
+//
+//	[u8 a][u8 b]
+//	[if a&0x08: u8 cnt + cnt x u64 UIDs][if a&0x02: u16 cnt + cnt x u64 UIDs]
+//	[u64 X][f32 sin][f32 cos][f32 f18][f32 f22][u16 X2]
+//	[if a&0x40: u64 UID]
+//	[if a&0x80: u64 hash][u24 0][f32][f32]
+//	[u32][u32][u16 0x0100]
+//	sections..., each ending [u8 N][FF FF FF][f32 A][f32 B], then u16 0
+//
+// Bit 0x04 of a selects this form (the small form rejects it). The
+// [sin, cos] pair is a facing direction scaled by animation state
+// (norm^2 0.60-1.0 measured; the tolerance admits the scaling while the
+// shifted-header garbage reads sit near 0.05). f18/f22 take
+// discrete values in (0, 1] (1.0, 0.9, 0.59, 0.49, 0.42 / 1.0, 0.593,
+// 0.714, 0.833) whose pairwise product is 0.35, 0.9 or 1.0. The u16 after
+// them is usually 120, sometimes 80; the two u32s before the 0x0100 are
+// usually 0 and 5, sometimes an f32 ~0.2 and 0 — none of the three is
+// validated. A section terminator is [N][FF FF FF][f32 A][f32 B] with at
+// least one of A, B equal to -1.0 (usually both; the last section of some
+// bodies has A != -1.0, e.g. 0.147, and N = 0xFF). The section count is
+// NOT in the header: the u32 before the 0x0100 is a constant 5 and the
+// list runs to endLimit (4-14 sections observed). The [u64 X] at the
+// header start is 0 in most bodies and a per-stream hash in a&0x80
+// bodies. Bit 0x01 of a is not a known list selector (its bodies are a
+// different, short form) and is rejected.
+func playerAnimLenV4(b []byte, endLimit int) int {
+	if len(b) < 2 || endLimit < 0 || endLimit > len(b) {
+		return -1
+	}
+	a := b[0]
+	if a&0x04 == 0 || a&0x01 != 0 || a&^(0x02|0x04|0x08|0x20|0x40|0x80) != 0 {
+		return -1
+	}
+	p := 2
+	if a&0x08 != 0 {
+		if p >= len(b) {
+			return -1
+		}
+		cnt := int(b[p])
+		p++
+		if p+cnt*8 > len(b) {
+			return -1
+		}
+		p += cnt * 8
+	}
+	if a&0x02 != 0 {
+		if p+2 > len(b) {
+			return -1
+		}
+		cnt := int(binary.LittleEndian.Uint16(b[p:]))
+		p += 2
+		if p+cnt*8 > len(b) {
+			return -1
+		}
+		p += cnt * 8
+	}
+	// Fixed header: [u64][sin][cos][f18][f22][u16] (26 B), then
+	// [UID] (8 B, if a&0x40), [hash][u24 0][f32][f32] (19 B, if a&0x80),
+	// then [u32][u32][u16 0x0100] (10 B).
+	hdr := p + 26
+	if a&0x40 != 0 {
+		hdr += 8
+	}
+	if a&0x80 != 0 {
+		hdr += 19
+	}
+	if hdr+10 > endLimit {
+		return -1
+	}
+	s := math.Float32frombits(binary.LittleEndian.Uint32(b[p+8:]))
+	c := math.Float32frombits(binary.LittleEndian.Uint32(b[p+12:]))
+	if math.IsNaN(float64(s)) || math.IsNaN(float64(c)) {
+		return -1
+	}
+	n2 := float64(s)*float64(s) + float64(c)*float64(c)
+	if n2 < 0.60 || n2 > 1.10 {
+		return -1
+	}
+	f1 := math.Float32frombits(binary.LittleEndian.Uint32(b[p+16:]))
+	f2 := math.Float32frombits(binary.LittleEndian.Uint32(b[p+20:]))
+	if math.IsNaN(float64(f1)) || math.IsNaN(float64(f2)) ||
+		f1 <= 0 || f1 > 2 || f2 <= 0 || f2 > 2 {
+		return -1
+	}
+	q := p + 26
+	if a&0x40 != 0 {
+		uid := binary.LittleEndian.Uint64(b[q:])
+		if uid>>32 != 0 || uint32(uid) < 0xF0000000 || uint32(uid) >= 0xF1000000 {
+			return -1
+		}
+		q += 8
+	}
+	if a&0x80 != 0 {
+		if b[q+8] != 0 || b[q+9] != 0 || b[q+10] != 0 {
+			return -1
+		}
+		g1 := math.Float32frombits(binary.LittleEndian.Uint32(b[q+11:]))
+		g2 := math.Float32frombits(binary.LittleEndian.Uint32(b[q+15:]))
+		if math.IsNaN(float64(g1)) || math.IsNaN(float64(g2)) ||
+			math.IsInf(float64(g1), 0) || math.IsInf(float64(g2), 0) {
+			return -1
+		}
+		q += 19
+	}
+	if binary.LittleEndian.Uint16(b[q+8:]) != 0x0100 {
+		return -1
+	}
+	// Sections run to endLimit: the last terminator ends at endLimit-2
+	// and the final two bytes are 00 00.
+	pos := q + 10
+	nTerms := 0
+	for pos+12 <= endLimit {
+		off := pos
+		for off+12 <= endLimit {
+			if b[off+1] == 0xFF && b[off+2] == 0xFF && b[off+3] == 0xFF &&
+				(binary.LittleEndian.Uint32(b[off+4:]) == 0xBF800000 ||
+					binary.LittleEndian.Uint32(b[off+8:]) == 0xBF800000) {
+				break
+			}
+			off++
+		}
+		if off+12 > endLimit {
+			return -1
+		}
+		pos = off + 12
+		nTerms++
+	}
+	if nTerms < 1 {
+		return -1
+	}
+	if pos+2 != endLimit || b[pos] != 0 || b[pos+1] != 0 {
+		return -1
+	}
+	return endLimit
+}
+
 // player40LenV4 returns the length of the player 0x40 group in its small
 // form, or -1:
 //
@@ -286,8 +427,7 @@ func stateBlockLenV4(b []byte) int {
 //	[quat 16 B][f32][f32][u16][f32][u32][u8 1][if b&0x40: 8 B]
 //
 // Bit 0x04 of a selects the animation form of the group (a full pose
-// section), which is not decoded byte-wise; FrameUpdateV4 accepts it only
-// through the suffix rule documented there.
+// section); see playerAnimLenV4.
 func player40LenV4(b []byte) int {
 	if len(b) < 2 {
 		return -1
@@ -338,26 +478,32 @@ func player40LenV4(b []byte) int {
 	return p
 }
 
-// playerAnimSuffixV4 reports whether body (a player update body starting
-// at the 0x40 group, mask m) ends with the fitted suffix
-// [event?][12 B 0x10 group?][78 B state block]. The animation form of the
-// 0x40 group is not length-prefixed; it is delimited by this suffix, whose
-// state block carries a rigid signature (see stateBlockLenV4).
-func playerAnimSuffixV4(m byte, body []byte) bool {
+// playerAnimSuffixStartV4 returns the offset at which the trailing suffix
+// [event?][12 B 0x10 group?][78 B state block] starts in body (a player
+// update body starting at the 0x40 group, mask m), or -1 if body does not
+// end with that suffix. The animation form of the 0x40 group is not
+// length-prefixed; in records that carry a trailing suffix it is delimited
+// by the suffix, whose state block carries a rigid signature (see
+// stateBlockLenV4). The suffix groups follow the usual mask rule: the
+// block is present when m&0x08, the 0x10 group when m&0x10, the event
+// when m&0x20.
+func playerAnimSuffixStartV4(m byte, body []byte) int {
 	if len(body) < 2 || body[0]&0x04 == 0 {
-		return false
+		return -1
 	}
-	if m&0x08 == 0 && m&0x20 == 0 {
-		return false
+	if m&0x08 == 0 && m&0x10 == 0 && m&0x20 == 0 {
+		return -1
 	}
 	end := len(body)
-	if end < 78 || stateBlockLenV4(body[end-78:]) < 0 {
-		return false
+	if m&0x08 != 0 {
+		if end < 78 || stateBlockLenV4(body[end-78:]) < 0 {
+			return -1
+		}
+		end -= 78
 	}
-	end -= 78
 	if m&0x10 != 0 {
 		if end < 12 {
-			return false
+			return -1
 		}
 		end -= 12
 	}
@@ -371,10 +517,20 @@ func playerAnimSuffixV4(m byte, body []byte) bool {
 			}
 		}
 		if !found {
-			return false
+			return -1
 		}
 	}
-	return end >= 2
+	if end < 2 {
+		return -1
+	}
+	return end
+}
+
+// playerAnimSuffixV4 reports whether body (a player update body starting
+// at the 0x40 group, mask m) ends with the fitted suffix
+// [event?][12 B 0x10 group?][78 B state block].
+func playerAnimSuffixV4(m byte, body []byte) bool {
+	return playerAnimSuffixStartV4(m, body) >= 0
 }
 
 // framePlayerUpdateV4 frames a player-class update record.
@@ -391,7 +547,14 @@ func framePlayerUpdateV4(m byte, d []byte) bool {
 	if m&0x40 != 0 {
 		if l := player40LenV4(d[p:]); l >= 0 {
 			p += l
+		} else if m&0x04 == 0 && playerAnimLenV4(d[bodyStart:], len(d)-bodyStart) >= 0 {
+			// Animation form running to the record end: the 0x20/0x10/
+			// 0x08 groups are absorbed into the pose sections.
+			return true
 		} else if playerAnimSuffixV4(m, d[bodyStart:]) {
+			// Animation form followed by a trailing suffix
+			// [event?][12 B 0x10 group?][78 B state block]; the suffix
+			// delimits the pose sections (see playerAnimSuffixV4).
 			return true
 		} else {
 			return false
@@ -485,12 +648,13 @@ func uidListLenV4(b []byte) int {
 // 0x60) is consumed exactly by the V4 update grammar for the given stream
 // class (see EntityClassV4). The grammar is class-dependent; the group
 // forms are the ones measured on the Y6S1 corpus. On that corpus it frames
-// 11,579,560 of 12,755,864 non-empty updates (90.8%): every transform-only
-// record,
-// and every record of the held/event/drone/thrown/observable classes
-// except a small residue. The unframed residue is concentrated in the
-// player class's full-pose updates, whose state block uses the extended
-// (bone array) form, and in the map-object 0x40 group.
+// 12,622,998 of 12,755,864 non-empty updates (98.96%): every transform-only
+// record, and every record of the held/event/drone/thrown/observable
+// classes except a small residue. The unframed residue is concentrated in
+// the player class's full-pose updates in variant forms (a&0x01 short
+// form, b&0x02+ headers, direction pairs outside the measured norm
+// range), the map-object 0x40 group, the event-class merged trajectory
+// block, and CompHeld 0x10/0xE0 forms.
 func FrameUpdateV4(class uint32, d []byte) bool {
 	if len(d) < 5 || d[0] != 0x60 {
 		return false

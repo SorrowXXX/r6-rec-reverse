@@ -194,6 +194,187 @@ func TestFrameUpdateV4EventClasses(t *testing.T) {
 	}
 }
 
+// animGroupV4 builds a synthetic player animation-form 0x40 group:
+// [a][b][lists][u64 0][sin 0.6][cos 0.8][1.0][1.0][u16 120]
+// [UID?][0x80 field?][u32 0][u32 5][u16 256][two sections][u16 0].
+// The sections are a 64-byte pose entry (N=3) and a 77-byte entry (N=1),
+// both ending in [N][FF FF FF][-1.0][-1.0].
+func animGroupV4(a, b byte) []byte {
+	g := []byte{a, b}
+	if a&0x08 != 0 {
+		g = append(g, 0x01)
+		var u [8]byte
+		putU64(u[:], 0, 0xF001B2BE)
+		g = append(g, u[:]...)
+	}
+	if a&0x02 != 0 {
+		var u [2]byte
+		binary.LittleEndian.PutUint16(u[:], 1)
+		g = append(g, u[:]...)
+		var v [8]byte
+		putU64(v[:], 0, 0xF001B980)
+		g = append(g, v[:]...)
+	}
+	var tmp [8]byte
+	putU64(tmp[:], 0, 0) // [u64 X] = 0
+	g = append(g, tmp[:]...)
+	var f [4]byte
+	putF32(f[:], 0, 0.6) // sin
+	g = append(g, f[:]...)
+	putF32(f[:], 0, 0.8) // cos
+	g = append(g, f[:]...)
+	putF32(f[:], 0, 1) // f18
+	g = append(g, f[:]...)
+	putF32(f[:], 0, 1) // f22
+	g = append(g, f[:]...)
+	var u16 [2]byte
+	binary.LittleEndian.PutUint16(u16[:], 120)
+	g = append(g, u16[:]...)
+	if a&0x40 != 0 {
+		var u [8]byte
+		putU64(u[:], 0, 0xF001AE66)
+		g = append(g, u[:]...)
+	}
+	if a&0x80 != 0 {
+		var h [8]byte
+		putU64(h[:], 0, 0x3DA486F8BDA9821A)
+		g = append(g, h[:]...)
+		g = append(g, 0, 0, 0) // u24 0
+		putF32(f[:], 0, -0.04)
+		g = append(g, f[:]...)
+		putF32(f[:], 0, -0.16)
+		g = append(g, f[:]...)
+	}
+	var w [4]byte
+	putU32(w[:], 0, 0)
+	g = append(g, w[:]...)
+	putU32(w[:], 0, 5)
+	g = append(g, w[:]...)
+	binary.LittleEndian.PutUint16(u16[:], 0x0100)
+	g = append(g, u16[:]...)
+	// Section 1: 64 bytes, N=3.
+	s1 := make([]byte, 64)
+	putU64(s1, 0, 0x472CEAA0B675F36C)
+	putU32(s1, 8, 0xF001AE53)
+	putF32(s1, 32, 1)
+	putF32(s1, 48, 1)
+	s1[52] = 3
+	s1[53], s1[54], s1[55] = 0xFF, 0xFF, 0xFF
+	putF32(s1, 56, -1)
+	putF32(s1, 60, -1)
+	g = append(g, s1...)
+	// Section 2: 77 bytes, N=1.
+	s2 := make([]byte, 77)
+	putU32(s2, 4, 0x00030000)
+	copy(s2[12:], []byte{0x6c, 0xf3, 0x75, 0xb6, 0x6e, 0x2f, 0x5d, 0x2e, 0xcf, 0xb2, 0x01, 0xf0})
+	putU32(s2, 24, 0xF0)
+	putU32(s2, 48, 63)
+	putF32(s2, 60, math.Float32frombits(0x80000000)) // -0.0
+	s2[64] = 0x3F
+	s2[65] = 1
+	s2[66], s2[67], s2[68] = 0xFF, 0xFF, 0xFF
+	putF32(s2, 69, -1)
+	putF32(s2, 73, -1)
+	g = append(g, s2...)
+	g = append(g, 0, 0) // u16 0
+	return g
+}
+
+// animRecordV4 builds a synthetic player update record carrying the
+// animation-form 0x40 group, with a transform when mask&0x80.
+func animRecordV4(mask, a, b byte) []byte {
+	d := []byte{0x60, 0x73, 0x85, 0xFE, mask}
+	if mask&0x80 != 0 {
+		d = append(d, 0x03) // S = pos + quat
+		pos := make([]byte, 16)
+		putF32(pos, 0, 1)
+		d = append(d, pos...)
+		quat := make([]byte, 16)
+		putF32(quat, 12, 1)
+		d = append(d, quat...)
+	}
+	d = append(d, animGroupV4(a, b)...)
+	return d
+}
+
+func TestPlayerAnimLenV4(t *testing.T) {
+	g := animGroupV4(0x04, 0x00)
+	if l := playerAnimLenV4(g, len(g)); l != len(g) {
+		t.Errorf("playerAnimLenV4 base form = %d, want %d", l, len(g))
+	}
+	// UID variant (a&0x40) and 0x80-field variant.
+	if l := playerAnimLenV4(animGroupV4(0x64, 0x01), len(animGroupV4(0x64, 0x01))); l < 0 {
+		t.Error("playerAnimLenV4 rejected the a=0x64 (UID) form")
+	}
+	if l := playerAnimLenV4(animGroupV4(0x84, 0x00), len(animGroupV4(0x84, 0x00))); l < 0 {
+		t.Error("playerAnimLenV4 rejected the a=0x84 (0x80 field) form")
+	}
+	// UID-list variants (a&0x08, a&0x02).
+	if l := playerAnimLenV4(animGroupV4(0x0C, 0x02), len(animGroupV4(0x0C, 0x02))); l < 0 {
+		t.Error("playerAnimLenV4 rejected the a=0x0C (u8 list) form")
+	}
+	if l := playerAnimLenV4(animGroupV4(0x06, 0x00), len(animGroupV4(0x06, 0x00))); l < 0 {
+		t.Error("playerAnimLenV4 rejected the a=0x06 (u16 list) form")
+	}
+	// Bad 0x0100 anchor must fail.
+	bad := animGroupV4(0x04, 0x00)
+	bad[36], bad[37] = 0, 0
+	if playerAnimLenV4(bad, len(bad)) >= 0 {
+		t.Error("playerAnimLenV4 accepted a group with a corrupt 0x0100 anchor")
+	}
+	// Bad terminator (neither float -1.0) must fail. The last section's
+	// terminator floats sit at len-10 (A) and len-6 (B).
+	bad = animGroupV4(0x04, 0x00)
+	putF32(bad, len(bad)-10, 0.5)
+	putF32(bad, len(bad)-6, 0.5)
+	if playerAnimLenV4(bad, len(bad)) >= 0 {
+		t.Error("playerAnimLenV4 accepted a group with a corrupt terminator")
+	}
+	// Bit 0x01 of a is not a known list selector.
+	if playerAnimLenV4(animGroupV4(0x05, 0x03), len(animGroupV4(0x05, 0x03))) >= 0 {
+		t.Error("playerAnimLenV4 accepted the a=0x05 form")
+	}
+	// Truncation must fail.
+	if playerAnimLenV4(g[:len(g)-1], len(g)-1) >= 0 {
+		t.Error("playerAnimLenV4 accepted a truncated group")
+	}
+}
+
+func TestFrameUpdateV4PlayerAnim(t *testing.T) {
+	// M=0x68: animation form running to the record end.
+	if !FrameUpdateV4(ClassPlayerV4, animRecordV4(0x68, 0x04, 0x00)) {
+		t.Error("player M=0x68 anim record did not frame")
+	}
+	// M=0xE8: transform + animation form to the record end.
+	if !FrameUpdateV4(ClassPlayerV4, animRecordV4(0xE8, 0x04, 0x00)) {
+		t.Error("player M=0xE8 anim record did not frame")
+	}
+	// M=0xE8 with the UID variant.
+	if !FrameUpdateV4(ClassPlayerV4, animRecordV4(0xE8, 0x64, 0x01)) {
+		t.Error("player M=0xE8 anim record (a=0x64) did not frame")
+	}
+	// M=0xC8: animation form followed by a trailing 78-byte state
+	// block (suffix-delimited, the pre-existing acceptance path).
+	d := animRecordV4(0xC8, 0x04, 0x00)
+	d = append(d, stateBlockV4()...)
+	if !FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("player M=0xC8 anim record with a trailing state block did not frame")
+	}
+	// A corrupt terminator must not frame.
+	d = animRecordV4(0x68, 0x04, 0x00)
+	putF32(d, len(d)-10, 0.5)
+	putF32(d, len(d)-6, 0.5)
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("anim record with a corrupt terminator framed")
+	}
+	// A corrupt 0x0100 anchor must not frame.
+	d = animRecordV4(0x68, 0x04, 0x00)
+	d[5+36], d[5+37] = 0, 0
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("anim record with a corrupt 0x0100 anchor framed")
+	}
+}
+
 // TestFrameUpdateV4NegativeControl: the V4 grammar must not frame records
 // of the modern (V7+) framing, whose packets carry a [ref][size] header
 // and whose entries are prefixed by a [u16 count].
