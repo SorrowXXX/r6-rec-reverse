@@ -7,9 +7,9 @@ settle (see `BINARY_FORMAT.md`; hypothesis ids refer to the reverse-engineering
 passes).
 
 **Want to help?** Record one protocol, note the timer for each action, and open
-an issue with your notes and the `.rec` file: zip it first (GitHub does not
-accept `.rec` attachments; a round is about 5 MB). Only record
-games where every player agrees to share the replay.
+an issue with your notes. **Do not attach the `.rec` file**: it contains the names
+of every player, and issues are public. We will agree in the issue on a private way
+to send it. Only record games where every player agrees to share the replay.
 
 ## Common rules
 
