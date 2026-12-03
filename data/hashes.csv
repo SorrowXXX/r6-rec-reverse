@@ -563,3 +563,6 @@ hash,name,value,context,status
 0x2A16C374,IsPassiveReloading,1,"HUDChannel bool, 245 occ. (Y11S4); token combination of RainbowSix.exe words; twin of PassiveReloadProgress; expected false positives: 3.5 over the whole search",probable
 0x9322B31F,IsMasteryHidden,1,"HUDChannel bool, 121 occ. (Y11S4); token combination of RainbowSix.exe words; twin of MasteryStage; expected false positives: 3.5 over the whole search",probable
 0x61A7FDC8,IsActivating,1,"HUDChannel bool, 4 occ. (Y11S4); token combination of RainbowSix.exe words; expected false positives: 3.5 over the whole search",uncertain
+0xA5B2F3A5,PawnRotation_Aim_Pitch_Speed,4,"P-packet S&8 item hash (cameraItemHash, H-206/H-234); literal string in the game data; the name matches H-234 (f32 = aim pitch angular velocity); expected false positives: 0.006",probable
+0x38DD50E8,IsDSEG,1,"HUDChannel bool, 113 occ. (Y11S4), always 0; literal string in the game data; meaning of DSEG unknown; expected false positives: 0.006",uncertain
+0x57606B10,OperatorVideoCard,8,"u64 read as GadgetSkinUID in format/entity.go; literal string in the game data; the two labels disagree; expected false positives: 0.006",uncertain
