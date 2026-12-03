@@ -395,7 +395,7 @@ func EncodeFXSpawns(spawns []format.FXSpawn) []byte {
 	return out
 }
 
-// EncodeSoundChannel encodes list-0 events and list-1 positions for tests.
+// EncodeSoundChannel encodes list-0 events, list-1 positions and list-7 ends for tests.
 func EncodeSoundChannel(f format.SoundFrame) []byte {
 	var fl uint16
 	if len(f.Events) > 0 {
@@ -403,6 +403,9 @@ func EncodeSoundChannel(f format.SoundFrame) []byte {
 	}
 	if len(f.Positions) > 0 {
 		fl |= 0x0002
+	}
+	if len(f.Stops) > 0 {
+		fl |= 0x0080
 	}
 	out := make([]byte, 0, 2+len(f.Events)*140+len(f.Positions)*24)
 	var tmp [8]byte
@@ -447,6 +450,17 @@ func EncodeSoundChannel(f format.SoundFrame) []byte {
 			binary.LittleEndian.PutUint32(r[8:12], math.Float32bits(pos.Pos[0]))
 			binary.LittleEndian.PutUint32(r[12:16], math.Float32bits(pos.Pos[1]))
 			binary.LittleEndian.PutUint32(r[16:20], math.Float32bits(pos.Pos[2]))
+			out = append(out, r[:]...)
+		}
+	}
+	if len(f.Stops) > 0 {
+		binary.LittleEndian.PutUint16(tmp[:2], uint16(len(f.Stops)))
+		out = append(out, tmp[:2]...)
+		for _, st := range f.Stops {
+			var r [12]byte
+			binary.LittleEndian.PutUint64(r[0:8], st.SoundObj)
+			binary.LittleEndian.PutUint16(r[8:10], st.KeyA)
+			binary.LittleEndian.PutUint16(r[10:12], st.Seq)
 			out = append(out, r[:]...)
 		}
 	}

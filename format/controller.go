@@ -71,10 +71,14 @@ type ControllerElem struct {
 	Layout           ControllerLayout
 	hasPawn          bool
 	hasSpectated     bool
+	hasObserved      bool
 }
 
 // HasPawn reports whether the element carries the pawn reference.
 func (e *ControllerElem) HasPawn() bool { return e.hasPawn }
+
+// HasObserved reports whether the element carries the observed entity.
+func (e *ControllerElem) HasObserved() bool { return e.hasObserved }
 
 // HasSpectated reports whether the element carries the spectated account id64.
 func (e *ControllerElem) HasSpectated() bool { return e.hasSpectated }
@@ -135,6 +139,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 			}
 			if el.F&0x80 != 0 {
 				el.Observed = c.u64()
+				el.hasObserved = true
 			}
 			if el.G&0x08 != 0 {
 				c.bytes(8)
@@ -173,6 +178,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 			}
 			if flags&0x0100 != 0 {
 				el.Observed = c.u64()
+				el.hasObserved = true
 			}
 			if flags&0x1000 != 0 {
 				c.bytes(8)
@@ -208,6 +214,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 			}
 			if el.F&0x40 != 0 {
 				el.Observed = c.u64()
+				el.hasObserved = true
 			}
 			if el.G&0x04 != 0 {
 				c.bytes(8)

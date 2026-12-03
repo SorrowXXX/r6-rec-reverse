@@ -610,10 +610,20 @@ type SoundPosition struct {
 	Pos      [3]float32
 }
 
-// SoundFrame holds list-0 sound start events and list-1 3D sound positions.
+// SoundStop is one list-7 record: the end of the list-0 sound with the same
+// SoundObj, KeyA and Seq (H-330).
+type SoundStop struct {
+	SoundObj uint64
+	KeyA     uint16
+	Seq      uint16
+}
+
+// SoundFrame holds list-0 sound start events, list-1 3D sound positions and
+// list-7 sound ends.
 type SoundFrame struct {
 	Events    []SoundEvent
 	Positions []SoundPosition
+	Stops     []SoundStop // DecodeSoundChannel only
 }
 
 // DecodeSoundChannel decodes list-0 sound starts (including 38-byte Wwise
@@ -713,6 +723,16 @@ func DecodeSoundChannel(b []byte) (SoundFrame, error) {
 		cur += 2
 		if cur+n*remSizes[bit-2] > len(b) {
 			return SoundFrame{}, errShort
+		}
+		if bit == 7 {
+			for i := 0; i < n; i++ {
+				r := b[cur+12*i:]
+				out.Stops = append(out.Stops, SoundStop{
+					SoundObj: binary.LittleEndian.Uint64(r),
+					KeyA:     binary.LittleEndian.Uint16(r[8:]),
+					Seq:      binary.LittleEndian.Uint16(r[10:]),
+				})
+			}
 		}
 		cur += n * remSizes[bit-2]
 	}
