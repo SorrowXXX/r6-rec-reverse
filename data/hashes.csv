@@ -557,3 +557,9 @@ hash,name,value,context,status
 0x626B4FB9,GamerProfileViewModel,class,pass 4 draft: exact CRC32 for unnamed profile class 0x626B4FB9 (H-407),probable
 0x8BBEF1A7,TeamSharedLoadoutItemViewModel,class,pass 4 draft: exact CRC32 for GadgetStateList owner 0x8BBEF1A7 (H-407),probable
 0x72E235D1,ObservationalToolsViewModel,class,pass 4 draft: exact CRC32 targeted by ObservationalToolsVM (H-407),probable
+0x3FAFE46C,AdditonalWeapon,slot,"weapon slot key next to PrimaryWeapon/SecondaryWeapon (docs/FORMAT.md); literal string in RainbowSix.exe, game's own spelling; expected false positives: 0.04",probable
+0x5F39C96A,Finished,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
+0xD39CCF1A,Outro,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
+0x2A16C374,IsPassiveReloading,1,"HUDChannel bool, 245 occ. (Y11S4); token combination of RainbowSix.exe words; twin of PassiveReloadProgress; expected false positives: 3.5 over the whole search",probable
+0x9322B31F,IsMasteryHidden,1,"HUDChannel bool, 121 occ. (Y11S4); token combination of RainbowSix.exe words; twin of MasteryStage; expected false positives: 3.5 over the whole search",probable
+0x61A7FDC8,IsActivating,1,"HUDChannel bool, 4 occ. (Y11S4); token combination of RainbowSix.exe words; expected false positives: 3.5 over the whole search",uncertain
