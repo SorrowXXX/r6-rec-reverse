@@ -281,4 +281,18 @@ The property hashes are 4-byte constants in `RainbowSix.exe`. Each one sits in t
 | H-450 | `0xBF36DF7F` / `0xBEF4B548` `Team0VM` / `Team1VM` | digit pair; same type descriptor as `EnemyTeamVM` and `LocalPlayerTeamVM`; values are view-model references | probable |
 | H-450 | `0xBF29B310` / `0x82499AA0` `Team0Role` / `Team1Role` | digit pair; values 1 or 2, always opposite between the two (0 on some objects); which value is attack is not settled | probable |
 | H-450 | `0x5E3A5273` `HasUnlimitedAmmo` | same type descriptor as `HideAmmoLeft`, `IsAmmoCritical`, `IsFiringDisabled`; bool | probable |
-| H-450 | `0xF13733D8` `AdditionalNicknameLoc`, `0xF0CDFA1C` `ScreenDistortionEnabled`, `0x6F9A07B3` `VsText`, `0x8335321A` `LegendaryCollectionIcon` | one hit each in a larger search (about one random hit expected over all hashes); each fits its type neighbours (`PlayerNameLoc`; `IsScreenActive`; `KillerName`; `GadgetIcon`) | uncertain |
+| H-450 | `0xF13733D8` `AdditionalNicknameLoc`, `0xF0CDFA1C` `ScreenDistortionEnabled`, `0x6F9A07B3` `VsText` | one hit each in a larger search (about one random hit expected over all hashes); each fits its type neighbours (`PlayerNameLoc`; `IsScreenActive`; `KillerName`) | uncertain |
+
+Second round: the game data holds UI identifiers (`HasSignalLost`, `InventoryWheel`, `TeamSpecificGadget`, `OutLegendaryCollectionIcon`, `HUD_ReverseFriendlyFireReminder`). Each hash was searched only against identifiers that share a word with its own view model, alone, with a short prefix or suffix, or joined with one common word or identifier. Expected random hits over all hashes: 0.1 to 0.6 per search.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-450 | `0x6B830155` `IsLosingSignal` | drone view model, next to `IsConnecting` and `HasSignalBeenLost` in code order; same type descriptor | probable |
+| H-450 | `0x462DCD4A` `IsReverseFriendlyFireActive` | `FriendlyFireFeedbackViewModel` (5 bools); the game has `HUD_ReverseFriendlyFireReminder` and `IsDeathByReverseFriendlyFire` | probable |
+| H-450 | `0xBCACE5ED` `TeamSpecificGadgetVM` | registered before `PrimaryWeaponVM`, `SecondaryWeaponVM`, `OperatorAbilityVM`, `SecondaryGadgetVM`; same type descriptor; view-model references | probable |
+| H-450 | `0xBF0A4D3D` `IsInventoryWheelEnabled` | next to `CurrentlySelectedGadget` and `SelectedIndex`; bool | probable |
+| H-450 | `0x8D86C8DC` `GameModePlayerModuleVM` | among the view-model properties of `PlayerViewModel`; the game has `GameModePlayerModule` | probable |
+| H-450 | `0x595E515D` `PlatformFamilyIcons`, `0xB508FDAD` `AlternatePlatformFamilyIcon`, `0xD4396D75` `ShortPlayerNameLoc` | player profile view model; the last two share the type descriptor of `PlatformFamilyIcon` / `PlayerNameLoc`; `ShortPlayerNameLoc` holds a shortened player name | probable |
+| H-450 | `0x9729D5B1` `ForceResetMultiKill` | kill feedback view model with `ShowMultiKill` and `MultiKillText`; same type descriptor as the other events | probable |
+| H-450 | `0x8335321A` `LegendaryCollectionIcon` | same type descriptor as `GadgetIcon` and `OperatorCard`; the game has `OutLegendaryCollectionIcon` | probable |
+| H-450 | `0x0FBF04B5` `OperatorEffectsShort` | `EffectsViewModel`; list of view-model references | probable |

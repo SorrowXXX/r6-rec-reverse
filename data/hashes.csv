@@ -576,4 +576,14 @@ hash,name,value,context,status
 0xF13733D8,AdditionalNicknameLoc,8,"HUDChannel (Y11S4); single CRC hit, type neighbour PlayerNameLoc (H-450); about one random hit expected over the search",uncertain
 0xF0CDFA1C,ScreenDistortionEnabled,1,"HUDChannel bool (Y11S4); single CRC hit, type neighbour IsScreenActive (H-450); about one random hit expected over the search",uncertain
 0x6F9A07B3,VsText,8,"HUDChannel string id (Y11S4); single CRC hit, type neighbour KillerName (H-450); about one random hit expected over the search",uncertain
-0x8335321A,LegendaryCollectionIcon,8,"HUDChannel icon id (Y11S4); single CRC hit, type neighbour GadgetIcon (H-450); about one random hit expected over the search",uncertain
+0x8335321A,LegendaryCollectionIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as GadgetIcon in RainbowSix.exe; the game data has OutLegendaryCollectionIcon (H-450)",probable
+0x6B830155,IsLosingSignal,1,"HUDChannel bool, 1326 occ. (Y11S4); drone view model next to IsConnecting/HasSignalBeenLost in RainbowSix.exe (H-450)",probable
+0x462DCD4A,IsReverseFriendlyFireActive,1,"HUDChannel bool (Y11S4); FriendlyFireFeedbackViewModel; game data has HUD_ReverseFriendlyFireReminder (H-450)",probable
+0xBCACE5ED,TeamSpecificGadgetVM,ref,"HUDChannel view-model reference (Y11S4); registered with PrimaryWeaponVM/SecondaryGadgetVM; game data has TeamSpecificGadget (H-450)",probable
+0xBF0A4D3D,IsInventoryWheelEnabled,1,"HUDChannel bool (Y11S4); next to CurrentlySelectedGadget/SelectedIndex; game data has InventoryWheel (H-450)",probable
+0x8D86C8DC,GameModePlayerModuleVM,ref,"HUDChannel (Y11S4); PlayerViewModel view-model property; game data has GameModePlayerModule (H-450)",probable
+0x595E515D,PlatformFamilyIcons,list,"HUDChannel (Y11S4); player profile view model; game data has PlatformFamilyIcon (H-450)",probable
+0xB508FDAD,AlternatePlatformFamilyIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as PlatformFamilyIcon (H-450)",probable
+0xD4396D75,ShortPlayerNameLoc,string,"HUDChannel (Y11S4); same type descriptor as PlayerNameLoc; holds a shortened player name (H-450)",probable
+0x9729D5B1,ForceResetMultiKill,1,"HUDChannel event (Y11S4); kill feedback view model with ShowMultiKill (H-450)",probable
+0x0FBF04B5,OperatorEffectsShort,list,"HUDChannel (Y11S4); EffectsViewModel list of view-model references (H-450)",probable

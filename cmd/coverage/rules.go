@@ -436,6 +436,19 @@ var knownHashes = map[uint32]knownHash{
 	0xBF29B310: {"Team0Role (1 or 2, opposite to Team1Role)", Probable},
 	0x82499AA0: {"Team1Role (1 or 2, opposite to Team0Role)", Probable},
 	0x5E3A5273: {"HasUnlimitedAmmo", Probable},
+	// H-450, second round: game UI identifiers (from the game data) that share a
+	// word with the hash's view model, alone or joined with one common word.
+	0x6B830155: {"IsLosingSignal", Probable},
+	0x462DCD4A: {"IsReverseFriendlyFireActive", Probable},
+	0xBCACE5ED: {"TeamSpecificGadgetVM", Probable},
+	0xBF0A4D3D: {"IsInventoryWheelEnabled", Probable},
+	0x8D86C8DC: {"GameModePlayerModuleVM", Probable},
+	0x595E515D: {"PlatformFamilyIcons", Probable},
+	0xB508FDAD: {"AlternatePlatformFamilyIcon", Probable},
+	0xD4396D75: {"ShortPlayerNameLoc", Probable},
+	0x9729D5B1: {"ForceResetMultiKill", Probable},
+	0x8335321A: {"LegendaryCollectionIcon", Probable},
+	0x0FBF04B5: {"OperatorEffectsShort", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
