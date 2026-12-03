@@ -242,3 +242,15 @@ Open: 84 of the 133 words that vary still have no explanation. The records of a 
 | H-447 | Pickup id `+96` → `+64` | 156 non-zero blocks, all item ids (544, 132, 300, 583, 206); no defuser disable in these rounds | probable (few cases) |
 
 Not mapped: swap phase (no candidate passed against HUD `EquippedSlot` changes), revive role (no revive in these rounds), move direction. Rejected: `+588` as the action duration (`+584` in Y11S3): at the end of a HUD reload it is 0.49 s longer (median) and within 0.35 s for 94/331 reloads only.
+
+## H-448: names of the item ids (contributor)
+
+Same 11 Y11S4 rounds. For each item id read by `DecodeY11S4PlayerActions`, the operators that use it (operator from the pawn SPAWN asset, H-421) and the gadget SPAWNs (`GadgetArchetypes`) created from 0.3 s before to 1.5 s after the action ends. Read by `format.ItemNames` and written to `actions.csv`.
+
+| Id | Claim | Evidence (uses; gadget SPAWNs in the window) | Status |
+|---|---|---|---|
+| H-448 | Operator-only ids, named by the following SPAWN: 115 Grzmot Mine (Ela), 129 Rtila Electroclaw (Kaid), 132 Mag-NET (Wamai), 203 Signal Disruptor (Mute), 212 Active Defense System (Jager), 230 Volcan Canister (Goyo), 535 S.E.L.M.A. (Ace), 541 Kona Station (Thunderbird), 544 Razorbloom Shell (Thorn), 545 Kiba Barrier (Azami), 562 BU-GI (Ram), 576 T.R.I.P. Connector (Denari) | each id used by its operator only; matching SPAWN after 1/3, 1/9, 5/16, 2/4, 5/20, 6/16, 2/4, 5/11, 10/19, 2/8, 1/4, 11/14 uses (other gadget SPAWNs in the window are other players' gadgets) | probable |
+| H-448 | Operator-only ids, named from the operator's kit (no SPAWN to check): 112 Black Eye (Valkyrie, 6 uses), 121 Gu Mine (Lesion, 1), 122 EE-ONE-D (Lion, 4, category 11), 205 Exothermic Charge (Thermite, 2), 209 Shock Wire (Bandit, 18), 219 Black Mirror (Mira, 2), 301 Shock Drone (Twitch, 2), 504 Flash Shield (Blitz, 1), 520 Logic Bomb (Dokkaebi, 12), 526 Glance (Warden, 1), 533 Banshee (Melusi, 5), 554 R.O.U. (Sens, 1), 565 DeathMARK (Deimos, 1) | one operator per id; `Valkyrie_BlackEye_WorldItem_SM` is a literal name in the game data | probable (few uses for several) |
+| H-448 | Shared ids: 104 Nitro Cell (Bandit, Kaid, Valkyrie, Warden), 116 Impact Grenade (Azami, Ela, Goyo, Melusi, Skopos, Solis), 206 Barbed Wire (Thorn; 1 Barbed Wire SPAWN) | the operator sets carry that secondary gadget | probable |
+
+Not named yet: 100, 101, 102, 200, 201, 204 (attacker secondary gadgets shared by several operators), 128 (Castle, 1 use), 226 (Jager), 231 (Jager, Lesion), 502 (Buck, Nomad: launcher), 506 (IQ), 568 (Skopos), 569 (Blackbeard), 578 (Solid Snake).

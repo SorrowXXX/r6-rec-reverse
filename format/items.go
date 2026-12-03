@@ -1,0 +1,46 @@
+package format
+
+// ItemName is the gadget or ability behind a player-block ItemID (H-448).
+type ItemName struct {
+	Name     string
+	Operator string // "" for items several operators carry
+	Spawned  bool   // a SPAWN of this gadget's archetype follows the action
+}
+
+// ItemNames names the ItemIDs seen on 11 Y11S4 rounds (H-448, probable).
+// Each operator-specific id is used by one operator only; Spawned marks ids
+// whose throw or deploy is followed within 1.5 s by a SPAWN of the named
+// GadgetArchetypes entry. The ids are shared with Y11S3 (ItemIcons).
+var ItemNames = map[uint32]ItemName{
+	104: {"Nitro Cell", "", false},
+	112: {"Black Eye", "Valkyrie", false},
+	115: {"Grzmot Mine", "Ela", true},
+	116: {"Impact Grenade", "", false},
+	121: {"Gu Mine", "Lesion", false},
+	122: {"EE-ONE-D", "Lion", false},
+	129: {"Rtila Electroclaw", "Kaid", true},
+	132: {"Mag-NET", "Wamai", true},
+	203: {"Signal Disruptor", "Mute", true},
+	205: {"Exothermic Charge", "Thermite", false},
+	206: {"Barbed Wire", "", true},
+	207: {"Reinforcement", "", false},
+	209: {"Shock Wire", "Bandit", false},
+	212: {"Active Defense System", "Jager", true},
+	213: {"Defuser", "", false},
+	219: {"Black Mirror", "Mira", false},
+	230: {"Volcan Canister", "Goyo", true},
+	300: {"Drone", "", false},
+	301: {"Shock Drone", "Twitch", false},
+	504: {"Flash Shield", "Blitz", false},
+	520: {"Logic Bomb", "Dokkaebi", false},
+	526: {"Glance Smart Glasses", "Warden", false},
+	533: {"Banshee", "Melusi", false},
+	535: {"S.E.L.M.A. Aqua Breacher", "Ace", true},
+	541: {"Kona Station", "Thunderbird", true},
+	544: {"Razorbloom Shell", "Thorn", true},
+	545: {"Kiba Barrier", "Azami", true},
+	554: {"R.O.U. Projector System", "Sens", false},
+	562: {"BU-GI Auto Breacher", "Ram", true},
+	565: {"DeathMARK Tracker", "Deimos", false},
+	576: {"T.R.I.P. Connector", "Denari", true},
+}
