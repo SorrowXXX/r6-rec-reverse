@@ -416,6 +416,18 @@ var knownHashes = map[uint32]knownHash{
 	0xF436CA5F: {"IsOverdriveActivated", Probable},
 	0xF799693C: {"HasSignalBeenLost", Probable},
 	0xFE3CED6F: {"MasteryStage", Probable},
+
+	// Behavioral aliases from format.HUDPropertyCatalog (H-400, probable).
+	0x1227E7A1: {"~DefuserTimerRatio", Probable},
+	0x38DF5F91: {"~DbnoSecondaryFlag", Probable},
+	0x41645E2F: {"~ObjectiveState", Probable},
+	0x60A8C6FC: {"~IsReinforcing", Probable},
+	0x83D1017C: {"~TargetPlayerVM", Probable},
+	0xCF8FF835: {"~IsDefuserTimerMode", Probable},
+	0xD09B508A: {"~ProfileUuid", Probable},
+	0xD2D4A331: {"~MatchPlants", Probable},
+	0xDB2E1510: {"~ViewedDeviceVM", Probable},
+	0xE5E8CAB8: {"~CountdownBeepPulse", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
@@ -599,11 +611,16 @@ var boneHashes = map[uint32]string{
 	0xB6C65665: "Root",        // H-121, Transform S&0x10 child socket
 }
 
-// holsterHashes: weapon holster / mount socket hashes seen in Lists L (H-401).
+// holsterHashes: weapon holster / mount socket hashes seen in Lists L (H-401, H-418).
+// Wire hashes 0x6FA387E3 / 0xFB24C4BB / 0x83D81C2B (players) and 0x092BA12D
+// (weapon holder attach, type 0x03) account for >1.1M Lists L items in Y11S4.
 var holsterHashes = map[uint32]string{
-	0x20841450: "HolsterPrimaryBack",
-	0xA2A6A1D3: "HolsterPrimaryFront",
-	0x2C741A31: "HolsterSecondary",
+	0x6FA387E3: "PrimaryHolsterA",
+	0xFB24C4BB: "PrimaryHolsterB",
+	0x8E904DC4: "SecondaryHolsterA",
+	0x88BE4F87: "SecondaryHolsterB",
+	0x83D81C2B: "PlayerHolsterC",
+	0x092BA12D: "WeaponHolderAttach",
 }
 
 // playerDBitSize: fixed field sizes of the player D group (group 0x08, H-208).
@@ -703,36 +720,118 @@ var playerBlockFieldsY11S4 = []struct {
 }{
 	{0x000, "sub-block 1 length header (0x02BA = 698 B)", levelProbable},
 	{0x004, "death marker (0 -> 1 at death)", levelProbable},
+	{0x010, "operator ability word (Skopos shell swap)", levelProbable},
+	{0x018, "weapon equip / two-handed flag (100% triggered on +0x070 swap)", levelProbable},
 	{0x01C, "posture / death state word (r=+0.67 vs prone)", levelProbable},
 	{0x020, "posture / death state word (r=+0.53 vs prone)", levelProbable},
-	{0x02C, "last hit damage word (r=-0.46 vs health)", levelProbable},
+	{0x024, "stance / rappel transition state (78% triggered on stance change)", levelProbable},
+	{0x028, "hit reaction / flinch state (80% triggered on damage hit)", levelProbable},
+	{0x02C, "last hit damage type (0=AR, 1=SMG, 3=DMR, 5=shotgun, 6=MP, 9=explosive)", levelProbable},
 	{0x030, "target speed (r=+0.749 vs vxy)", levelProbable},
 	{0x034, "movement direction deg (r=-0.880)", levelProbable},
-	{0x038, "last hit damage word (r=-0.812 vs health)", levelProbable},
-	{0x03C, "last hit zone (r=-0.744 vs health)", levelProbable},
-	{0x060, "-> 6 at death", levelProbable},
+	{0x038, "last hit side (1=front, 2=back, 3=left, 4=right, 6=blast)", levelProbable},
+	{0x03C, "last hit zone ({1,17}=head, 8=chest, 9=abdomen, 10=pelvis, 11..14=legs)", levelProbable},
+	{0x040, "timed gadget id (Ash/Solid Snake/Thorn/Wamai)", levelProbable},
+	{0x044, "reinforcing action id A (=207 while reinforcing)", levelProbable},
+	{0x048, "reinforcing action id B (=8 while reinforcing)", levelProbable},
+	{0x04C, "equipped weapon/gadget grip state A (91% on +0x070 swap, lockstep +0x07C)", levelProbable},
+	{0x054, "reinforcing action id C (=12 while reinforcing)", levelProbable},
+	{0x058, "operator ability word (Solid Snake)", levelProbable},
+	{0x060, "locomotion state (0=ground, 2=ladder, 4=vault, 5=phone, 6=interact/death, 7=dbno, 12=rappel)", levelProbable},
+	{0x064, "phone / observation-tool state (r=+0.798 vs Loco==5)", levelProbable},
 	{0x068, "weapon ready blend (1.0 -> 0.0 on death/reload)", levelProbable},
+	{0x06C, "shield bearer flag A (Blackbeard/Blitz)", levelProbable},
 	{0x070, "equipped weapon state word (r=-0.58 vs EquippedWeaponType)", levelProbable},
 	{0x074, "equipped weapon blend 0..1 (r=+0.67 vs EquippedWeaponType)", levelProbable},
+	{0x07C, "equipped weapon/gadget grip state B (80% on +0x070 swap)", levelProbable},
+	{0x080, "vault state / type (r=+0.915 vs Loco==4)", levelProbable},
+	{0x084, "operator ability word (Doc Stim Pistol state {1..7}, 273/273 Doc-only)", levelProbable},
+	{0x088, "rappel latched wall param A (zero before rappel)", levelProbable},
 	{0x08C, "0 -> 2 at death", levelProbable},
+	{0x090, "rappel latched wall param B (zero before rappel)", levelProbable},
 	{0x094, "lean angle {-90, 0, 90}", levelProbable},
-	{0x098, "-> 5 at death", levelProbable},
+	{0x098, "gait (0=idle..4=sprint, 5=airborne/dead)", levelProbable},
+	{0x09C, "shield bearer flag B (Blackbeard/Blitz)", levelProbable},
+	{0x0A0, "ladder climb latched state A", levelProbable},
+	{0x0A4, "operator ability word (Ash)", levelProbable},
+	{0x0A8, "DBNO / bleedout state A (r=+0.455 vs DBNO)", levelProbable},
+	{0x0B0, "locomotion / rappel graph sub-state (r=-0.874 vs rappel)", levelProbable},
+	{0x0B4, "movement gait phase (r=-0.686 vs idle)", levelProbable},
 	{0x0B8, "state-name hash (Undefined)", levelProbable},
 	{0x0BC, "state-name hash (Undefined/Started/Finished)", levelProbable},
+	{0x0C4, "DBNO / bleedout state B (r=+0.455 vs DBNO)", levelProbable},
+	{0x0C8, "timed gadget fuse/arming f32 (0.5/0.6/2.8s: Ash/Solid Snake/Thorn/Wamai)", levelProbable},
 	{0x0D4, "state-name hash (Intro/Outro)", levelProbable},
+	{0x0D8, "reinforcing action duration f32 (4.5s wall / 2.9..3.5s hatch)", levelProbable},
 	{0x0E4, "aim pitch deg (r=+0.9957 vs D bit 1)", levelProbable},
+	{0x0E8, "timed gadget state (=3: Ash/Solid Snake/Thorn/Wamai)", levelProbable},
+	{0x0F0, "operator ability word (Lion)", levelProbable},
+	{0x0F4, "rappel blend/timing f32 (r=+0.391 vs rappel)", levelProbable},
+	{0x100, "torso aim-to-body yaw twist deg (meanAbsErr=2.21 deg vs bodyYaw-aimYaw)", levelProbable},
 	{0x104, "stance ratio (+1.0 stand / 0.0 crouch / -1.0 prone)", levelProbable},
+	{0x108, "leaning flag {0, 1} (r=+1.000 vs |lean|)", levelProbable},
+	{0x10C, "operator ability word (Blitz flash trigger)", levelProbable},
+	{0x114, "ADS transition timer 0..0.80s (r=+0.558 vs ADS)", levelProbable},
+	{0x118, "ADS float {0.0, 1.0} (r=+1.000 vs ADSBool)", levelProbable},
+	{0x120, "melee / strike action state ({5, 6, 7}, lockstep +0x200/+0x204, ads=0/92)", levelProbable},
+	{0x124, "shield pitch/angle (Blackbeard/Blitz)", levelProbable},
+	{0x128, "launcher / ability angle (Doc/Hibana/Solid Snake)", levelProbable},
 	{0x134, "posture / death state word (r=+0.72 vs prone)", levelProbable},
+	{0x140, "ladder climb latched state B", levelProbable},
+	{0x144, "ladder climb latched height", levelProbable},
 	{0x148, "horizontal speed m/s (r=+0.897 vs vxy)", levelProbable},
 	{0x14C, "movement direction copy (r=-0.879)", levelProbable},
+	{0x150, "toggled underbarrel/breach/shield ability progress (Buck/Maverick/Blackbeard)", levelProbable},
+	{0x154, "toggled underbarrel/breach/shield ability flag (100% lockstep +0x150)", levelProbable},
 	{0x158, "ADS state {1, 2}", levelProbable},
 	{0x15C, "ADS flag {0, 1} (lockstep with +0x158)", levelProbable},
+	{0x16C, "action / interaction progress clock (0..1 at +1.0/s)", levelProbable},
+	{0x170, "operator ability word (Kapkan EDD)", levelProbable},
+	{0x174, "interaction progress state (100% lockstep with +0x16C/+0x180)", levelProbable},
+	{0x178, "weapon swap transition word (100% triggered on +0x070 swap)", levelProbable},
+	{0x17C, "interaction progress duration (100% lockstep with +0x16C/+0x180)", levelProbable},
+	{0x180, "action progress damping decay (100% lockstep with +0x16C)", levelProbable},
 	{0x188, "vertical velocity / fall speed (r=+0.633 vs vz)", levelProbable},
+	{0x18C, "latched movement/landing flag (99.6% lockstep with +0x190 ramp)", levelProbable},
+	{0x190, "latched movement/landing ramp timer f32 (99.6% lockstep with +0x18C)", levelProbable},
+	{0x19C, "launcher / underbarrel mode {2, 3} (Ash/Buck/Kaid/Nomad/Solid Snake)", levelProbable},
 	{0x1A0, "yaw angular speed opposite sign (r=-0.849)", levelProbable},
+	{0x1A4, "left/right foot stride phase {1, 2} (1=right lifted 65%, 2=left lifted 66%)", levelProbable},
+	{0x1B4, "deploying / interacting flag (r=+0.466 vs reinforcing)", levelProbable},
+	{0x1C8, "attacker gadget action flag (Gridlock/Nomad/Osa/Thatcher)", levelProbable},
+	{0x1D0, "ADS blend 0..1", levelProbable},
+	{0x1D4, "timed interaction block flag (=1, lockstep +0x1D8/+0x1DC)", levelProbable},
+	{0x1D8, "timed interaction block id ({24, 28}, lockstep +0x1D4/+0x1DC)", levelProbable},
+	{0x1DC, "timed interaction block duration f32 (3.8..9.0s, lockstep +0x1D4/+0x1D8)", levelProbable},
+	{0x1E0, "operator-exclusive packed flag (Jager/Thunderbird/Warden, 15,053/15,053)", levelProbable},
+	{0x1E4, "rappel mode / inverted state (r=+0.878 vs rappel)", levelProbable},
+	{0x1E8, "prone crawl transition flag (r=+0.448 vs prone)", levelProbable},
+	{0x1F0, "ever-rappelled latched flag A (100% 0 before / 1 after rappel)", levelProbable},
+	{0x1FC, "ladder climb entry flag (100% triggered on Loco 0->2)", levelProbable},
+	{0x200, "melee / strike sub-state ({1, 2, 7}, 100% lockstep +0x120/+0x204)", levelProbable},
+	{0x204, "melee / strike target id ({3..10} active, latches -1; lockstep +0x120/+0x200)", levelProbable},
 	{0x208, "health/mobility scalar 0.5..1.0 (r=+0.777 vs Health)", levelProbable},
+	{0x210, "operator ability word (Lion)", levelProbable},
+	{0x218, "attacker-only float param (Ash/Lion/Ram/Solid Snake/Thatcher/Thermite)", levelProbable},
+	{0x224, "rappel duration split f32 (3.830s -> 2.365s + 1.465s; 100% atk, 24/24 trans in rappel)", levelProbable},
+	{0x228, "rappel latched param C (zero before rappel)", levelProbable},
+	{0x22C, "weapon equip sub-state (100% lockstep with +0x018)", levelProbable},
+	{0x230, "rappel latched param D (zero before rappel)", levelProbable},
+	{0x234, "ever-rappelled latched flag B (lockstep with +0x1F0)", levelProbable},
+	{0x238, "airborne vault-over flag (308/308 in loco==4 && gait==5)", levelProbable},
+	{0x24C, "equipped weapon active state duration s (shot/equip/reload)", levelProbable},
 	{0x25C, "f32 1.0 -> 0.0 at death", levelProbable},
+	{0x260, "firing / recoil cycle phase ({1, 2} per shot, 3 burst-end; 97.9% with WeaponBlock 4/5)", levelProbable},
+	{0x264, "weapon slot / stance class {0, 3} (65% triggered on +0x070 swap)", levelProbable},
+	{0x268, "paired 0.833s transition timing A (0.133 / 0.233s, complement +0x26C)", levelProbable},
+	{0x26C, "paired 0.833s transition timing B (0.700 / 0.600s, complement +0x268)", levelProbable},
+	{0x270, "DBNO / prone flag (r=+0.411 vs DBNO)", levelProbable},
+	{0x278, "DBNO state C (r=+0.618 vs DBNO)", levelProbable},
 	{0x280, "reload blend weight 0..1 (r=+0.659)", levelProbable},
 	{0x28C, "reload flag (r=+0.9794 vs HUD IsReloading)", levelProbable},
+	{0x29C, "operator ability word (Dokkaebi/Solid Snake)", levelProbable},
+	{0x2A0, "one-handed gadget stance blend A (Blackbeard/Blitz/IQ/Nomad)", levelProbable},
+	{0x2A4, "one-handed gadget stance blend B (Blackbeard/Blitz/IQ/Nomad)", levelProbable},
 	{0x2BE, "sub-block 2 length header (0x10 = 16 B)", levelProbable},
 }
 
@@ -817,11 +916,12 @@ const (
 	classHeldHash     = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
 )
 
-// SoundChannel List 4 float parameter hashes shared with Player D (H-341, probable).
+// SoundChannel List 4 float parameter hashes shared with Player D (H-341, H-418 probable).
 const (
-	rtpcPawnSpeed  uint32 = 0xA644FE30 // also Player D bit 20 (Y11S1) / 19 (Y11S4); r=0.615 vs speed in Y11S1
-	rtpcSpeed2     uint32 = 0x407A86F5 // secondary speed parameter
-	rtpcPawnList18 uint32 = 0xDB16A235 // also Player D bit 19 (Y11S1) / 18 (Y11S4) (alongside 0x72803565)
+	rtpcPawnSpeed   uint32 = 0xA644FE30 // also Player D bit 20 (Y11S1) / 19 (Y11S4); r=0.615 vs speed in Y11S1
+	rtpcSpeed2      uint32 = 0x407A86F5 // secondary speed parameter
+	rtpcPawnList18  uint32 = 0xDB16A235 // OperatorArmorRTPC (0=1-armor, 50=2-armor, 100=3-armor; Player D bit 18/19 & Sound List 4)
+	rtpcPawnList18B uint32 = 0x72803565 // secondary Player D bit 18/19 RTPC
 )
 
 // listRootOriginHash: Lists L item 0x02325860 (local X=2,a=2: (0,0,0) in 98.04 %, 1-6 cm offset on some pawns; identity quat always, H-239).
