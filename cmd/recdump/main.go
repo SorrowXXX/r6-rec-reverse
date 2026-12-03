@@ -10,7 +10,9 @@ package main
 import (
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"sort"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
@@ -46,6 +48,10 @@ func main() {
 
 	f, ok := format.Frame(r.Data)
 	if !ok {
+		if r.Container != nil {
+			printContainerSummary(os.Stdout, r)
+			return
+		}
 		fmt.Println("frame     the prelude + channels model does not read this file exactly")
 		os.Exit(2)
 	}
@@ -58,5 +64,77 @@ func main() {
 		}
 		size := s.End - s.Off
 		fmt.Printf("0x%08X   %-22s %10d %12d %6.1f%%\n", s.Hash, name, len(s.Entries), size, 100*float64(size)/float64(len(r.Data)))
+	}
+}
+
+// streamSummary is one channel of a container replay whose stream
+// does not follow the prelude + sections model (the V7 containers
+// of Y8-Y9): the merged stream table is all the layout there is.
+type streamSummary struct {
+	Hash     uint32
+	Entries  int
+	Bytes    int
+	Records  int // EntityChannel records framed exactly
+	Kinds    map[byte]int
+	Unframed int // EntityChannel entries that frame in neither layout
+}
+
+// containerSummary merges the container's streams per channel and,
+// for the EntityChannel, frames every entry exactly (either record
+// layout) and counts the records by kind.
+func containerSummary(r *rec.Replay) []streamSummary {
+	merged := r.Container.MergeStreams()
+	hashes := make([]uint32, 0, len(merged))
+	for h := range merged {
+		hashes = append(hashes, h)
+	}
+	sort.Slice(hashes, func(i, j int) bool { return hashes[i] < hashes[j] })
+	out := make([]streamSummary, 0, len(hashes))
+	for _, h := range hashes {
+		s := streamSummary{Hash: h, Kinds: map[byte]int{}}
+		for _, e := range merged[h] {
+			s.Entries++
+			s.Bytes += len(e.Data)
+			if h != format.EntityChannel || len(e.Data) == 0 {
+				continue
+			}
+			recs, ok := format.EntityRecordsInEntryAuto(e.Data, int(e.Frame))
+			if !ok {
+				s.Unframed++
+				continue
+			}
+			for _, er := range recs {
+				s.Records++
+				s.Kinds[er.Kind]++
+			}
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func printContainerSummary(w io.Writer, r *rec.Replay) {
+	rows := containerSummary(r)
+	total := 0
+	for _, s := range rows {
+		total += s.Bytes
+	}
+	fmt.Fprintln(w, "frame     the prelude + channels model does not read this file exactly;")
+	fmt.Fprintln(w, "          the container streams are the whole layout (pre-Y10 file)")
+	fmt.Fprintf(w, "%-12s %-22s %10s %12s %7s\n", "hash", "channel", "entries", "bytes", "share")
+	for _, s := range rows {
+		name := format.SectionName(s.Hash)
+		if name == "" {
+			name = "?"
+		}
+		share := 0.0
+		if total > 0 {
+			share = 100 * float64(s.Bytes) / float64(total)
+		}
+		fmt.Fprintf(w, "0x%08X   %-22s %10d %12d %6.1f%%\n", s.Hash, name, s.Entries, s.Bytes, share)
+		if s.Hash == format.EntityChannel {
+			fmt.Fprintf(w, "entity records %d framed exactly (spawn %d, spawn-object %d, update %d, destroy %d), %d entries unframed\n",
+				s.Records, s.Kinds[0x61], s.Kinds[0x62], s.Kinds[0x60], s.Kinds[0x63], s.Unframed)
+		}
 	}
 }
