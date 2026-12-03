@@ -259,3 +259,14 @@ Same 11 Y11S4 rounds. For each item id read by `DecodeY11S4PlayerActions`, the o
 Shock Wire SPAWN archetype `0x005917D2F8F3` (added to `GadgetArchetypes`): the value of Bandit's loadout slot (H-210), and the object that appears after 9 of his item-209 deploys.
 
 Not named yet: 200, 204 (attacker deployables), 201, 231 (defender deployables), 128 (Castle, 1 use), 226 (Jager), 231 (Jager, Lesion), 502 (Buck, Nomad: launcher), 568 (Skopos), 578 (Solid Snake).
+
+## H-449: Y11S4 HUD properties explained by behaviour (contributor)
+
+Same 11 Y11S4 rounds. Each property's value changes were compared with the round timeline (`events.csv`, phases, defuser, round winner from the header scores). Names with `~` are aliases: the literal names are not in the game data (the hashes are only numeric constants in the executable).
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-449 | `0xFC462AA6` `~IsPrepPhase`: 1 from the round start to the end of the 45 s preparation | set to 1 at 0.03 to 0.26 s and back to 0 at the preparation end (41.6 to 45.2 s), 10/10 rounds with a preparation | probable |
+| H-449 | `0xE760662E` `~IsPrepCountdown`: 1 for the last 3 s of the preparation | 1 from 41.6..42.1 s to the preparation end, 10/10 | probable |
+| H-449 | `0xA0ADB131` / `0x61236EF1` `~Team0RoundResult` / `~Team1RoundResult`: 2 lost, 3 won, 4 won with the defuser planted | written once at each round end; the winning team (header scores) has 3 or 4 and the other 2 in 10/10 round ends; 4 only in the 2 rounds won after a plant (a round with only `plant_started` has 3) | probable |
+| H-449 | `0xF9FADCDD` `~RoundEndMessage`: -1 match over, 7 match point | -1 at the 2 match-ending rounds, 7 at the 2 rounds that bring a team to match point; 4 and 5 (5 after a plant) at the other Bomb rounds, 3 at the one Quick Match round end | probable (-1, 7) / uncertain (3, 4, 5) |

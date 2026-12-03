@@ -416,6 +416,16 @@ var knownHashes = map[uint32]knownHash{
 	0xF436CA5F: {"IsOverdriveActivated", Probable},
 	0xF799693C: {"HasSignalBeenLost", Probable},
 	0xFE3CED6F: {"MasteryStage", Probable},
+
+	// H-449 (Y11S4, 11 rounds): names from game strings, and behaviour aliases
+	// ("~", no literal name) checked against the round timeline.
+	0x2A16C374: {"IsPassiveReloading", Probable},
+	0x9322B31F: {"IsMasteryHidden", Probable},
+	0xFC462AA6: {"~IsPrepPhase (1 from the round start to the end of the 45 s preparation)", Probable},
+	0xE760662E: {"~IsPrepCountdown (1 for the last 3 s of the preparation)", Probable},
+	0xA0ADB131: {"~Team0RoundResult (2 lost, 3 won, 4 won with the defuser planted)", Probable},
+	0x61236EF1: {"~Team1RoundResult (2 lost, 3 won, 4 won with the defuser planted)", Probable},
+	0xF9FADCDD: {"~RoundEndMessage (-1 match over, 7 match point)", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference

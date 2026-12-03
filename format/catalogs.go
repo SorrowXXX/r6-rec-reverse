@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 280 verified HUDChannel (0x0BDD8FA9) property hashes
-// (261 literal IEEE CRC-32 names + 19 behavioral aliases).
+// HUDPropertyCatalog holds 287 verified HUDChannel (0x0BDD8FA9) property hashes
+// (263 literal IEEE CRC-32 names + 24 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x00A4B240, "IsChatBlocked", true},
 	{0x00DE4B70, "LevelProgression", true},
@@ -412,6 +412,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x29C80A40, "TotalAmmo", true},
 	{0x29F229E0, "WallMaxCount", true},
 	{0x2A042DC1, "RoundsHistory", true},
+	{0x2A16C374, "IsPassiveReloading", true},
 	{0x2C5859B4, "IsBot", true},
 	{0x2CECF817, "Type", true},
 	{0x2E4CD7C7, "CooldownStatus", true},
@@ -474,6 +475,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x5ECAFF18, "HeroTeam", true},
 	{0x5F906197, "UsedDrone", true},
 	{0x60A8C6FC, "~IsReinforcing", false},
+	{0x61236EF1, "~Team1RoundResult", false},
 	{0x6252FDFF, "State", true},
 	{0x653E26DD, "IsAmmoCritical", true},
 	{0x65DD6CF8, "WeaponIcon", true},
@@ -521,6 +523,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x8F18CC63, "OperatorName", true},
 	{0x90D07624, "IsDroneActive", true},
 	{0x9181A950, "GadgetStateList", true},
+	{0x9322B31F, "IsMasteryHidden", true},
 	{0x94C60334, "HasNoAmmoCount", true},
 	{0x94D35E2C, "HasCounter", true},
 	{0x95431EE0, "ProjectileRefillGroup", true},
@@ -532,6 +535,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x9DB1D21C, "MatchKills", true},
 	{0x9E7F734D, "MatchAssists", true},
 	{0x9E86393A, "IsVisible", true},
+	{0xA0ADB131, "~Team0RoundResult", false},
 	{0xA1C06B06, "ObservationalToolType", true},
 	{0xA24D3709, "IsCooking", true},
 	{0xA2A7AB58, "ShowTargetLocation", true},
@@ -612,6 +616,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xE40B26A9, "~OperatorId", false},
 	{0xE5E8CAB8, "~CountdownBeepPulse", false},
 	{0xE64A7EF3, "SelectedIndex", true},
+	{0xE760662E, "~IsPrepCountdown", false},
 	{0xE9068CE5, "DefuserInteractionType", true},
 	{0xE97CA1C2, "StaticReticleType", true},
 	{0xEA0CE4E7, "HasDuration", true},
@@ -635,7 +640,9 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xF62AA42C, "VotingType", true},
 	{0xF799693C, "HasSignalBeenLost", true},
 	{0xF9995E72, "DBNOProgress", true},
+	{0xF9FADCDD, "~RoundEndMessage", false},
 	{0xFB9DBF08, "HealthRatio", true},
+	{0xFC462AA6, "~IsPrepPhase", false},
 	{0xFC9154BD, "MatchVM", true},
 	{0xFE3CED6F, "MasteryStage", true},
 }
