@@ -49,12 +49,12 @@ The other channels and the prelude are 0.2 % of the file or less. New with #2:
 47 rounds, 4 matches, 3.03 GB decompressed, all recorded by a spectator. The
 rounds are different from the 49 rounds of the contributor of #2.
 
-| | Before pass 5 | Pass 5 |
-|---|---:|---:|
-| decoded | 18.7 % | **19.4 %** |
-| probable | 17.9 % | **19.3 %** |
-| framed | 63.4 % | **61.3 %** |
-| unknown | 0.0 % | **0.0 %** |
+| | Before pass 5 | Pass 5 | Pass 6 |
+|---|---:|---:|---:|
+| decoded | 18.7 % | 19.4 % | **19.9 %** |
+| probable | 17.9 % | 19.3 % | **26.6 %** |
+| framed | 63.4 % | 61.3 % | **53.6 %** |
+| unknown | 0.0 % | 0.0 % | **0.0 %** |
 
 Every entry of every channel is read exactly. The meaning was retested by two
 independent validators: what is validated, only probable or wrong on Y11S3 is in
@@ -70,6 +70,26 @@ the last table of [HYPOTHESES.md](../data/HYPOTHESES.md). Fixed at the same time
   `TargetRef`.
 - Deployed objects are no longer taken for players or weapons, and the records
   `M=0xC0` (33.9 % → 92.3 % read) and `M=0x20` (94.4 % → 99.9 %) of Y11S3.
+
+### Pass 6: what a player is doing
+
+144 more `Y11S3_Alpha04` rounds (10 matches, 100 players, 10.4 GB decompressed), also
+recorded by a spectator. The code of pass 5 read every entry of every file exactly.
+
+| 144 rounds | Pass 5 code | Pass 6 |
+|---|---:|---:|
+| decoded | 19.0 % | **19.5 %** |
+| probable | 18.2 % | **25.8 %** |
+| framed | 62.8 % | **54.8 %** |
+| unknown | 0.0 % | **0.0 %** |
+
+The gain comes from the player block. `probable` grows much more than `decoded`,
+because many words are only known as relations or with less than 99 % agreement.
+New in the code:
+`DecodeY11S3PlayerActions` (item in hand, reload, weapon swap, observation tool,
+rappel, plant, disable, revive), `ItemIcons` and `OperatorSpawnAssets`. On the 191
+Y11S3 rounds, `Planting()` finds the 116 plant starts of the timeline and nothing
+else, and the 16 revives have the expected roles.
 
 ## Where the gaps are
 
@@ -100,6 +120,11 @@ hashes have been named so far.
   rounds it returns 82 690 traces, against 82 506 found by reading the tags: up to
   0.2 % may be false.
 - `M=0x08` records of deployed objects and most `M=0xF0` records are not read.
+- Skopós (4 rounds seen): 3 300 to 6 000 records of that player per round do not
+  follow the known layout (`M` = `0xDC`, `0xD8`, `0x9C`, `0x18`, `0x1C`…). `DetectAnimBlob`
+  still finds the player block in them.
+- `DecodeY11S3PlayerActions` only reads the Y11S3 block. The same words exist at other
+  offsets in other seasons and were not mapped.
 - All Y11S3 rounds measured here were recorded by a spectator. A recording made
   by a player may differ.
 - The names of weapons, gadgets, reinforcements and barricades in

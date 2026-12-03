@@ -7,7 +7,7 @@ const (
 	TimelineKill      byte = 0x01 // 62 bytes: kill with weapon, killer/victim accounts, headshot flag
 	TimelineTeamKill  byte = 0x02 // 62 bytes: same layout as a kill (H-414, probable)
 	TimelineSuicide   byte = 0x03 // 41 bytes: weapon, source, victim (H-414, probable, never seen by the maintainer)
-	TimelineRevive    byte = 0x07 // 53 bytes: same layout as a DBNO, actor = reviver (H-414, probable: 1 case)
+	TimelineRevive    byte = 0x07 // 53 bytes: same layout as a DBNO, actor = reviver (H-414 and H-433, probable: 16 cases)
 	TimelineDBNO      byte = 0x05 // 53 bytes: DBNO with attacker/victim accounts
 	TimelinePhase     byte = 0x09 // 9 bytes: phase marker (e.g. action phase start)
 	TimelineObjective byte = 0x0A // 26 bytes: round / objective event with actor account

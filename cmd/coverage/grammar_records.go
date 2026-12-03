@@ -436,6 +436,10 @@ func gPacket(c *cur) {
 				for _, f := range playerBlockFieldsY11S3 {
 					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-401
 				}
+				c.o.spans = append(c.o.spans,
+					span{start + 88, start + 89, levelProbable},   // shield in hand (H-435)
+					span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
+					span{start + 532, start + 533, levelProbable}) // same
 				if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
 					c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
 				}

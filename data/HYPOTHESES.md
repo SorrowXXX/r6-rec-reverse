@@ -182,3 +182,43 @@ Corpus: 11 `Y11S4_Alpha05` rounds across 3 matches (2 game modes, 618.4 MB decom
 | H-404 | Rappel rope, harness point | within 1.5 m of a pawn 98.48 % (+ 2 000 ticks: 5.79 %) *(post hoc threshold)* | probable |
 
 Not testable on these rounds: the meaning of the Wwise ids (H-408), recordings made by a player, the colours of the pings, Y11S4.
+
+## Pass 6: actions in the Y11S3 player block `0x2405010A`
+
+Offsets are in bytes after the hash. Two decoders searched 22 rounds (2 matches). Two blind validators, with their own scripts, retested the claims on 25 rounds (2 other matches, 4 accounts in common between them). Their scripts were then run again, unchanged, on 144 rounds of 10 more matches: 100 players, none of them in the earlier rounds (compared by name), 7 maps. The rules were written down before that batch was opened. Only the input path, the match labels and the crash of one printout were edited; the id tables were completed with the first 25 rounds before the batch was read.
+
+All figures are from the 144 rounds. *validated* = at least 99 % there, a control that discriminates, and agreement on the 25 rounds. The control is in brackets: "other player" is another player of the same round at the same time. All recordings were made by a spectator, so a recording made by a player may differ. Blocks follow each other and are not independent: the number of matches and players matters more than the number of blocks.
+
+| Id | Claim | Evidence (control) | Status |
+|---|---|---|---|
+| H-420 | `+72` = id of the gadget, ability or drone being handled; each id shows one HUD icon (`format.ItemIcons`) | 12 595/12 595 actions (next team mate on 87 rounds: 19.05 %) | validated |
+| H-421 | The asset id of the player SPAWN identifies the operator (`format.OperatorSpawnAssets`, 60 operators) | 1 390/1 390 player-rounds. 50 more player-rounds, 10 operators, were outside the table and are now in it | validated (60) / probable (10) |
+| H-422 | Throw `+64` = 1 or 7 with `+68` = 3: ends when one unit leaves the HUD | 2 417/2 419 and 750/750 (5 s later, all categories: 1.0 % on 87 rounds) | validated |
+| H-422 | Deploy `+64` = 8 with `+68` = 12: same | 1 419/1 522 = 93.2 %. The others are mostly cancelled deployments, shorter than any complete one *(post hoc)* | probable |
+| H-423 | (8, 12, 213) = the player plants the defuser | starts 88/88 in the timeline, and the 88 timeline starts have one (other player: 0/88); complete plants 45/45 end with `IsDefuserStarted` (start + 5 s: 0/48 on 87 rounds) | validated |
+| H-424 | `+648` ≠ 0 while reloading (HUD `IsReloading`) | 6 070 240/6 074 948 = 99.92 %, precision 99.92 %, recall 98.91 % (other player: precision 7.4 %) | validated |
+| H-424 | `+648` = 2 rounds left, 3 shell by shell, 5 end of the shell loop, after the weapon states 3, 7, 9 | 6 167/6 168, 1 383/1 383, 269/270 (other player: 4.4 %, 1.2 %, 0 %). For 2, HUD ammo > 0 in 6 365/6 365 | validated for 2 / validated (relation) for 3 and 5, names probable |
+| H-424 | `+648` = 1 empty magazine | 1 563/1 581 = 98.9 %; HUD ammo = 0 in 94.6 % | probable |
+| H-425 | `+428` and `+608` are fixed per weapon model | 2 355/2 355 each (permuted weapons: 23.5 % and 50.8 % on 87 rounds) | validated |
+| H-425 | `+428` = class: 4 pistols, 7 shotguns, 8 DMRs…; `+608` = fire mode, 0 automatic, 3 semi-automatic or pump | agrees with the contributed weapon catalogue; no round where a player changes the mode was used | probable |
+| H-426 | `+104` = 2 ⇒ the player looks through a drone or a camera | 519 136/519 492 = 99.93 % (next team mate, whole equivalence: 72.2 %, against 99.5 %) | validated |
+| H-426 | The reverse | 93.8 %: missing for Flores drones and tools already open at the first block | probable |
+| H-427 | `+64` = 7 with `+72` = 300: launch of the drone | every drop of the drone counter has one, 613/613; 613/622 launches have a drop (12 s earlier: 14/622) | validated (drop ⇒ launch) |
+| H-428 | The held weapon's block `0x3D215B63` drives: `+584` = its duration (state ≠ 0), `+128` = 1 and 2 in states 12 and 13, `+112` = 9 in state 6 | 83 682/84 359 = 99.20 % (other player: 1.8 %); 3 588/3 600 and 4 319/4 324 (1.7 % and 1.8 %); 4 430/4 431 (2.3 %) | validated (relation) / probable (names) |
+| H-428 | `+604` = 1 and 2 in states 4 and 5 (shots) | at the last block of the state 28 632/28 635 and 29 613/29 619; as first written 98.8 % and 99.0 %: the reading window is longer than a shot | validated (relation) / probable (names) |
+| H-429 | Seven words (`+32`, `+124`, `+136`, `+176`, `+484`, `+552`, `+560`) keep their default until the first rappel (`+60` = 12): they are rappel words, not attacker words | 1 440/1 440 player-rounds each; attackers who never rappel keep the default 191/191 (87 rounds) | validated |
+| H-429 | `+32` = 2: not on rappel, but earlier in the round; low byte of `+520` and `+532` = 1 from the first rappel on | 99.80 % (constant: 82.5 %); 6 074 948/6 074 948 each (constant: 79.8 %) | validated (relation to `+60`) |
+| H-430 | `+176` = 9 not on rappel, 3 moving on the rope | 99.79 % (9 on rappel: 0/167 680); 77 276/77 521 = 99.68 % (always moving: 68.5 %) | validated |
+| H-430 | `+176` = 1 still on the rope; `+32` = 1 on rappel | 97.6 %; precision 93.7 %, recall 85.4 % | probable |
+| H-431 | Copies: `+276` of the ADS flag, `+260` of lean ≠ 0; the 16 bytes at `+702` are zero | 6 195 467/6 195 467 each | validated (internal relation, no new meaning) |
+| H-432 | `+60` = 1 with `+96` = 213: disabling the defuser (phases `+228` = 1, 3, 2; durations `+196` = 0.6, 6.4, 1.0 s) | 11 complete cases (8 here), always the other team, after the plant, no contrary case | probable (few cases) |
+| H-433 | Revive: both players have `+60` = 14 and `+196` = 2.5. `+200` is 0 for the reviver and 3 or 4 for the revived player. Timeline kind 7: actor = reviver, target = revived, written at the end of the reviver's action (2.7 s) | 15/15 events, plus 1 of the first 47 rounds; HUD `PlayerLifeState` 3 → 2 at the same time 15/15; one interrupted revive without an event. The rule on `+200` was corrected after seeing these cases, by the maintainer's own test and not by a separate validator *(post hoc)* | probable (few cases) |
+| H-434 | `+48` (and `+328`) = body yaw − direction of movement, degrees | 2 760 355/2 814 947 = 98.06 % within the tolerance (other player: 19.1 %); passed 99 % on the 25 rounds only | probable |
+| H-434 | `+180` = 6: falling | 97.85 %, reverse 99.28 % (other player: 1.9 %, 0.3 %); passed 99 % on the 25 rounds only | probable |
+| H-435 | `+88` = 1 shield in hand, `+116` = 3 shield or launcher in hand (Nomad, Montagne, Blitz, Blackbeard) | 97.3 % and 98.1 %; nearly all the others are within 1.5 s of a change | probable |
+| H-436 | Weapon SPAWN asset ⇒ one fixed tuple of 6 u64 (`+654`..`+701`) | 579/597 = 97.0 % counted per match; Nomad and Buck have a second tuple with the launcher | probable |
+| H-437 | `+96` = id of the object being picked up (HUD +1) 94.5 %; abilities of Lion, Pulse, Blitz, Montagne, Clash, Solis, Deimos 93.0 % (Clash 56 %); `+644` action progress 94.0 %; `+272` ADS time 79 %; `+368`/`+372` item progress and duration 97.2 %; `+668`/`+672` operator kit progress and duration 91.9 %; `+392` slope; `+420` foot ahead 97.5 %; `+120` vault kind 96.8 %; `+340` inverse ADS copy 98.9 % | see the claims | probable |
+
+Rejected as first written: `+76` is 0 for every other operator (Fuze, IQ, Kali are not), `+300` is a hit pulse (61 % of the pulses), `+552` is the distance to the start of the rappel (84 %), `+176` = 14 is a fast drop (46 %), `+32` = 0 means "never on rappel", `+668` is about shields only.
+
+Open: 84 of the 133 words that vary still have no explanation. The records of a Skopós player are only partly read (see `docs/STATUS.md`).

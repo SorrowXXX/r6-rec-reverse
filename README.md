@@ -16,8 +16,8 @@ groundwork that such tools can build on (for example
   for another **24 %**.
 - For the remaining **56 %**, we know how it is cut up, but not yet what it is for.
 
-Measured on 79 rounds of Y11S1. On 47 rounds of Y11S3, the same figures are 19 %,
-19 % and 61 %. The detailed numbers are in [docs/STATUS.md](docs/STATUS.md).
+Measured on 79 rounds of Y11S1. On 144 rounds of Y11S3, the same figures are 20 %,
+26 % and 55 %. The detailed numbers are in [docs/STATUS.md](docs/STATUS.md).
 
 ## What you can get from a replay
 
@@ -40,7 +40,11 @@ Re-tested on many rounds.
 | Objects | when and where something appears on the map |
 | Spectating | which player someone is watching |
 | Exact time | the second at which each thing happens |
-| Defuser planted | when the plant is finished (checked on Y11S3) |
+| Defuser planted | who plants, when it starts and when it is finished (checked on Y11S3) |
+| Item in hand | which gadget, ability or drone a player is handling (Y11S3 only) |
+| Reloading | when a player reloads (Y11S3 only) |
+| Throws | when a gadget is thrown or a drone launched (Y11S3 only) |
+| On a drone or camera | when a player looks through one; some cases are missed (Y11S3 only) |
 
 ### Probable
 
@@ -49,11 +53,14 @@ validated independently.
 
 | Information | Details |
 |---|---|
-| Revives | when a downed player is picked up (few cases seen so far) |
+| Revives | who revives whom, and when (16 cases seen so far, all consistent) |
 | Posture | standing, crouched, prone, on a rope, down |
 | Movement | speed, direction, walking or sprinting, leaning, aiming down sights |
 | Shots | where they start, their direction and their range |
 | Ammo | ammo left, reloads |
+| Reload type | empty magazine, rounds left, shell by shell (Y11S3 only) |
+| Rappel | on the rope, moving or still, and since when (Y11S3 only) |
+| Weapon in hand | putting away, drawing, shots, class and fire mode (Y11S3 only) |
 | Equipment | weapon attachments and skins |
 | Gadgets | which gadget and where (30 types seen so far) |
 | Reinforcements and barricades | where they are placed |
@@ -62,7 +69,7 @@ validated independently.
 | Bullet impacts | position and surface |
 | Sounds | start, position and category |
 | Visual effects | when, and often where |
-| Defuser disabled | when the defuser is disabled |
+| Defuser disabled | who disables it, and when |
 
 ### Not yet
 
@@ -75,7 +82,7 @@ validated independently.
 | Season | State |
 |---|---|
 | Y11S1 | measured here, on 79 rounds |
-| Y11S3 | measured here, on 47 rounds recorded by a spectator |
+| Y11S3 | measured here, on 191 rounds recorded by a spectator |
 | Y11S4 | reported by a contributor, not re-checked by the maintainer |
 | Older seasons | partly covered by a contributor, not re-checked by the maintainer |
 
@@ -83,6 +90,8 @@ validated independently.
 
 - There is no "export everything" command yet. The information above is read by
   separate Go functions, or described in the documentation.
+- What a player is doing (item, reload, rope, revive…) is read by
+  `format.DecodeY11S3PlayerActions`, for Y11S3 only.
 - Player movement is documented and read by the coverage tool, but there is no
   ready-made function for it yet.
 - The names of weapons and gadgets come from contributed tables that have not

@@ -1456,3 +1456,39 @@ hypothesis are at the end of `data/HYPOTHESES.md`. Corrections to the passes abo
   removes a zone by index.
 - **Defuser**: `IsDefuserStarted` is not always written back to 0 on a disable;
   see `DefuserState.DisabledTick`.
+
+## Pass 6: actions in the Y11S3 player block
+
+Same block and same offsets (after the hash) as in Pass 5. Evidence: "Pass 6" in
+`data/HYPOTHESES.md`. Code: `format.DecodeY11S3PlayerActions` on the block found
+by `DetectAnimBlob`.
+
+| Offset | Type | Meaning | Level |
+|---|---|---|---|
+| `+32` | u32 | rappel: 0 default, 1 on rappel, 2 not on rappel but earlier | validated for 2, else probable |
+| `+48`, `+328` | f32 | body yaw − direction of movement, degrees | probable |
+| `+60` | u32 | adds to Pass 5: 1 interaction with an object, 4 vault, 5 phone (drones, cameras), 14 revive | probable |
+| `+64`, `+68` | u32, u32 | item action: category (1 throw, 7 drone launch, 8 place or deploy) and phase (1 take out, 2 hold, 3 release, 12 placing, 13 put away) | release of categories 1 and 7 and the plant validated, else probable |
+| `+72` | u32 | id of the item being handled, 0 = none. 207 reinforcement, 213 defuser, 300 drone; icons in `ItemIcons` | validated |
+| `+96` | u32 | id of the object being picked up, 213 = disabling the defuser | probable |
+| `+104` | u32 | observation tool: 1 raising, 2 in use, 3 lowering | 2 ⇒ in use validated |
+| `+112` | u32 | hands: 2 reloading, 9 weapon state 6, 11 something other than a firearm | validated for 2 and 9 as relations |
+| `+128` | u32 | weapon swap: 1 putting away, 2 drawing | relation validated |
+| `+176` | u32 | rappel phase: 9 not on rappel, 3 moving, 1 still | 9 and 3 validated |
+| `+196`, `+228` | f32, u32 | duration (s) and phase of an interaction | probable |
+| `+200` | u32 | during a revive: 0 reviver, 3 or 4 revived player. Not specific: also 3 or 4 while crawling | probable |
+| `+428`, `+608` | u32, u32 | weapon class; fire mode (0 automatic, 3 semi-automatic or pump) | fixed per weapon validated, names probable |
+| `+520`, `+532` | u8 | 1 from the first rappel on. The 3 upper bytes are not initialised | relation validated |
+| `+584` | f32 | duration (s) of the action of the held weapon, stale when its state is 0 | validated when the state is not 0 |
+| `+604` | u32 | 1 and 2 alternate shot after shot | relation validated |
+| `+648` | u32 | reload: 0 none, 1 empty magazine, 2 rounds left, 3 shell by shell, 5 end of the shell loop | "not 0" and 2 validated; 1, 3 and 5 follow the weapon state, names probable |
+| `+702`..`+717` | | always zero | validated |
+
+- The update rate is not constant: about 20 Hz in some rounds, 30 Hz in others.
+  Use the frame time table, and do not assume a fixed delay between two blocks.
+- **Revive**: both players switch to `+60` = 14 at the same time. The timeline event
+  (kind `0x07`) and the change of `PlayerLifeState` from 3 to 2 come when the reviver
+  leaves that state, after 2.7 s; the revived player leaves it 0.9 s later. An
+  interrupted revive writes no event. `PlayerLifeState` 3 → 2 alone is not a revive: it
+  was also seen once 0.03 s before a death.
+- **SPAWN of a player**: the asset id identifies the operator (`OperatorSpawnAssets`).

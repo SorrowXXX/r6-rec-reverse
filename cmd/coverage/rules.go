@@ -737,7 +737,10 @@ var playerBlockFieldsY11S4 = []struct {
 }
 
 // playerBlockFieldsY11S3: words of the 718-byte Y11S3 player block 0x2405010A
-// (H-401, retested on 47 rounds from 4 matches, all recorded by a spectator).
+// (H-401, retested on 47 rounds from 4 matches; H-420 to H-437, 144 more rounds
+// from 10 matches; all recorded by a spectator). A word is decoded only when its
+// meaning was checked against another part of the replay, not when it copies
+// another word. The one-byte words +88, +520 and +532 are added by gPacket.
 // The aim pitch (+220) is added by gPacket when loco (+60) is 0.
 var playerBlockFieldsY11S3 = []struct {
 	Off   int
@@ -746,20 +749,53 @@ var playerBlockFieldsY11S3 = []struct {
 }{
 	{12, "death flag (256 at the death, 335/336)", levelDecoded},
 	{24, "stance u32 (0=stand, 1=crouch, 2=prone)", levelProbable},
+	{32, "rappel state (2 = was on rappel earlier)", levelProbable},
 	{40, "last hit damage type", levelProbable},
 	{44, "target speed (r=0.766)", levelProbable},
+	{48, "movement direction, body yaw - heading", levelProbable},
 	{52, "last hit side (1=front, 2=back, 3=left, 4=right)", levelProbable},
 	{56, "last hit zone ({1, 17} = head, 273/275)", levelDecoded},
 	{60, "locomotion state (6 = dead, 7 = DBNO, 12 = rappel)", levelProbable},
+	{64, "item action category", levelProbable},
+	{68, "item action phase", levelProbable},
+	{72, "id of the item being handled (12595/12595)", levelDecoded},
+	{96, "id of the object being picked up", levelProbable},
+	{104, "observation tool phase (2 = in use)", levelProbable},
+	{112, "hands state", levelProbable},
+	{116, "shield or launcher phase", levelProbable},
+	{120, "vault kind", levelProbable},
+	{128, "weapon swap phase", levelProbable},
 	{132, "lean angle {-90, 0, 90}", levelProbable},
 	{140, "gait", levelProbable},
+	{176, "rappel phase", levelProbable},
+	{180, "6 = falling", levelProbable},
+	{196, "duration of the interaction", levelProbable},
+	{200, "revive role when loco = 14", levelProbable},
 	{220, "ground aim pitch deg", levelProbable},
+	{228, "interaction phase", levelProbable},
 	{244, "stance f32", levelProbable},
 	{248, "yaw angular speed (r=-0.670)", levelProbable},
+	{260, "lean flag", levelProbable},
+	{272, "ADS transition time", levelProbable},
+	{276, "copy of the ADS flag", levelProbable},
 	{324, "horizontal speed (r=0.864)", levelProbable},
+	{328, "copy of the movement direction", levelProbable},
+	{340, "inverse copy of the ADS flag", levelProbable},
 	{344, "ADS flag", levelProbable},
+	{368, "item action progress", levelProbable},
+	{372, "item action duration", levelProbable},
+	{392, "slope of the movement", levelProbable},
 	{416, "yaw angular speed (r=-0.698)", levelProbable},
+	{420, "foot ahead", levelProbable},
+	{428, "weapon class", levelProbable},
 	{480, "ADS blend 0..1", levelProbable},
+	{584, "weapon action duration", levelProbable},
+	{604, "shot phase", levelProbable},
+	{608, "fire mode", levelProbable},
+	{644, "weapon action progress", levelProbable},
+	{648, "reload phase (0 = not reloading, 99.92 %)", levelDecoded},
+	{668, "operator kit progress", levelProbable},
+	{672, "operator kit duration", levelProbable},
 }
 
 // weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237):
