@@ -174,21 +174,44 @@ func (s *scanner) gD354(c *cur, _ string) {
 					c.take(12, levelProbable)
 				}
 				c.take(4, levelFramed)
-			case 3: // [id8][group u32][val u32]: audio switch state (H-341)
+			case 3: // [id8][group u32][val u32]: audio switch state (H-341, H-444)
 				c.take(8, levelProbable)
-				c.take(8, levelFramed)
-			case 4: // [id8][param_hash u32][f32 val]: audio float parameter (H-341, probable)
-				c.take(8, levelProbable)
-				h := c.u32()
-				switch h {
-				case rtpcPawnSpeed, rtpcSpeed2, rtpcPawnList18:
+				grp := c.u32()
+				switch grp {
+				case 0x1C73C779, // surface / floor material switch (15 vals, 83.0% 2m-voxel pure)
+					0xE23C7634, // room / acoustic zone switch (5 vals, 97.1% 2m-voxel pure)
+					0xC856C2C9, // acoustic enclosure / reverb switch (4 vals, 75.8% 2m-voxel pure)
+					0xAB5DF464, // acoustic sub-zone switch (4 vals, 86.4% 2m-voxel pure)
+					0x5AE9D507: // transient sound-emitter binary channel switch (100% 0x1D9/0x1DA emitters)
 					c.markBack(c.p-4, levelProbable)
 					c.take(4, levelProbable)
 				default:
 					c.take(4, levelFramed)
 				}
-			case 5: // [f32 param][u16 a][u16 seq][3B flags]: links to active List 0 sound (H-336 validated 18 339/18 339; f32 meaning open)
-				c.take(4, levelFramed)
+			case 4: // [id8][param_hash u32][f32 val]: audio float parameter (H-341, H-444, H-446 probable)
+				c.take(8, levelProbable)
+				h := c.u32()
+				switch h {
+				case rtpcPawnSpeed, rtpcSpeed2, rtpcPawnList18,
+					0x51E1C244, // spatial acoustic zone RTPC (92.9% 2m-voxel pure)
+					0x15EBD459, // spatial acoustic zone binary flag (92.2% 2m-voxel pure, [0,1])
+					0x0FAD1811, // spatial acoustic zone binary flag (85.8% 2m-voxel pure, [0,1])
+					0xFB13007A, // spatial acoustic zone RTPC (85.2% 2m-voxel pure)
+					0x5D454F88, // spatial acoustic param RTPC (82.4% 2m-voxel pure)
+					0x9AD37751, // spatial acoustic 3-state RTPC (77.6% 2m-voxel pure, {0,1,2})
+					0xB6D72E81, // spatial acoustic height/clearance RTPC (75.5% 2m-voxel pure, 0.10..2.46)
+					0x877A8A9E, // spatial acoustic occlusion binary flag (73.3% 2m-voxel pure, [0,1])
+					0x4D1BA6F7, // spatial acoustic occlusion binary flag (66.5% 2m-voxel pure, [0,1])
+					0x5784273F, // vertical/elevation acoustic RTPC (-3..+3, r=+0.311 vs emitter Z)
+					0xF634093A, // transient emitter sequential/burst counter RTPC (1..36, 100% transient)
+					0x1F68B577: // transient emitter propagation distance (0.07..42.05m, 100% 0x1D9/0x1DA)
+					c.markBack(c.p-4, levelProbable)
+					c.take(4, levelProbable)
+				default:
+					c.take(4, levelFramed)
+				}
+			case 5: // [f32 fade_time][u16 a][u16 seq][3B flags]: links to active List 0 sound (H-336 validated 18 339/18 339; f32 fade time 0..0.30s H-446)
+				c.take(4, levelProbable)
 				c.take(4, levelDecoded)
 				c.take(3, levelFramed)
 			case 6: // localized-string id ...65 (H-108)
@@ -228,17 +251,45 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 			case 1: // 7 B: [u32 fx_id][3 x u8 flags] — end of FX instance (H-338: 167 227/167 227 in Y11S1, no params after)
 				c.take(4, levelProbable)
 				c.take(3, levelFramed)
-			case 2, 3: // 12 B: [u32 fx_id][u32 param_hash][u32/f32 value] (H-338)
+			case 2: // 12 B: [u32 fx_id][u32 param_hash][u32 value] (H-338, H-446)
 				c.take(4, levelProbable)
-				c.take(8, levelFramed)
-			case 4: // 24 B: [u32 fx_id][u32 param_hash][vec3 XYZ][f32 0] (H-338)
+				h := c.u32()
+				switch h {
+				case 0x586975EF, 0x4AE6B21F, // 1:1 lockstep boolean enable flags (100% == 1, 10,224 each)
+					0x3E3DC88F: // discrete mode enum ({3, 4, 6}, 3,520x)
+					c.markBack(c.p-4, levelProbable)
+					c.take(4, levelProbable)
+				default:
+					c.take(4, levelFramed)
+				}
+			case 3: // 12 B: [u32 fx_id][u32 param_hash][f32 value] (H-338, H-441, H-446)
 				c.take(4, levelProbable)
-				c.take(4, levelFramed)
+				h := c.u32()
+				switch h {
+				case 0x77EC438C, // FX intensity/colour scalar (H-328, 76% of list 3)
+					0x18A9B2C5, // monotonic FX elapsed-time/age clock (53,681 inc / 0 dec)
+					0x87174651, // normalized [0,1] scalar (100% in [0,1], 1:1 lockstep 0xD096B6C7)
+					0x3B94D8AE, // normalized [0,1] scalar (100% in [0,1], 1:1 lockstep 0xD096B6C7)
+					0xF790E0F5: // normalized [0,1] blend/decay scalar (100% in [0,1])
+					c.markBack(c.p-4, levelProbable)
+					c.take(4, levelProbable)
+				default:
+					c.take(4, levelFramed)
+				}
+			case 4: // 24 B: [u32 fx_id][u32 param_hash][vec3 XYZ][f32 0] (H-338, H-446)
+				c.take(4, levelProbable)
+				h := c.u32()
+				if h == format.VFXWorldPosHash || h == 0x300BCC9A {
+					c.markBack(c.p-4, levelProbable)
+				}
 				c.take(12, levelProbable)
 				c.take(4, levelFramed)
-			case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338: unit norm 3688/3688)
+			case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338: unit norm 3688/3688; H-446: 100.00% unit across 39,824 Y11S4 recs)
 				c.take(4, levelProbable)
-				c.take(4, levelFramed)
+				h := c.u32()
+				if h == 0x5EE5E952 || h == 0xB20CBA99 || h == 0xD096B6C7 {
+					c.markBack(c.p-4, levelProbable)
+				}
 				c.take(16, levelDecoded)
 			case 6: // [u32 fx_id][u32 param_hash][u32 k][k x (XYZ, 1.0)] (H-338)
 				c.take(4, levelProbable)
@@ -271,15 +322,30 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 					c.take(1, levelFramed)
 				case 3:
 					op := binary.LittleEndian.Uint32(c.b[c.p+5:])
-					typ := binary.LittleEndian.Uint32(c.b[c.p+9:])
+					typ := c.b[c.p+9] // low byte is value type (2=vec4/pos/RGBA, 3=unit quat); +10..+12 is stack padding (H-446)
 					c.take(1, levelFramed)
 					c.take(4, levelProbable) // instance id
-					c.take(8, levelFramed)   // parameter hash, value type
+					knownOp := (typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C || op == 0x89ABADD3 ||
+						op == format.VFXWorldPosHash || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA)) ||
+						(typ == 3 && op == 0x5EE5E952)
+					if knownOp {
+						c.take(4, levelProbable) // known parameter hash (H-328, H-441, H-446)
+						c.take(1, levelProbable) // value type byte
+						c.take(3, levelFramed)   // stack padding
+					} else {
+						c.take(8, levelFramed) // parameter hash, value type
+					}
 					c.take(4, levelFramed)   // h13 (not a name CRC, H-117)
 					c.take(8, levelProbable) // target id
-					if typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C) {
-						c.take(16, levelProbable) // RGBA colour (x intensity), H-328
-					} else {
+					switch {
+					case typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C || op == 0x89ABADD3):
+						c.take(16, levelProbable) // RGBA colour (x intensity), H-328 / H-441
+					case typ == 2 && (op == format.VFXWorldPosHash || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA):
+						c.take(12, levelProbable) // world XYZ position (H-441, H-446)
+						c.take(4, levelFramed)    // 0.0 / 1.0 homogeneous
+					case typ == 3 && op == 0x5EE5E952:
+						c.take(16, levelProbable) // unit orientation quaternion (H-441)
+					default:
 						c.take(16, levelFramed)
 					}
 				}
@@ -479,7 +545,7 @@ func gSmall(h uint32, c *cur) {
 			c.take(16, levelFramed)   // 4 x f32 (mostly 1.0)
 			c.take(12, levelProbable) // impact XYZ (H-337, probable)
 			c.take(12, levelProbable) // unit surface normal
-			c.take(12, levelFramed)   // 3 x f32 (mostly 0)
+			c.take(12, levelProbable) // optional unit tangent / orientation axis (100% unit when non-zero, H-446)
 			c.take(12, levelProbable) // decal scale (w, h, depth)
 			c.take(2, levelFramed)    // flags
 		}
@@ -561,7 +627,11 @@ func gSmall(h uint32, c *cur) {
 			c.take(12, levelProbable) // XYZ
 			c.take(4, levelFramed)    // f32 (0 / 1.0)
 			c.take(8, levelProbable)  // entity ref / id64
-			c.take(stride-24, levelFramed)
+			c.take(8, levelFramed)
+			c.take(4, levelProbable) // ping channel (3=red, 4=smart/yellow, H-413)
+			c.take(8, levelFramed)
+			c.take(4, levelProbable) // ping kind code (1=smart, 6=red, H-413)
+			c.take(stride-48, levelFramed)
 		}
 		m := c.u16()
 		if c.bad || (n == 0 && m == 0) || l != 4+stride*n+42*m {

@@ -6,7 +6,10 @@ import (
 	"math"
 )
 
-// AnimTableMarker precedes [len1 u16][schemaHash u32][len2 u16] in player P-packets.
+// AnimTableMarker is a P-packet S&0x02 animation-tag category hash (0x4CB9B20C)
+// that occasionally sits immediately before [len1 u16][schemaHash u32][len2 u16]
+// in player P-packets (~0.5% of player updates). Kept exported for compatibility;
+// DetectAnimBlob matches [len1][schemaHash][len2] directly and does not require it.
 var AnimTableMarker = []byte{0x0C, 0xB2, 0xB9, 0x4C} // 0x4CB9B20C
 
 // AnimSchema describes the verified variable offsets (relative to the start of
@@ -182,7 +185,127 @@ func DetectAnimBlob(pay []byte) (blob []byte, schema AnimSchema, ok bool) {
 	return nil, AnimSchema{}, false
 }
 
-// DeathReaction holds the Y11S3 (0x2405010A) death-graph inputs captured at the death tick.
+// HitInfo holds the last-hit telemetry latched in a player animation blob on
+// both non-lethal hits and fatal hits (Y11S1 0x42D554AB, Y11S3 0x2405010A,
+// Y11S4 0x1DA01F18).
+//
+// DamageType: 0=ar, 1=smg, 2=lmg, 3=dmr, 4=pistol, 5=shotgun, 6=machine_pistol, 9=explosive.
+// HitSide: 1=front, 2=back, 3=left, 4=right, 6=gadget_blast (verified against incoming bullet rays).
+// HitZone: 1/17=head, 8=upper_torso, 9=lower_torso, 10=pelvis, 11/12=thighs, 13/14=lower_legs, 2..7=arms.
+type HitInfo struct {
+	DamageType uint32
+	HitSide    uint32
+	HitZone    uint32
+}
+
+// DamageTypeName returns the weapon-class label for DamageType.
+func (h HitInfo) DamageTypeName() string {
+	switch h.DamageType {
+	case 0:
+		return "ar"
+	case 1:
+		return "smg"
+	case 2:
+		return "lmg"
+	case 3:
+		return "dmr"
+	case 4:
+		return "pistol"
+	case 5:
+		return "shotgun"
+	case 6:
+		return "machine_pistol"
+	case 9:
+		return "explosive"
+	default:
+		return "other"
+	}
+}
+
+// HitSideName returns the incoming-direction label for HitSide.
+func (h HitInfo) HitSideName() string {
+	switch h.HitSide {
+	case 1:
+		return "front"
+	case 2:
+		return "back"
+	case 3:
+		return "left"
+	case 4:
+		return "right"
+	case 6:
+		return "gadget_blast"
+	default:
+		return "unknown"
+	}
+}
+
+// HitZoneRegion returns the coarse anatomical region of HitZone (probable;
+// head {1, 17} matches TimelineChannel Headshot, body/limb regions come from
+// 3D blood-VFX placement relative to standing victims).
+func (h HitInfo) HitZoneRegion() string {
+	switch h.HitZone {
+	case 1, 17:
+		return "head"
+	case 2, 4, 7:
+		return "left_arm"
+	case 3, 5, 6:
+		return "right_arm"
+	case 8:
+		return "upper_torso"
+	case 9:
+		return "lower_torso"
+	case 10:
+		return "pelvis"
+	case 11:
+		return "left_thigh"
+	case 12:
+		return "right_thigh"
+	case 13:
+		return "left_lower_leg"
+	case 14:
+		return "right_lower_leg"
+	case 15:
+		return "left_foot"
+	case 16:
+		return "right_foot"
+	default:
+		return "unknown"
+	}
+}
+
+// IsHead reports whether HitZone is one of the headshot zones ({1, 17}).
+func (h HitInfo) IsHead() bool { return h.HitZone == 1 || h.HitZone == 17 }
+
+// DecodeLastHit extracts the latched last-hit words (DamageType, HitSide, HitZone)
+// from a player animation blob starting at schemaHash. Supports Y11S1 (0x42D554AB),
+// Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18). Returns ok=false when no hit has
+// been recorded yet (HitZone == 0 && HitSide == 0).
+func DecodeLastHit(blob []byte) (HitInfo, bool) {
+	if len(blob) < 68 {
+		return HitInfo{}, false
+	}
+	var offDmg, offSide, offZone int
+	switch binary.LittleEndian.Uint32(blob[:4]) {
+	case 0x42D554AB, 0x1DA01F18:
+		offDmg, offSide, offZone = 48, 60, 64
+	case 0x2405010A:
+		offDmg, offSide, offZone = 44, 56, 60
+	default:
+		return HitInfo{}, false
+	}
+	hi := HitInfo{
+		DamageType: binary.LittleEndian.Uint32(blob[offDmg:]),
+		HitSide:    binary.LittleEndian.Uint32(blob[offSide:]),
+		HitZone:    binary.LittleEndian.Uint32(blob[offZone:]),
+	}
+	if hi.HitZone == 0 && hi.HitSide == 0 {
+		return HitInfo{}, false
+	}
+	return hi, true
+}
+
+// DeathReaction holds the death-graph inputs captured at the death tick.
 // DamageType: 0=AR, 1=SMG, 2=LMG, 3=DMR, 4=pistol, 5=shotgun, 6=machine_pistol, 9=explosive.
 // HitSide: 1=front, 2=back, 3=left, 4=right, 6=gadget_blast (probable: 251/275
 // kills on 47 Y11S3 rounds, 218/275 with 2 and 3 swapped). HitZone: 1 or 17 = head
@@ -191,7 +314,7 @@ type DeathReaction struct {
 	DamageType uint32
 	HitSide    uint32
 	HitZone    uint32
-	Posture    uint32 // 4=DBNO, 11=rappel
+	Posture    uint32 // stance/posture word at death (in Y11S3: 4=DBNO, 11=rappel)
 }
 
 // DecodeY11S3DeathReaction extracts death-graph hit inputs from a 0x2405010A blob
@@ -211,6 +334,30 @@ func DecodeY11S3DeathReaction(blob []byte) (DeathReaction, bool) {
 	}, true
 }
 
+// DecodeDeathReaction extracts death-graph hit inputs across Y11S1 (0x42D554AB),
+// Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18) when the death marker is set.
+func DecodeDeathReaction(blob []byte) (DeathReaction, bool) {
+	if len(blob) < 68 {
+		return DeathReaction{}, false
+	}
+	switch binary.LittleEndian.Uint32(blob[:4]) {
+	case 0x2405010A:
+		return DecodeY11S3DeathReaction(blob)
+	case 0x42D554AB, 0x1DA01F18:
+		if binary.LittleEndian.Uint32(blob[8:]) == 0 {
+			return DeathReaction{}, false
+		}
+		return DeathReaction{
+			Posture:    binary.LittleEndian.Uint32(blob[32:]),
+			DamageType: binary.LittleEndian.Uint32(blob[48:]),
+			HitSide:    binary.LittleEndian.Uint32(blob[60:]),
+			HitZone:    binary.LittleEndian.Uint32(blob[64:]),
+		}, true
+	default:
+		return DeathReaction{}, false
+	}
+}
+
 // IsY11S3Reinforcing reports whether a 0x2405010A player animation blob carries
 // the active wall-reinforcement deployment action (triple 8/12/207 at +68/+72/+76
 // and action duration f32 at +376).
@@ -224,6 +371,29 @@ func IsY11S3Reinforcing(blob []byte) (durSec float32, ok bool) {
 		d := f32(blob, 376)
 		if d >= 0.2 && d <= 8.0 {
 			return d, true
+		}
+	}
+	return 0, false
+}
+
+// IsReinforcing reports whether a player animation blob carries an active
+// wall/hatch reinforcement deployment action across Y11S3 (0x2405010A) and
+// Y11S4 (0x1DA01F18: triple 207/8/12 at +72/+76/+88, duration f32 at +220).
+func IsReinforcing(blob []byte) (durSec float32, ok bool) {
+	if len(blob) < 224 {
+		return 0, false
+	}
+	switch binary.LittleEndian.Uint32(blob[:4]) {
+	case 0x2405010A:
+		return IsY11S3Reinforcing(blob)
+	case 0x1DA01F18:
+		if binary.LittleEndian.Uint32(blob[72:]) == 207 &&
+			binary.LittleEndian.Uint32(blob[76:]) == 8 &&
+			binary.LittleEndian.Uint32(blob[88:]) == 12 {
+			d := f32(blob, 220)
+			if !math.IsNaN(float64(d)) && d >= 0.2 && d <= 8.0 {
+				return d, true
+			}
 		}
 	}
 	return 0, false
@@ -250,6 +420,8 @@ var identity3x3 = [9]float32{1, 0, 0, 0, 1, 0, 0, 0, 1}
 
 // DecodeRealBlastHoles parses all multi-group RealBlast destruction holes from
 // an EntityChannel 0xFE857360 payload (including the 4-byte 0xFE857360 archetype).
+// Supports both the Y11S1-Y11S3 4-byte header gap (n at s+4, holes at s+8) and
+// the Y11S4 5-byte gap (extra 0x00 byte at s+4, n at s+5, holes at s+9).
 func DecodeRealBlastHoles(pay []byte) ([]RealBlastHole, bool) {
 	if len(pay) < 120 || binary.LittleEndian.Uint32(pay[:4]) != 0xFE857360 {
 		return nil, false
@@ -262,88 +434,94 @@ func DecodeRealBlastHoles(pay []byte) ([]RealBlastHole, bool) {
 		if groups <= 0 || groups >= 512 {
 			continue
 		}
-		at := off + 4
-		var holes []RealBlastHole
-		ok := true
-		for g := 0; g < groups; g++ {
-			if at >= len(pay) {
-				ok = false
-				break
-			}
-			op := pay[at]
-			if op == 0xFE {
-				at++
-				continue
-			}
-			if op > 3 || at+109 > len(pay) {
-				ok = false
-				break
-			}
-			s := at + 101
-			n := int(binary.LittleEndian.Uint32(pay[s+4:]))
-			if n < 0 || n > 1024 || s+8+n*40 > len(pay) {
-				ok = false
-				break
-			}
-			srcUID := binary.LittleEndian.Uint64(pay[s-52:])
-			if srcUID < 0x10000 || srcUID >= (1<<40) {
-				ok = false
-				break
-			}
-			var rot [9]float32
-			maxErr := 0.0
-			allFin := true
-			for i := 0; i < 9; i++ {
-				v := f32(pay, s-36+i*4)
-				if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-					allFin = false
-					break
-				}
-				rot[i] = v
-				if d := math.Abs(float64(v - identity3x3[i])); d > maxErr {
-					maxErr = d
-				}
-			}
-			hasRot := allFin && maxErr >= 1e-4
-			base := s + 8
-			for k := 0; k < n; k++ {
-				hb := base + k*40
-				hx, hy, hz := f32(pay, hb), f32(pay, hb+4), f32(pay, hb+8)
-				rbFlag := f32(pay, hb+12)
-				rdx, rdy, rdz := f32(pay, hb+16), f32(pay, hb+20), f32(pay, hb+24)
-				rsv := binary.LittleEndian.Uint32(pay[hb+28:])
-				htype := binary.LittleEndian.Uint32(pay[hb+32:])
-				hscale := f32(pay, hb+36)
-				normSq := float64(rdx)*float64(rdx) + float64(rdy)*float64(rdy) + float64(rdz)*float64(rdz)
-				if !validWorldPos(hx, hy, hz) || (rbFlag != 0 && rbFlag != 1) ||
-					math.Abs(normSq-1.0) >= 0.01 || rsv != 0 ||
-					math.IsNaN(float64(hscale)) || hscale < 0 || hscale > 1.0 {
+		for _, gap := range [2]int{4, 5} {
+			at := off + 4
+			var holes []RealBlastHole
+			ok := true
+			for g := 0; g < groups; g++ {
+				if at >= len(pay) {
 					ok = false
 					break
 				}
-				if math.Abs(float64(hx)) <= 60 && math.Abs(float64(hy)) <= 60 && math.Abs(float64(hz)) <= 60 {
-					h := RealBlastHole{
-						SrcUID:   srcUID,
-						Pos:      [3]float32{hx, hy, hz},
-						RBFlag:   rbFlag,
-						Dir:      [3]float32{rdx, rdy, rdz},
-						HoleType: htype,
-						Scale:    hscale,
-						HasRot:   hasRot,
-					}
-					if hasRot {
-						h.CutRot = rot
-					}
-					holes = append(holes, h)
+				op := pay[at]
+				if op == 0xFE {
+					at++
+					continue
 				}
+				if op > 3 || at+101+gap+4 > len(pay) {
+					ok = false
+					break
+				}
+				s := at + 101
+				if gap == 5 && pay[s+4] != 0 {
+					ok = false
+					break
+				}
+				n := int(binary.LittleEndian.Uint32(pay[s+gap:]))
+				base := s + gap + 4
+				if n < 0 || n > 1024 || base+n*40 > len(pay) {
+					ok = false
+					break
+				}
+				srcUID := binary.LittleEndian.Uint64(pay[s-52:])
+				if srcUID < 0x10000 || srcUID >= (1<<40) {
+					ok = false
+					break
+				}
+				var rot [9]float32
+				maxErr := 0.0
+				allFin := true
+				for i := 0; i < 9; i++ {
+					v := f32(pay, s-36+i*4)
+					if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+						allFin = false
+						break
+					}
+					rot[i] = v
+					if d := math.Abs(float64(v - identity3x3[i])); d > maxErr {
+						maxErr = d
+					}
+				}
+				hasRot := allFin && maxErr >= 1e-4
+				for k := 0; k < n; k++ {
+					hb := base + k*40
+					hx, hy, hz := f32(pay, hb), f32(pay, hb+4), f32(pay, hb+8)
+					rbFlag := f32(pay, hb+12)
+					rdx, rdy, rdz := f32(pay, hb+16), f32(pay, hb+20), f32(pay, hb+24)
+					rsv := binary.LittleEndian.Uint32(pay[hb+28:])
+					htype := binary.LittleEndian.Uint32(pay[hb+32:])
+					hscale := f32(pay, hb+36)
+					normSq := float64(rdx)*float64(rdx) + float64(rdy)*float64(rdy) + float64(rdz)*float64(rdz)
+					if !validWorldPos(hx, hy, hz) || (rbFlag != 0 && rbFlag != 1) ||
+						math.Abs(normSq-1.0) >= 0.01 || rsv != 0 ||
+						math.IsNaN(float64(hscale)) || hscale < 0 || hscale > 1.0 {
+						ok = false
+						break
+					}
+					if math.Abs(float64(hx)) <= 60 && math.Abs(float64(hy)) <= 60 && math.Abs(float64(hz)) <= 60 {
+						h := RealBlastHole{
+							SrcUID:   srcUID,
+							Pos:      [3]float32{hx, hy, hz},
+							RBFlag:   rbFlag,
+							Dir:      [3]float32{rdx, rdy, rdz},
+							HoleType: htype,
+							Scale:    hscale,
+							HasRot:   hasRot,
+						}
+						if hasRot {
+							h.CutRot = rot
+						}
+						holes = append(holes, h)
+					}
+				}
+				if !ok {
+					break
+				}
+				at = base + n*40
 			}
-			if !ok {
-				break
+			if ok && at == len(pay) && len(holes) > 0 {
+				return holes, true
 			}
-			at = base + n*40
-		}
-		if ok && at == len(pay) && len(holes) > 0 {
-			return holes, true
 		}
 	}
 	return nil, false
@@ -603,21 +781,7 @@ func DecodeAimQuat(pay []byte, codeVer, xformEnd, animEnd int) (AimOrientation, 
 	if !ok {
 		return AimOrientation{}, false
 	}
-	qx, qy, qz, qw := float64(q[0]), float64(q[1]), float64(q[2]), float64(q[3])
-	fx := 2.0 * (qx*qy - qw*qz)
-	fy := 1.0 - 2.0*(qx*qx+qz*qz)
-	fz := 2.0 * (qy*qz + qw*qx)
-	if fz < -1 {
-		fz = -1
-	} else if fz > 1 {
-		fz = 1
-	}
-	pitch := math.Asin(fz) * 180.0 / math.Pi
-	yaw := 0.0
-	if math.Abs(fx)+math.Abs(fy) > 1e-4 {
-		yaw = math.Atan2(fy, fx) * 180.0 / math.Pi
-	}
-	return AimOrientation{Quat: q, YawDeg: yaw, PitchDeg: pitch}, true
+	return QuatAim(q)
 }
 
 // SpawnHeader holds the cross-season header fields decoded from an EntityChannel
