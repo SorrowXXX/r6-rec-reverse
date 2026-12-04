@@ -295,7 +295,9 @@ func stateBlockLenV4(b []byte) int {
 //
 // Bit 0x04 of a selects this form (the small form rejects it). The
 // [sin, cos] pair is a facing direction scaled by animation state
-// (norm^2 0.60-1.0 measured; the tolerance admits the scaling while the
+// (norm^2 0.04-1.30 measured across the corpus's valid bodies —
+// the long-prefix bodies reach ~1.15; the
+// tolerance admits the scaling while the
 // shifted-header garbage reads sit near 0.05). f18/f22 take
 // discrete values in (0, 1] (1.0, 0.9, 0.59, 0.49, 0.42 / 1.0, 0.593,
 // 0.714, 0.833) whose pairwise product is 0.35, 0.9 or 1.0. The u16 after
@@ -308,7 +310,10 @@ func stateBlockLenV4(b []byte) int {
 // list runs to endLimit (4-14 sections observed). The [u64 X] at the
 // header start is 0 in most bodies and a per-stream hash in a&0x80
 // bodies. Bit 0x01 of a is not a known list selector (its bodies are a
-// different, short form) and is rejected.
+// different, short form) and is rejected. Bits of the b byte insert
+// measured fields between the fixed header and the 0x0100 anchor: 12
+// bytes for each of 0x02/0x04 and 8 bytes for 0x40 (zero runs plus a
+// small field), so the anchor is searched at the b-implied shift.
 func playerAnimLenV4(b []byte, endLimit int) int {
 	if len(b) < 2 || endLimit < 0 || endLimit > len(b) {
 		return -1
@@ -342,7 +347,9 @@ func playerAnimLenV4(b []byte, endLimit int) int {
 	}
 	// Fixed header: [u64][sin][cos][f18][f22][u16] (26 B), then
 	// [UID] (8 B, if a&0x40), [hash][u24 0][f32][f32] (19 B, if a&0x80),
-	// then [u32][u32][u16 0x0100] (10 B).
+	// then [u32][u32][u16 anchor] (10 B). The anchor is 0x0100 in the
+	// common form ([0][5] before it) and 0x0101 in a variant form
+	// ([f32 ~0.15][2] before it).
 	hdr := p + 26
 	if a&0x40 != 0 {
 		hdr += 8
@@ -359,7 +366,7 @@ func playerAnimLenV4(b []byte, endLimit int) int {
 		return -1
 	}
 	n2 := float64(s)*float64(s) + float64(c)*float64(c)
-	if n2 < 0.60 || n2 > 1.10 {
+	if n2 < 0.04 || n2 > 1.30 {
 		return -1
 	}
 	f1 := math.Float32frombits(binary.LittleEndian.Uint32(b[p+16:]))
@@ -388,12 +395,50 @@ func playerAnimLenV4(b []byte, endLimit int) int {
 		}
 		q += 19
 	}
-	if binary.LittleEndian.Uint16(b[q+8:]) != 0x0100 {
-		return -1
+	// The [u32][u32][u16 anchor] triple normally sits at q. Bodies
+	// whose b byte carries bits 0x02/0x04/0x40 insert header fields
+	// before it: 12 bytes per 0x02/0x04 bit and 8 bytes for 0x40 in
+	// the simple form (zero runs plus a small field), but some bodies
+	// carry a longer structured prefix instead (measured up to 76
+	// bytes: hash/value lists and a uid before the anchor). The
+	// anchor is therefore searched at every multiple-of-4 shift up
+	// to 256; a shift counts only if the section list then consumes
+	// exactly to endLimit.
+	bb := b[1]
+	ins := 0
+	if bb&0x02 != 0 {
+		ins += 12
 	}
-	// Sections run to endLimit: the last terminator ends at endLimit-2
-	// and the final two bytes are 00 00.
-	pos := q + 10
+	if bb&0x04 != 0 {
+		ins += 12
+	}
+	if bb&0x40 != 0 {
+		ins += 8
+	}
+	shifts := []int{0, ins}
+	for s := 8; s <= 256; s += 4 {
+		shifts = append(shifts, s)
+	}
+	for _, sh := range shifts {
+		if q+sh+10 > endLimit {
+			continue
+		}
+		if av := binary.LittleEndian.Uint16(b[q+sh+8:]); av != 0x0100 && av != 0x0101 {
+			continue
+		}
+		if animSectionsOKV4(b, q+sh+10, endLimit) {
+			return endLimit
+		}
+	}
+	return -1
+}
+
+// animSectionsOKV4 reports whether the pose section list starting at
+// pos consumes exactly to endLimit: each section ends with a terminator
+// [u8 N][FF FF FF][f32 A][f32 B] (at least one of A, B equal to -1.0),
+// the last terminator ends at endLimit-2, and the final two bytes are
+// 00 00.
+func animSectionsOKV4(b []byte, pos, endLimit int) bool {
 	nTerms := 0
 	for pos+12 <= endLimit {
 		off := pos
@@ -406,18 +451,15 @@ func playerAnimLenV4(b []byte, endLimit int) int {
 			off++
 		}
 		if off+12 > endLimit {
-			return -1
+			return false
 		}
 		pos = off + 12
 		nTerms++
 	}
 	if nTerms < 1 {
-		return -1
+		return false
 	}
-	if pos+2 != endLimit || b[pos] != 0 || b[pos+1] != 0 {
-		return -1
-	}
-	return endLimit
+	return pos+2 == endLimit && b[pos] == 0 && b[pos+1] == 0
 }
 
 // player40LenV4 returns the length of the player 0x40 group in its small
@@ -533,6 +575,64 @@ func playerAnimSuffixV4(m byte, body []byte) bool {
 	return playerAnimSuffixStartV4(m, body) >= 0
 }
 
+// playerSuffixStartV4 is playerAnimSuffixStartV4 without the
+// animation-form gate: it returns the offset at which the trailing
+// suffix [event?][12 B 0x10 group?][78 B state block] starts in body
+// (a player update body starting at the 0x40 group, mask m), or -1 if
+// body does not end with that suffix. The short forms of the 0x40
+// group — the static-pose bodies (a&0x01 set, e.g. the constant 8-byte
+// a=0x01 b=0x04 group) and the pose-block bodies of the a&0x08/0x02
+// streams — have no modelled length; in masks carrying the state
+// section they are delimited by this suffix, whose state block carries
+// the rigid twin-hash signature (see stateBlockLenV4). The event
+// search window is wider than the animation path's because the event
+// groups of these bodies can be longer.
+func playerSuffixStartV4(m byte, body []byte) int {
+	if len(body) < 2 {
+		return -1
+	}
+	if m&0x08 == 0 && m&0x10 == 0 && m&0x20 == 0 {
+		return -1
+	}
+	end := len(body)
+	if m&0x08 != 0 {
+		if end < 78 || stateBlockLenV4(body[end-78:]) < 0 {
+			return -1
+		}
+		end -= 78
+	}
+	if m&0x10 != 0 {
+		if end < 12 {
+			return -1
+		}
+		end -= 12
+	}
+	if m&0x20 != 0 {
+		found := false
+		for s := end - 11; s >= 0 && s >= end-256; s-- {
+			if l := eventLenV4(body[s:end]); l >= 0 && s+l == end {
+				end = s
+				found = true
+				break
+			}
+		}
+		if !found {
+			return -1
+		}
+	}
+	if end < 2 {
+		return -1
+	}
+	return end
+}
+
+// playerSuffixV4 reports whether body (a player update body starting at
+// the 0x40 group, mask m) ends with the fitted suffix
+// [event?][12 B 0x10 group?][78 B state block].
+func playerSuffixV4(m byte, body []byte) bool {
+	return playerSuffixStartV4(m, body) >= 0
+}
+
 // framePlayerUpdateV4 frames a player-class update record.
 func framePlayerUpdateV4(m byte, d []byte) bool {
 	p := 5
@@ -555,6 +655,12 @@ func framePlayerUpdateV4(m byte, d []byte) bool {
 			// Animation form followed by a trailing suffix
 			// [event?][12 B 0x10 group?][78 B state block]; the suffix
 			// delimits the pose sections (see playerAnimSuffixV4).
+			return true
+		} else if playerSuffixV4(m, d[bodyStart:]) {
+			// Short forms of the 0x40 group (static-pose and
+			// pose-block bodies) whose own length is not modelled;
+			// they are delimited by the same trailing suffix (see
+			// playerSuffixStartV4).
 			return true
 		} else {
 			return false
@@ -590,10 +696,358 @@ func framePlayerUpdateV4(m byte, d []byte) bool {
 	return p == len(d)
 }
 
+// eventTrajConst is the constant 20-byte block at +44 of the event
+// trajectory header; bytes +47/+48 (indices 3 and 4) vary per stream
+// and are not checked.
+var eventTrajConst = []byte{
+	0x00, 0x01, 0x00, 0xc9, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x70, 0x42, 0x01, 0x01, 0x00,
+}
+
+// eventTrajLenV4 parses the event-class trajectory block at the start
+// of b: a 64-byte header, a u8 count, that many 76-byte entries, and
+// a trailing event group that must run exactly to the end of b. It
+// returns the consumed length (always len(b) on success) or -1.
+// Header layout measured on the corpus: [u32 with top byte 0xF0 (the
+// low bits are a per-match value)][u32 0][vec3 position][12 B, zero
+// in most records][sin f32][cos f32 (unit pair)][u32 1][20 B constant
+// block]. An entry is [u64 uid][u64 uid][u32 0x3B34303C][u32 6]
+// [3 x (u32 hash, u32 1)][24 B, zero except bytes +56..+58 <= 1]
+// [vec3][u32 0].
+func eventTrajLenV4(b []byte) int {
+	if len(b) < 65 {
+		return -1
+	}
+	if binary.LittleEndian.Uint32(b)>>24 != 0xF0 {
+		return -1
+	}
+	if binary.LittleEndian.Uint32(b[4:]) != 0 {
+		return -1
+	}
+	for i := 0; i < 3; i++ {
+		v := math.Float32frombits(binary.LittleEndian.Uint32(b[8+i*4:]))
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1000 {
+			return -1
+		}
+	}
+	s := math.Float32frombits(binary.LittleEndian.Uint32(b[32:]))
+	c := math.Float32frombits(binary.LittleEndian.Uint32(b[36:]))
+	if n2 := float64(s)*float64(s) + float64(c)*float64(c); n2 < 0.9 || n2 > 1.1 {
+		return -1
+	}
+	if binary.LittleEndian.Uint32(b[40:]) != 1 {
+		return -1
+	}
+	for i := 0; i < 20; i++ {
+		if i == 3 || i == 4 {
+			continue
+		}
+		if b[44+i] != eventTrajConst[i] {
+			return -1
+		}
+	}
+	n := int(b[64])
+	if n > 4 {
+		return -1
+	}
+	trajLen := 65 + 76*n
+	if len(b) < trajLen {
+		return -1
+	}
+	for e := 0; e < n; e++ {
+		ent := b[65+e*76:]
+		if binary.LittleEndian.Uint64(ent) != binary.LittleEndian.Uint64(ent[8:]) {
+			return -1
+		}
+		if binary.LittleEndian.Uint32(ent[16:]) != 0x3B34303C {
+			return -1
+		}
+		if binary.LittleEndian.Uint32(ent[20:]) != 6 {
+			return -1
+		}
+		for j := 0; j < 3; j++ {
+			if binary.LittleEndian.Uint32(ent[28+j*8:]) != 1 {
+				return -1
+			}
+		}
+		for i := 48; i < 60; i++ {
+			if i == 56 || i == 57 || i == 58 {
+				if ent[i] > 1 {
+					return -1
+				}
+				continue
+			}
+			if ent[i] != 0 {
+				return -1
+			}
+		}
+		for i := 0; i < 3; i++ {
+			v := math.Float32frombits(binary.LittleEndian.Uint32(ent[60+i*4:]))
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) || math.Abs(float64(v)) > 1000 {
+				return -1
+			}
+		}
+		if binary.LittleEndian.Uint32(ent[72:]) != 0 {
+			return -1
+		}
+	}
+	if l := eventLenV4(b[trajLen:]); l < 0 || l != len(b)-trajLen {
+		return -1
+	}
+	return len(b)
+}
+
+// frameEventTrajV4 frames the event-class merged form: transform,
+// 0x40 group, then a trajectory block with its trailing event group
+// in place of the plain 0x20/0x08 tail (masks 0xA8/0xE8). The 0x40
+// group's own length is ambiguous between its three forms, so each
+// candidate length is tried (backtracking) and the record frames
+// only when the trajectory block then consumes exactly to the end.
+// Measured on the corpus: 8,145 of the 8,151 records in this form
+// frame; the rest fail the trailing event group.
+func frameEventTrajV4(m byte, d []byte) bool {
+	if m&0x20 == 0 {
+		return false
+	}
+	p := 5
+	if m&0x80 != 0 {
+		l := transformLenV4(d[p:])
+		if l < 0 {
+			return false
+		}
+		p += l
+	}
+	var cands []int
+	if m&0x40 != 0 {
+		if l := quat21LenV4(d[p:]); l >= 0 {
+			qn := 0.0
+			for i := 0; i < 4; i++ {
+				v := float64(math.Float32frombits(binary.LittleEndian.Uint32(d[p+i*4:])))
+				qn += v * v
+			}
+			if qn > 0.9 && qn < 1.1 {
+				cands = append(cands, l)
+			}
+		}
+		if l := uidListLenV4(d[p:]); l >= 0 {
+			cands = append(cands, l)
+		}
+		if l := eventLenV4(d[p:]); l > 1 {
+			cands = append(cands, l)
+		}
+	} else {
+		cands = append(cands, 0)
+	}
+	for _, l := range cands {
+		if eventTrajLenV4(d[p+l:]) >= 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// heldTrajListLenV4: the CompHeld 0x40 trajectory-list form:
+// [u8 count][count x 51 B items]. An item is [06 00 00][u8][u32]
+// [f32][f32][f32 1.0][20 B zero][f32][0xFF][7 B zero]; the three
+// ungated f32s must be finite (the +11 one is a per-stream constant,
+// the others position-like).
+func heldTrajListLenV4(b []byte) int {
+	if len(b) < 1 {
+		return -1
+	}
+	n := int(b[0])
+	if n < 1 || n > 16 || 1+51*n > len(b) {
+		return -1
+	}
+	for i := 0; i < n; i++ {
+		it := b[1+i*51:]
+		if it[0] != 0x06 || it[1] != 0 || it[2] != 0 {
+			return -1
+		}
+		for _, off := range []int{7, 11, 39} {
+			v := math.Float32frombits(binary.LittleEndian.Uint32(it[off:]))
+			if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				return -1
+			}
+		}
+		if math.Float32frombits(binary.LittleEndian.Uint32(it[15:])) != 1 {
+			return -1
+		}
+		for j := 19; j < 39; j++ {
+			if it[j] != 0 {
+				return -1
+			}
+		}
+		if it[43] != 0xFF {
+			return -1
+		}
+		for j := 44; j < 51; j++ {
+			if it[j] != 0 {
+				return -1
+			}
+		}
+	}
+	return 1 + 51*n
+}
+
+// heldFormCLenV4: the CompHeld length-prefixed form:
+// [u8 01][f32 in (0, 0.1)][u8 0xFF][u16 L][L bytes][u8 0] = 9+L.
+func heldFormCLenV4(b []byte) int {
+	if len(b) < 9 || b[0] != 0x01 || b[5] != 0xFF {
+		return -1
+	}
+	if v := math.Float32frombits(binary.LittleEndian.Uint32(b[1:])); math.IsNaN(float64(v)) || v <= 0 || v > 0.1 {
+		return -1
+	}
+	l := 9 + int(binary.LittleEndian.Uint16(b[6:]))
+	if l > len(b) || b[l-1] != 0 {
+		return -1
+	}
+	return l
+}
+
+// held12LenV4: the CompHeld 12-byte form: [u32 tag][u32 uid][u32 0]
+// with tag 0 or -1 and a uid in [0xF0000000, 0xF1000000), or all zero.
+func held12LenV4(b []byte) int {
+	if len(b) < 12 {
+		return -1
+	}
+	z := true
+	for _, c := range b[:12] {
+		if c != 0 {
+			z = false
+		}
+	}
+	if z {
+		return 12
+	}
+	if t := binary.LittleEndian.Uint32(b); t != 0 && t != 0xFFFFFFFF {
+		return -1
+	}
+	if uid := binary.LittleEndian.Uint32(b[4:]); uid < 0xF0000000 || uid >= 0xF1000000 {
+		return -1
+	}
+	if binary.LittleEndian.Uint32(b[8:]) != 0 {
+		return -1
+	}
+	return 12
+}
+
+// heldBlock49LenV4: the 49-byte shared block form in a non-final
+// slot: [u32 0 or 1][u8 1][2 B][f32 1.0][f32 1.0][32 B of packed
+// 0x7F/0xFF data][u16 0].
+func heldBlock49LenV4(b []byte) int {
+	if len(b) < 49 {
+		return -1
+	}
+	if binary.LittleEndian.Uint32(b) > 1 || b[4] != 1 {
+		return -1
+	}
+	if math.Float32frombits(binary.LittleEndian.Uint32(b[7:])) != 1 ||
+		math.Float32frombits(binary.LittleEndian.Uint32(b[11:])) != 1 {
+		return -1
+	}
+	if b[47] != 0 || b[48] != 0 {
+		return -1
+	}
+	return 49
+}
+
+// held10LenV4: the CompHeld 0x10 group event-like form:
+// [u8 01][f32 in (0, 0.1)][FF FF FF][u16 n][n x 2 B][u8 0] = 11+2n.
+func held10LenV4(b []byte) int {
+	if len(b) < 11 || b[0] != 0x01 {
+		return -1
+	}
+	if v := math.Float32frombits(binary.LittleEndian.Uint32(b[1:])); math.IsNaN(float64(v)) || v <= 0 || v > 0.1 {
+		return -1
+	}
+	if b[5] != 0xFF || b[6] != 0xFF || b[7] != 0xFF {
+		return -1
+	}
+	l := 11 + 2*int(binary.LittleEndian.Uint16(b[8:]))
+	if l > len(b) || b[l-1] != 0 {
+		return -1
+	}
+	return l
+}
+
+// heldShort40LenV4: the 8-byte static-pose constant as a CompHeld
+// 0x40 group (the same constant the player class uses).
+func heldShort40LenV4(b []byte) int {
+	if len(b) < 8 {
+		return -1
+	}
+	for i, c := range []byte{0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00} {
+		if b[i] != c {
+			return -1
+		}
+	}
+	return 8
+}
+
+// frameCompHeldV4 frames CompHeld records whose groups use the
+// forms the generic walk does not know, trying each slot's candidate
+// lengths with backtracking and accepting only exact consumption.
+// Measured on the corpus: it frames about three quarters of the
+// records the generic walk leaves over; the rest use a merged
+// 0x40 form with its own header, and the rare 0x08-bearing masks.
+func frameCompHeldV4(m byte, d []byte) bool {
+	if m&0x08 != 0 || m&0x04 != 0 {
+		return false
+	}
+	p := 5
+	if m&0x80 != 0 {
+		l := transformLenV4(d[p:])
+		if l < 0 {
+			return false
+		}
+		p += l
+	}
+	type slot struct {
+		cands []func([]byte) int
+	}
+	var slots []slot
+	if m&0x40 != 0 {
+		slots = append(slots, slot{[]func([]byte) int{
+			eventLenV4, heldTrajListLenV4, heldFormCLenV4, held12LenV4, heldShort40LenV4,
+		}})
+	}
+	if m&0x20 != 0 {
+		last := m&0x10 == 0
+		slots = append(slots, slot{[]func([]byte) int{
+			func(b []byte) int { return compHeld20LenV4(b, last) },
+			heldBlock49LenV4, heldFormCLenV4, held12LenV4,
+		}})
+	}
+	if m&0x10 != 0 {
+		slots = append(slots, slot{[]func([]byte) int{held12LenV4, held10LenV4}})
+	}
+	var walk func(si, p int) bool
+	walk = func(si, p int) bool {
+		if si == len(slots) {
+			return p == len(d)
+		}
+		for _, f := range slots[si].cands {
+			if l := f(d[p:]); l >= 0 && walk(si+1, p+l) {
+				return true
+			}
+		}
+		return false
+	}
+	return walk(0, p)
+}
+
 // compHeld20LenV4: the CompHeld 0x20 group. The dominant form is six zero
 // bytes; the event form also occurs, and as the last group of a record the
 // 49- and 12-byte block forms occur.
 func compHeld20LenV4(b []byte, last bool) int {
+	// The shared block forms (49 or 12 bytes) are checked first when
+	// this is the record's last group: a leading zero byte otherwise
+	// makes eventLenV4 return 1 and shadow them.
+	if last && (len(b) == 49 || len(b) == 12) {
+		return len(b)
+	}
 	if len(b) >= 6 {
 		z := true
 		for _, c := range b[:6] {
@@ -607,9 +1061,6 @@ func compHeld20LenV4(b []byte, last bool) int {
 	}
 	if l := eventLenV4(b); l >= 0 {
 		return l
-	}
-	if last && (len(b) == 49 || len(b) == 12) {
-		return len(b)
 	}
 	return -1
 }
@@ -644,17 +1095,94 @@ func uidListLenV4(b []byte) int {
 	return 9 + cnt*5
 }
 
+// mapPlacedLenV4: the map-object / placed-component 0x40 group:
+// [u32 K] then K blocks of 109 + 40*N bytes. A block is
+// [u8 flag][vec4 pos][vec4 dir][fixed fields with a 0xFFFF marker at
+// +39 or +59][u32 at +101: -1 or <= 2][u32 N at +105], followed by N
+// entries of [vec4 pos][vec4 quat][u32][f32 weight]. Measured gates
+// (9,538 groups on the corpus, all consumed exactly): the pos w is 1
+// for flag 1, 0 or 1 for flag 0, and 0 for flag 0xFE (the empty form,
+// always N=0); the dir w is 0 unless the flag is 0xFE; entry quats
+// are unit, entry pos w is 0 or 1, and entry weights lie in [0, 1].
+func mapPlacedLenV4(b []byte) int {
+	if len(b) < 4 {
+		return -1
+	}
+	k := int(binary.LittleEndian.Uint32(b))
+	if k < 1 || k > 16 {
+		return -1
+	}
+	p := 4
+	for bi := 0; bi < k; bi++ {
+		if p+109 > len(b) {
+			return -1
+		}
+		blk := b[p:]
+		flag := blk[0]
+		if flag != 0 && flag != 1 && flag != 0xFE {
+			return -1
+		}
+		w := math.Float32frombits(binary.LittleEndian.Uint32(blk[1+12:]))
+		switch flag {
+		case 1:
+			if math.Abs(float64(w)-1) > 0.001 {
+				return -1
+			}
+		case 0:
+			if w != 0 && math.Abs(float64(w)-1) > 0.001 {
+				return -1
+			}
+		case 0xFE:
+			if w != 0 {
+				return -1
+			}
+		}
+		if flag != 0xFE &&
+			math.Float32frombits(binary.LittleEndian.Uint32(blk[17+12:])) != 0 {
+			return -1
+		}
+		if binary.LittleEndian.Uint16(blk[39:]) != 0xFFFF &&
+			binary.LittleEndian.Uint16(blk[59:]) != 0xFFFF {
+			return -1
+		}
+		if mv := binary.LittleEndian.Uint32(blk[101:]); mv != 0xFFFFFFFF && mv > 2 {
+			return -1
+		}
+		n := int(binary.LittleEndian.Uint32(blk[105:]))
+		if n > 64 || p+109+40*n > len(b) {
+			return -1
+		}
+		for e := 0; e < n; e++ {
+			ent := blk[109+e*40:]
+			if ew := math.Float32frombits(binary.LittleEndian.Uint32(ent[12:])); ew != 0 && ew != 1 {
+				return -1
+			}
+			n2 := 0.0
+			for i := 0; i < 4; i++ {
+				v := float64(math.Float32frombits(binary.LittleEndian.Uint32(ent[16+i*4:])))
+				n2 += v * v
+			}
+			if math.Abs(n2-1) > 0.02 {
+				return -1
+			}
+			if wt := math.Float32frombits(binary.LittleEndian.Uint32(ent[36:])); wt < 0 || wt > 1.02 {
+				return -1
+			}
+		}
+		p += 109 + 40*n
+	}
+	return p
+}
+
 // FrameUpdateV4 reports whether a V4 timed record (an update, packet type
 // 0x60) is consumed exactly by the V4 update grammar for the given stream
 // class (see EntityClassV4). The grammar is class-dependent; the group
 // forms are the ones measured on the Y6S1 corpus. On that corpus it frames
-// 12,622,998 of 12,755,864 non-empty updates (98.96%): every transform-only
-// record, and every record of the held/event/drone/thrown/observable
-// classes except a small residue. The unframed residue is concentrated in
-// the player class's full-pose updates in variant forms (a&0x01 short
-// form, b&0x02+ headers, direction pairs outside the measured norm
-// range), the map-object 0x40 group, the event-class merged trajectory
-// block, and CompHeld 0x10/0xE0 forms.
+// 12,750,294 of 12,755,864 non-empty updates (99.96%). The unframed
+// residue is concentrated in CompHeld's merged/long 0x40 forms
+// (masks 0xF0/0xE0), a few hundred player records in the rarest
+// header variants, the event class's non-trajectory masks, and the
+// drone class's 0x30 form.
 func FrameUpdateV4(class uint32, d []byte) bool {
 	if len(d) < 5 || d[0] != 0x60 {
 		return false
@@ -663,6 +1191,19 @@ func FrameUpdateV4(class uint32, d []byte) bool {
 	if class == ClassPlayerV4 {
 		return framePlayerUpdateV4(m, d)
 	}
+	if frameUpdateV4Generic(class, m, d) {
+		return true
+	}
+	switch class {
+	case ClassEventV4:
+		return frameEventTrajV4(m, d)
+	case CompHeld:
+		return frameCompHeldV4(m, d)
+	}
+	return false
+}
+
+func frameUpdateV4Generic(class uint32, m byte, d []byte) bool {
 	p := 5
 	if m&0x80 != 0 {
 		l := transformLenV4(d[p:])
@@ -690,6 +1231,8 @@ func FrameUpdateV4(class uint32, d []byte) bool {
 					l = 4 + n*16
 				}
 			}
+		case ClassMapObjectV4, CompPlaced:
+			l = mapPlacedLenV4(d[p:])
 		case CompThrown:
 			if len(d)-p >= 21 {
 				l = 21

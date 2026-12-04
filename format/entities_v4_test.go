@@ -375,6 +375,246 @@ func TestFrameUpdateV4PlayerAnim(t *testing.T) {
 	}
 }
 
+// spliceZeros returns g with n zero bytes inserted at offset off.
+func spliceZeros(g []byte, off, n int) []byte {
+	out := make([]byte, 0, len(g)+n)
+	out = append(out, g[:off]...)
+	out = append(out, make([]byte, n)...)
+	out = append(out, g[off:]...)
+	return out
+}
+
+func TestPlayerAnimLenV4ShiftedAnchor(t *testing.T) {
+	// In animGroupV4(0x04, b) the [u32 0][u32 5][u16 0x0100] anchor
+	// triple starts at offset 28. Bodies whose b byte carries the
+	// 0x02/0x04/0x40 bits insert measured fields before it (12 bytes
+	// per 0x02/0x04 bit, 8 bytes for 0x40).
+	base := animGroupV4(0x04, 0x02)
+	if l := playerAnimLenV4(spliceZeros(base, 28, 12), len(base)+12); l != len(base)+12 {
+		t.Error("playerAnimLenV4 rejected the b=0x02 (+12) anchor shift")
+	}
+	base = animGroupV4(0x24, 0x43)
+	if l := playerAnimLenV4(spliceZeros(base, 28, 20), len(base)+20); l != len(base)+20 {
+		t.Error("playerAnimLenV4 rejected the b=0x43 (+20) anchor shift")
+	}
+	base = animGroupV4(0x24, 0x41)
+	if l := playerAnimLenV4(spliceZeros(base, 28, 8), len(base)+8); l != len(base)+8 {
+		t.Error("playerAnimLenV4 rejected the b=0x41 (+8) anchor shift")
+	}
+	// A shifted group whose sections are then truncated must fail.
+	g := spliceZeros(animGroupV4(0x04, 0x02), 28, 12)
+	if playerAnimLenV4(g[:len(g)-1], len(g)-1) >= 0 {
+		t.Error("playerAnimLenV4 accepted a truncated shifted-anchor group")
+	}
+	// Full record: M=0x68 (no transform group under this mask),
+	// shifted-anchor anim group running to the record end.
+	d := []byte{0x60, 0x73, 0x85, 0xFE, 0x68}
+	d = append(d, spliceZeros(animGroupV4(0x04, 0x02), 28, 12)...)
+	if !FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("player M=0x68 record with a b=0x02 shifted anchor did not frame")
+	}
+}
+
+func TestPlayerAnimLenV4GateVariants(t *testing.T) {
+	// A direction pair scaled well below the common range: sin=0.2,
+	// cos=0.1 gives norm^2 = 0.05, measured on valid corpus bodies.
+	g := animGroupV4(0x04, 0x00)
+	putF32(g, 10, 0.2)
+	putF32(g, 14, 0.1)
+	if l := playerAnimLenV4(g, len(g)); l != len(g) {
+		t.Error("playerAnimLenV4 rejected a low-norm direction pair")
+	}
+	// The variant anchor 0x0101 (with [f32][2] before it).
+	g = animGroupV4(0x04, 0x01)
+	putF32(g, 28, 0.15)
+	putU32(g, 32, 2)
+	binary.LittleEndian.PutUint16(g[36:], 0x0101)
+	if l := playerAnimLenV4(g, len(g)); l != len(g) {
+		t.Error("playerAnimLenV4 rejected the 0x0101 anchor variant")
+	}
+	// An unmeasured anchor value must still fail.
+	g = animGroupV4(0x04, 0x00)
+	binary.LittleEndian.PutUint16(g[36:], 0x0102)
+	if playerAnimLenV4(g, len(g)) >= 0 {
+		t.Error("playerAnimLenV4 accepted anchor 0x0102")
+	}
+}
+
+func TestPlayerAnimLenV4LongPrefix(t *testing.T) {
+	// A b=0x02 body with a 76-byte structured prefix before the
+	// anchor, and a direction pair with norm^2 ~1.15.
+	g := animGroupV4(0x24, 0x02)
+	putF32(g, 10, -0.484)
+	putF32(g, 14, 0.955)
+	g = spliceZeros(g, 28, 76)
+	if l := playerAnimLenV4(g, len(g)); l != len(g) {
+		t.Error("playerAnimLenV4 rejected the 76-byte prefix form")
+	}
+}
+
+func TestFrameUpdateV4MapPlaced(t *testing.T) {
+	// One block (flag 1) with one entry: 4 + 109 + 40 = 153 bytes,
+	// the modal corpus length for this group.
+	g := make([]byte, 153)
+	putU32(g, 0, 1) // K
+	g[4] = 1        // block flag
+	putF32(g, 4+13, 1)
+	binary.LittleEndian.PutUint16(g[4+39:], 0xFFFF)
+	putU32(g, 4+101, 0xFFFFFFFF)
+	putU32(g, 4+105, 1) // N
+	ent := 4 + 109
+	putF32(g, ent+12, 0)    // entry pos w
+	putF32(g, ent+16+12, 1) // entry quat w (unit)
+	putF32(g, ent+36, 0.5)  // entry weight
+	if l := mapPlacedLenV4(g); l != len(g) {
+		t.Fatalf("mapPlacedLenV4 = %d, want %d", l, len(g))
+	}
+	d := []byte{0x60, 0x73, 0x85, 0xFE, 0x40}
+	d = append(d, g...)
+	if !FrameUpdateV4(CompPlaced, d) {
+		t.Error("map-object M=0x40 record did not frame")
+	}
+	// An out-of-range entry weight must fail.
+	bad := append([]byte(nil), g...)
+	putF32(bad, ent+36, 1.5)
+	if mapPlacedLenV4(bad) >= 0 {
+		t.Error("mapPlacedLenV4 accepted weight 1.5")
+	}
+	// K = 0 must fail.
+	bad = append([]byte(nil), g...)
+	putU32(bad, 0, 0)
+	if mapPlacedLenV4(bad) >= 0 {
+		t.Error("mapPlacedLenV4 accepted K=0")
+	}
+}
+
+func TestFrameUpdateV4EventTraj(t *testing.T) {
+	// M=0xA8: transform, then the trajectory block (n=0) and a
+	// trailing empty event group.
+	d := []byte{0x60, 0x73, 0x85, 0xFE, 0xA8, 0x03}
+	pos := make([]byte, 16)
+	putF32(pos, 0, 1)
+	d = append(d, pos...)
+	quat := make([]byte, 16)
+	putF32(quat, 12, 1)
+	d = append(d, quat...)
+	traj := make([]byte, 65)
+	putU32(traj, 0, 0xF0051C10)
+	putF32(traj, 8, 1)
+	putF32(traj, 12, 2)
+	putF32(traj, 16, 3)
+	putF32(traj, 32, 0.6)
+	putF32(traj, 36, 0.8)
+	putU32(traj, 40, 1)
+	copy(traj[44:], eventTrajConst)
+	d = append(d, traj...)
+	d = append(d, 0x00) // empty event group
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event M=0xA8 trajectory record did not frame")
+	}
+	// A broken header constant must fail.
+	bad := append([]byte(nil), d...)
+	bad[5+33+50] ^= 0xFF
+	if FrameUpdateV4(ClassEventV4, bad) {
+		t.Error("trajectory record with a corrupted constant block framed")
+	}
+}
+
+func heldBlock49() []byte {
+	b := make([]byte, 49)
+	b[4] = 1
+	putF32(b, 7, 1)
+	putF32(b, 11, 1)
+	for i := 15; i < 47; i++ {
+		b[i] = 0xFF
+	}
+	return b
+}
+
+func heldRecord(mask byte, groups ...[]byte) []byte {
+	d := []byte{0x60, 0x73, 0x85, 0xFE, mask, 0x03}
+	pos := make([]byte, 16)
+	putF32(pos, 0, 1)
+	d = append(d, pos...)
+	quat := make([]byte, 16)
+	putF32(quat, 12, 1)
+	d = append(d, quat...)
+	for _, g := range groups {
+		d = append(d, g...)
+	}
+	return d
+}
+
+func TestFrameUpdateV4CompHeldForms(t *testing.T) {
+	// M=0xA0: the 49-byte block as the last group (the eventLen
+	// shadowing regression: a leading zero byte must not win).
+	if !FrameUpdateV4(CompHeld, heldRecord(0xA0, heldBlock49())) {
+		t.Error("CompHeld M=0xA0 block49 record did not frame")
+	}
+	// M=0xC0: the trajectory-list 0x40 group, one item.
+	item := make([]byte, 51)
+	item[0] = 0x06
+	putF32(item, 11, 0.5)
+	putF32(item, 15, 1)
+	item[43] = 0xFF
+	grp := append([]byte{0x01}, item...)
+	if !FrameUpdateV4(CompHeld, heldRecord(0xC0, grp)) {
+		t.Error("CompHeld M=0xC0 trajectory-list record did not frame")
+	}
+	// M=0xB0: block49 in the 0x20 slot, then the 11-byte 0x10 form.
+	tail := []byte{0x01, 0x00, 0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00}
+	putF32(tail, 1, 0.02)
+	if !FrameUpdateV4(CompHeld, heldRecord(0xB0, heldBlock49(), tail)) {
+		t.Error("CompHeld M=0xB0 block49 + 0x10-form record did not frame")
+	}
+	// A corrupted item marker must fail.
+	bad := heldRecord(0xC0, grp)
+	bad[5+33+1] = 0x07
+	if FrameUpdateV4(CompHeld, bad) {
+		t.Error("trajectory-list record with a corrupted item framed")
+	}
+}
+
+func TestFrameUpdateV4PlayerShortFormSuffix(t *testing.T) {
+	// The static-pose short form measured on the corpus: an 8-byte
+	// 0x40 group [01 04 00 01 00 00 00 00], delimited by the trailing
+	// state section.
+	short := []byte{0x01, 0x04, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00}
+	build := func(mask byte, middle ...[]byte) []byte {
+		d := []byte{0x60, 0x73, 0x85, 0xFE, mask, 0x03}
+		pos := make([]byte, 16)
+		putF32(pos, 0, 1)
+		d = append(d, pos...)
+		quat := make([]byte, 16)
+		putF32(quat, 12, 1)
+		d = append(d, quat...)
+		d = append(d, short...)
+		for _, m := range middle {
+			d = append(d, m...)
+		}
+		return d
+	}
+	// M=0xC8: [short group][state block].
+	if !FrameUpdateV4(ClassPlayerV4, build(0xC8, stateBlockV4())) {
+		t.Error("player M=0xC8 short-form record did not frame")
+	}
+	// M=0xE8: [short group][event][state block].
+	if !FrameUpdateV4(ClassPlayerV4, build(0xE8, event11V4(), stateBlockV4())) {
+		t.Error("player M=0xE8 short-form record did not frame")
+	}
+	// A state block whose twin hashes disagree must not frame.
+	blk := stateBlockV4()
+	putU32(blk, 16, 0xDEADBEEF)
+	if FrameUpdateV4(ClassPlayerV4, build(0xC8, blk)) {
+		t.Error("short-form record with a mismatched state block framed")
+	}
+	// A truncated state block must not frame.
+	d := build(0xC8, stateBlockV4())
+	if FrameUpdateV4(ClassPlayerV4, d[:len(d)-1]) {
+		t.Error("short-form record with a truncated state block framed")
+	}
+}
+
 // TestFrameUpdateV4NegativeControl: the V4 grammar must not frame records
 // of the modern (V7+) framing, whose packets carry a [ref][size] header
 // and whose entries are prefixed by a [u16 count].
