@@ -377,6 +377,110 @@ func TestFrameUpdateV4EventD0Block(t *testing.T) {
 	}
 }
 
+// eventBlockA0141V4 builds the 141-byte form of the event-class
+// 0x20 block: the 125-byte block with the fixed 16-byte insertion
+// at offset 40.
+func eventBlockA0141V4() []byte {
+	blk := eventBlockA0125V4()
+	out := make([]byte, 0, 141)
+	out = append(out, blk[:40]...)
+	out = append(out, eventBlockA0141InsV4...)
+	return append(out, blk[40:]...)
+}
+
+func TestFrameUpdateV4EventA8E8Block141(t *testing.T) {
+	// M=0xA8: [transform][141 B block][37 B A0 event].
+	d := transformOnlyRecord()
+	d[4] = 0xA8
+	d = append(d, eventBlockA0141V4()...)
+	d = append(d, eventA0V4(0.0196, make([]byte, 28))...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event M=0xA8 record with a 141-byte block did not frame")
+	}
+	// M=0xE8: [transform][quat21 21 B][141 B block][37 B A0 event].
+	d = transformOnlyRecord()
+	d[4] = 0xE8
+	for _, v := range []float32{0, 0, -0.12, 0.99} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d = append(d, f...)
+	}
+	d = append(d, 0, 0, 0, 0, 0)
+	d = append(d, eventBlockA0141V4()...)
+	d = append(d, eventA0V4(0.0196, make([]byte, 28))...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event M=0xE8 record with a quat21 0x40 group and a 141-byte block did not frame")
+	}
+	// The flag form: normalized offset 106 (raw offset 122) is
+	// 0x01 and the tail vec3 (raw offsets 125-136) differs from
+	// the head vec3.
+	d = transformOnlyRecord()
+	d[4] = 0xA8
+	blk := eventBlockA0141V4()
+	blk[122] = 0x01
+	putF32(blk, 125, 36.78)
+	putF32(blk, 129, -39.79)
+	putF32(blk, 133, 0.17)
+	d = append(d, blk...)
+	d = append(d, eventA0V4(0.0196, make([]byte, 28))...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event M=0xA8 record with a flag-set 141-byte block did not frame")
+	}
+	// A corrupt insertion byte must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA8
+	blk = eventBlockA0141V4()
+	blk[40] = 0x02
+	d = append(d, blk...)
+	d = append(d, eventA0V4(0.0196, make([]byte, 28))...)
+	if FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event M=0xA8 record with a corrupt 141-byte insertion framed")
+	}
+	// A differing tail vec3 WITHOUT the flag must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA8
+	blk = eventBlockA0141V4()
+	putF32(blk, 125, 36.78)
+	d = append(d, blk...)
+	d = append(d, eventA0V4(0.0196, make([]byte, 28))...)
+	if FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event M=0xA8 record with a differing tail vec3 and no flag framed")
+	}
+}
+
+func TestFrameUpdateV4EventF0(t *testing.T) {
+	// M=0xF0: [transform][141 B block125 with a 0x01 flag at
+	// normalized offset 107][uidList 14 B][11 B event]. The
+	// flag is at raw offset 123 of the 141-byte block.
+	d := transformOnlyRecord()
+	d[4] = 0xF0
+	blk := eventBlock141V4()
+	blk[123] = 0x01
+	d = append(d, blk...)
+	d = append(d, 0xED, 0x84, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x01)
+	f := make([]byte, 4)
+	putF32(f, 0, 0)
+	d = append(d, f...)
+	d = append(d, 0x06)
+	d = append(d, event11V4()...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event M=0xF0 record with a flag 141-byte block and a uidList 0x20 group did not frame")
+	}
+	// A flag byte other than 0x01 must not frame.
+	bad := transformOnlyRecord()
+	bad[4] = 0xF0
+	blk = eventBlock141V4()
+	blk[123] = 0x02
+	bad = append(bad, blk...)
+	bad = append(bad, 0xED, 0x84, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x01)
+	bad = append(bad, f...)
+	bad = append(bad, 0x06)
+	bad = append(bad, event11V4()...)
+	if FrameUpdateV4(ClassEventV4, bad) {
+		t.Error("event M=0xF0 record with a 0x02 flag framed")
+	}
+}
+
 func TestFrameUpdateV4EventA0Block(t *testing.T) {
 	// M=0xA0: [transform][125 B block].
 	d := transformOnlyRecord()
@@ -414,12 +518,242 @@ func TestFrameUpdateV4EventA0Block(t *testing.T) {
 	}
 }
 
+// obsBlock125V4 builds the 125-byte block form of the CompObservable
+// 0x20 group (mask 0xA0): [u64 uid][vec3][u32 0][quat][3 zeros]
+// [AC 42 01][u16 0][01][f32 0x333F6B63][u32 21][8 zeros][5 x
+// (hash, 1)][4 zeros][vec3, a close copy of the head vec3][u32 0].
+func obsBlock125V4() []byte {
+	b := make([]byte, 125)
+	putU32(b, 0, 0xF0028E99)
+	putF32(b, 8, -4.35)
+	putF32(b, 12, -32.6)
+	putF32(b, 16, 1.89)
+	putF32(b, 24, 0)
+	putF32(b, 28, 0.71)
+	putF32(b, 32, 0.71)
+	putF32(b, 36, 0)
+	b[43], b[44], b[45] = 0xAC, 0x42, 0x01
+	b[48] = 0x01
+	putU32(b, 49, 0x333F6B63)
+	putU32(b, 53, 21)
+	copy(b[65:97], eventBlock125Pairs)
+	copy(b[97:105], eventBlock125Pairs[24:32])
+	putF32(b, 109, -4.35)
+	putF32(b, 113, -32.4)
+	putF32(b, 117, 1.89)
+	return b
+}
+
+// obsBlock65V4 builds the 65-byte block form of the CompObservable
+// 0x20 group (mask 0xA0): [u64 uid][vec3][u32 0][quat][01][f32]
+// [01][00][u8][u16][9 zeros][AC 42 01 00 00][00].
+func obsBlock65V4() []byte {
+	b := make([]byte, 65)
+	putU32(b, 0, 0xF0028E99)
+	putF32(b, 8, -4.35)
+	putF32(b, 12, -32.6)
+	putF32(b, 16, 1.89)
+	putF32(b, 24, 0)
+	putF32(b, 28, 0.71)
+	putF32(b, 32, 0.71)
+	putF32(b, 36, 0)
+	b[40] = 0x01
+	putF32(b, 41, -1.57)
+	b[45] = 0x01
+	b[47] = 0x80
+	putU16(b, 48, 187)
+	b[59], b[60], b[61] = 0xAC, 0x42, 0x01
+	return b
+}
+
+func TestFrameUpdateV4CompObservableA0(t *testing.T) {
+	// M=0xA0: [transform][125 B block].
+	d := transformOnlyRecord()
+	d[4] = 0xA0
+	d = append(d, obsBlock125V4()...)
+	if !FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a 125-byte block did not frame")
+	}
+	// M=0xA0: [transform][65 B block].
+	d = transformOnlyRecord()
+	d[4] = 0xA0
+	d = append(d, obsBlock65V4()...)
+	if !FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a 65-byte block did not frame")
+	}
+	// A corrupt AC 42 01 marker must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA0
+	blk := obsBlock125V4()
+	blk[43] = 0x00
+	d = append(d, blk...)
+	if FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a corrupt block marker framed")
+	}
+	// A tail vec3 that drifts too far from the head vec3 must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA0
+	blk = obsBlock125V4()
+	putF32(blk, 109, -6.0)
+	d = append(d, blk...)
+	if FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a far tail vec3 framed")
+	}
+	// A quat whose 2nd and 3rd components differ must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA0
+	blk = obsBlock125V4()
+	putF32(blk, 32, 0.5)
+	d = append(d, blk...)
+	if FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a mismatched quat framed")
+	}
+	// A corrupt pair must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA0
+	blk = obsBlock125V4()
+	blk[65] = 0x00
+	d = append(d, blk...)
+	if FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a corrupt pair framed")
+	}
+	// A corrupt 65-byte marker must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA0
+	blk65 := obsBlock65V4()
+	blk65[59] = 0x00
+	d = append(d, blk65...)
+	if FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a corrupt 65-byte marker framed")
+	}
+	// A corrupt 65-byte tag must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xA0
+	blk65 = obsBlock65V4()
+	blk65[40] = 0x02
+	d = append(d, blk65...)
+	if FrameUpdateV4(CompObservable, d) {
+		t.Error("observable M=0xA0 record with a corrupt 65-byte tag framed")
+	}
+}
+
 func TestFrameUpdateV4EventClasses(t *testing.T) {
 	// ClassEventV4, M=0x20: the event group alone.
 	d := []byte{0x60, 0x73, 0x85, 0xFE, 0x20}
 	d = append(d, event11V4()...)
 	if !FrameUpdateV4(ClassEventV4, d) {
 		t.Error("event-class M=0x20 record did not frame")
+	}
+	// ClassEventV4, M=0x48: [quat21 21 B][11-byte event]. The
+	// quat starts with a 0x00 byte (x=0), which the event
+	// parsers read as a degenerate 1-byte event; quat21 must
+	// be tried first.
+	d = []byte{0x60, 0x73, 0x85, 0xFE, 0x48}
+	for _, v := range []float32{0, 0, -0.12, 0.99} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d = append(d, f...)
+	}
+	d = append(d, 0, 0, 0, 0, 0)
+	d = append(d, event11V4()...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event-class M=0x48 record with a quat21 0x40 group did not frame")
+	}
+	// The same record with a nonzero quat21 tail u32 must not
+	// frame.
+	bad := append([]byte(nil), d...)
+	putU32(bad, 5+16, 0xDEADBEEF)
+	if FrameUpdateV4(ClassEventV4, bad) {
+		t.Error("event-class M=0x48 record with a corrupt quat21 tail framed")
+	}
+	// ClassEventV4, M=0x60: [uidList with a tagged last entry]
+	// [11-byte event]. The f32s ramp up to the last value (5.0).
+	d = []byte{0x60, 0x73, 0x85, 0xFE, 0x60}
+	d = append(d, 0x9d, 0x84, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x03)
+	for _, v := range []float32{4.984, 4.993, 5.0} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d = append(d, f...)
+		d = append(d, 0x00)
+	}
+	d[len(d)-1] = 0x02 // the last entry's tag
+	d = append(d, event11V4()...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event-class M=0x60 record with a tagged uidList did not frame")
+	}
+	// The same record with a 0x06 last tag (the 0.0 stream) frames.
+	d = []byte{0x60, 0x73, 0x85, 0xFE, 0x60}
+	d = append(d, 0x20, 0xC5, 0x07, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x01)
+	f := make([]byte, 4)
+	putF32(f, 0, 0)
+	d = append(d, f...)
+	d = append(d, 0x06)
+	d = append(d, event11V4()...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event-class M=0x60 record with a 0x06 last tag did not frame")
+	}
+	// A nonzero tag on a non-last entry must not frame.
+	d = []byte{0x60, 0x73, 0x85, 0xFE, 0x60}
+	d = append(d, 0x9d, 0x84, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x02)
+	for _, v := range []float32{4.99, 5.0} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d = append(d, f...)
+		d = append(d, 0x00)
+	}
+	d[13+5] = 0x02 // tag the first entry instead of the last
+	d = append(d, event11V4()...)
+	if FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event-class M=0x60 record with a tagged non-last entry framed")
+	}
+	// A decreasing ramp must not frame.
+	d = []byte{0x60, 0x73, 0x85, 0xFE, 0x60}
+	d = append(d, 0x9d, 0x84, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x02)
+	for _, v := range []float32{5.0, 4.99} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d = append(d, f...)
+		d = append(d, 0x00)
+	}
+	d[len(d)-1] = 0x02
+	d = append(d, event11V4()...)
+	if FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event-class M=0x60 record with a decreasing ramp framed")
+	}
+	// ClassEventV4, M=0xE0: [uidList with a tagged first entry]
+	// [11-byte event]. The first entry is the target (5.0, tag
+	// 0x05); the rest ramp up from 0.
+	d = transformOnlyRecord()
+	d[4] = 0xE0
+	d = append(d, 0x9d, 0x84, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x04)
+	for i, v := range []float32{5.0, 0.0, 0.0078, 0.0188} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d = append(d, f...)
+		if i == 0 {
+			d = append(d, 0x05)
+		} else {
+			d = append(d, 0x00)
+		}
+	}
+	d = append(d, event11V4()...)
+	if !FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event-class M=0xE0 record with a tagged first uidList entry did not frame")
+	}
+	// A nonzero tag on a non-first entry must not frame.
+	d = transformOnlyRecord()
+	d[4] = 0xE0
+	d = append(d, 0x9d, 0x84, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x02)
+	for _, v := range []float32{5.0, 0.0} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d = append(d, f...)
+		d = append(d, 0x00)
+	}
+	d[len(d)-1] = 0x05 // tag the last entry instead of the first
+	d = append(d, event11V4()...)
+	if FrameUpdateV4(ClassEventV4, d) {
+		t.Error("event-class M=0xE0 record with a tagged non-first entry framed")
 	}
 	// Polyline class, M=0x40: [u32 2][2 x vec4].
 	d = []byte{0x60, 0x73, 0x85, 0xFE, 0x40}
@@ -1224,6 +1558,151 @@ func TestFrameUpdateV4CompHeldE0(t *testing.T) {
 	}
 }
 
+// held08ListV4 builds the 129-byte list form of the CompHeld 0x08
+// group: [u32 0][u8 01][14 x (hash, count)][u32 0][u32 uid][u32 0].
+func held08ListV4() []byte {
+	b := make([]byte, 129)
+	b[4] = 0x01
+	copy(b[5:117], held08ListPairsV4)
+	putU32(b, 121, 0xF002833F)
+	return b
+}
+
+// held12V4 builds the 12-byte held12 form: [u32 t][u32 uid][u32 0].
+func held12V4(t, uid uint32) []byte {
+	b := make([]byte, 12)
+	putU32(b, 0, t)
+	putU32(b, 4, uid)
+	return b
+}
+
+func TestFrameUpdateV4CompHeld08(t *testing.T) {
+	// M=0xE8: [40List 12 B][1-byte event][129 B list]. The 0x40
+	// bytes are the measured group of a real E8-218 record.
+	g40 := []byte{0x01, 0x09, 0x00, 0x00, 0xC4, 0x86, 0x02, 0xF0, 0x00, 0x00, 0x00, 0x00}
+	if !FrameUpdateV4(CompHeld, heldRecord(0xE8, g40, []byte{0x00}, held08ListV4())) {
+		t.Error("CompHeld M=0xE8 record with a 129-byte 0x08 list did not frame")
+	}
+	// M=0xA8: [block49 49 B][held12 12 B].
+	if !FrameUpdateV4(CompHeld, heldRecord(0xA8, heldBlock49(), held12V4(0, 0xF001A587))) {
+		t.Error("CompHeld M=0xA8 record with a held12 0x08 group did not frame")
+	}
+	// M=0xB8: [block49 49 B][held10 11 B][held12 12 B].
+	if !FrameUpdateV4(CompHeld, heldRecord(0xB8, heldBlock49(), held10tail(), held12V4(0xFFFFFFFF, 0xF001A587))) {
+		t.Error("CompHeld M=0xB8 record with a held12 0x08 group did not frame")
+	}
+	// M=0xE8: [40List 4 B][6 zero bytes][held12 12 B]. The 0x40
+	// bytes are the measured group of a real E8-70 record; the
+	// 0x20 group is the dominant six-zero form.
+	g40s := []byte{0x01, 0x02, 0x02, 0x00}
+	if !FrameUpdateV4(CompHeld, heldRecord(0xE8, g40s, make([]byte, 6), held12V4(0, 0xF001A587))) {
+		t.Error("CompHeld M=0xE8 record with a 6-zero 0x20 and held12 0x08 did not frame")
+	}
+	// A corrupt pair in the 129-byte list must not frame.
+	bad := heldRecord(0xE8, g40, []byte{0x00}, held08ListV4())
+	bad[38+12+1+5] = 0x00
+	if FrameUpdateV4(CompHeld, bad) {
+		t.Error("E8 record with a corrupt 0x08 list pair framed")
+	}
+	// An out-of-range uid in the 129-byte list must not frame.
+	bad = heldRecord(0xE8, g40, []byte{0x00}, held08ListV4())
+	putU32(bad, 38+12+1+121, 0xE0000000)
+	if FrameUpdateV4(CompHeld, bad) {
+		t.Error("E8 record with an out-of-range 0x08 list uid framed")
+	}
+	// A corrupt held12 uid must not frame.
+	bad = heldRecord(0xA8, heldBlock49(), held12V4(0, 0xF001A587))
+	putU32(bad, len(bad)-8, 0xE0000000)
+	if FrameUpdateV4(CompHeld, bad) {
+		t.Error("A8 record with a corrupt held12 uid framed")
+	}
+}
+
+func TestFrameUpdateV4CompHeldB0(t *testing.T) {
+	// M=0xB0, 98-byte form: [block49 variant][held10 11 B event].
+	// The block49 variant has b[0]=1 and b[3]=1 (the relaxed
+	// form previously required b[3]=0).
+	blk := heldBlock49()
+	blk[0] = 1
+	blk[3] = 1
+	if !FrameUpdateV4(CompHeld, heldRecord(0xB0, blk, held10tail())) {
+		t.Error("CompHeld M=0xB0 record with a b[3]=1 block49 did not frame")
+	}
+	// M=0xB0, 208-byte form: [block49 49 B][A0 event 121 B].
+	// The 0x10 group is an A0-form event: [01][f32 dt][FF]
+	// [u16 cnt=112][112 B][00].
+	ev := []byte{0x01}
+	f := make([]byte, 4)
+	putF32(f, 0, 0.0186)
+	ev = append(ev, f...)
+	ev = append(ev, 0xFF, 0x70, 0x00)
+	ev = append(ev, make([]byte, 112)...)
+	ev = append(ev, 0x00)
+	if !FrameUpdateV4(CompHeld, heldRecord(0xB0, heldBlock49(), ev)) {
+		t.Error("CompHeld M=0xB0 record with an A0-form 0x10 event did not frame")
+	}
+	// A block49 with b[3]=2 must not frame.
+	bad := heldRecord(0xB0, blk, held10tail())
+	bad[38+3] = 2
+	if FrameUpdateV4(CompHeld, bad) {
+		t.Error("B0 record with a b[3]=2 block49 framed")
+	}
+	// A non-0xFF A0 tag must not frame.
+	bad = heldRecord(0xB0, heldBlock49(), ev)
+	bad[38+49+5] = 0x00
+	if FrameUpdateV4(CompHeld, bad) {
+		t.Error("B0 record with a bad A0 tag framed")
+	}
+}
+
+func TestFrameUpdateV4CompHeldE0A0(t *testing.T) {
+	ev := eventA0V4(math.MaxFloat32, make([]byte, 17))
+	if !FrameUpdateV4(CompHeld, heldRecord(0xE0, ev, held12V4(0xFFFFFFFF, 0xF0035BCF))) {
+		t.Error("CompHeld M=0xE0 record with an A0-form 0x40 event did not frame")
+	}
+	// A bad A0 tag must not frame.
+	bad := heldRecord(0xE0, ev, held12V4(0xFFFFFFFF, 0xF0035BCF))
+	bad[38+5] = 0x00
+	if FrameUpdateV4(CompHeld, bad) {
+		t.Error("CompHeld M=0xE0 record with a bad A0 tag framed")
+	}
+}
+
+func TestFrameUpdateV4CompThrownShort40(t *testing.T) {
+	// CompThrown M=0xC0 with a short 0x40 group: [2-byte
+	// transform][14-byte uidList with a tagged last entry].
+	// The 21-byte form cannot apply (only 14 bytes remain).
+	d := []byte{0x60, 0x73, 0x85, 0xFE, 0xC0, 0x04, 0x00}
+	d = append(d, 0x51, 0xC3, 0x07, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x01)
+	f := make([]byte, 4)
+	putF32(f, 0, 0)
+	d = append(d, f...)
+	d = append(d, 0x06)
+	if !FrameUpdateV4(CompThrown, d) {
+		t.Error("CompThrown M=0xC0 record with a short uidList 0x40 group did not frame")
+	}
+	// A last tag of 0x00 (a plain uidList) also frames.
+	d[len(d)-1] = 0x00
+	if !FrameUpdateV4(CompThrown, d) {
+		t.Error("CompThrown M=0xC0 record with a plain short uidList 0x40 group did not frame")
+	}
+	// A tagged non-last entry must not frame.
+	d2 := []byte{0x60, 0x73, 0x85, 0xFE, 0xC0, 0x04, 0x00}
+	d2 = append(d2, 0x51, 0xC3, 0x07, 0xF0, 0x00, 0x00, 0x00, 0x00, 0x02)
+	for _, v := range []float32{4.99, 5.0} {
+		f := make([]byte, 4)
+		putF32(f, 0, v)
+		d2 = append(d2, f...)
+		d2 = append(d2, 0x00)
+	}
+	// Tag the first entry (offset 20); the last entry's tag
+	// stays 0x00, so no uidList form matches.
+	d2[20] = 0x02
+	if FrameUpdateV4(CompThrown, d2) {
+		t.Error("CompThrown M=0xC0 record with a tagged non-last entry framed")
+	}
+}
+
 func TestFrameUpdateV4Drone30(t *testing.T) {
 	// Drone 0x30 = 0x20 event + 0x10 drone group, no transform.
 	// The 51-byte 0x10 form: [00 01][9 flag bytes, each 0/1]
@@ -1277,6 +1756,44 @@ func TestFrameUpdateV4Drone30(t *testing.T) {
 	putU32(bad2, 5+11+27, 4)
 	if FrameUpdateV4(ClassDroneV4, bad2) {
 		t.Error("drone record with a bad small-int slot framed")
+	}
+}
+
+func TestFrameUpdateV4DroneA0(t *testing.T) {
+	// Drone 0xA0 = transform + 0x20 event. The 0x20 group here is
+	// the A0 event form: [01][f32 dt][FF][u16 cnt=12][12 B][00].
+	// The plain event form rejects it (its mask is FF 0C 00, not
+	// FF FF FF), so the drone 0x20 slot must use eventLenAnyV4.
+	ev := []byte{0x01}
+	f := make([]byte, 4)
+	putF32(f, 0, 0.0192)
+	ev = append(ev, f...)
+	ev = append(ev, 0xFF, 0x0C, 0x00, 0x1C, 0x23, 0x05, 0xE4)
+	ev = append(ev, make([]byte, 8)...)
+	ev = append(ev, 0x00)
+	d := transformOnlyRecord()
+	d[4] = 0xA0
+	d = append(d, ev...)
+	if !FrameUpdateV4(ClassDroneV4, d) {
+		t.Error("drone M=0xA0 record with an A0-form event did not frame")
+	}
+	// A non-0xFF tag byte must not frame.
+	bad := transformOnlyRecord()
+	bad[4] = 0xA0
+	ev2 := append([]byte{}, ev...)
+	ev2[5] = 0x00
+	bad = append(bad, ev2...)
+	if FrameUpdateV4(ClassDroneV4, bad) {
+		t.Error("drone M=0xA0 record with a bad A0 tag framed")
+	}
+	// A NaN dt must not frame.
+	bad = transformOnlyRecord()
+	bad[4] = 0xA0
+	ev3 := append([]byte{}, ev...)
+	putU32(ev3, 1, 0x7FC00000)
+	bad = append(bad, ev3...)
+	if FrameUpdateV4(ClassDroneV4, bad) {
+		t.Error("drone M=0xA0 record with a NaN dt framed")
 	}
 }
 
@@ -1380,5 +1897,314 @@ func TestFrameUpdateV4NegativeControl(t *testing.T) {
 	d[0] = 0x61
 	if FrameUpdateV4(ClassPlayerV4, d) {
 		t.Error("FrameUpdateV4 framed a non-update packet")
+	}
+}
+
+// e0LongPairsV4 returns the canonical (hash24, value8) pair list for
+// an E0-long section of the given length, using observed values.
+func e0LongPairsV4(secLen int) [][2]uint32 {
+	if secLen == 1009 {
+		return [][2]uint32{
+			{0x6174bc, 0x06}, {0x9758b9, 0x21}, {0xa20878, 0x03}, {0xb9b20c, 0xac},
+			{0x6e7ad7, 0x4c}, {0x992653, 0xc1}, {0x0908b1, 0x92}, {0x78e606, 0x56},
+			{0x136a7d, 0x03}, {0x97120a, 0x21}, {0xd58619, 0x8c}, {0x136a7d, 0xbf},
+			{0xa503b9, 0x21}, {0x008ebc, 0xc4},
+		}
+	}
+	return [][2]uint32{
+		{0x6174bc, 0x07}, {0x9758b9, 0x21}, {0x430bd6, 0x03}, {0xb9b20c, 0x67},
+		{0x482ac0, 0x4c}, {0xc8a274, 0x62}, {0x6e7ad7, 0x94}, {0x992653, 0xc1},
+		{0xb775a9, 0x92}, {0x78e606, 0x90}, {0x977600, 0x03}, {0x97120a, 0x65},
+		{0xe46cce, 0x8c}, {0x977600, 0xc4}, {0x8803b9, 0x65}, {0x007bfa, 0xd5},
+	}
+}
+
+// e0LongSectionV4 builds a synthetic E0-long template section.
+func e0LongSectionV4(secLen int) []byte {
+	sec := make([]byte, secLen)
+	putU32(sec, 0, 0x7f7fffff)
+	for i, pr := range e0LongPairsV4(secLen) {
+		putU32(sec, 4+i*4, pr[0]<<8|pr[1])
+	}
+	copy(sec[secLen-16:], e0LongTailV4)
+	var nzRuns [][2]int
+	if secLen == 1017 {
+		nzRuns = e0LongNZ1017V4
+	} else {
+		nzRuns = e0LongNZ1009V4
+	}
+	for _, r := range nzRuns {
+		for i := r[0]; i <= r[1]; i++ {
+			if sec[i] == 0 {
+				sec[i] = 0x01
+			}
+		}
+	}
+	return sec
+}
+
+// e0LongGroupV4 builds a synthetic player 0x40 group in the E0-long
+// form: a=0x02, b as given (0x00: anchor at shift 0; 0x02: shift 12).
+func e0LongGroupV4(a, b byte, secLen int) []byte {
+	g := []byte{a, b}
+	var u [2]byte
+	binary.LittleEndian.PutUint16(u[:], 1)
+	g = append(g, u[:]...)
+	var v [8]byte
+	putU64(v[:], 0, 0xF0028690)
+	g = append(g, v[:]...)
+	var tmp [8]byte
+	putU64(tmp[:], 0, 0) // [u64 X] = 0
+	g = append(g, tmp[:]...)
+	var f [4]byte
+	putF32(f[:], 0, 0) // sin
+	g = append(g, f[:]...)
+	putF32(f[:], 0, 1) // cos
+	g = append(g, f[:]...)
+	putF32(f[:], 0, 1) // f18
+	g = append(g, f[:]...)
+	putF32(f[:], 0, 1) // f22
+	g = append(g, f[:]...)
+	var u16 [2]byte
+	binary.LittleEndian.PutUint16(u16[:], 0)
+	g = append(g, u16[:]...)
+	if b&0x02 != 0 {
+		g = append(g, make([]byte, 12)...) // b-implied insert
+	}
+	var w [4]byte
+	putU32(w[:], 0, 0)
+	g = append(g, w[:]...)
+	putU32(w[:], 0, 5)
+	g = append(g, w[:]...)
+	binary.LittleEndian.PutUint16(u16[:], 0x0100)
+	g = append(g, u16[:]...)
+	return append(g, e0LongSectionV4(secLen)...)
+}
+
+// e0LongRecordV4 builds a synthetic player update record carrying the
+// E0-long 0x40 group, with a transform when mask&0x80.
+func e0LongRecordV4(mask, a, b byte, secLen int) []byte {
+	d := []byte{0x60, 0x73, 0x85, 0xFE, mask}
+	if mask&0x80 != 0 {
+		d = append(d, 0x03) // S = pos + quat
+		pos := make([]byte, 16)
+		putF32(pos, 0, 1)
+		d = append(d, pos...)
+		quat := make([]byte, 16)
+		putF32(quat, 12, 1)
+		d = append(d, quat...)
+	}
+	return append(d, e0LongGroupV4(a, b, secLen)...)
+}
+
+func TestFrameUpdateV4PlayerE0Long(t *testing.T) {
+	// 1017-byte form, anchor at shift 0 (b=0x00).
+	if !FrameUpdateV4(ClassPlayerV4, e0LongRecordV4(0xE0, 0x02, 0x00, 1017)) {
+		t.Error("player M=0xE0 E0-long 1017 record did not frame")
+	}
+	// 1009-byte form, anchor at shift 12 (b=0x02).
+	if !FrameUpdateV4(ClassPlayerV4, e0LongRecordV4(0xE0, 0x02, 0x02, 1009)) {
+		t.Error("player M=0xE0 E0-long 1009 record did not frame")
+	}
+	// Direct length check on the group.
+	g := e0LongGroupV4(0x02, 0x00, 1017)
+	if l := playerE0LongLenV4(g, len(g)); l != len(g) {
+		t.Errorf("playerE0LongLenV4 1017 group = %d, want %d", l, len(g))
+	}
+	if l := playerE0LongLenV4(g[:len(g)-1], len(g)-1); l >= 0 {
+		t.Error("playerE0LongLenV4 accepted a truncated group")
+	}
+	// The section starts at record offset 86 (5 header + 33 transform
+	// + 48 group header). Corrupt pair slot 1's hash.
+	d := e0LongRecordV4(0xE0, 0x02, 0x00, 1017)
+	d[86+8+1] ^= 0xFF
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-long record with a corrupt pair hash framed")
+	}
+	// Corrupt a skeleton zero byte (section offset 70 is always zero).
+	d = e0LongRecordV4(0xE0, 0x02, 0x00, 1017)
+	d[86+70] = 1
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-long record with a corrupt skeleton zero framed")
+	}
+	// Corrupt the tail.
+	d = e0LongRecordV4(0xE0, 0x02, 0x00, 1017)
+	d[len(d)-16] ^= 0xFF
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-long record with a corrupt tail framed")
+	}
+	// Corrupt the anchor (u16 at record offsets 84-85).
+	d = e0LongRecordV4(0xE0, 0x02, 0x00, 1017)
+	d[84], d[85] = 0, 0
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-long record with a corrupt anchor framed")
+	}
+}
+
+// e0ShortSmall40V4 builds a synthetic player small 0x40 group: [a][b]
+// [UID lists][35 B block ending in 0x01][b&0x40: 8 B][b&0x04: 20 B].
+func e0ShortSmall40V4(a, b byte) []byte {
+	g := []byte{a, b}
+	if a&0x08 != 0 {
+		g = append(g, 0x01)
+		var u [8]byte
+		putU64(u[:], 0, 0xF0028690)
+		g = append(g, u[:]...)
+	}
+	if a&0x02 != 0 {
+		var u [2]byte
+		binary.LittleEndian.PutUint16(u[:], 1)
+		g = append(g, u[:]...)
+		var v [8]byte
+		putU64(v[:], 0, 0xF0028690)
+		g = append(g, v[:]...)
+	}
+	blk := make([]byte, 35)
+	// quat.w is deliberately 2.0 (non-unit): the animation-form
+	// header gate (sin^2+cos^2 <= 1.30) then rejects this group,
+	// so the record can only frame via the event path under test
+	// (the small form does not read the quat).
+	putF32(blk, 12, 2) // quat.w
+	putF32(blk, 16, 1)
+	putF32(blk, 20, 1)
+	putU16(blk, 24, 5)
+	blk[34] = 0x01
+	g = append(g, blk...)
+	if b&0x40 != 0 {
+		var f [4]byte
+		putF32(f[:], 0, -0.2)
+		g = append(g, f[:]...)
+		putF32(f[:], 0, 0.65)
+		g = append(g, f[:]...)
+	}
+	if b&0x04 != 0 {
+		var w [4]byte
+		putU32(w[:], 0, 4)
+		g = append(g, w[:]...)
+		putU32(w[:], 0, 4)
+		g = append(g, w[:]...)
+		putU32(w[:], 0, 1)
+		g = append(g, w[:]...)
+		putU32(w[:], 0, 2)
+		g = append(g, w[:]...)
+		putU32(w[:], 0, 0)
+		g = append(g, w[:]...)
+	}
+	return g
+}
+
+// e0ShortEventSV4 builds a synthetic Form S event group.
+func e0ShortEventSV4() []byte {
+	e := []byte{0x01}
+	var f [4]byte
+	putF32(f[:], 0, 0.02)
+	e = append(e, f[:]...)
+	e = append(e, 0xFF, 0xFF, 0xFF, 0x02, 0x00)
+	e = append(e, 0x74, 0x10, 0x75, 0x20)
+	e = append(e, 0x01) // k = 1
+	e = append(e, 0x03, 0x00)
+	e = append(e, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)
+	putF32(f[:], 0, -1)
+	e = append(e, f[:]...)
+	e = append(e, 0x00)
+	return e
+}
+
+// e0ShortEventPV4 builds a synthetic Form P event group.
+func e0ShortEventPV4() []byte {
+	e := []byte{0x01}
+	var f [4]byte
+	putF32(f[:], 0, 0.02)
+	e = append(e, f[:]...)
+	for _, pr := range [][2]uint32{{0x6174bc, 0x02}, {0x9758b9, 0x21}, {0x430bd6, 0x03}, {0xb9b20c, 0x67}} {
+		var w [4]byte
+		putU32(w[:], 0, pr[0]<<8|pr[1])
+		e = append(e, w[:]...)
+	}
+	e = append(e, 0x4c, 0xFF, 0xFF, 0x02, 0x00)
+	e = append(e, 0xb6, 0x00, 0xb7, 0x00)
+	e = append(e, 0x01) // k = 1
+	e = append(e, 0x04, 0x03, 0xFE)
+	e = append(e, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF)
+	var w [4]byte
+	putU32(w[:], 0, 0x3bad46f6)
+	e = append(e, w[:]...)
+	e = append(e, 0x00)
+	for i := 1; i <= 7; i++ {
+		putF32(f[:], 0, float32(i))
+		e = append(e, f[:]...)
+	}
+	putF32(f[:], 0, 0)
+	e = append(e, f[:]...)
+	return e
+}
+
+// e0ShortRecordV4 builds a synthetic player M=0xE0 update record with
+// the given small 0x40 group and event group.
+func e0ShortRecordV4(a, b byte, ev []byte) []byte {
+	d := []byte{0x60, 0x73, 0x85, 0xFE, 0xE0}
+	d = append(d, 0x03) // S = pos + quat
+	pos := make([]byte, 16)
+	putF32(pos, 0, 1)
+	d = append(d, pos...)
+	quat := make([]byte, 16)
+	putF32(quat, 12, 1)
+	d = append(d, quat...)
+	d = append(d, e0ShortSmall40V4(a, b)...)
+	return append(d, ev...)
+}
+
+func TestFrameUpdateV4PlayerE0Short(t *testing.T) {
+	// Form S event (a=0x20, b=0x01).
+	if !FrameUpdateV4(ClassPlayerV4, e0ShortRecordV4(0x20, 0x01, e0ShortEventSV4())) {
+		t.Error("player M=0xE0 E0-short Form S record did not frame")
+	}
+	// Form P event with the b&0x04 field (a=0x08, b=0x44).
+	if !FrameUpdateV4(ClassPlayerV4, e0ShortRecordV4(0x08, 0x44, e0ShortEventPV4())) {
+		t.Error("player M=0xE0 E0-short Form P record (b=0x44) did not frame")
+	}
+	// Form P event without the b&0x04 field (a=0x28, b=0x40).
+	if !FrameUpdateV4(ClassPlayerV4, e0ShortRecordV4(0x28, 0x40, e0ShortEventPV4())) {
+		t.Error("player M=0xE0 E0-short Form P record (b=0x40) did not frame")
+	}
+	// Direct length checks.
+	ev := e0ShortEventSV4()
+	if l := eventShortLenV4(ev); l != len(ev) {
+		t.Errorf("eventShortLenV4 Form S = %d, want %d", l, len(ev))
+	}
+	ev = e0ShortEventPV4()
+	if l := eventShortLenV4(ev); l != len(ev) {
+		t.Errorf("eventShortLenV4 Form P = %d, want %d", l, len(ev))
+	}
+	if l := eventShortLenV4(ev[:len(ev)-1]); l >= 0 {
+		t.Error("eventShortLenV4 accepted a truncated Form P event")
+	}
+	// Corrupt pair 1's hash in Form P (offset 5+4+1 within the event).
+	d := e0ShortRecordV4(0x08, 0x44, e0ShortEventPV4())
+	evOff := len(d) - len(e0ShortEventPV4())
+	d[evOff+5+4+1] ^= 0xFF
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-short Form P record with a corrupt pair hash framed")
+	}
+	// Corrupt the b&0x04 field's constant u32 4 (first u32 of the
+	// 20-byte field). The 0x40 group is [08 44][01][8 B UID][35 B]
+	// [8 B][20 B]; the field starts at record offset 5+33+2+1+8+35+8.
+	d = e0ShortRecordV4(0x08, 0x44, e0ShortEventPV4())
+	d[5+33+2+1+8+35+8+4] ^= 0xFF
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-short record with a corrupt b&0x04 field framed")
+	}
+	// Corrupt the section's f32 -1.0 (Form S, last section).
+	d = e0ShortRecordV4(0x20, 0x01, e0ShortEventSV4())
+	d[len(d)-5] ^= 0xFF
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-short Form S record with a corrupt section framed")
+	}
+	// A zero dt must not frame.
+	d = e0ShortRecordV4(0x20, 0x01, e0ShortEventSV4())
+	evOff = len(d) - len(e0ShortEventSV4())
+	d[evOff+1], d[evOff+2], d[evOff+3], d[evOff+4] = 0, 0, 0, 0
+	if FrameUpdateV4(ClassPlayerV4, d) {
+		t.Error("E0-short Form S record with a zero dt framed")
 	}
 }
