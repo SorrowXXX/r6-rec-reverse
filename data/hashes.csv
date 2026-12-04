@@ -181,8 +181,9 @@ hash,name,value,context,status
 0x49FA10B0,GadgetStates,1,"unknown in pass 0, 4569 occ.; bool; expected false positives: 19",uncertain
 0x09CAAEDE,CounterDetonateBullet,1,"unknown in pass 0, 4249 occ.; bool; expected false positives: 38; wrong, replaced by IsOwner",wrong
 0xA684E3FC,IsPrimaryAmmo,1,"unknown in pass 0, 4217 occ.; bool; expected false positives: 19",uncertain
-0x4F60D849,ObjectInnerMove,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38",uncertain
-0x4F60D849,ShotsObservedScanned,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38",uncertain
+0x4F60D849,ObjectInnerMove,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38; wrong, replaced by IsObservingPlayer",wrong
+0x4F60D849,ShotsObservedScanned,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38; wrong, replaced by IsObservingPlayer",wrong
+0x4F60D849,IsObservingPlayer,1,"bool, 3188 occ. in older replays; observation tool view model after IsOwner, with ObservedOperatorIcon/ObservationalToolType; replaces the uncertain ObjectInnerMove and ShotsObservedScanned (H-450)",probable
 0xF3944B39,ShotSuppressedLoadout,1,"unknown in pass 0, 1916 occ.; bool; expected false positives: 38; wrong, replaced by HideAmmoLeft",wrong
 0x5F906197,ProneToastArray,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19",uncertain
 0x5F906197,UsedDrone,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19",uncertain
@@ -557,3 +558,89 @@ hash,name,value,context,status
 0x626B4FB9,GamerProfileViewModel,class,pass 4 draft: exact CRC32 for unnamed profile class 0x626B4FB9 (H-407),probable
 0x8BBEF1A7,TeamSharedLoadoutItemViewModel,class,pass 4 draft: exact CRC32 for GadgetStateList owner 0x8BBEF1A7 (H-407),probable
 0x72E235D1,ObservationalToolsViewModel,class,pass 4 draft: exact CRC32 targeted by ObservationalToolsVM (H-407),probable
+0x3FAFE46C,AdditonalWeapon,slot,"weapon slot key next to PrimaryWeapon/SecondaryWeapon (docs/FORMAT.md); literal string in RainbowSix.exe, game's own spelling; expected false positives: 0.04",probable
+0x5F39C96A,Finished,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
+0xD39CCF1A,Outro,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
+0x2A16C374,IsPassiveReloading,1,"HUDChannel bool, 245 occ. (Y11S4); token combination of RainbowSix.exe words; twin of PassiveReloadProgress; expected false positives: 3.5 over the whole search",probable
+0x9322B31F,IsMasteryHidden,1,"HUDChannel bool, 121 occ. (Y11S4); token combination of RainbowSix.exe words; twin of MasteryStage; expected false positives: 3.5 over the whole search",probable
+0x61A7FDC8,IsActivating,1,"HUDChannel bool, 4 occ. (Y11S4); token combination of RainbowSix.exe words; expected false positives: 3.5 over the whole search",uncertain
+0xA5B2F3A5,PawnRotation_Aim_Pitch_Speed,4,"P-packet S&8 item hash (cameraItemHash, H-206/H-234); literal string in the game data; the name matches H-234 (f32 = aim pitch angular velocity); expected false positives: 0.006",probable
+0x38DD50E8,IsDSEG,1,"HUDChannel bool, 113 occ. (Y11S4), always 0; literal string in the game data; meaning of DSEG unknown; expected false positives: 0.006",uncertain
+0x57606B10,OperatorVideoCard,8,"u64 read as GadgetSkinUID in format/entity.go; literal string in the game data; the two labels disagree; expected false positives: 0.006",uncertain
+0xA0ADB131,Team0RoundState,4,"HUDChannel u32 (Y11S4), round result 2/3/4 (H-449); CRC search over its view model's words; digit pair with Team1RoundState (H-450)",probable
+0x61236EF1,Team1RoundState,4,"HUDChannel u32 (Y11S4), round result 2/3/4 (H-449); CRC search over its view model's words; digit pair with Team0RoundState (H-450)",probable
+0xBF36DF7F,Team0VM,ref,"HUDChannel view-model reference (Y11S4); same type descriptor as EnemyTeamVM in RainbowSix.exe; digit pair with Team1VM (H-450)",probable
+0xBEF4B548,Team1VM,ref,"HUDChannel view-model reference (Y11S4); same type descriptor as EnemyTeamVM in RainbowSix.exe; digit pair with Team0VM (H-450)",probable
+0xBF29B310,Team0Role,4,"HUDChannel u32 (Y11S4), 1 or 2, opposite to Team1Role; digit pair with Team1Role (H-450)",probable
+0x82499AA0,Team1Role,4,"HUDChannel u32 (Y11S4), 1 or 2, opposite to Team0Role; digit pair with Team0Role (H-450)",probable
+0x5E3A5273,HasUnlimitedAmmo,1,"HUDChannel bool, 241 occ. (Y11S4); same type descriptor as HideAmmoLeft/IsAmmoCritical in RainbowSix.exe (H-450)",probable
+0xF13733D8,AdditionalNicknameLoc,8,"HUDChannel (Y11S4); single CRC hit, type neighbour PlayerNameLoc (H-450); about one random hit expected over the search",uncertain
+0xF0CDFA1C,ScreenDistortionEnabled,1,"HUDChannel bool (Y11S4); single CRC hit, type neighbour IsScreenActive (H-450); about one random hit expected over the search",uncertain
+0x6F9A07B3,VsText,8,"HUDChannel string id (Y11S4); single CRC hit, type neighbour KillerName (H-450); about one random hit expected over the search",uncertain
+0x8335321A,LegendaryCollectionIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as GadgetIcon in RainbowSix.exe; the game data has OutLegendaryCollectionIcon (H-450)",probable
+0x6B830155,IsLosingSignal,1,"HUDChannel bool, 1326 occ. (Y11S4); drone view model next to IsConnecting/HasSignalBeenLost in RainbowSix.exe (H-450)",probable
+0x462DCD4A,IsReverseFriendlyFireActive,1,"HUDChannel bool (Y11S4); FriendlyFireFeedbackViewModel; game data has HUD_ReverseFriendlyFireReminder (H-450)",probable
+0xBCACE5ED,TeamSpecificGadgetVM,ref,"HUDChannel view-model reference (Y11S4); registered with PrimaryWeaponVM/SecondaryGadgetVM; game data has TeamSpecificGadget (H-450)",probable
+0xBF0A4D3D,IsInventoryWheelEnabled,1,"HUDChannel bool (Y11S4); next to CurrentlySelectedGadget/SelectedIndex; game data has InventoryWheel (H-450)",probable
+0x8D86C8DC,GameModePlayerModuleVM,ref,"HUDChannel (Y11S4); PlayerViewModel view-model property; game data has GameModePlayerModule (H-450)",probable
+0x595E515D,PlatformFamilyIcons,list,"HUDChannel (Y11S4); player profile view model; game data has PlatformFamilyIcon (H-450)",probable
+0xB508FDAD,AlternatePlatformFamilyIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as PlatformFamilyIcon (H-450)",probable
+0xD4396D75,ShortPlayerNameLoc,string,"HUDChannel (Y11S4); same type descriptor as PlayerNameLoc; holds a shortened player name (H-450)",probable
+0x9729D5B1,ForceResetMultiKill,1,"HUDChannel event (Y11S4); kill feedback view model with ShowMultiKill (H-450)",probable
+0x0FBF04B5,OperatorEffectsShort,list,"HUDChannel (Y11S4); EffectsViewModel list of view-model references (H-450)",probable
+0x588EB1AB,MasteryDedicationLevel,4,"HUDChannel u32 (Y11S4); OperatorInfoViewModel with MasteryStage; game UI identifier search (H-450)",probable
+0x80AE7750,TeamSharedLoadoutItemList,list,"HUDChannel (Y11S4); TeamSharedLoadoutItemViewModel with DroneStateList/WallStateList; game UI identifier search (H-450)",probable
+0x91A3D0E9,MinimapFloorPlan,8,"HUDChannel resource id (Y11S4); same type descriptor as MinimapBackgroundImage; game UI identifier search (H-450)",probable
+0x10145FEA,ActiveReticleTypeChangedEvent,1,"HUDChannel event, 2297 occ. (Y11S4); weapon view model with ActiveReticleType (H-450)",probable
+0x27B31851,EquippedWeaponTypeChangedEvent,1,"HUDChannel event, 1596 occ. (Y11S4); weapon view model with EquippedWeaponType (H-450)",probable
+0x94A7418D,PreTrackablePlayers,list,"HUDChannel (Y11S4); same type descriptor as TrackablePlayers; game data has PreTrackablePlayerList (H-450)",probable
+0xBCD91DD5,DeathmarkProgressRatio,4,"HUDChannel f32 0..1 (Y11S4); Deimos tracker view model with TrackablePlayers/IsTracking (H-450)",probable
+0xE34D47B2,BashIcon,8,"HUDChannel icon id (Y11S4); view model with IsShieldEquipped/IsRappeling (H-450)",probable
+0x343F0DBA,IsInAir,1,"HUDChannel bool (Y11S4); between IsRappeling and BashIcon in code order (H-450)",probable
+0x0B5D7B35,ObservationalToolCategoryType,4,"HUDChannel u32 0/1/2 (Y11S4); drone view model next to OverlayType; ObservationalToolType is known (H-450)",probable
+0xFD613247,CarrierOperatorIcon,8,"HUDChannel icon id (Y11S4); registered only with DocPatchState (H-450)",probable
+0x0025A246,PrecisionModeCharges,4,"HUDChannel u32 3/2 (Y11S4); Flores drone view model; pair with PrecisionModeEnabled by CRC linearity; exe has IPrecisionModeUser (H-450)",probable
+0x6A3349D8,PrecisionModeEnabled,1,"HUDChannel bool (Y11S4); pair with PrecisionModeCharges by CRC linearity (H-450)",probable
+0xF66EE3A8,PrecisionModeIcon,8,"HUDChannel icon id (Y11S4); same view model as PrecisionModeCharges (H-450)",probable
+0xD58817FF,ObservationalToolGadgetVM,ref,"HUDChannel view-model reference (Y11S4); view model with ObservationalToolIcon/ObservationalToolType (H-450)",probable
+0xD5E95039,SupportModePlayersVM,ref,"HUDChannel view-model reference (Y11S4); team view model next to PlayersVM (H-450)",probable
+0x661BC5F9,GameplayIngredientIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); indicator view model with EffectIndicatorsVM/GrenadeIndicatorsVM (H-450)",probable
+0xF820DE67,WallReinforcementPoolCount,4,"HUDChannel u32 10/9/8 (Y11S4); view model with WallMaxCount/WallStateList/IsReinforcing (H-450)",probable
+0x45D61198,IsAffectedByDSEG,1,"HUDChannel bool (Y11S4); gadget loadout view model; pair with IsDisabledByDSEG by CRC linearity; exe has IDSEGStateUser (H-450)",probable
+0x3ABDC8F9,IsDisabledByDSEG,1,"HUDChannel bool (Y11S4); controllable shell view model next to HackStatus; pair with IsAffectedByDSEG (H-450)",probable
+0x9D43FCA9,IsPrimaryWeaponAWeapon,1,"HUDChannel bool (Y11S4); weapon view model, before IsSecondaryWeaponAWeapon in code order (H-450)",probable
+0xE1B8AF1F,IsSecondaryWeaponAWeapon,1,"HUDChannel bool (Y11S4); pair with IsOperatorAbilityAWeapon by CRC linearity (H-450)",probable
+0xC59B724D,IsOperatorAbilityAWeapon,1,"HUDChannel bool (Y11S4); pair with IsSecondaryWeaponAWeapon by CRC linearity (H-450)",probable
+0x8C7CCA97,AltFireHasUnlimitedAmmo,1,"HUDChannel bool (Y11S4); single hit in a larger search (about 5 random hits expected, the others nonsense); next to HasNoAmmoCount in code order (H-450)",uncertain
+0x44297856,IsAffectedByFlashbang,1,"HUDChannel bool (Y11S4); player view model with FlashbangEffectDuration; one-word edit of IsAffectedByDSEG (H-450)",probable
+0xF9952909,IsOperatorAbilityAnAttachment,1,"HUDChannel bool (Y11S4); weapon view model, right after IsOperatorAbilityAWeapon in code order (H-450)",probable
+0x8990C9E6,FireTypeAvailability,4,"HUDChannel u32 0/1 (Y11S4); weapon view model after AltAmmoVM; UI widget with AmmoAvailability/WeaponAltFire (H-450)",probable
+0xE4663AD1,OrientationAngleDegrees,4,"HUDChannel f32 degrees (Y11S4); radar marker view model with RadarMarkerType (H-450)",probable
+0xE34527A4,NbDetectedEntities,4,"HUDChannel u32 (Y11S4); scan device view model; UI widget has Nb_of_Gadgets; pair with NbMaxDetectedEntities (H-450)",probable
+0xF3D9CCD9,NbMaxDetectedEntities,4,"HUDChannel u32 (Y11S4); next to NbDetectedEntities; found from it by a narrow search (0.0004 random hits expected) (H-450)",probable
+0x18ED0A0C,PreparedQuantity,4,"HUDChannel u32 0/1/2 (Y11S4); before MaxPreparations in the gadget loadout and scan device view models (H-450)",probable
+0x778C15CC,CylinderRadius,4,"HUDChannel f32 1.85 (Y11S4); Thatcher EG Scanner view model (UI HUD_EGSDisruptor) (H-450)",probable
+0xCDBC23D6,InnerCirclePercentage,4,"HUDChannel f32 0.45 (Y11S4); EG Scanner view model; UI widget has OuterCircle/CentralCircle (H-450)",probable
+0x81CB6303,PreTrackingCountdown,4,"HUDChannel f32 (Y11S4); Deimos tracker view model with PreTrackablePlayers/DeathmarkProgressRatio (H-450)",probable
+0x956813C5,NavigationDirectionType,4,"HUDChannel u32 1 (Y11S4); owner class RamInteractionsViewModel; UI widget with Ram straight/left/right icons (H-450)",probable
+0x9E6AEAD6,IsMultiSelectionAvailable,1,"HUDChannel bool (Y11S4); team view model; single hit (about 0.4 random hits expected in that search) (H-450)",uncertain
+0xFE71B281,NbIdentifiedEntities,4,"HUDChannel u32 (Y11S4); scan device view model next to NbDetectedEntities/NbMaxDetectedEntities; one-word edit of NbDetectedEntities (H-450)",probable
+0x7AF5BDA2,WantedOperatorIcon,8,"HUDChannel icon id (Y11S4); player view model before CurrentOperatorIcon; 124 occ. like WhiteOperatorIcon; set during operator pick, cleared after (H-450)",probable
+0x51BB5EEF,RandomSortedPlayersVM,ref,"HUDChannel list of PlayerViewModel (Y11S4); team view model (H-450)",probable
+0x52350E4D,PlanningPhaseSortedPlayersVM,ref,"HUDChannel list of PlayerViewModel (Y11S4); team view model next to RandomSortedPlayersVM; PlanningPhaseStage is known (H-450)",probable
+0xA3703253,ScoreboardPlayerSortingVM,ref,"HUDChannel list of PlayerSortingViewModel (Y11S4); team and game-mode view models; UI widget Scoreboard (H-450)",probable
+0x13DFA51A,PlayerSortingViewModel,class,"item class of ScoreboardPlayerSortingVM lists (Y11S4); owner of SortedPlayers; X + ViewModel search (0.6 random hits expected, the only readable hit) (H-450)",probable
+0x6CA528DE,HudEGSDisruptorViewModel,class,"owner class of the Thatcher EG Scanner HUD properties (Y11S4); the UI widget is HudEGSDisruptor (H-450)",probable
+0x77157480,PlanningScreenPhase,4,"HUDChannel u32 per player (Y11S4); player view model; starts at 6, moves to 1 and 2 during the operator pick and to 0 when WantedOperatorIcon clears (H-450)",probable
+0x64E4DD94,OperatorPlaceOfBirth,8,"HUDChannel loc id (Y11S4); operator card under CurrentlySelectedPlayer; the value is always the same text slot of the operator definition in the game data (6 operators); UI widget HudHackingGadgetPlayer binds it next to OperatorGivenName with labels OperatorRealName and PlaceName (H-450)",probable
+0x547D6404,EnemyDronesDestroyedCount,4,"HUDChannel u32 (Y11S4); team view model; counts up from 0 during each round, mostly in the preparation phase; UI ticker TICKER_DestroyedEnemyDronesLoader (H-450)",probable
+0xC9EBA935,EnemyDronesDestroyedCounter,ref,"HUDChannel view-model reference (Y11S4); ticker view model next to Messages; UI widget TICKER_DestroyedEnemyDronesLoader_Mod (H-450)",probable
+0x843606B5,CallTargetTimeSeconds,4,"HUDChannel f32 1.93 (Y11S4); Dokkaebi tablet view model with EquipState/TotalPlayers/EnemyPlayers; UI widget has PRV_IsCallTarget (H-450)",probable
+0x942EEA3A,ProjectileShootingCameraIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); danger indicator view model next to GameplayIngredientIndicatorsVM, logged the same way; UI widgets HUD_CameraShooting_ListStackable and HUD_ProjectileThreatdeIndicator_Visuals (H-450)",probable
+0x80D18F8B,BulletFlyByIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); danger indicator view model right after HitIndicatorsVM; UI widget has HUD_HitIndicator_ArrayofMisses (H-450)",probable
+0x30AF0128,RoleSwapsSinceMatchStart,4,"HUDChannel u32 per round-history item (Y11S4); 0 and 1 for the two halves, then 2, 3, 4 for each overtime round; UI widget has CanRoleSwap (H-450)",probable
+0x29BDD412,HasOperatorGadgetAttachment,1,"HUDChannel bool (Y11S4); weapon view model; true on the primaries of Nomad (launcher) and Buck (under-barrel shotgun), exactly where FireTypeAvailability is 1 (H-450)",probable
+0xCF8F9AB5,IsObservingObservationalTool,1,"HUDChannel bool (Y11S4); per-player observation view model next to IsObservingPlayer; 1 exactly while that player watches through a camera or drone (watching.csv start/stop times match) (H-450)",probable
+0x82175732,UseAsEquippedWeapon,1,"HUDChannel bool (Y11S4); gadget view model; true only for the abilities of Blitz and Blackbeard (shields held in the weapon slot); UI widget has UsePrimaryWeaponPosition (H-450)",probable
+0x91EDF2DC,IsInPartyChat,1,"HUDChannel bool (Y11S4); GamerProfileViewModel, after IsBlocked and IsChatBlocked; read by the chat widget with TextChatPenaltyMuted and VoiceChatPenaltyMuted; 0 for all 111 profiles in the replays (H-450)",probable
+0x63236075,IsCloseToSurface,1,"HUDChannel bool (Y11S4); MaverickReticleViewModel with CanDisplayReticle and IsAiming; its UI widget (Y3S3_RETICLE_Maveric) plays SurfaceIn and SurfaceOut animations (H-450)",probable
