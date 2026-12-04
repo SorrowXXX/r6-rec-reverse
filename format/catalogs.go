@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 326 verified HUDChannel (0x0BDD8FA9) property hashes
-// (304 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 328 verified HUDChannel (0x0BDD8FA9) property hashes
+// (306 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x0025A246, "PrecisionModeCharges", true},
 	{0x00A4B240, "IsChatBlocked", true},
@@ -444,6 +444,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x41645E2F, "~ObjectiveState", false},
 	{0x41B24805, "Index", true},
 	{0x44186B66, "Count", true},
+	{0x44297856, "IsAffectedByFlashbang", true},
 	{0x44D559DE, "IsHackingSomething", true},
 	{0x457AEBA0, "GadgetName", true},
 	{0x45D61198, "IsAffectedByDSEG", true},
@@ -677,6 +678,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xF66EE3A8, "PrecisionModeIcon", true},
 	{0xF799693C, "HasSignalBeenLost", true},
 	{0xF820DE67, "WallReinforcementPoolCount", true},
+	{0xF9952909, "IsOperatorAbilityAnAttachment", true},
 	{0xF9995E72, "DBNOProgress", true},
 	{0xF9FADCDD, "~RoundEndMessage", false},
 	{0xFB9DBF08, "HealthRatio", true},

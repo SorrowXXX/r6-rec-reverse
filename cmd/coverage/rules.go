@@ -471,6 +471,8 @@ var knownHashes = map[uint32]knownHash{
 	0x45D61198: {"IsAffectedByDSEG", Probable},
 	0x3ABDC8F9: {"IsDisabledByDSEG", Probable},
 	0x9D43FCA9: {"IsPrimaryWeaponAWeapon", Probable},
+	0x44297856: {"IsAffectedByFlashbang", Probable},
+	0xF9952909: {"IsOperatorAbilityAnAttachment", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }

@@ -319,4 +319,6 @@ Third round: each known name with one word replaced, added or removed, using wor
 | H-450 | `0xD5E95039` `SupportModePlayersVM` | team view model, after `PlayersVM` in code order; view-model reference | probable |
 | H-450 | `0x661BC5F9` `GameplayIngredientIndicatorsVM` | indicator view model with `EffectIndicatorsVM` and `GrenadeIndicatorsVM`; view-model reference | probable |
 | H-450 | `0xF820DE67` `WallReinforcementPoolCount` | view model with `WallMaxCount` and `IsReinforcing`; u32 that counts down 10, 9, 8 | probable |
+| H-450 | `0x44297856` `IsAffectedByFlashbang` | player view model with `FlashbangEffectDuration` and `IsDSEG`; one-word edit of `IsAffectedByDSEG` (0.07 random hits expected); bool | probable |
+| H-450 | `0xF9952909` `IsOperatorAbilityAnAttachment` | weapon view model, right after `IsOperatorAbilityAWeapon` in code order; search of `Is` + view-model word + `A`/`An` + game phrase (0.006 random hits expected); bool | probable |
 | H-450 | `0x8C7CCA97` `AltFireHasUnlimitedAmmo` | gadget loadout view model, after `HasNoAmmoCount` in code order; bool; single hit in the search over all known names | uncertain |

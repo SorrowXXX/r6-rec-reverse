@@ -611,3 +611,5 @@ hash,name,value,context,status
 0xE1B8AF1F,IsSecondaryWeaponAWeapon,1,"HUDChannel bool (Y11S4); pair with IsOperatorAbilityAWeapon by CRC linearity (H-450)",probable
 0xC59B724D,IsOperatorAbilityAWeapon,1,"HUDChannel bool (Y11S4); pair with IsSecondaryWeaponAWeapon by CRC linearity (H-450)",probable
 0x8C7CCA97,AltFireHasUnlimitedAmmo,1,"HUDChannel bool (Y11S4); single hit in a larger search (about 5 random hits expected, the others nonsense); next to HasNoAmmoCount in code order (H-450)",uncertain
+0x44297856,IsAffectedByFlashbang,1,"HUDChannel bool (Y11S4); player view model with FlashbangEffectDuration; one-word edit of IsAffectedByDSEG (H-450)",probable
+0xF9952909,IsOperatorAbilityAnAttachment,1,"HUDChannel bool (Y11S4); weapon view model, right after IsOperatorAbilityAWeapon in code order (H-450)",probable
