@@ -498,6 +498,7 @@ var knownHashes = map[uint32]knownHash{
 	0x30AF0128: {"RoleSwapsSinceMatchStart", Probable},
 	0x29BDD412: {"HasOperatorGadgetAttachment", Probable},
 	0x4F60D849: {"IsObservingPlayer", Probable},
+	0xCF8F9AB5: {"IsObservingObservationalTool", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }
