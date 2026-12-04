@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 303 verified HUDChannel (0x0BDD8FA9) property hashes
-// (281 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 306 verified HUDChannel (0x0BDD8FA9) property hashes
+// (284 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x00A4B240, "IsChatBlocked", true},
 	{0x00DE4B70, "LevelProgression", true},
@@ -465,6 +465,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x54E5D055, "RefillRatio", true},
 	{0x55F8688D, "HasDefuser", true},
 	{0x57034B6C, "GrenadeType", true},
+	{0x588EB1AB, "MasteryDedicationLevel", true},
 	{0x59493B0C, "ShellState", true},
 	{0x595E515D, "PlatformFamilyIcons", true},
 	{0x59C8B1A6, "PlanningPhaseStage", true},
@@ -511,6 +512,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x7F5A56AC, "Badges", true},
 	{0x80229E37, "OperatorVM", true},
 	{0x804FDAEC, "MatchScore", true},
+	{0x80AE7750, "TeamSharedLoadoutItemList", true},
 	{0x82499AA0, "Team1Role", true},
 	{0x82FAC0D0, "IsLegendary", true},
 	{0x831A1DF8, "IsCritical", true},
@@ -531,6 +533,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x8F18CC63, "OperatorName", true},
 	{0x90D07624, "IsDroneActive", true},
 	{0x9181A950, "GadgetStateList", true},
+	{0x91A3D0E9, "MinimapFloorPlan", true},
 	{0x9322B31F, "IsMasteryHidden", true},
 	{0x94C60334, "HasNoAmmoCount", true},
 	{0x94D35E2C, "HasCounter", true},

@@ -449,6 +449,9 @@ var knownHashes = map[uint32]knownHash{
 	0x9729D5B1: {"ForceResetMultiKill", Probable},
 	0x8335321A: {"LegendaryCollectionIcon", Probable},
 	0x0FBF04B5: {"OperatorEffectsShort", Probable},
+	0x588EB1AB: {"MasteryDedicationLevel", Probable},
+	0x80AE7750: {"TeamSharedLoadoutItemList", Probable},
+	0x91A3D0E9: {"MinimapFloorPlan", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference

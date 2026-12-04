@@ -587,3 +587,6 @@ hash,name,value,context,status
 0xD4396D75,ShortPlayerNameLoc,string,"HUDChannel (Y11S4); same type descriptor as PlayerNameLoc; holds a shortened player name (H-450)",probable
 0x9729D5B1,ForceResetMultiKill,1,"HUDChannel event (Y11S4); kill feedback view model with ShowMultiKill (H-450)",probable
 0x0FBF04B5,OperatorEffectsShort,list,"HUDChannel (Y11S4); EffectsViewModel list of view-model references (H-450)",probable
+0x588EB1AB,MasteryDedicationLevel,4,"HUDChannel u32 (Y11S4); OperatorInfoViewModel with MasteryStage; game UI identifier search (H-450)",probable
+0x80AE7750,TeamSharedLoadoutItemList,list,"HUDChannel (Y11S4); TeamSharedLoadoutItemViewModel with DroneStateList/WallStateList; game UI identifier search (H-450)",probable
+0x91A3D0E9,MinimapFloorPlan,8,"HUDChannel resource id (Y11S4); same type descriptor as MinimapBackgroundImage; game UI identifier search (H-450)",probable

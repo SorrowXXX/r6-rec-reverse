@@ -296,3 +296,6 @@ Second round: the game data holds UI identifiers (`HasSignalLost`, `InventoryWhe
 | H-450 | `0x9729D5B1` `ForceResetMultiKill` | kill feedback view model with `ShowMultiKill` and `MultiKillText`; same type descriptor as the other events | probable |
 | H-450 | `0x8335321A` `LegendaryCollectionIcon` | same type descriptor as `GadgetIcon` and `OperatorCard`; the game has `OutLegendaryCollectionIcon` | probable |
 | H-450 | `0x0FBF04B5` `OperatorEffectsShort` | `EffectsViewModel`; list of view-model references | probable |
+| H-450 | `0x588EB1AB` `MasteryDedicationLevel` | `OperatorInfoViewModel` with `MasteryStage`; u32 | probable |
+| H-450 | `0x80AE7750` `TeamSharedLoadoutItemList` | `TeamSharedLoadoutItemViewModel` with `DroneStateList` and `WallStateList`; list of view-model references | probable |
+| H-450 | `0x91A3D0E9` `MinimapFloorPlan` | radar minimap view model; same type descriptor as `MinimapBackgroundImage`; resource id | probable |
