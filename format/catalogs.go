@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 306 verified HUDChannel (0x0BDD8FA9) property hashes
-// (284 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 309 verified HUDChannel (0x0BDD8FA9) property hashes
+// (287 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x00A4B240, "IsChatBlocked", true},
 	{0x00DE4B70, "LevelProgression", true},
@@ -376,6 +376,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x0CEF97B2, "SmallIcon", true},
 	{0x0E056DCB, "CurrentlySelectedGadget", true},
 	{0x0FBF04B5, "OperatorEffectsShort", true},
+	{0x10145FEA, "ActiveReticleTypeChangedEvent", true},
 	{0x104B8E5C, "ResourceStatus", true},
 	{0x109F2030, "TeamName", true},
 	{0x10C1AD60, "WinningVoteCount", true},
@@ -404,6 +405,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x219E95DE, "AmmoIcon", true},
 	{0x2219EC10, "StartSlideUp", true},
 	{0x22747CC0, "Messages", true},
+	{0x27B31851, "EquippedWeaponTypeChangedEvent", true},
 	{0x2847E85B, "~ViewedDeviceOwnerName", false},
 	{0x2872C859, "ClosedIcon", true},
 	{0x289F2C57, "UbiConnectIcon", true},
@@ -535,6 +537,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x9181A950, "GadgetStateList", true},
 	{0x91A3D0E9, "MinimapFloorPlan", true},
 	{0x9322B31F, "IsMasteryHidden", true},
+	{0x94A7418D, "PreTrackablePlayers", true},
 	{0x94C60334, "HasNoAmmoCount", true},
 	{0x94D35E2C, "HasCounter", true},
 	{0x95431EE0, "ProjectileRefillGroup", true},

@@ -299,3 +299,5 @@ Second round: the game data holds UI identifiers (`HasSignalLost`, `InventoryWhe
 | H-450 | `0x588EB1AB` `MasteryDedicationLevel` | `OperatorInfoViewModel` with `MasteryStage`; u32 | probable |
 | H-450 | `0x80AE7750` `TeamSharedLoadoutItemList` | `TeamSharedLoadoutItemViewModel` with `DroneStateList` and `WallStateList`; list of view-model references | probable |
 | H-450 | `0x91A3D0E9` `MinimapFloorPlan` | radar minimap view model; same type descriptor as `MinimapBackgroundImage`; resource id | probable |
+| H-450 | `0x10145FEA` `ActiveReticleTypeChangedEvent`, `0x27B31851` `EquippedWeaponTypeChangedEvent` | events of the weapon view model that also holds `ActiveReticleType` and `EquippedWeaponType`; same type descriptor as the other events; the game uses the `…ChangedEvent` form (`CurrentVoteChangedEvent`). Found by joining the view model's own words with game identifiers (3.2 random hits expected over all hashes; the other hits were nonsense strings) | probable |
+| H-450 | `0x94A7418D` `PreTrackablePlayers` | tracker view model; same type descriptor as `TrackablePlayers`; the game has `PreTrackablePlayerList` | probable |

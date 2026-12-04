@@ -590,3 +590,6 @@ hash,name,value,context,status
 0x588EB1AB,MasteryDedicationLevel,4,"HUDChannel u32 (Y11S4); OperatorInfoViewModel with MasteryStage; game UI identifier search (H-450)",probable
 0x80AE7750,TeamSharedLoadoutItemList,list,"HUDChannel (Y11S4); TeamSharedLoadoutItemViewModel with DroneStateList/WallStateList; game UI identifier search (H-450)",probable
 0x91A3D0E9,MinimapFloorPlan,8,"HUDChannel resource id (Y11S4); same type descriptor as MinimapBackgroundImage; game UI identifier search (H-450)",probable
+0x10145FEA,ActiveReticleTypeChangedEvent,1,"HUDChannel event, 2297 occ. (Y11S4); weapon view model with ActiveReticleType (H-450)",probable
+0x27B31851,EquippedWeaponTypeChangedEvent,1,"HUDChannel event, 1596 occ. (Y11S4); weapon view model with EquippedWeaponType (H-450)",probable
+0x94A7418D,PreTrackablePlayers,list,"HUDChannel (Y11S4); same type descriptor as TrackablePlayers; game data has PreTrackablePlayerList (H-450)",probable
