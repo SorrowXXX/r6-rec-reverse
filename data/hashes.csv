@@ -593,3 +593,21 @@ hash,name,value,context,status
 0x10145FEA,ActiveReticleTypeChangedEvent,1,"HUDChannel event, 2297 occ. (Y11S4); weapon view model with ActiveReticleType (H-450)",probable
 0x27B31851,EquippedWeaponTypeChangedEvent,1,"HUDChannel event, 1596 occ. (Y11S4); weapon view model with EquippedWeaponType (H-450)",probable
 0x94A7418D,PreTrackablePlayers,list,"HUDChannel (Y11S4); same type descriptor as TrackablePlayers; game data has PreTrackablePlayerList (H-450)",probable
+0xBCD91DD5,DeathmarkProgressRatio,4,"HUDChannel f32 0..1 (Y11S4); Deimos tracker view model with TrackablePlayers/IsTracking (H-450)",probable
+0xE34D47B2,BashIcon,8,"HUDChannel icon id (Y11S4); view model with IsShieldEquipped/IsRappeling (H-450)",probable
+0x343F0DBA,IsInAir,1,"HUDChannel bool (Y11S4); between IsRappeling and BashIcon in code order (H-450)",probable
+0x0B5D7B35,ObservationalToolCategoryType,4,"HUDChannel u32 0/1/2 (Y11S4); drone view model next to OverlayType; ObservationalToolType is known (H-450)",probable
+0xFD613247,CarrierOperatorIcon,8,"HUDChannel icon id (Y11S4); registered only with DocPatchState (H-450)",probable
+0x0025A246,PrecisionModeCharges,4,"HUDChannel u32 3/2 (Y11S4); Flores drone view model; pair with PrecisionModeEnabled by CRC linearity; exe has IPrecisionModeUser (H-450)",probable
+0x6A3349D8,PrecisionModeEnabled,1,"HUDChannel bool (Y11S4); pair with PrecisionModeCharges by CRC linearity (H-450)",probable
+0xF66EE3A8,PrecisionModeIcon,8,"HUDChannel icon id (Y11S4); same view model as PrecisionModeCharges (H-450)",probable
+0xD58817FF,ObservationalToolGadgetVM,ref,"HUDChannel view-model reference (Y11S4); view model with ObservationalToolIcon/ObservationalToolType (H-450)",probable
+0xD5E95039,SupportModePlayersVM,ref,"HUDChannel view-model reference (Y11S4); team view model next to PlayersVM (H-450)",probable
+0x661BC5F9,GameplayIngredientIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); indicator view model with EffectIndicatorsVM/GrenadeIndicatorsVM (H-450)",probable
+0xF820DE67,WallReinforcementPoolCount,4,"HUDChannel u32 10/9/8 (Y11S4); view model with WallMaxCount/WallStateList/IsReinforcing (H-450)",probable
+0x45D61198,IsAffectedByDSEG,1,"HUDChannel bool (Y11S4); gadget loadout view model; pair with IsDisabledByDSEG by CRC linearity; exe has IDSEGStateUser (H-450)",probable
+0x3ABDC8F9,IsDisabledByDSEG,1,"HUDChannel bool (Y11S4); controllable shell view model next to HackStatus; pair with IsAffectedByDSEG (H-450)",probable
+0x9D43FCA9,IsPrimaryWeaponAWeapon,1,"HUDChannel bool (Y11S4); weapon view model, before IsSecondaryWeaponAWeapon in code order (H-450)",probable
+0xE1B8AF1F,IsSecondaryWeaponAWeapon,1,"HUDChannel bool (Y11S4); pair with IsOperatorAbilityAWeapon by CRC linearity (H-450)",probable
+0xC59B724D,IsOperatorAbilityAWeapon,1,"HUDChannel bool (Y11S4); pair with IsSecondaryWeaponAWeapon by CRC linearity (H-450)",probable
+0x8C7CCA97,AltFireHasUnlimitedAmmo,1,"HUDChannel bool (Y11S4); single hit in a larger search (about 5 random hits expected, the others nonsense); next to HasNoAmmoCount in code order (H-450)",uncertain

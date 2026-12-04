@@ -301,3 +301,22 @@ Second round: the game data holds UI identifiers (`HasSignalLost`, `InventoryWhe
 | H-450 | `0x91A3D0E9` `MinimapFloorPlan` | radar minimap view model; same type descriptor as `MinimapBackgroundImage`; resource id | probable |
 | H-450 | `0x10145FEA` `ActiveReticleTypeChangedEvent`, `0x27B31851` `EquippedWeaponTypeChangedEvent` | events of the weapon view model that also holds `ActiveReticleType` and `EquippedWeaponType`; same type descriptor as the other events; the game uses the `…ChangedEvent` form (`CurrentVoteChangedEvent`). Found by joining the view model's own words with game identifiers (3.2 random hits expected over all hashes; the other hits were nonsense strings) | probable |
 | H-450 | `0x94A7418D` `PreTrackablePlayers` | tracker view model; same type descriptor as `TrackablePlayers`; the game has `PreTrackablePlayerList` | probable |
+
+Third round: each known name with one word replaced, added or removed, using words and 2 to 4 word phrases from the game's identifiers (`IPrecisionModeUser`, `IDSEGStateUser`, `TrackedDeathmarkInDSEG`). Searches limited to a hash's own view model expect under 0.1 random hits over all hashes; the search over all known names expects about 1 and also returned nonsense strings, which are left out. Two hashes of one view model whose names differ in one word of equal length have an XOR that depends only on the two words and their distance from the end. This gave three pairs, each then completed by a separate search.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-450 | `0x0025A246` / `0x6A3349D8` `PrecisionModeCharges` / `PrecisionModeEnabled` | Flores drone view model; the XOR of the two hashes matches `Charges`/`Enabled` at the end, then a prefix search gave `PrecisionMode` (0.4 random hits expected); u32 3 or 2, and bool | probable |
+| H-450 | `0x45D61198` / `0x3ABDC8F9` `IsAffectedByDSEG` / `IsDisabledByDSEG` | the XOR matches `Affected`/`Disabled` followed by 6 characters; `ByDSEG` is 6 characters and the game has `IsDSEG`; gadget loadout and controllable shell view models; bools | probable |
+| H-450 | `0x9D43FCA9` / `0xE1B8AF1F` / `0xC59B724D` `IsPrimaryWeaponAWeapon` / `IsSecondaryWeaponAWeapon` / `IsOperatorAbilityAWeapon` | the XOR of the last two matches `OperatorAbility`/`SecondaryWeapon` followed by 7 characters; a search for the rest gave `Is…AWeapon` (0.01 random hits expected); the three are consecutive in code order after `ActiveReticleType`; bools | probable |
+| H-450 | `0xBCD91DD5` `DeathmarkProgressRatio` | Deimos tracker view model with `TrackablePlayers` and `IsTracking`; f32 from 0 to 1 | probable |
+| H-450 | `0xE34D47B2` `BashIcon` | view model with `IsShieldEquipped` and `IsRappeling`; icon id | probable |
+| H-450 | `0x343F0DBA` `IsInAir` | same view model, between `IsRappeling` and `BashIcon` in code order; bool | probable |
+| H-450 | `0x0B5D7B35` `ObservationalToolCategoryType` | drone view model next to `OverlayType`; `ObservationalToolType` is known; u32 0, 1 or 2 | probable |
+| H-450 | `0xFD613247` `CarrierOperatorIcon` | registered only with `DocPatchState`; icon id | probable |
+| H-450 | `0xF66EE3A8` `PrecisionModeIcon` | same view model as `PrecisionModeCharges`; icon id | probable |
+| H-450 | `0xD58817FF` `ObservationalToolGadgetVM` | view model with `ObservationalToolIcon` and `ObservationalToolType`; view-model reference | probable |
+| H-450 | `0xD5E95039` `SupportModePlayersVM` | team view model, after `PlayersVM` in code order; view-model reference | probable |
+| H-450 | `0x661BC5F9` `GameplayIngredientIndicatorsVM` | indicator view model with `EffectIndicatorsVM` and `GrenadeIndicatorsVM`; view-model reference | probable |
+| H-450 | `0xF820DE67` `WallReinforcementPoolCount` | view model with `WallMaxCount` and `IsReinforcing`; u32 that counts down 10, 9, 8 | probable |
+| H-450 | `0x8C7CCA97` `AltFireHasUnlimitedAmmo` | gadget loadout view model, after `HasNoAmmoCount` in code order; bool; single hit in the search over all known names | uncertain |

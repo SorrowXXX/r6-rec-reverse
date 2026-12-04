@@ -455,6 +455,24 @@ var knownHashes = map[uint32]knownHash{
 	0x10145FEA: {"ActiveReticleTypeChangedEvent", Probable},
 	0x27B31851: {"EquippedWeaponTypeChangedEvent", Probable},
 	0x94A7418D: {"PreTrackablePlayers", Probable},
+	// H-450 round 5: one-word edits of known names, game phrases, CRC-linearity pairs.
+	0xBCD91DD5: {"DeathmarkProgressRatio", Probable},
+	0xE34D47B2: {"BashIcon", Probable},
+	0x343F0DBA: {"IsInAir", Probable},
+	0x0B5D7B35: {"ObservationalToolCategoryType", Probable},
+	0xFD613247: {"CarrierOperatorIcon", Probable},
+	0x0025A246: {"PrecisionModeCharges", Probable},
+	0x6A3349D8: {"PrecisionModeEnabled", Probable},
+	0xF66EE3A8: {"PrecisionModeIcon", Probable},
+	0xD58817FF: {"ObservationalToolGadgetVM", Probable},
+	0xD5E95039: {"SupportModePlayersVM", Probable},
+	0x661BC5F9: {"GameplayIngredientIndicatorsVM", Probable},
+	0xF820DE67: {"WallReinforcementPoolCount", Probable},
+	0x45D61198: {"IsAffectedByDSEG", Probable},
+	0x3ABDC8F9: {"IsDisabledByDSEG", Probable},
+	0x9D43FCA9: {"IsPrimaryWeaponAWeapon", Probable},
+	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
+	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
