@@ -638,3 +638,4 @@ hash,name,value,context,status
 0x942EEA3A,ProjectileShootingCameraIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); danger indicator view model next to GameplayIngredientIndicatorsVM, logged the same way; UI widgets HUD_CameraShooting_ListStackable and HUD_ProjectileThreatdeIndicator_Visuals (H-450)",probable
 0x80D18F8B,BulletFlyByIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); danger indicator view model right after HitIndicatorsVM; UI widget has HUD_HitIndicator_ArrayofMisses (H-450)",probable
 0x30AF0128,RoleSwapsSinceMatchStart,4,"HUDChannel u32 per round-history item (Y11S4); 0 and 1 for the two halves, then 2, 3, 4 for each overtime round; UI widget has CanRoleSwap (H-450)",probable
+0x29BDD412,HasOperatorGadgetAttachment,1,"HUDChannel bool (Y11S4); weapon view model; true on the primaries of Nomad (launcher) and Buck (under-barrel shotgun), exactly where FireTypeAvailability is 1 (H-450)",probable
