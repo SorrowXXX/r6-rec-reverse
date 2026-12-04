@@ -866,16 +866,124 @@ func DecodeSoundChannel(b []byte) (SoundFrame, error) {
 	return out, nil
 }
 
-// TimelineY11S2Frame holds the four sequential lists of the Y11S2 TimelineChannel format.
+// ============================================================================
+// TimelineChannel (0x832DE4EE) — Y9S2 compact multi-list format
+// ============================================================================
+
+// TimelineKillY9S2 is one 21-byte kill record from a Y9S2 TimelineChannel
+// payload: [u32 tick][u32 kind][u64 killer ref][u32 side][u8 ordinal].
+// Kind is 1 on every record of the measured corpus. KillerRef is a per-round
+// pawn/source ref (it changes every round; it is not an account id). Side is
+// the team side carried by the record (3 or 4), constant per killer within a
+// round; which team's side it is cannot be distinguished on the measured
+// corpus (probable: the victim's). Ordinal is the killer's sequential kill
+// count within the round, starting at 1.
+type TimelineKillY9S2 struct {
+	Tick      uint32
+	Kind      uint32
+	KillerRef uint64
+	Side      uint32
+	Ordinal   byte
+}
+
+// TimelinePhaseY9S2 is one 8-byte flow record from a Y9S2 TimelineChannel
+// payload: [u32 tick][u32 code]. Measured anchors (4 rounds): code 1 is
+// always the first record (tick 2, round start), code 2 lands within 17
+// ticks of the HUD clock's action-phase start, code 3 is always the last
+// record (round end). Codes 4 and 5 are unmeasured.
+type TimelinePhaseY9S2 struct {
+	Tick uint32
+	Code uint32
+}
+
+// TimelineY9S2Frame holds the two lists of the Y9S2 TimelineChannel format.
+type TimelineY9S2Frame struct {
+	Kills  []TimelineKillY9S2
+	Phases []TimelinePhaseY9S2
+}
+
+// DecodeTimelineY9S2 decodes a Y9S2 (measured on Y9S2_Beta01, code 8365666)
+// TimelineChannel payload exactly:
+//
+//	[u32 0][u32 nk][nk x 21 B kills][u32 np][np x 8 B phases]
+//
+// The channel re-sends the full cumulative lists on each update. The leading
+// word is 0 on every measured payload (29/29 across 4 rounds); a non-zero
+// value would head a first list whose record size is unmeasured, so it is
+// rejected. Kills match the rounds' PlayerLifeState -> 4 (death) transitions
+// 25/25, the timeline tick 0..7 ticks before the transition; -> 3 (DBNO)
+// transitions have no kill record. The flat 57 B format is measured again at
+// Y10S3 (code 9319182), so this compact layout is a Y9S2-era island as far as
+// measured.
+func DecodeTimelineY9S2(b []byte) (TimelineY9S2Frame, error) {
+	c := &cursor{b: b, p: 0, e: len(b)}
+	var out TimelineY9S2Frame
+	if z := c.u32(); c.bad || z != 0 {
+		return TimelineY9S2Frame{}, errShort
+	}
+	nk := int(c.u32())
+	if c.bad || nk < 0 || nk > maxAuxItems {
+		return TimelineY9S2Frame{}, errShort
+	}
+	for i := 0; i < nk && !c.bad; i++ {
+		k := TimelineKillY9S2{
+			Tick:      c.u32(),
+			Kind:      c.u32(),
+			KillerRef: c.u64(),
+			Side:      c.u32(),
+			Ordinal:   byte(c.u8()),
+		}
+		if !c.bad {
+			out.Kills = append(out.Kills, k)
+		}
+	}
+	np := int(c.u32())
+	if c.bad || np < 0 || np > maxAuxItems {
+		return TimelineY9S2Frame{}, errShort
+	}
+	for i := 0; i < np && !c.bad; i++ {
+		ph := TimelinePhaseY9S2{Tick: c.u32(), Code: c.u32()}
+		if !c.bad {
+			out.Phases = append(out.Phases, ph)
+		}
+	}
+	if c.bad || c.p != c.e {
+		return TimelineY9S2Frame{}, errShort
+	}
+	return out, nil
+}
+
+// TimelineObjectiveY11S2 is one 36-byte objective record from a Y11S2
+// TimelineChannel payload: [u32 tick][u32 action kind][u64 actor account]
+// [actor seat (20 B)]. Action kind 1 = defuser plant start, 2 = planted
+// (probable, the H-414 plant flags): in both measured files the list holds
+// exactly one start and, 841-842 ticks later (~7 s, the defuser plant time),
+// one completion by the same actor.
+type TimelineObjectiveY11S2 struct {
+	Tick         uint32
+	ActionKind   uint32
+	ActorAccount uint64
+	Actor        TimelineSeat
+}
+
+// TimelineY11S2Frame holds the five sequential lists of the Y11S2 TimelineChannel format.
 type TimelineY11S2Frame struct {
-	Kills   []TimelineEventY11S3
-	Downs   []TimelineEventY11S3
-	Revives []TimelineEventY11S3
-	Phases  []TimelineEventY11S3
+	Kills      []TimelineEventY11S3
+	Downs      []TimelineEventY11S3
+	Revives    []TimelineEventY11S3
+	Phases     []TimelineEventY11S3
+	Objectives []TimelineObjectiveY11S2
 }
 
 // DecodeTimelineY11S2 decodes the Y11S2 multi-list TimelineChannel payload:
-// kills (65 B each), downs (52 B each), revives (52 B each), phases (8 B each).
+// kills (65 B each), downs (52 B each), revives (52 B each), phases (8 B
+// each), objectives (36 B each). Measured on Y11S2_Alpha04 (code 9838928):
+// all 19 payloads of the two reference rounds frame exactly, kills match the
+// rounds' PlayerLifeState -> 4 transitions 17/17 and downs the -> 3
+// transitions 3/3 (timeline tick 0..6 ticks before the transition). The
+// revive list is empty in the measured corpus; its 52 B shape is the
+// pre-existing assumption, kept. The objective list was missing from the
+// earlier four-list reading, which is why real Y11S2 payloads never framed.
 func DecodeTimelineY11S2(b []byte) (TimelineY11S2Frame, error) {
 	c := &cursor{b: b, p: 0, e: len(b)}
 	readSeat := func() TimelineSeat {
@@ -930,6 +1038,30 @@ func DecodeTimelineY11S2(b []byte) (TimelineY11S2Frame, error) {
 		tk := c.u32()
 		ph := c.u32()
 		out.Phases = append(out.Phases, TimelineEventY11S3{Kind: 9, Tick: tk, PhaseRaw: ph})
+	}
+	if c.bad {
+		return TimelineY11S2Frame{}, errShort
+	}
+	// Fifth list: objective events (36 B each). Real Y11S2 payloads always
+	// carry the count word; a payload that ends exactly after the phases is
+	// accepted without it (the pre-measurement synthetic fixture has none).
+	if c.p == c.e {
+		return out, nil
+	}
+	no := int(c.u32())
+	if c.bad || no < 0 || no > maxAuxItems {
+		return TimelineY11S2Frame{}, errShort
+	}
+	for i := 0; i < no && !c.bad; i++ {
+		ob := TimelineObjectiveY11S2{
+			Tick:         c.u32(),
+			ActionKind:   c.u32(),
+			ActorAccount: c.u64(),
+			Actor:        readSeat(),
+		}
+		if !c.bad {
+			out.Objectives = append(out.Objectives, ob)
+		}
 	}
 	if c.bad || c.p != c.e {
 		return TimelineY11S2Frame{}, errShort
