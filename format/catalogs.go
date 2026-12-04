@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 328 verified HUDChannel (0x0BDD8FA9) property hashes
-// (306 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 336 verified HUDChannel (0x0BDD8FA9) property hashes
+// (314 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x0025A246, "PrecisionModeCharges", true},
 	{0x00A4B240, "IsChatBlocked", true},
@@ -392,6 +392,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x16FF9C78, "DetectionZonePosition", true},
 	{0x17525B9E, "MaxTier", true},
 	{0x17968B47, "~ReinforcementPool", false},
+	{0x18ED0A0C, "PreparedQuantity", true},
 	{0x18FCD47D, "PlayerPlatform", true},
 	{0x193B18AB, "PassiveReloadProgress", true},
 	{0x1A8B9A95, "IsAvailable", true},
@@ -512,6 +513,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x7300948E, "IsActive", true},
 	{0x76064063, "~DronesAvailable", false},
 	{0x7677D3C9, "DroneStateList", true},
+	{0x778C15CC, "CylinderRadius", true},
 	{0x78B46D4F, "IsAiming", true},
 	{0x790009E3, "Message", true},
 	{0x7B64C884, "SelectedEnemyPlayer", true},
@@ -523,6 +525,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x80229E37, "OperatorVM", true},
 	{0x804FDAEC, "MatchScore", true},
 	{0x80AE7750, "TeamSharedLoadoutItemList", true},
+	{0x81CB6303, "PreTrackingCountdown", true},
 	{0x82499AA0, "Team1Role", true},
 	{0x82FAC0D0, "IsLegendary", true},
 	{0x831A1DF8, "IsCritical", true},
@@ -536,6 +539,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x87B26BAF, "SquadStatus", true},
 	{0x87C40DAC, "DetectionZoneSize", true},
 	{0x895EF590, "TeamSpawnLocationVoteVM", true},
+	{0x8990C9E6, "FireTypeAvailability", true},
 	{0x8A11F241, "HasBeenDiscovered", true},
 	{0x8BE53459, "BackgroundColor", true},
 	{0x8CD53D89, "EnemyPlayers", true},
@@ -611,6 +615,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xCA8DC027, "~InteractionVM", false},
 	{0xCA9998AF, "LocationName", true},
 	{0xCC19AAE0, "ShellLife", true},
+	{0xCDBC23D6, "InnerCirclePercentage", true},
 	{0xCEFCC5F5, "PlayersVoteCount", true},
 	{0xCF8FF835, "~IsDefuserTimerMode", false},
 	{0xCF972138, "CookingStep", true},
@@ -648,9 +653,11 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xE1F4B047, "CurrentStatus", true},
 	{0xE2063A29, "PlatformFamilyIcon", true},
 	{0xE25C2191, "ShowHackingDistance", true},
+	{0xE34527A4, "NbDetectedEntities", true},
 	{0xE34D47B2, "BashIcon", true},
 	{0xE3BA4741, "CookingTime", true},
 	{0xE40B26A9, "~OperatorId", false},
+	{0xE4663AD1, "OrientationAngleDegrees", true},
 	{0xE5E8CAB8, "~CountdownBeepPulse", false},
 	{0xE64A7EF3, "SelectedIndex", true},
 	{0xE760662E, "~IsPrepCountdown", false},
@@ -670,6 +677,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xF32D7DF5, "StartAnimation", true},
 	{0xF335B780, "Background", true},
 	{0xF3944B39, "HideAmmoLeft", true},
+	{0xF3D9CCD9, "NbMaxDetectedEntities", true},
 	{0xF436CA5F, "IsOverdriveActivated", true},
 	{0xF479288F, "PlayerVM", true},
 	{0xF4F41083, "MatchPlacement", true},

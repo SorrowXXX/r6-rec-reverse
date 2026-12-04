@@ -322,3 +322,16 @@ Third round: each known name with one word replaced, added or removed, using wor
 | H-450 | `0x44297856` `IsAffectedByFlashbang` | player view model with `FlashbangEffectDuration` and `IsDSEG`; one-word edit of `IsAffectedByDSEG` (0.07 random hits expected); bool | probable |
 | H-450 | `0xF9952909` `IsOperatorAbilityAnAttachment` | weapon view model, right after `IsOperatorAbilityAWeapon` in code order; search of `Is` + view-model word + `A`/`An` + game phrase (0.006 random hits expected); bool | probable |
 | H-450 | `0x8C7CCA97` `AltFireHasUnlimitedAmmo` | gadget loadout view model, after `HasNoAmmoCount` in code order; bool; single hit in the search over all known names | uncertain |
+
+Fourth round: the game's UI data stores most unknown hashes as 4-byte values inside the widget that reads them, next to that widget's own names (for example `HUD_EGSDisruptor`, `Nb_of_Gadgets`, `DeathmarkTracker`). Words from those names, from the view model and from a list of common English words were searched in combinations of two to four. Each name below fits its replay values.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-450 | `0x8990C9E6` `FireTypeAvailability` | weapon view model, after `AltAmmoVM`; the UI widget that reads it has `AmmoAvailability` and `WeaponAltFire`; u32 0 or 1 | probable |
+| H-450 | `0xE4663AD1` `OrientationAngleDegrees` | radar marker view model with `RadarMarkerType`; f32 values such as 86.2, 0 and -18.4 | probable |
+| H-450 | `0xE34527A4` `NbDetectedEntities` | scan device view model after `DetectionZonePosition`; the UI widget has `Nb_of_Gadgets` | probable |
+| H-450 | `0xF3D9CCD9` `NbMaxDetectedEntities` | next to `NbDetectedEntities`; a search for `Nb` + word + `DetectedEntities` gave it (0.0004 random hits expected) | probable |
+| H-450 | `0x18ED0A0C` `PreparedQuantity` | before `MaxPreparations` in both the gadget loadout and scan device view models; two-word hit (0.02 random hits expected); u32 0, 1 or 2 | probable |
+| H-450 | `0x778C15CC` `CylinderRadius` | Thatcher EG Scanner view model (`ScreenDistortionEnabled`, UI widget `HUD_EGSDisruptor`); two-word hit over all hashes (0.008 random hits expected); f32 1.85 | probable |
+| H-450 | `0xCDBC23D6` `InnerCirclePercentage` | same view model; the UI widget has `OuterCircle` and `CentralCircle`; found twice, once in a narrow search (0.013 random hits expected); f32 0.45 | probable |
+| H-450 | `0x81CB6303` `PreTrackingCountdown` | Deimos tracker view model with `PreTrackablePlayers`; the UI widget is `DeathmarkTracker`; small f32 values | probable |

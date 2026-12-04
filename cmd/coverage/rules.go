@@ -473,6 +473,15 @@ var knownHashes = map[uint32]knownHash{
 	0x9D43FCA9: {"IsPrimaryWeaponAWeapon", Probable},
 	0x44297856: {"IsAffectedByFlashbang", Probable},
 	0xF9952909: {"IsOperatorAbilityAnAttachment", Probable},
+	// H-450 round 7: words from the UI widget that reads each hash.
+	0x8990C9E6: {"FireTypeAvailability", Probable},
+	0xE4663AD1: {"OrientationAngleDegrees", Probable},
+	0xE34527A4: {"NbDetectedEntities", Probable},
+	0xF3D9CCD9: {"NbMaxDetectedEntities", Probable},
+	0x18ED0A0C: {"PreparedQuantity", Probable},
+	0x778C15CC: {"CylinderRadius", Probable},
+	0xCDBC23D6: {"InnerCirclePercentage", Probable},
+	0x81CB6303: {"PreTrackingCountdown", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }

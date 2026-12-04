@@ -613,3 +613,13 @@ hash,name,value,context,status
 0x8C7CCA97,AltFireHasUnlimitedAmmo,1,"HUDChannel bool (Y11S4); single hit in a larger search (about 5 random hits expected, the others nonsense); next to HasNoAmmoCount in code order (H-450)",uncertain
 0x44297856,IsAffectedByFlashbang,1,"HUDChannel bool (Y11S4); player view model with FlashbangEffectDuration; one-word edit of IsAffectedByDSEG (H-450)",probable
 0xF9952909,IsOperatorAbilityAnAttachment,1,"HUDChannel bool (Y11S4); weapon view model, right after IsOperatorAbilityAWeapon in code order (H-450)",probable
+0x8990C9E6,FireTypeAvailability,4,"HUDChannel u32 0/1 (Y11S4); weapon view model after AltAmmoVM; UI widget with AmmoAvailability/WeaponAltFire (H-450)",probable
+0xE4663AD1,OrientationAngleDegrees,4,"HUDChannel f32 degrees (Y11S4); radar marker view model with RadarMarkerType (H-450)",probable
+0xE34527A4,NbDetectedEntities,4,"HUDChannel u32 (Y11S4); scan device view model; UI widget has Nb_of_Gadgets; pair with NbMaxDetectedEntities (H-450)",probable
+0xF3D9CCD9,NbMaxDetectedEntities,4,"HUDChannel u32 (Y11S4); next to NbDetectedEntities; found from it by a narrow search (0.0004 random hits expected) (H-450)",probable
+0x18ED0A0C,PreparedQuantity,4,"HUDChannel u32 0/1/2 (Y11S4); before MaxPreparations in the gadget loadout and scan device view models (H-450)",probable
+0x778C15CC,CylinderRadius,4,"HUDChannel f32 1.85 (Y11S4); Thatcher EG Scanner view model (UI HUD_EGSDisruptor) (H-450)",probable
+0xCDBC23D6,InnerCirclePercentage,4,"HUDChannel f32 0.45 (Y11S4); EG Scanner view model; UI widget has OuterCircle/CentralCircle (H-450)",probable
+0x81CB6303,PreTrackingCountdown,4,"HUDChannel f32 (Y11S4); Deimos tracker view model with PreTrackablePlayers/DeathmarkProgressRatio (H-450)",probable
+0x956813C5,NavigationDirectionType,4,"HUDChannel u32 1 (Y11S4); single hit; UI widget with Ram straight/left/right icons (H-450)",uncertain
+0x9E6AEAD6,IsMultiSelectionAvailable,1,"HUDChannel bool (Y11S4); team view model; single hit (about 0.4 random hits expected in that search) (H-450)",uncertain
