@@ -181,8 +181,7 @@ hash,name,value,context,status
 0x49FA10B0,GadgetStates,1,"unknown in pass 0, 4569 occ.; bool; expected false positives: 19",uncertain
 0x09CAAEDE,CounterDetonateBullet,1,"unknown in pass 0, 4249 occ.; bool; expected false positives: 38",uncertain
 0xA684E3FC,IsPrimaryAmmo,1,"unknown in pass 0, 4217 occ.; bool; expected false positives: 19",uncertain
-0x4F60D849,ObjectInnerMove,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38",uncertain
-0x4F60D849,ShotsObservedScanned,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38",uncertain
+0x4F60D849,IsObservingPlayer,1,"bool, 3188 occ. in older replays; observation tool view model after IsOwner, with ObservedOperatorIcon/ObservationalToolType; replaces the uncertain ObjectInnerMove and ShotsObservedScanned (H-450)",probable
 0xF3944B39,ShotSuppressedLoadout,1,"unknown in pass 0, 1916 occ.; bool; expected false positives: 38",uncertain
 0x5F906197,ProneToastArray,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19",uncertain
 0x5F906197,UsedDrone,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19",uncertain
