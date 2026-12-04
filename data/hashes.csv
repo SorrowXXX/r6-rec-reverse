@@ -631,3 +631,6 @@ hash,name,value,context,status
 0x13DFA51A,PlayerSortingViewModel,class,"item class of ScoreboardPlayerSortingVM lists (Y11S4); owner of SortedPlayers; X + ViewModel search (0.6 random hits expected, the only readable hit) (H-450)",probable
 0x6CA528DE,HudEGSDisruptorViewModel,class,"owner class of the Thatcher EG Scanner HUD properties (Y11S4); the UI widget is HudEGSDisruptor (H-450)",probable
 0x77157480,PlanningScreenPhase,4,"HUDChannel u32 per player (Y11S4); player view model; starts at 6, moves to 1 and 2 during the operator pick and to 0 when WantedOperatorIcon clears (H-450)",probable
+0x64E4DD94,OperatorPlaceOfBirth,8,"HUDChannel loc id (Y11S4); operator card under CurrentlySelectedPlayer; the value is always the same text slot of the operator definition in the game data (6 operators); UI widget HudHackingGadgetPlayer binds it next to OperatorGivenName with labels OperatorRealName and PlaceName (H-450)",probable
+0x547D6404,EnemyDronesDestroyedCount,4,"HUDChannel u32 (Y11S4); team view model; counts up from 0 during each round, mostly in the preparation phase; UI ticker TICKER_DestroyedEnemyDronesLoader (H-450)",probable
+0xC9EBA935,EnemyDronesDestroyedCounter,ref,"HUDChannel view-model reference (Y11S4); ticker view model next to Messages; UI widget TICKER_DestroyedEnemyDronesLoader_Mod (H-450)",probable

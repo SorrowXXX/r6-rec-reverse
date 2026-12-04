@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 343 verified HUDChannel (0x0BDD8FA9) property hashes
-// (321 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 346 verified HUDChannel (0x0BDD8FA9) property hashes
+// (324 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x0025A246, "PrecisionModeCharges", true},
 	{0x00A4B240, "IsChatBlocked", true},
@@ -473,6 +473,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x51BB5EEF, "RandomSortedPlayersVM", true},
 	{0x52350E4D, "PlanningPhaseSortedPlayersVM", true},
 	{0x5438EED9, "IsConnecting", true},
+	{0x547D6404, "EnemyDronesDestroyedCount", true},
 	{0x54E5D055, "RefillRatio", true},
 	{0x55F8688D, "HasDefuser", true},
 	{0x57034B6C, "GrenadeType", true},
@@ -493,6 +494,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x60A8C6FC, "~IsReinforcing", false},
 	{0x61236EF1, "Team1RoundState", true},
 	{0x6252FDFF, "State", true},
+	{0x64E4DD94, "OperatorPlaceOfBirth", true},
 	{0x653E26DD, "IsAmmoCritical", true},
 	{0x65DD6CF8, "WeaponIcon", true},
 	{0x65F0F32F, "HackedItemCount", true},
@@ -617,6 +619,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xC845D4EE, "OnlinePlayerID", true},
 	{0xC9762625, "Health", true},
 	{0xC9D2E2A6, "IsInDroneCatcherWarningZone", true},
+	{0xC9EBA935, "EnemyDronesDestroyedCounter", true},
 	{0xC9EF071F, "~RoundTimerSecs", false},
 	{0xCA8DC027, "~InteractionVM", false},
 	{0xCA9998AF, "LocationName", true},
