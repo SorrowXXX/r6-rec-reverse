@@ -227,6 +227,44 @@ func transformLenV4(b []byte) int {
 // [u8 cnt][u8 0][cnt x (u8 index, u8 value)][u8 0]. This group serves as
 // the 0x40/0x20/0x10/0x08 group of the event classes (ClassEventV4, the
 // drone class's 0x20, CompHeld's 0x40, the player 0x20).
+// eventLenA0V4: the event-class 0x20 form whose sub-entries carry a
+// non-0xFFFFFF field mask: [u8 n][n x ([f32 dt][u8 0xFF][u16 count]
+// [count bytes][u8 0])]. The count bytes are a per-entry payload
+// whose sub-structure is not yet modelled; the length rule plus
+// the 0xFF marker, the zero terminator and exact consumption are
+// the gates. The standard form's [FF FF FF] mask would read as
+// count 0xFFFF here, so the two forms never overlap.
+func eventLenA0V4(b []byte) int {
+	if len(b) < 1 {
+		return -1
+	}
+	n := int(b[0])
+	p := 1
+	for i := 0; i < n; i++ {
+		if p+7 > len(b) || b[p+4] != 0xFF {
+			return -1
+		}
+		if v := math.Float32frombits(binary.LittleEndian.Uint32(b[p:])); math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return -1
+		}
+		cnt := int(binary.LittleEndian.Uint16(b[p+5:]))
+		p += 7 + cnt
+		if p+1 > len(b) || b[p] != 0 {
+			return -1
+		}
+		p++
+	}
+	return p
+}
+
+// eventLenAnyV4 tries the standard event form, then the A0 form.
+func eventLenAnyV4(b []byte) int {
+	if l := eventLenV4(b); l >= 0 {
+		return l
+	}
+	return eventLenA0V4(b)
+}
+
 func eventLenV4(b []byte) int {
 	if len(b) < 1 {
 		return -1
@@ -470,6 +508,28 @@ func animSectionsOKV4(b []byte, pos, endLimit int) bool {
 //
 // Bit 0x04 of a selects the animation form of the group (a full pose
 // section); see playerAnimLenV4.
+// player40FFLenV4: the player 0x40 12-byte form: [u32 0xFFFFFFFF]
+// [u16 unmodelled][u8 round 1..16][u8 0xF0][u32 0]. One record
+// per player stream per round; the u16 varies across the full
+// range and is not modelled. The ten fixed bytes are the gate.
+func player40FFLenV4(b []byte) int {
+	if len(b) < 12 {
+		return -1
+	}
+	if b[0] != 0xFF || b[1] != 0xFF || b[2] != 0xFF || b[3] != 0xFF {
+		return -1
+	}
+	if b[6] < 1 || b[6] > 16 || b[7] != 0xF0 {
+		return -1
+	}
+	for i := 8; i < 12; i++ {
+		if b[i] != 0 {
+			return -1
+		}
+	}
+	return 12
+}
+
 func player40LenV4(b []byte) int {
 	if len(b) < 2 {
 		return -1
@@ -646,6 +706,8 @@ func framePlayerUpdateV4(m byte, d []byte) bool {
 	bodyStart := p
 	if m&0x40 != 0 {
 		if l := player40LenV4(d[p:]); l >= 0 {
+			p += l
+		} else if l := player40FFLenV4(d[p:]); l >= 0 {
 			p += l
 		} else if m&0x04 == 0 && playerAnimLenV4(d[bodyStart:], len(d)-bodyStart) >= 0 {
 			// Animation form running to the record end: the 0x20/0x10/
@@ -890,6 +952,217 @@ func heldTrajListLenV4(b []byte) int {
 	return 1 + 51*n
 }
 
+// heldTrajItemLenV4: one CompHeld 0x40 trajectory item, 51 bytes in
+// the long form and 48 in the short form. Long: [06 00 00][u32]
+// [f32][f32][f32 1.0][20 B zero][f32][0xFF][7 B zero]. Short: the same
+// header with a 17-byte zero run, the f32 at +36 and 0xFF at +40; a
+// [03 10 00] element follows it in the element list (parsed
+// separately). The three ungated f32s must be finite.
+func heldTrajItemLenV4(b []byte) int {
+	if len(b) < 48 || b[0] != 0x06 || b[1] != 0 || b[2] != 0 {
+		return -1
+	}
+	for _, off := range []int{7, 11} {
+		v := math.Float32frombits(binary.LittleEndian.Uint32(b[off:]))
+		if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+			return -1
+		}
+	}
+	if math.Float32frombits(binary.LittleEndian.Uint32(b[15:])) != 1 {
+		return -1
+	}
+	// Long form: 20 zero bytes, f32 at +39, 0xFF at +43.
+	if len(b) >= 51 {
+		ok := true
+		for j := 19; j < 39; j++ {
+			if b[j] != 0 {
+				ok = false
+			}
+		}
+		if ok {
+			v := math.Float32frombits(binary.LittleEndian.Uint32(b[39:]))
+			if !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) && b[43] == 0xFF {
+				z := true
+				for j := 44; j < 51; j++ {
+					if b[j] != 0 {
+						z = false
+					}
+				}
+				if z {
+					return 51
+				}
+			}
+		}
+	}
+	// Short form: 17 zero bytes, f32 at +36, 0xFF at +40.
+	ok := true
+	for j := 19; j < 36; j++ {
+		if b[j] != 0 {
+			ok = false
+		}
+	}
+	if ok {
+		v := math.Float32frombits(binary.LittleEndian.Uint32(b[36:]))
+		if !math.IsNaN(float64(v)) && !math.IsInf(float64(v), 0) && b[40] == 0xFF {
+			z := true
+			for j := 41; j < 48; j++ {
+				if b[j] != 0 {
+					z = false
+				}
+			}
+			if z {
+				return 48
+			}
+		}
+	}
+	return -1
+}
+
+// held40ListLenV4: the CompHeld 0x40 element list: [u8 count][count
+// x element]. Elements: 01 = [01 04 00 01][f32] (8 B); 02 = [02][u8
+// a][u8 b][b*4 payload bytes] (payload all zeros, or for 32 B a
+// repeating [u64 X][u64 0] pair); 03 = [03 NN 00] with NN 0x00 or
+// 0x10 (3 B); 04 = [04 00 NN][f32] with NN 0 or 1 (7 B); 06 = a
+// trajectory item (48 or 51 B); 07 = [07][u64 A][u16 0][u32 H][u32
+// C] (19 B, A only bits 16/48 set, C == 15 iff H != 0); 0a = [0a]
+// [a][b][b*4 payload][c][f32] with a 1..3 and c <= 0x0b (8+4b B),
+// plus an optional [f32 1.0][f32 w] suffix. All ungated f32s must
+// be finite. The count is the cross-check that catches every
+// misparse on the corpus.
+func held40ListLenV4(b []byte) int {
+	if len(b) < 1 {
+		return -1
+	}
+	n := int(b[0])
+	if n < 1 || n > 16 {
+		return -1
+	}
+	p := 1
+	for i := 0; i < n; i++ {
+		if p >= len(b) {
+			return -1
+		}
+		switch b[p] {
+		case 0x01:
+			if p+8 > len(b) || b[p+1] != 0x04 || b[p+2] != 0 || b[p+3] != 0x01 {
+				return -1
+			}
+			if v := math.Float32frombits(binary.LittleEndian.Uint32(b[p+4:])); math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				return -1
+			}
+			p += 8
+		case 0x02:
+			// [02][a][b][b*4 payload bytes]; the payload is all
+			// zeros or a repeating [u64 X][u64 0] pair.
+			if p+3 > len(b) {
+				return -1
+			}
+			pl := 4 * int(b[p+2])
+			p += 3 + pl
+			if p > len(b) || !payload02okV4(b[p-pl:p]) {
+				return -1
+			}
+		case 0x03:
+			if p+3 > len(b) || (b[p+1] != 0x10 && b[p+1] != 0) || b[p+2] != 0 {
+				return -1
+			}
+			p += 3
+		case 0x04:
+			if p+7 > len(b) || b[p+1] != 0 || (b[p+2] != 0 && b[p+2] != 0x01) {
+				return -1
+			}
+			if v := math.Float32frombits(binary.LittleEndian.Uint32(b[p+3:])); math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				return -1
+			}
+			p += 7
+		case 0x06:
+			if ln := heldTrajItemLenV4(b[p:]); ln > 0 {
+				p += ln
+			} else {
+				return -1
+			}
+		case 0x07:
+			// [07][u64 A][u16 0][u32 H][u32 C] = 19 B; A only
+			// bits 16/48 set; C == 15 iff H != 0, else C == 0.
+			if p+19 > len(b) {
+				return -1
+			}
+			a := binary.LittleEndian.Uint64(b[p+1:])
+			if a&^((uint64(1)<<16)|(uint64(1)<<48)) != 0 {
+				return -1
+			}
+			if b[p+9] != 0 || b[p+10] != 0 {
+				return -1
+			}
+			h := binary.LittleEndian.Uint32(b[p+11:])
+			cc := binary.LittleEndian.Uint32(b[p+15:])
+			if (h == 0) != (cc == 0) || (cc != 0 && cc != 15) {
+				return -1
+			}
+			p += 19
+		case 0x0a:
+			// [0a][a][b][b*4 payload][c][f32] (8+4b B), a in
+			// 1..3, c <= 0x0b; optional [f32 1.0][f32 w] suffix.
+			if p+3 > len(b) || b[p+1] < 1 || b[p+1] > 3 {
+				return -1
+			}
+			pl := 4 * int(b[p+2])
+			if p+8+pl > len(b) || !payload02okV4(b[p+3:p+3+pl]) {
+				return -1
+			}
+			if b[p+3+pl] > 0x0b {
+				return -1
+			}
+			if v := math.Float32frombits(binary.LittleEndian.Uint32(b[p+4+pl:])); math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+				return -1
+			}
+			p += 8 + pl
+			if p+8 <= len(b) && math.Float32frombits(binary.LittleEndian.Uint32(b[p:])) == 1 {
+				if w := math.Float32frombits(binary.LittleEndian.Uint32(b[p+4:])); !math.IsNaN(float64(w)) && !math.IsInf(float64(w), 0) {
+					p += 8
+				}
+			}
+		default:
+			return -1
+		}
+	}
+	return p
+}
+
+// payload02okV4: the 02/0a element payload (b*4 bytes) is all
+// zeros, or (for 32-byte payloads) a repeating [u64 X][u64 0]
+// pair.
+func payload02okV4(pl []byte) bool {
+	allzero := true
+	for _, c := range pl {
+		if c != 0 {
+			allzero = false
+		}
+	}
+	if allzero {
+		return true
+	}
+	if len(pl) != 32 {
+		return false
+	}
+	for _, c := range pl[8:16] {
+		if c != 0 {
+			return false
+		}
+	}
+	for j := 0; j < 8; j++ {
+		if pl[16+j] != pl[j] {
+			return false
+		}
+	}
+	for _, c := range pl[24:32] {
+		if c != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // heldFormCLenV4: the CompHeld length-prefixed form:
 // [u8 01][f32 in (0, 0.1)][u8 0xFF][u16 L][L bytes][u8 0] = 9+L.
 func heldFormCLenV4(b []byte) int {
@@ -953,6 +1226,80 @@ func heldBlock49LenV4(b []byte) int {
 	return 49
 }
 
+// heldFormA20LenV4: the CompHeld 0x20 form A, 49 bytes:
+// [01 01 00 00 01 01 NN][f32 w in {0,1}][9 f32: A B C D 0 B C D 0]
+// [u16 0 or 1], with NN 1 or 2. The (A,B,C,D) semantics are
+// unknown; the repeat pattern is the validator.
+func heldFormA20LenV4(b []byte) int {
+	if len(b) < 49 {
+		return -1
+	}
+	for i, c := range []byte{0x01, 0x01, 0x00, 0x00, 0x01, 0x01} {
+		if b[i] != c {
+			return -1
+		}
+	}
+	if b[6] != 0x01 && b[6] != 0x02 {
+		return -1
+	}
+	w := math.Float32frombits(binary.LittleEndian.Uint32(b[7:]))
+	if w != 0 && w != 1 {
+		return -1
+	}
+	fs := make([]float32, 9)
+	for i := 0; i < 9; i++ {
+		fs[i] = math.Float32frombits(binary.LittleEndian.Uint32(b[11+i*4:]))
+		if math.IsNaN(float64(fs[i])) || math.IsInf(float64(fs[i]), 0) {
+			return -1
+		}
+	}
+	if fs[4] != 0 || fs[8] != 0 {
+		return -1
+	}
+	if fs[1] != fs[5] || fs[2] != fs[6] || fs[3] != fs[7] {
+		return -1
+	}
+	if u := int(b[47]) | int(b[48])<<8; u > 1 {
+		return -1
+	}
+	return 49
+}
+
+// heldBlock49relaxedV4 reports whether b starts with the relaxed
+// 49-byte shared block form: header [01][f1<=1][f2<=1][00][01][00]
+// [00][f32 w1 in {0,1}][f32 w2 in {0,1}][32 B packed 0x7F/0xFF
+// data][u16 0]. The first u32 is 1, 257 or 65537 for (f1,f2) =
+// (0,0), (1,0), (0,1).
+func heldBlock49relaxedV4(b []byte) bool {
+	if len(b) < 49 {
+		return false
+	}
+	if b[0] != 1 || b[1] > 1 || b[2] > 1 || b[3] != 0 || b[4] != 1 || b[5] != 0 || b[6] != 0 {
+		return false
+	}
+	for _, off := range []int{7, 11} {
+		w := math.Float32frombits(binary.LittleEndian.Uint32(b[off:]))
+		if w != 0 && w != 1 {
+			return false
+		}
+	}
+	return b[47] == 0 && b[48] == 0
+}
+
+// heldBlock49xLenV4: the relaxed 49-byte shared block form, plus its
+// 57-byte prefixed variant: when the block's f2 flag is 1, an 8-byte
+// prefix [f32 1.0][u32 0] precedes it.
+func heldBlock49xLenV4(b []byte) int {
+	if len(b) >= 57 && math.Float32frombits(binary.LittleEndian.Uint32(b)) == 1 &&
+		binary.LittleEndian.Uint32(b[4:]) == 0 && b[10] == 1 && heldBlock49relaxedV4(b[8:]) {
+		return 57
+	}
+	if heldBlock49relaxedV4(b) {
+		return 49
+	}
+	return -1
+}
+
 // held10LenV4: the CompHeld 0x10 group event-like form:
 // [u8 01][f32 in (0, 0.1)][FF FF FF][u16 n][n x 2 B][u8 0] = 11+2n.
 func held10LenV4(b []byte) int {
@@ -991,7 +1338,9 @@ func heldShort40LenV4(b []byte) int {
 // lengths with backtracking and accepting only exact consumption.
 // Measured on the corpus: it frames about three quarters of the
 // records the generic walk leaves over; the rest use a merged
-// 0x40 form with its own header, and the rare 0x08-bearing masks.
+// 0x40 form with its own header (E0), and the rare 0x08-bearing
+// masks. The F0 long form (0x40 element list + form-A / relaxed
+// block49 0x20) is covered here too.
 func frameCompHeldV4(m byte, d []byte) bool {
 	if m&0x08 != 0 || m&0x04 != 0 {
 		return false
@@ -1010,14 +1359,14 @@ func frameCompHeldV4(m byte, d []byte) bool {
 	var slots []slot
 	if m&0x40 != 0 {
 		slots = append(slots, slot{[]func([]byte) int{
-			eventLenV4, heldTrajListLenV4, heldFormCLenV4, held12LenV4, heldShort40LenV4,
+			eventLenV4, heldTrajListLenV4, held40ListLenV4, heldFormCLenV4, held12LenV4, heldShort40LenV4,
 		}})
 	}
 	if m&0x20 != 0 {
 		last := m&0x10 == 0
 		slots = append(slots, slot{[]func([]byte) int{
 			func(b []byte) int { return compHeld20LenV4(b, last) },
-			heldBlock49LenV4, heldFormCLenV4, held12LenV4,
+			heldBlock49LenV4, heldFormA20LenV4, heldBlock49xLenV4, heldFormCLenV4, held12LenV4,
 		}})
 	}
 	if m&0x10 != 0 {
@@ -1174,15 +1523,78 @@ func mapPlacedLenV4(b []byte) int {
 	return p
 }
 
+// drone10LenV4: the drone class's 0x10 group, in the 0x30 mask
+// (0x20 event + 0x10). Two forms, both measured on match-2:
+//   - 51 B: [00 01][9 bytes, each 0 or 1][10 u32 slots]. Slots
+//     0-3 and 6-9 are finite f32s (1.0, 0.23, 0.13, 0, or the
+//     +/-max-f32 packed patterns 0x7F7FFFFF/0xFF7FFFFF); slots
+//     4-5 are small ints (0..3).
+//   - 107 B: [01][48 B head][00][7 x [u32][u32 <= 255]][00 00].
+//     The head has b[29..32] == 0, b[41..44] == f32 1.0 and
+//     b[45..47] == 0; its remaining layout varies between
+//     records and is only partly understood, and the 7-entry
+//     tail is constant across the corpus, so this form is
+//     gated on the measured invariants, not a full grammar.
+func drone10LenV4(b []byte) int {
+	if len(b) == 51 && b[0] == 0 && b[1] == 1 {
+		for i := 2; i < 11; i++ {
+			if b[i] != 0 && b[i] != 1 {
+				return -1
+			}
+		}
+		for i := 0; i < 10; i++ {
+			v := binary.LittleEndian.Uint32(b[11+i*4:])
+			if i == 4 || i == 5 {
+				if v > 3 {
+					return -1
+				}
+			} else {
+				f := math.Float32frombits(v)
+				if math.IsNaN(float64(f)) || math.IsInf(float64(f), 0) {
+					return -1
+				}
+			}
+		}
+		return 51
+	}
+	if len(b) == 107 && b[0] == 1 {
+		for i := 29; i < 33; i++ {
+			if b[i] != 0 {
+				return -1
+			}
+		}
+		if binary.LittleEndian.Uint32(b[41:]) != 0x3F800000 {
+			return -1
+		}
+		for i := 45; i < 48; i++ {
+			if b[i] != 0 {
+				return -1
+			}
+		}
+		if b[48] != 0 {
+			return -1
+		}
+		for e := 0; e < 7; e++ {
+			if binary.LittleEndian.Uint32(b[49+e*8+4:]) > 255 {
+				return -1
+			}
+		}
+		if b[105] != 0 || b[106] != 0 {
+			return -1
+		}
+		return 107
+	}
+	return -1
+}
+
 // FrameUpdateV4 reports whether a V4 timed record (an update, packet type
 // 0x60) is consumed exactly by the V4 update grammar for the given stream
 // class (see EntityClassV4). The grammar is class-dependent; the group
 // forms are the ones measured on the Y6S1 corpus. On that corpus it frames
-// 12,750,294 of 12,755,864 non-empty updates (99.96%). The unframed
-// residue is concentrated in CompHeld's merged/long 0x40 forms
-// (masks 0xF0/0xE0), a few hundred player records in the rarest
-// header variants, the event class's non-trajectory masks, and the
-// drone class's 0x30 form.
+// 12,753,936 of 12,755,864 non-empty updates (99.98%). The unframed
+// residue is concentrated in player animation-form variants (mask 0xE8
+// and the other player masks), the event class's D0/C0 masks and the
+// 125-byte A0 form, and the CompHeld 0xC0/0xD0 forms.
 func FrameUpdateV4(class uint32, d []byte) bool {
 	if len(d) < 5 || d[0] != 0x60 {
 		return false
@@ -1218,7 +1630,7 @@ func frameUpdateV4Generic(class uint32, m byte, d []byte) bool {
 		case CompHeld:
 			l = eventLenV4(d[p:])
 		case ClassEventV4:
-			for _, f := range []func([]byte) int{eventLenV4, quat21LenV4, uidListLenV4} {
+			for _, f := range []func([]byte) int{eventLenV4, eventLenA0V4, quat21LenV4, uidListLenV4} {
 				if v := f(d[p:]); v >= 0 {
 					l = v
 					break
@@ -1256,7 +1668,9 @@ func frameUpdateV4Generic(class uint32, m byte, d []byte) bool {
 	if m&0x20 != 0 {
 		l := -1
 		switch class {
-		case ClassEventV4, ClassDroneV4:
+		case ClassEventV4:
+			l = eventLenAnyV4(d[p:])
+		case ClassDroneV4:
 			l = eventLenV4(d[p:])
 		case CompHeld:
 			l = compHeld20LenV4(d[p:], m&0x10 == 0 && m&0x08 == 0)
@@ -1275,7 +1689,10 @@ func frameUpdateV4Generic(class uint32, m byte, d []byte) bool {
 	if m&0x10 != 0 {
 		l := -1
 		if class == ClassEventV4 {
-			l = eventLenV4(d[p:])
+			l = eventLenAnyV4(d[p:])
+		}
+		if class == ClassDroneV4 {
+			l = drone10LenV4(d[p:])
 		}
 		if l < 0 {
 			return false
@@ -1285,7 +1702,7 @@ func frameUpdateV4Generic(class uint32, m byte, d []byte) bool {
 	if m&0x08 != 0 {
 		l := -1
 		if class == ClassEventV4 {
-			l = eventLenV4(d[p:])
+			l = eventLenAnyV4(d[p:])
 		}
 		if l < 0 {
 			return false
