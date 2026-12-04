@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 355 verified HUDChannel (0x0BDD8FA9) property hashes
-// (333 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 356 verified HUDChannel (0x0BDD8FA9) property hashes
+// (334 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x0025A246, "PrecisionModeCharges", true},
 	{0x00A4B240, "IsChatBlocked", true},
@@ -497,6 +497,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x60A8C6FC, "~IsReinforcing", false},
 	{0x61236EF1, "Team1RoundState", true},
 	{0x6252FDFF, "State", true},
+	{0x63236075, "IsCloseToSurface", true},
 	{0x64E4DD94, "OperatorPlaceOfBirth", true},
 	{0x653E26DD, "IsAmmoCritical", true},
 	{0x65DD6CF8, "WeaponIcon", true},

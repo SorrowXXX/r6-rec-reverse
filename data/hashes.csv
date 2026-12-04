@@ -641,3 +641,4 @@ hash,name,value,context,status
 0xCF8F9AB5,IsObservingObservationalTool,1,"HUDChannel bool (Y11S4); per-player observation view model next to IsObservingPlayer; 1 exactly while that player watches through a camera or drone (watching.csv start/stop times match) (H-450)",probable
 0x82175732,UseAsEquippedWeapon,1,"HUDChannel bool (Y11S4); gadget view model; true only for the abilities of Blitz and Blackbeard (shields held in the weapon slot); UI widget has UsePrimaryWeaponPosition (H-450)",probable
 0x91EDF2DC,IsInPartyChat,1,"HUDChannel bool (Y11S4); GamerProfileViewModel, after IsBlocked and IsChatBlocked; read by the chat widget with TextChatPenaltyMuted and VoiceChatPenaltyMuted; 0 for all 111 profiles in the replays (H-450)",probable
+0x63236075,IsCloseToSurface,1,"HUDChannel bool (Y11S4); MaverickReticleViewModel with CanDisplayReticle and IsAiming; its UI widget (Y3S3_RETICLE_Maveric) plays SurfaceIn and SurfaceOut animations (H-450)",probable
