@@ -86,6 +86,7 @@ type scanner struct {
 	tlLayout     int                     // file-wide TimelineChannel layout (0=auto, 1=Y11S3+ typed, 2=Y11S2 5-list, 3=Y11S1 57/41 B)
 	framed       bool
 	shuffle      bool // control: shuffle entry payloads before reading them
+	maxPrelude   int  // prelude blocks to try (0 = 40); set for container views
 }
 
 func newScanner(b []byte) *scanner {
@@ -283,7 +284,11 @@ func (s *scanner) commit(o *out) {
 // read exactly to the end of the file.
 func (s *scanner) frameFile() bool {
 	n := len(s.b)
-	for x := 1; x <= 40; x++ {
+	maxX := 40
+	if s.maxPrelude > 0 {
+		maxX = s.maxPrelude
+	}
+	for x := 1; x <= maxX; x++ {
 		p := 0
 		var blocks []preludeBlock
 		ok := true

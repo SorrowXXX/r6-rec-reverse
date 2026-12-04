@@ -135,6 +135,18 @@ func main() {
 		}
 		s.shuffle = *shuffle
 		s.run()
+		if !s.framed && repFile.Container != nil {
+			// Dissect V4/V7 files (before Y8S4): read the container streams
+			// in the prelude + sections layout instead.
+			if view, kinds := containerView(repFile.Container); len(view) > 0 {
+				raw = view
+				s = newScanner(raw)
+				s.preludeKinds, s.maxPrelude = kinds, len(kinds)
+				s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
+				s.shuffle = *shuffle
+				s.run()
+			}
+		}
 		if !s.framed {
 			fmt.Fprintf(os.Stderr, "warning: %s does not follow the prelude + sections model\n", filepath.Base(path))
 		}
