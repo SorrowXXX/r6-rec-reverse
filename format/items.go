@@ -12,6 +12,8 @@ type ItemName struct {
 // for which a SPAWN of the named GadgetArchetypes entry followed some of the
 // throws or deploys within 1.5 s. Shared grenades are named by the effect kind that
 // follows the throw (effects.csv). The ids are shared with Y11S3 (ItemIcons).
+// Shared deployables are named by their ItemIcons texture in the game's GUI
+// textures and the side that uses them.
 var ItemNames = map[uint32]ItemName{
 	100: {"Frag Grenade", "", false},
 	101: {"Stun Grenade", "", false},
@@ -22,9 +24,13 @@ var ItemNames = map[uint32]ItemName{
 	116: {"Impact Grenade", "", false},
 	121: {"Gu Mine", "Lesion", false},
 	122: {"EE-ONE-D", "Lion", false},
+	128: {"Proximity Alarm", "", false},
 	129: {"Rtila Electroclaw", "Kaid", true},
 	132: {"Mag-NET", "Wamai", true},
+	200: {"Breach Charge", "", false},
+	201: {"Deployable Shield", "", false},
 	203: {"Signal Disruptor", "Mute", true},
+	204: {"Claymore", "", false},
 	205: {"Exothermic Charge", "Thermite", false},
 	206: {"Barbed Wire", "", true},
 	207: {"Reinforcement", "", false},
@@ -32,6 +38,7 @@ var ItemNames = map[uint32]ItemName{
 	212: {"Active Defense System", "Jager", true},
 	213: {"Defuser", "", false},
 	219: {"Black Mirror", "Mira", false},
+	226: {"Bulletproof Camera", "", false},
 	230: {"Volcan Canister", "Goyo", true},
 	300: {"Drone", "", false},
 	301: {"Shock Drone", "Twitch", false},
@@ -47,6 +54,7 @@ var ItemNames = map[uint32]ItemName{
 	554: {"R.O.U. Projector System", "Sens", false},
 	562: {"BU-GI Auto Breacher", "Ram", true},
 	565: {"DeathMARK Tracker", "Deimos", false},
+	568: {"V10 Pantheon Shells", "Skopos", false},
 	569: {"H.U.L.L. Adaptable Shield", "Blackbeard", false},
 	576: {"T.R.I.P. Connector", "Denari", true},
 }
