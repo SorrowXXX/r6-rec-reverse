@@ -635,3 +635,6 @@ hash,name,value,context,status
 0x547D6404,EnemyDronesDestroyedCount,4,"HUDChannel u32 (Y11S4); team view model; counts up from 0 during each round, mostly in the preparation phase; UI ticker TICKER_DestroyedEnemyDronesLoader (H-450)",probable
 0xC9EBA935,EnemyDronesDestroyedCounter,ref,"HUDChannel view-model reference (Y11S4); ticker view model next to Messages; UI widget TICKER_DestroyedEnemyDronesLoader_Mod (H-450)",probable
 0x843606B5,CallTargetTimeSeconds,4,"HUDChannel f32 1.93 (Y11S4); Dokkaebi tablet view model with EquipState/TotalPlayers/EnemyPlayers; UI widget has PRV_IsCallTarget (H-450)",probable
+0x942EEA3A,ProjectileShootingCameraIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); danger indicator view model next to GameplayIngredientIndicatorsVM, logged the same way; UI widgets HUD_CameraShooting_ListStackable and HUD_ProjectileThreatdeIndicator_Visuals (H-450)",probable
+0x80D18F8B,BulletFlyByIndicatorsVM,ref,"HUDChannel view-model reference (Y11S4); danger indicator view model right after HitIndicatorsVM; UI widget has HUD_HitIndicator_ArrayofMisses (H-450)",probable
+0x30AF0128,RoleSwapsSinceMatchStart,4,"HUDChannel u32 per round-history item (Y11S4); 0 and 1 for the two halves, then 2, 3, 4 for each overtime round; UI widget has CanRoleSwap (H-450)",probable

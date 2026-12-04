@@ -493,6 +493,9 @@ var knownHashes = map[uint32]knownHash{
 	0x547D6404: {"EnemyDronesDestroyedCount", Probable},
 	0xC9EBA935: {"EnemyDronesDestroyedCounter", Probable},
 	0x843606B5: {"CallTargetTimeSeconds", Probable},
+	0x942EEA3A: {"ProjectileShootingCameraIndicatorsVM", Probable},
+	0x80D18F8B: {"BulletFlyByIndicatorsVM", Probable},
+	0x30AF0128: {"RoleSwapsSinceMatchStart", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }

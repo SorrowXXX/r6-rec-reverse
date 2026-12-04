@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 347 verified HUDChannel (0x0BDD8FA9) property hashes
-// (325 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 350 verified HUDChannel (0x0BDD8FA9) property hashes
+// (328 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x0025A246, "PrecisionModeCharges", true},
 	{0x00A4B240, "IsChatBlocked", true},
@@ -424,6 +424,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x2E4CD7C7, "CooldownStatus", true},
 	{0x2ED0C5D7, "Operator", true},
 	{0x302C7AA8, "PlayersVM", true},
+	{0x30AF0128, "RoleSwapsSinceMatchStart", true},
 	{0x30D2D709, "DeviceState", true},
 	{0x30EF638D, "IsPrimaryWeapon", true},
 	{0x3106A3BE, "DisplayedHealth", true},
@@ -531,6 +532,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x80229E37, "OperatorVM", true},
 	{0x804FDAEC, "MatchScore", true},
 	{0x80AE7750, "TeamSharedLoadoutItemList", true},
+	{0x80D18F8B, "BulletFlyByIndicatorsVM", true},
 	{0x81CB6303, "PreTrackingCountdown", true},
 	{0x82499AA0, "Team1Role", true},
 	{0x82FAC0D0, "IsLegendary", true},
@@ -556,6 +558,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x9181A950, "GadgetStateList", true},
 	{0x91A3D0E9, "MinimapFloorPlan", true},
 	{0x9322B31F, "IsMasteryHidden", true},
+	{0x942EEA3A, "ProjectileShootingCameraIndicatorsVM", true},
 	{0x94A7418D, "PreTrackablePlayers", true},
 	{0x94C60334, "HasNoAmmoCount", true},
 	{0x94D35E2C, "HasCounter", true},
