@@ -621,5 +621,12 @@ hash,name,value,context,status
 0x778C15CC,CylinderRadius,4,"HUDChannel f32 1.85 (Y11S4); Thatcher EG Scanner view model (UI HUD_EGSDisruptor) (H-450)",probable
 0xCDBC23D6,InnerCirclePercentage,4,"HUDChannel f32 0.45 (Y11S4); EG Scanner view model; UI widget has OuterCircle/CentralCircle (H-450)",probable
 0x81CB6303,PreTrackingCountdown,4,"HUDChannel f32 (Y11S4); Deimos tracker view model with PreTrackablePlayers/DeathmarkProgressRatio (H-450)",probable
-0x956813C5,NavigationDirectionType,4,"HUDChannel u32 1 (Y11S4); single hit; UI widget with Ram straight/left/right icons (H-450)",uncertain
+0x956813C5,NavigationDirectionType,4,"HUDChannel u32 1 (Y11S4); owner class RamInteractionsViewModel; UI widget with Ram straight/left/right icons (H-450)",probable
 0x9E6AEAD6,IsMultiSelectionAvailable,1,"HUDChannel bool (Y11S4); team view model; single hit (about 0.4 random hits expected in that search) (H-450)",uncertain
+0xFE71B281,NbIdentifiedEntities,4,"HUDChannel u32 (Y11S4); scan device view model next to NbDetectedEntities/NbMaxDetectedEntities; one-word edit of NbDetectedEntities (H-450)",probable
+0x7AF5BDA2,WantedOperatorIcon,8,"HUDChannel icon id (Y11S4); player view model before CurrentOperatorIcon; 124 occ. like WhiteOperatorIcon; set during operator pick, cleared after (H-450)",probable
+0x51BB5EEF,RandomSortedPlayersVM,ref,"HUDChannel list of PlayerViewModel (Y11S4); team view model (H-450)",probable
+0x52350E4D,PlanningPhaseSortedPlayersVM,ref,"HUDChannel list of PlayerViewModel (Y11S4); team view model next to RandomSortedPlayersVM; PlanningPhaseStage is known (H-450)",probable
+0xA3703253,ScoreboardPlayerSortingVM,ref,"HUDChannel list of PlayerSortingViewModel (Y11S4); team and game-mode view models; UI widget Scoreboard (H-450)",probable
+0x13DFA51A,PlayerSortingViewModel,class,"item class of ScoreboardPlayerSortingVM lists (Y11S4); owner of SortedPlayers; X + ViewModel search (0.6 random hits expected, the only readable hit) (H-450)",probable
+0x6CA528DE,HudEGSDisruptorViewModel,class,"owner class of the Thatcher EG Scanner HUD properties (Y11S4); the UI widget is HudEGSDisruptor (H-450)",probable

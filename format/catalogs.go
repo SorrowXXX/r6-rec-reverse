@@ -355,8 +355,8 @@ var Weapons = map[uint64]WeaponInfo{
 	243267468233: {"Bulletproof Camera", "gadget"}, 359135665211: {"Observation Blocker", "gadget"},
 }
 
-// HUDPropertyCatalog holds 336 verified HUDChannel (0x0BDD8FA9) property hashes
-// (314 literal IEEE CRC-32 names + 22 behavioral aliases).
+// HUDPropertyCatalog holds 342 verified HUDChannel (0x0BDD8FA9) property hashes
+// (320 literal IEEE CRC-32 names + 22 behavioral aliases).
 var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x0025A246, "PrecisionModeCharges", true},
 	{0x00A4B240, "IsChatBlocked", true},
@@ -470,6 +470,8 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x5016F6EB, "ActiveReticle", true},
 	{0x507B2E78, "VictimColor", true},
 	{0x50A168D0, "IsDisabled", true},
+	{0x51BB5EEF, "RandomSortedPlayersVM", true},
+	{0x52350E4D, "PlanningPhaseSortedPlayersVM", true},
 	{0x5438EED9, "IsConnecting", true},
 	{0x54E5D055, "RefillRatio", true},
 	{0x55F8688D, "HasDefuser", true},
@@ -516,6 +518,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x778C15CC, "CylinderRadius", true},
 	{0x78B46D4F, "IsAiming", true},
 	{0x790009E3, "Message", true},
+	{0x7AF5BDA2, "WantedOperatorIcon", true},
 	{0x7B64C884, "SelectedEnemyPlayer", true},
 	{0x7C23642F, "IsTracking", true},
 	{0x7ECDBC7D, "GadgetIcon", true},
@@ -553,6 +556,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0x94C60334, "HasNoAmmoCount", true},
 	{0x94D35E2C, "HasCounter", true},
 	{0x95431EE0, "ProjectileRefillGroup", true},
+	{0x956813C5, "NavigationDirectionType", true},
 	{0x9729027C, "WorldPosition", true},
 	{0x9729D5B1, "ForceResetMultiKill", true},
 	{0x9787C28F, "GadgetType", true},
@@ -568,6 +572,7 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xA24D3709, "IsCooking", true},
 	{0xA2A7AB58, "ShowTargetLocation", true},
 	{0xA2CFA3C2, "DroneCount", true},
+	{0xA3703253, "ScoreboardPlayerSortingVM", true},
 	{0xA5F688E7, "PlayerLifeState", true},
 	{0xA684E3FC, "IsPrimaryAmmo", true},
 	{0xA7E8EB9D, "Location", true},
@@ -694,4 +699,5 @@ var HUDPropertyCatalog = []HUDPropertyEntry{
 	{0xFC9154BD, "MatchVM", true},
 	{0xFD613247, "CarrierOperatorIcon", true},
 	{0xFE3CED6F, "MasteryStage", true},
+	{0xFE71B281, "NbIdentifiedEntities", true},
 }

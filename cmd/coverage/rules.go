@@ -482,6 +482,12 @@ var knownHashes = map[uint32]knownHash{
 	0x778C15CC: {"CylinderRadius", Probable},
 	0xCDBC23D6: {"InnerCirclePercentage", Probable},
 	0x81CB6303: {"PreTrackingCountdown", Probable},
+	0xFE71B281: {"NbIdentifiedEntities", Probable},
+	0x7AF5BDA2: {"WantedOperatorIcon", Probable},
+	0x51BB5EEF: {"RandomSortedPlayersVM", Probable},
+	0x52350E4D: {"PlanningPhaseSortedPlayersVM", Probable},
+	0xA3703253: {"ScoreboardPlayerSortingVM", Probable},
+	0x956813C5: {"NavigationDirectionType", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }
@@ -560,6 +566,9 @@ var classNames = map[uint32]string{
 	0x626B4FB9: "GamerProfileViewModel",
 	0x8BBEF1A7: "TeamSharedLoadoutItemViewModel",
 	0x72E235D1: "ObservationalToolsViewModel",
+	// H-450 (probable): item and owner classes.
+	0x13DFA51A: "PlayerSortingViewModel",
+	0x6CA528DE: "HudEGSDisruptorViewModel",
 }
 
 // slotHashes are the equipment slot keys of the player SPAWN pairs
