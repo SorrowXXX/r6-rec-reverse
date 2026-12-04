@@ -488,6 +488,7 @@ var knownHashes = map[uint32]knownHash{
 	0x52350E4D: {"PlanningPhaseSortedPlayersVM", Probable},
 	0xA3703253: {"ScoreboardPlayerSortingVM", Probable},
 	0x956813C5: {"NavigationDirectionType", Probable},
+	0x77157480: {"PlanningScreenPhase", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }

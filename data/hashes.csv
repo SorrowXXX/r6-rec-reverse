@@ -630,3 +630,4 @@ hash,name,value,context,status
 0xA3703253,ScoreboardPlayerSortingVM,ref,"HUDChannel list of PlayerSortingViewModel (Y11S4); team and game-mode view models; UI widget Scoreboard (H-450)",probable
 0x13DFA51A,PlayerSortingViewModel,class,"item class of ScoreboardPlayerSortingVM lists (Y11S4); owner of SortedPlayers; X + ViewModel search (0.6 random hits expected, the only readable hit) (H-450)",probable
 0x6CA528DE,HudEGSDisruptorViewModel,class,"owner class of the Thatcher EG Scanner HUD properties (Y11S4); the UI widget is HudEGSDisruptor (H-450)",probable
+0x77157480,PlanningScreenPhase,4,"HUDChannel u32 per player (Y11S4); player view model; starts at 6, moves to 1 and 2 during the operator pick and to 0 when WantedOperatorIcon clears (H-450)",probable
