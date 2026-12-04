@@ -35,8 +35,8 @@ func TestHUDPropertyCatalogCRC32AndSorted(t *testing.T) {
 			alias++
 		}
 	}
-	if literal != 331 || alias != 22 {
-		t.Fatalf("got literal=%d alias=%d, want 331/22", literal, alias)
+	if literal != 332 || alias != 22 {
+		t.Fatalf("got literal=%d alias=%d, want 332/22", literal, alias)
 	}
 }
 
