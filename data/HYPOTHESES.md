@@ -256,10 +256,11 @@ Same 11 Y11S4 rounds. For each item id read by `DecodeY11S4PlayerActions`, the o
 | H-448 | Shared grenades, named by the first effect kind 0.2 to 6 s after the throw (`effects.csv`): 100 Frag Grenade (Gridlock, Lion, Solid Snake, Striker), 101 Stun Grenade (Buck, Hibana, Nomad, Striker), 102 Smoke Grenade (Dokkaebi, Thermite), 116 Impact Grenade | frag 6/7, stun 7/8, smoke 3/3, impact 13/13 | probable |
 | H-448 | Shared ids: 104 Nitro Cell (Bandit, Kaid, Valkyrie, Warden; no effect follows the throw, it is detonated later), 206 Barbed Wire (Thorn) | 206: Barbed Wire archetype in the player's loadout slot 11/11 uses (H-210 slot values are gadget SPAWN archetypes) | probable |
 | H-448 | Shared ids named by their HUD icon: each id's `ItemIcons` texture was read from the game's GUI texture data and compared with the side that uses it. 128 Proximity Alarm (three-lobed device; defender throw, Castle), 200 Breach Charge (tall charge, in the same launch-era icon range as the frag, stun and smoke grenades; attacker deploy, Dokkaebi and Nomad), 201 Deployable Shield (stacked panels; defender deploy, 8 uses by Thunderbird, Smoke, Frost, Denari and Wamai), 204 Claymore (box on two legs; attacker deploy, Osa, Thatcher, Hibana and Maverick), 226 Bulletproof Camera (body with a round lens; defender deploy, Jager 3, Kapkan 1). 568 V10 Pantheon Shells: operator-only (Skopos, 1 deploy) | icon shape and side; known icons decoded the same way match their gadgets (frag, barbed wire, drone, Shock Wire) | probable |
+| H-448 | The rest, named from the kits of the operators who use them: 211 Entry Denial Device (Kapkan, 11 deploys), 215 Welcome Mat (Frost, 9), 543 Talon-8 Clear Shield (Osa, 3), 573 Stim Pistol (Doc, 41 ability uses), 578 Soliton Radar MK III (Solid Snake, 32). 231 Observation Blocker: defender deploy by Jager (9) and Lesion (12); each Jager loadout uses either 226 or 231, never both, and his two gadgets are Bulletproof Camera and Observation Blocker. 502: the rifle-mounted gadget (Nomad's Airjab Launcher, 24 throws; Buck's Skeleton Key) | operator kits; one id per Jager gadget choice | probable |
 
 Shock Wire SPAWN archetype `0x005917D2F8F3` (added to `GadgetArchetypes`): the value of Bandit's loadout slot (H-210), and the object that appears after 9 of his item-209 deploys.
 
-Not named yet: 231 (defender deployable: Jager, Lesion; no HUD icon), 502 (Buck, Nomad: launcher), 578 (Solid Snake).
+Every item id seen in the 11 rounds is named.
 
 ## H-449: Y11S4 HUD properties explained by behaviour (contributor)
 
