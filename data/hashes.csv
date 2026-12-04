@@ -634,3 +634,4 @@ hash,name,value,context,status
 0x64E4DD94,OperatorPlaceOfBirth,8,"HUDChannel loc id (Y11S4); operator card under CurrentlySelectedPlayer; the value is always the same text slot of the operator definition in the game data (6 operators); UI widget HudHackingGadgetPlayer binds it next to OperatorGivenName with labels OperatorRealName and PlaceName (H-450)",probable
 0x547D6404,EnemyDronesDestroyedCount,4,"HUDChannel u32 (Y11S4); team view model; counts up from 0 during each round, mostly in the preparation phase; UI ticker TICKER_DestroyedEnemyDronesLoader (H-450)",probable
 0xC9EBA935,EnemyDronesDestroyedCounter,ref,"HUDChannel view-model reference (Y11S4); ticker view model next to Messages; UI widget TICKER_DestroyedEnemyDronesLoader_Mod (H-450)",probable
+0x843606B5,CallTargetTimeSeconds,4,"HUDChannel f32 1.93 (Y11S4); Dokkaebi tablet view model with EquipState/TotalPlayers/EnemyPlayers; UI widget has PRV_IsCallTarget (H-450)",probable
