@@ -270,6 +270,8 @@ Same 11 Y11S4 rounds. Each property's value changes were compared with the round
 | H-449 | `0xE760662E` `~IsPrepCountdown`: 1 for the last 3 s of the preparation | 1 from 41.6..42.1 s to the preparation end, 10/10 | probable |
 | H-449 | `0xA0ADB131` / `0x61236EF1` `Team0RoundState` / `Team1RoundState` (literal names in H-450): 2 lost, 3 won, 4 won with the defuser planted | written once at each round end; the winning team (header scores) has 3 or 4 and the other 2 in 10/10 round ends; 4 only in the 2 rounds won after a plant (a round with only `plant_started` has 3) | probable |
 | H-449 | `0xF9FADCDD` `~RoundEndMessage`: -1 match over, 7 match point | -1 at the 2 match-ending rounds, 7 at the 2 rounds that bring a team to match point; 4 and 5 (5 after a plant) at the other Bomb rounds, 3 at the one Quick Match round end | probable (-1, 7) / uncertain (3, 4, 5) |
+| H-449 | `0x54E3913D` `~RoundHistorySegmentRounds`: number of rounds in the segment a round-history item belongs to | set on each round-history item object; 91/91 items have `0xEFC2E0C4` below it, and each segment of N rounds has items 0 to N-1: (3: 0,1,2) 18 times, (2: 0,1) 4, (1: 0) 29 | probable |
+| H-449 | `0xEFC2E0C4` `~RoundHistorySegmentIndex`: the item's 0-based place in its segment | same 91 items | probable |
 
 ## H-450: HUD names from the view model that uses each hash (contributor)
 

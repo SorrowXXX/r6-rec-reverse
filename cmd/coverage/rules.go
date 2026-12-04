@@ -424,6 +424,8 @@ var knownHashes = map[uint32]knownHash{
 	0xFC462AA6: {"~IsPrepPhase (1 from the round start to the end of the 45 s preparation)", Probable},
 	0xE760662E: {"~IsPrepCountdown (1 for the last 3 s of the preparation)", Probable},
 	0xF9FADCDD: {"~RoundEndMessage (-1 match over, 7 match point)", Probable},
+	0x54E3913D: {"~RoundHistorySegmentRounds (rounds in this round-history item's segment)", Probable},
+	0xEFC2E0C4: {"~RoundHistorySegmentIndex (0-based place of the round in its segment)", Probable},
 
 	// H-450 (Y11S4): names found by searching each hash's own view-model
 	// vocabulary; the class comes from the executable functions that use the
