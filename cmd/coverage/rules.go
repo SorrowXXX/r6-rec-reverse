@@ -500,6 +500,7 @@ var knownHashes = map[uint32]knownHash{
 	0x4F60D849: {"IsObservingPlayer", Probable},
 	0xCF8F9AB5: {"IsObservingObservationalTool", Probable},
 	0x82175732: {"UseAsEquippedWeapon", Probable},
+	0x91EDF2DC: {"IsInPartyChat", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
 }
