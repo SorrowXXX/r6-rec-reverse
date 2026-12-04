@@ -156,11 +156,13 @@ bit 4: 16  [id8][hash][f32]               float parameters (all hashes unnamed)
 bit 5: 11 ; bit 6: 8 (u64 string id …65) ; bit 7: 12 [ref8][u16 a][u16 seq]
 ```
 
-138 627 837 / 138 627 837 bytes read (H-307). Bit 0, probable (H-309): `+0`
-owner ref, `+28` / `+32` f32 X / Y of the owner (median 0.27 m from the owner's
-ground-truth position, 92.5 % < 1 m; another player: 18.3 m; 20 rounds / 12
-matches). **Not in Y11S3**: these 8 bytes hold no position there (0 / 592 222),
-use list 1.
+138 627 837 / 138 627 837 bytes read (H-307). Bit 0: `+0` owner ref;
+`+28..+35` is not decoded: `+28` is `u8 0x00`, followed by 7 bytes of
+uninitialized padding (H-309, pass 5, 1 098 215 `Y9S4`–`Y11S4` records). In
+Y11S1 these bytes still hold the X / Y of the owner (within 1 m 137 216 /
+137 425 sounds of player pawns, another player 493 / 137 425; 15 rounds / 11
+matches); in Y11S3 they never do (0 / 592 222). `SoundEvent.PosXY` is deprecated
+and left zeroed: use list 1.
 
 Pass 2:
 
@@ -171,7 +173,7 @@ Pass 2:
 - **List 0 = start of a sound** (H-331, probable):
 
 ```
-+0 ref emitter | +8 u32 0 | +12 sound asset id A | +20 A' | +28 X | +32 Y | +36 u16 a | +38 u16 seq
++0 ref emitter | +8 u32 0 | +12 sound asset id A | +20 A' | +28 u8 0x00 + 7 B pad (H-309 falsified) | +36 u16 a | +38 u16 seq
 +40 ref carrier | +48 u32 category | +52 u32 (3 ⇔ A ≠ A': 376 230 / 376 230) | extensions (2 %)
 ```
 
@@ -197,8 +199,13 @@ validated on 24 rounds; meaning "render effect" not tested):
 ```
 kind 1 (34 B) [01][u32 instance][u64 asset][ref8 r1][ref8 r2][u32][u8]                 create (r1/r2 = carrier)
 kind 2 (6 B)  [02][u32 instance][u8 code 4/5]                                          destroy
-kind 3 (41 B) [03][u32 instance][hash op][u32 type][u32 h13][u64 target][16 B value]   set a parameter on a target
+kind 3 (41 B) [03][u32 instance][hash op][u8 type][15 B uninit SIMD pad][16 B value]   set a parameter (Pass 5 H-505)
 ```
+
+*(Pass 5 correction, H-505: in kind 3, `+9` is a 1-byte `u8` type in `{0..3}` and
+`+10..+24` is 15 B of uninitialized SIMD alignment padding — superseding the
+Pass 2 `[u32 type][u32 h13][u64 target]` interpretation; the low 16 bits of
+`h13` were process-constant stack residue across 6/6 Siege PIDs.)*
 
 - Every destroy hits a live instance (937/937, code 4 or 5); every kind 3
   hits a created instance or one of the prelude block (1 658 632 / 1 658 632).
@@ -1428,7 +1435,59 @@ Across 34 non-empty `Y11S3_Alpha04` rounds (30 full 10-player + 4 solo rounds), 
 
 ---
 
-## Pass 5: Y11S3 retest
+## Pass 5 additions (23-component ECS dispatch, Pass B validation, P-blocks, Sound/FX/HUD & Y8S1–Y11S4 matrix)
+
+Independently validated across **49 `Y11S4_Alpha05` rounds (7 matches, 3 004.8 MB decompressed)** and **38 valid historical fixtures (`Y8S1`–`Y11S3`, 2 891.1 MB decompressed; 87 valid replays across 10 eras)** with `-shuffle` anti-chance controls (`0.0 %` decoded, `EntityChannel 0.000 %`).
+
+### 1. Full 23-component ECS SPAWN-chain dispatch (`EntityChannel`, H-500, H-508)
+
+Every `0x60` update bitmask `M` maps MSB-first with **`bit 0x80` = implicit Transform (`gTransform`)**, followed by **`bit (6 - i) → comp[i]`** over the entity's ordered SPAWN component chain `comp[0..n-1]` (recorded from both `0x61` SPAWN and `0x62` static spawns; e.g., on players `0x40 → 0xF7D56BD9` 12 B, `0x20 → 0x24A9CE56` Lists L, `0x10 → 0xB2133B51` P-packet, `0x08 → 0xDDA8C5A6` Player D, `0x04 → 0x8FC28A7A` pawn account). Implementing all 23 component handlers parses **7 604 795 / 7 604 795 (100.0000 %)** of `Y11S4` `EntityChannel` records (`7 517 131 / 7 517 131` with SPAWN chain exact in `gUpdateECS` with `0` fallbacks; `59 499` map-resident entities without an in-stream SPAWN via `gUpdate`; `0` `markRealBlast` fallback; `20 028` `0x61` + `6 215` `0x62` + `1 922` `0x63`; `0` unparsed):
+
+- **Core components**: implicit `gTransform` (`bit 0x80`; `S&0x10 kind=0 a==1` appends a **64-byte row-vector 4×4 SE(3) rigid matrix**, `613/613`, H-503), `0xF7D56BD9` 12-byte pawn/gadget aux (`gCompF7D5`), `0x24A9CE56` Lists L (adds 6th item type `0x08` = 40 B `Bone_Turret`, H-502), `0xB2133B51` P-packet (supports `sb == 0xFF` & 3-type `S&0x08`), `0xDDA8C5A6` Player D (Y11S1 / Y11S2 bit 20 / Y11S4), `0xF8017953` Weapon D (Y10S4–Y11S2 vs Y11S3–Y11S4), `0x00F6E547` Drone (`Y10S4`–`Y11S4` masked), `0x725A7F58` Camera (8 configs), `0x351CA56E` RealBlast (`104 B` `Y8S1`–`Y11S3` vs `105 B` `Y11S4` + `0xFE` collapse), `0xEB0B476D` Rappel rope polyline, `0x8FC28A7A` Pawn account (8 B), `0x9A86604C` Gadget/interactable, `0x16F69084` Drone state.
+- **Bomb & Defuser state machine (`0x2959F6D0`, `format.DecodeBombDefuserState`, H-508)**: `[u8 mask & 0x0F]` + 1 B per set bit (`0x01` active site on 2/8 map bombs, `0x02` round flag, `0x04` site `1=A / 2=B`, `0x08` global broadcast bitfield: `0x01` discovered, `0x02` planted, `0x04` disabled, `0x08` dropped) + `[u8 0]`.
+- **10 additional rare components**: `0xAF749C59`, `0x85637E76`, `0x296924D7`, `0x23A2C6C1`, `0x2ED4A9C9`, `0x4C3413CE`, `0xAB88D908`, `0xB05392D0`, `0x2744CADD`, `0xC76B6FA3`.
+
+### 2. P-block schema formula, weapon-player clock mirror & padding guardrails (H-237, H-238, H-501)
+
+- **Universal two-sub-block framing**: `7 113 339 / 7 113 339 (100.0000 %)` of non-empty `Y11S4` P-blocks satisfy `[u32 n1][n1 B][u32 n2][n2 B]` with `n1 + n2 + 8 == len_after_hash` and `n2 % 8 == 0`.
+- **Schema hash formula (`Y9S1+`)**: `format.ComputeAnimSchemaHash(N) = CRC32_IEEE(bytes(16 * N))` matches all `14/14` `Y11S4` P-block hashes and `7/9` historical player `AnimSchemas` (`Y9S1` `0x8827FBFF` through `Y11S4` `0x1DA01F18`; pre-`Y9S1` `0x1A0F3C42` and `0x9FF38C8F` precede this scheme).
+- **Weapon–player synchronization (`format.DecodeWeaponAnimState`, `format.DecodePlayerAnimStateY11S4`)**: Weapon `0x3D215B63` `+0x18` (normalized action progress) is bit-exact with Player `0x1DA01F18` `+0x280` (`99.9800 %`); Weapon `+0x04` alternates `4 ↔ 5` on every shot (`99.95 %` within `±80 ms` of Weapon D `0x06` trace).
+- **Padding guardrails**: Upper 3 bytes of 1-byte player P-block fields (stained lanes `+0x018`, `+0x058/+0x059`, `+0x29C..+0x29F`) and the all-zero 16-byte `n2` tail (`+0x2C2..+0x2D2`) remain strictly `framed`; inner `(n1, n2)` headers are validated against exact schema sizes before marking fields.
+- **`S&0x08` 3-type rule**: `typ 0` (1 B bool, `0x197AF380`), `typ 1` (4 B f32, `0xA5B2F3A5` = `-d(pitch)/dt`, `r = -0.8113`, `probable`), `typ 2` (4 B u32, `0x93166CD7`, `probable`).
+- **`format.DetectAnimBlob` (Fix B1)** scans `[len1 u16][schemaHash u32][len2 u32]` (plus trailing `n2 == 16` check for 28 B deltas) directly without requiring `0x4CB9B20C` (`Faction` P2 tag, absent from `99.50 %` of deltas). `LocoName(6)` is `"dead"` (Fix B11) and `HitSide` is `1=front, 2=back, 3=left, 4=right, 6=gadget_blast` (Fix B12).
+
+### 3. `Lists L`, `SoundChannel`, `FXChannel`, small channels & API migration notes (H-309, H-408..H-414, H-502..H-507)
+
+- **`Lists L` (`0x24A9CE56`, H-502)**: At `(X=0, a=0)`, trailer `Y = 0x0101` selects local-frame feet and `Y = 0x0000` selects world-frame feet. Verified IEEE CRC-32 sockets: `SOCKET_ATT_Gun3rd` (`0x02325860`), `SOCKET_ATT_MGHolster` (`0x6FA387E3`), `SOCKET_ATT_MGHolsterSide` (`0xFB24C4BB`), `SOCKET_ATT_PistolHolster` (`0x8E904DC4`), `Bone_Turret` (`0x63F4F838`, type `0x08` 40 B), and Azami Kiba Barrier's 36-bone rig `Bone001..Bone036`.
+- **`SoundChannel` (`0xD354FE63`, H-309 rejected, H-408, H-504)**:
+  - **List 0 `+28..+35` is NOT emitter `(X, Y)`**: across `1 098 215` `Y9S4`–`Y11S4` records, `+28` is `0x00` (`100 %`) followed by 7 B of uninitialized stack/struct padding (strictly `framed`; `SoundEvent.PosXY` is deprecated and left zeroed).
+  - **Extension slots**: `kn ∈ {0, 1}` (`0 / 2 847 813` violations); `+0` Wwise event ID, `+8` `max_dist_sq`, and `+16` authored `duration_sec` match Wwise banks `16 554 / 16 565 (99.934 %)`.
+  - **List 3 (`SetSwitch`) & List 4 (`SetRTPCValue`)**: lowercase Wwise FNV-1 hashes — `sw_physic_mat` (`0x1C73C779`, 43 enums; `hardwoodfloor_nb` `51 191/51 766 = 98.889 %` & `wood_gen_nb` `30 642/32 700 = 93.706 %` kept `probable`), `sw_w_caliber` (`0xAB5DF464`, 5/5 enums: `light`/`med` `decoded`, others `< 20r` `probable`), `sw_f_nav_weapontype` (`0xC856C2C9`, 5/5 enums), `sw_physic_matdebris` (`0xE23C7634`, 6/7 enums), `sw_physic_impact_velocity` (`0x5AE9D507`, 2/2 enums), `gp_f_mobility` (`0xDB16A235` = operator armor `{0, 50, 100}`, `449/449` direct pawns), `gp_f_characterspeed` (`0xA644FE30`), `gp_f_shield` (`0x72803565`), `gp_s_w_silencer` (`0x22564766`), `gp_s_w_triggerrate` (`0x475BB68B`), `gp_s_zotocanister` (`0x122FA52C`).
+- **`FXChannel` (`0x3D6AEEF5`, H-505)**:
+  - **List 7 `kind = 3` (41 B)**: `+9` is a **1-byte `u8` value type in `{0..3}`** (`0 / 1 398 044` violations); **`+10..+24` is 15 B of uninitialized SIMD alignment padding** (strictly `framed`; `h13` low 16 bits are process-constant stack residue).
+  - **List 5 impact 3-quaternion law**: `0xB20CBA99` (`FX_IMPACTDIRECTION`), `0x5EE5E952` (surface normal), and `0xD096B6C7` (reflected ray) satisfy `reflect(qB2·Z, q5E·Z) = qD0·Z` on `72 109 / 72 109 (100.000 %)`.
+  - **7 verified FX CRC-32 parameter names**: `FX_COLOR`, `FX_TEAMCOLOR`, `FX_PARTICLE_COLOR`, `FX_IMPACTDIRECTION`, `FX_RADIUS_RATIO`, `FX_PARTICLE_VELOCITY` (`≥ 20r/3m` `decoded`), and `FX_BULLET_TRACER_DIRECTION` (`11r/6m`, `probable`).
+- **Small channels & API migration notes (`format/channels.go`, `format/entity.go`, H-412..H-414, H-507)**:
+  - `DecalChannel` `+56..+67` unit grazing tangent (`1 118/1 118`) and `+24` stretch; `MarkerChannel` 42 B secondary keyed lifecycle (`45/45`); `CameraEffectChannel` Dokkaebi Logic Bomb (`0x13163EF7B1`, pre-`Y11S2`) vs Jegeo Payload (`0`, `Y11S2+`, `format.DecodeCameraEffectChannel`); `DeferredChannel` allows 4-byte zero payload in `Y9S1`.
+  - **Intentional parser behavior corrections (migration notes)**: (1) `BulletRay.DistM` now prefers primary impact distance `ImpactM` (`+38`) when positive (falling back to `RangeM` at `+34`, both exposed explicitly); (2) `DecodeTimelineY11S2` now requires all 5 subtables (adding the 36 B Defuser list, Fix B3) and `TimelineChannel` `kind = 0x03` suicide is 41 B (Fix B14) with file-wide layout selection + plausibility checks rejecting Y11S1 41 B kill collisions; (3) `SoundEvent.PosXY` is deprecated and left zeroed (H-309 falsified).
+
+### 4. Cross-season schema cutover matrix (`Y8S1`–`Y11S4`, 87 valid replays, H-510)
+
+| Channel / Structure | `Y8S1` (V7) | `Y8S2` (V7) | `Y9S1` (V8) | `Y9S4`–`Y10S1` | `Y10S4` | `Y11S1` | `Y11S2` | `Y11S3` | `Y11S4` |
+|---|---|---|---|---|---|---|---|---|---|
+| Entity record size | `u16` | `u16` | **`u16`** | `u32` | `u32` | `u32` | `u32` | `u32` | `u32` |
+| `SoundChannel` L0/L5/L6 | `37B/1s, 8/4` | `53B/2s, 8/4` | `53B/2s, 8/4` | `56B/2s, 11/8` | `56B/2s, 11/8` | `56B/2s, 11/8` | `56B/2s, 11/8` | `56B/2s, 11/8` | `56B/2s, 11/8` |
+| `FXChannel` mask / L0 | Hdrless / `24B` | `2B` / `24B` | `1B` / `24B` | `1B` / `24B` | `1B` / `24B` | `1B` / `36B` | `1B` / `36B` | `1B` / `36B` | `1B` / `36B` |
+| `ControllerChannel` | Absent | Absent | Absent | Absent | `Y11S1` | `Y11S1` | **`Y11S3`** | `Y11S3` | `Y11S4` |
+| `TimelineChannel` | Absent | Absent | Absent | Absent | `57B/41B` | `57B/41B` | **`5-list`** | Typed (`0x03=41B`) | Typed (`0x03=41B`) |
+| `MarkerChannel` L1 | `112B` | `55B` | `55B` | `55B` | `55B` | `55B` | `55B` | `55B` | `55B` |
+| `CameraEffect` kind | Absent | Absent | Absent | `0x13163EF7B1` | Absent | `0x13163EF7B1` | **`0`** | `0` | `0` |
+| Player D (`0xDDA8C5A6`) | Legacy | Legacy | Legacy | Legacy | Legacy | `Y11S1` (bit 6) | **`S4 + bit 20`** | `S4` | `S4` |
+| Weapon D (`0xF8017953`) | Legacy | Legacy | Legacy | Legacy | `46B/10B` | `46B/10B` | `46B/10B` | **`62B/18B`** | `62B/18B` |
+| RealBlast header (after `op`) | `104B` | `104B` | `104B` | `104B` | `104B` | `104B` | `104B` | `104B` | **`105B`** |
+| Drone `0x00F6E547` | `21B` | `21B` | `22B` | `36B` | **Masked** | Masked | Masked | Masked | Masked |
+
+## Y11S3 retest
 
 47 `Y11S3_Alpha04` rounds (4 matches, spectator recordings). Results per
 hypothesis are at the end of `data/HYPOTHESES.md`. Corrections to the passes above:
@@ -1459,7 +1518,7 @@ hypothesis are at the end of `data/HYPOTHESES.md`. Corrections to the passes abo
 
 ## Pass 6: actions in the Y11S3 player block
 
-Same block and same offsets (after the hash) as in Pass 5. Evidence: "Pass 6" in
+Same block and same offsets (after the hash) as in the Y11S3 retest. Evidence: "Pass 6" in
 `data/HYPOTHESES.md`. Code: `format.DecodeY11S3PlayerActions` on the block found
 by `DetectAnimBlob`.
 

@@ -119,11 +119,14 @@ func TestDecodeTimelineY11S2FiveLists(t *testing.T) {
 		ob.Actor.PlayerID != 0x27cf1bd0ee15c5f3 || ob.Actor.ImageID != 0x1842301c45 || ob.Actor.Side != 3 {
 		t.Fatalf("objective[1] = %+v", ob)
 	}
-	// A payload ending exactly after the phases (the pre-measurement
-	// synthetic shape) still decodes, with no objectives.
-	fr, err = format.DecodeTimelineY11S2(buildTimelineY11S2(false))
-	if err != nil || len(fr.Objectives) != 0 || len(fr.Kills) != 1 {
-		t.Fatalf("phases-final frame = (%+v, %v)", fr, err)
+	if len(fr.Defusers) != 2 || fr.Defusers[1].Kind != 10 || fr.Defusers[1].Tick != 12146 ||
+		fr.Defusers[1].ActionKind != 2 || fr.Defusers[1].SourceID != 0xf0052c81 || fr.Defusers[1].Actor != ob.Actor {
+		t.Fatalf("defusers = %+v", fr.Defusers)
+	}
+	// A payload ending exactly after the phases (no fifth count word) is
+	// rejected: every measured real payload carries it.
+	if fr, err = format.DecodeTimelineY11S2(buildTimelineY11S2(false)); err == nil {
+		t.Fatalf("phases-final frame accepted: %+v", fr)
 	}
 }
 

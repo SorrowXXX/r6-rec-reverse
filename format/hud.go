@@ -101,6 +101,10 @@ func parseLot(c *cursor, end, tick, ch int, out []Op) []Op {
 		c.bad = true
 		return out
 	}
+	// Note: engine disassembly resets the property-command receiver cache before op 0
+	// (distinct from the header target), while retail replays always set bit 0x01 on
+	// op 0 (0x23/0x1B) and never emit lotMarkerRecv (0x19). Keeping cur seeded to
+	// header_target preserves backward compatibility with synthetic tests (H-303).
 	cur := c.u64()
 	c.u32() // class of the root (obfuscated descriptor type_raw)
 	n := int(c.u32())

@@ -101,7 +101,8 @@ func TestDetectAnimBlobWithoutMarker(t *testing.T) {
 	pay = binary.LittleEndian.AppendUint16(pay, sc.Len1)
 	blob := make([]byte, sc.Len1)
 	binary.LittleEndian.PutUint32(blob, sc.Hash)
-	binary.LittleEndian.PutUint16(blob[4:], sc.Len2)
+	binary.LittleEndian.PutUint32(blob[4:], uint32(sc.Len2))
+	binary.LittleEndian.PutUint32(blob[8+int(sc.Len2):], 16) // second sub-block
 	pay = append(pay, blob...)
 	got, gotSc, ok := DetectAnimBlob(pay)
 	if !ok || gotSc.Hash != sc.Hash || len(got) != int(sc.Len1) {

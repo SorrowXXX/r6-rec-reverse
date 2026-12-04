@@ -96,9 +96,42 @@ else, and the 16 revives have the expected roles.
 The biggest open area is `EntityChannel`, mostly the player and weapon updates.
 Controlled replays ([CONTROLLED_REPLAYS.md](CONTROLLED_REPLAYS.md)) are what would help most.
 
-Y11S4, **reported by the contributor of #1 and not reproduced by the maintainer**
-(11 rounds, 3 matches, 618.4 MB decompressed, levels after the validation of
-pass A). The Y11S4-only hypotheses stay `probable`:
+Y11S4 & cross-season (`Y8S1`–`Y11S4`) results, **reported by contributors and independently Pass-B validated on 49 `Y11S4_Alpha05` rounds (7 matches, 3 004.8 MB decompressed) and 38 valid historical fixtures (`Y8S1`–`Y11S3`, 2 891.1 MB decompressed; 30 V8 + 8 V7)** (not yet re-run on the maintainer's 79-round `Y11S1` corpus):
+
+| Corpus | | Baseline (`2cf0445`) | Pass 5 | `-shuffle` control |
+|---|---|---:|---:|---:|
+| **49 `Y11S4_Alpha05` rounds** (3 004.8 MB) | decoded | 18.3 % | **27.0 %** | **0.0 %** |
+| | probable | 24.5 % | **20.8 %** | 0.1 % |
+| | framed | 57.2 % | **52.1 %** | 99.9 % |
+| | unknown | 0.0 % | **0.0 %** | 0.0 % |
+| | exact grammar entries / `EntityChannel` records | `327/329` Timeline; `96.5 %` Entity | **100.000 % all channels** (`452/452` preludes, **`7 604 795 / 7 604 795`** Entity records) | `0.000 %` Entity |
+| **38 historical fixtures (`Y8S1`–`Y11S3`)** (2 891.1 MB; 30 V8 + 8 V7) | decoded | 9.6 % | **11.9 %** | **0.0 %** |
+| | probable | 10.5 % | **10.3 %** | 0.1 % |
+| | framed | 45.1 % | **42.9 %** | 65.1 % |
+| | unknown *(8 V7 `Y8S1`–`Y8S2` files)* | 34.8 % | **34.8 %** | 34.8 % |
+| | exact V8 grammar bytes (30/30 `Y9S1`–`Y11S3`) | `49.4 %` Timeline, `96.6 %` Entity, `94.3 %` FX, `97.4 %` Sound | **100.000 % all 11 channels** (`0.0 MB` unparsed, `273/273` preludes) | `0.000 %` Entity |
+
+By channel on the 49 `Y11S4_Alpha05` rounds (Pass 5):
+
+| Channel | Share of the file | decoded | probable | framed |
+|---|---:|---:|---:|---:|
+| `EntityChannel` | 84.4 % | **29.8 %** | 13.1 % | 57.1 % |
+| `SoundChannel` | 11.1 % | **9.3 %** | 75.0 % | 15.7 % |
+| `FXChannel` | 2.9 % | **22.3 %** | 19.0 % | 58.7 % |
+| `HUDChannel` | 1.1 % | **4.3 %** | 66.4 % | 29.3 % |
+| `ControllerChannel` | 0.2 % | **60.7 %** | 9.1 % | 30.2 % |
+| `DecalChannel` | 0.1 % | **0.5 %** | 58.1 % | 41.4 % |
+| `MarkerChannel` | < 0.1 % | **46.1 %** | 22.0 % | 31.9 % |
+| `TimelineChannel` | < 0.1 % | **90.2 %** | 1.8 % | 8.0 % |
+| `WorldChannel` | < 0.1 % | **16.2 %** | 20.5 % | 63.3 % |
+| `CameraEffectChannel` | < 0.1 % | **0.0 %** | 29.7 % | 70.3 % |
+| `prelude` | 0.1 % | **22.0 %** | 54.1 % | 23.8 % |
+
+> Note on scientific discipline: uninitialized struct/SIMD padding in `SoundChannel` List 0 `+28..+35` (`H-309` falsified across 1.10 M records) and `FXChannel` List 7 `kind=3` `+10..+24` (15 B) was explicitly downgraded from `probable` to `framed` in Pass 5, alongside upper bytes of 1-byte player P-block fields. Normal and `-shuffle` modes share the exact same scoring rules (entry-header ticks remain `probable` in both), and every `decoded` mark meets strict Pass B thresholds (`≥ 20` rounds / `≥ 3` matches, `≥ 99 %` / `r ≥ 0.99`).
+
+Y11S4 on the 11 rounds of the contributor of #1 (3 matches, 618.4 MB decompressed,
+levels after the validation of pass A; **not reproduced by the maintainer**). The
+Y11S4-only hypotheses stay `probable`:
 
 | | Pass 2 (baseline) | Pass 3 / 4 (Pass A levels) | Current (Y11S4 audit + movement/RealBlast/hit/anim/audio/FX update) |
 |---|---:|---:|---:|
@@ -145,13 +178,14 @@ Cross-check of PR #2 decoders & new Y11S4 findings on the 11 Y11S4 rounds (contr
 - `-shuffle` anti-chance control remains `0.0 %` decoded / `0.1 %` probable.
 
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
-`SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class
-and channel ids are the CRC-32 of their PascalCase names, which is how 500+
-hashes have been named so far.
+`SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class,
+socket/bone, FX, P2 tag, and channel ids are IEEE CRC-32 of their names (and
+`SoundChannel` Lists 3–4 use lowercase Wwise FNV-1), with **1 024 active entries
+(1 018 checksum-verified literals + 6 behavioral `~` aliases, plus 40 historical
+`wrong` warnings)** documented in `data/hashes.csv`.
 
 ## Known issues
 
-- `SoundEvent.PosXY` is only a position in Y11S1. In Y11S3 use `SoundFrame.Positions`.
 - `DecodeBulletRays` looks for a pattern instead of reading the tags. On 47 Y11S3
   rounds it returns 82 690 traces, against 82 506 found by reading the tags: up to
   0.2 % may be false.
@@ -176,3 +210,6 @@ hashes have been named so far.
   until controlled replays exercise the corresponding states/abilities; another
   11 words are non-zero constants across all observed rounds, leaving only ~6
   active dynamic words still unexplained in the player block.
+- The 8 V7 (`Y8S1`–`Y8S2`) historical fixtures are decoded by `rec/` and `format/`
+  channel decoders, while `cmd/coverage`'s prelude+sections framing currently targets
+  V8 (`Y9S1`–`Y11S4`) streams.

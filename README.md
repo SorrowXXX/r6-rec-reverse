@@ -86,8 +86,8 @@ validated independently.
 |---|---|
 | Y11S1 | measured here, on 79 rounds |
 | Y11S3 | measured here, on 191 rounds recorded by a spectator |
-| Y11S4 | reported by a contributor, not re-checked by the maintainer |
-| Older seasons | partly covered by a contributor, not re-checked by the maintainer |
+| Y11S4 | reported by a contributor on 49 rounds from 7 matches, not re-checked by the maintainer |
+| Y8S1 to Y11S3 | reported by a contributor on 38 rounds, not re-checked by the maintainer |
 
 ## Good to know
 
