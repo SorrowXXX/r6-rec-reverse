@@ -1157,6 +1157,11 @@ func scorePBlock(c *cur, h uint32, l int) {
 			}
 		}
 	}
+	if pb, ok := preY10PlayerBlocks[h]; ok && !c.bad && sz == pb.Size && binary.LittleEndian.Uint32(c.b[start:]) == uint32(pb.N1) {
+		for _, f := range pb.Fields {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-527
+		}
+	}
 	if !c.bad && h == weaponBlockHash && sz == 72 && hasTwoSub && n1 == 16 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
 			span{start + 4, start + 12, levelProbable},  // state + duration

@@ -101,3 +101,35 @@ func TestRecordSpawnMetaPreY10(t *testing.T) {
 		t.Fatalf("chain %x asset %x", ch, s.spawnAsset[7])
 	}
 }
+
+func TestPreY10PlayerBlockFields(t *testing.T) {
+	for h, pb := range preY10PlayerBlocks {
+		body := make([]byte, pb.Size)
+		binary.LittleEndian.PutUint32(body, uint32(pb.N1))
+		binary.LittleEndian.PutUint32(body[4+pb.N1:], uint32(pb.Size-8-pb.N1))
+		for _, f := range pb.Fields {
+			if f.Off < 4 || f.Off+4 > 4+pb.N1 {
+				t.Errorf("%08X: field %q at +%#x outside sub-block 1", h, f.Name, f.Off)
+			}
+		}
+		o := &out{}
+		c := &cur{b: body, e: len(body), o: o}
+		scorePBlock(c, h, pb.Size+4)
+		s := newScanner(body)
+		s.commit(o)
+		for _, f := range pb.Fields {
+			if s.lv[f.Off] != levelProbable {
+				t.Errorf("%08X +%#x level %v, want probable", h, f.Off, s.lv[f.Off])
+			}
+		}
+		// A sub-block 1 length that does not match the schema marks nothing.
+		binary.LittleEndian.PutUint32(body, uint32(pb.N1-8))
+		o2 := &out{}
+		scorePBlock(&cur{b: body, e: len(body), o: o2}, h, pb.Size+4)
+		s2 := newScanner(body)
+		s2.commit(o2)
+		if s2.lv[pb.Fields[0].Off] == levelProbable {
+			t.Errorf("%08X: fields marked with a wrong sub-block length", h)
+		}
+	}
+}
