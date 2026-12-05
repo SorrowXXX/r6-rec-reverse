@@ -344,7 +344,7 @@ hash,name,value,context,status
 0x88EEDF38,OperatorCardElementViewModel,class,"pass 2: target-object class (hash2, H-305), 95 occ.; targeted by Background; twin of OperatorCardPortraitElementViewModel; expected false positives: 7.75",probable
 0x4F3DD833,FriendlyFireFeedbackViewModel,class,"pass 2: target-object class (hash2, H-305), 80 occ.; targeted by FriendlyFireFeedbackVM (derive tier, expected false positives: 0.30); expected false positives: 7.75",probable
 0xD67FD11E,PrimaryAmmoVM,ref,"pass 2: property of WeaponViewModel, GadgetViewModel, 716 occ.; → WeaponAmmoViewModel; expected false positives: 0.46",probable
-0x16579CD1,GameObjectVM,ref,"pass 2: property of GadgetViewModel, WeaponViewModel, 547 occ.; → GameObjectViewModel; expected false positives: 0.46",probable
+0x16579CD1,GameObjectVM,ref,"pass 2: property of GadgetViewModel, WeaponViewModel, 547 occ.; → GameObjectViewModel; expected false positives: 0.46; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
 0xD261B018,DronesVM,ref,"pass 2: property of DroneInventoryItemViewModel, 358 occ.; → DroneInfoViewModel; expected false positives: 0.053",probable
 0xF7B590D8,SecondaryGadgetVM,ref,"pass 2: property of PlayerLoadoutViewModel, 125 occ.; → GadgetViewModel; expected false positives: 0.46",probable
 0x83409903,SecondaryWeaponVM,ref,"pass 2: property of PlayerLoadoutViewModel, 113 occ.; → WeaponViewModel; expected false positives: 0.46",probable
@@ -356,38 +356,38 @@ hash,name,value,context,status
 0xC4DC5441,PlayerLifeVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → PlayerLifeViewModel (player → health link); expected false positives: 0.46",probable
 0xF26A5B2C,MarkerDataVM,ref,"pass 2: property of 0x2E4D5152, 36 occ.; → MarkerDataViewModel; expected false positives: 0.46",probable
 0xFC9154BD,MatchVM,u64 id,"pass 2: property of HudTickerViewModel, 0x24E16EBE, 10 occ.; u64 ref id (HudTickerViewModel); expected false positives: 0.053",probable
-0xFBC3463E,MatchTimerVM,ref,"pass 2: property of MatchViewModel, 8 occ.; → MatchTimerViewModel; expected false positives: 0.46",probable
+0xFBC3463E,MatchTimerVM,ref,"pass 2: property of MatchViewModel, 8 occ.; → MatchTimerViewModel; expected false positives: 0.46; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
 0xC68869CD,EnemyTeamVM,u64 id,"pass 2: property of MatchViewModel, 8 occ.; u64 ref id (MatchViewModel); expected false positives: 0.46",probable
 0x667AA21D,LocalPlayerTeamVM,u64 id,"pass 2: property of MatchViewModel, 8 occ.; twin of EnemyTeamVM (same class, same type); expected false positives: 15.1",probable
 0x016DEE40,AssociatedVM,ref,"pass 2: property of MarkerDataViewModel, 18 occ.; MarkerDataViewModel → class 0x2E4D5152; expected false positives: 0.053",probable
 0x34C6389B,WorldWeaponVM,ref,"pass 2: property of PlayerLoadoutViewModel, 80 occ.; PlayerLoadoutViewModel; expected false positives: 0.46",probable
 0x389B21EB,PlayerStatsVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → PlayerStatsViewModel; expected false positives: 0.46",probable
-0x39E5D1E8,PlayerLoadoutVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → PlayerLoadoutViewModel; expected false positives: 0.46",probable
-0x3C8A7831,DangerIndicatorsVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → DangerIndicatorsViewModel; expected false positives: 0.46",probable
+0x39E5D1E8,PlayerLoadoutVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → PlayerLoadoutViewModel; expected false positives: 0.46; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
+0x3C8A7831,DangerIndicatorsVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → DangerIndicatorsViewModel; expected false positives: 0.46; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
 0x70F8082E,EffectIndicatorsVM,ref,"pass 2: property of DangerIndicatorsViewModel, 111 occ.; → EffectIndicatorItemViewModel; expected false positives: 0.46",probable
 0x86BA476F,HitIndicatorsVM,ref,"pass 2: property of DangerIndicatorsViewModel, 442 occ.; → DangerIndicatorItemViewModel; expected false positives: 0.46",probable
 0xFEBFF314,GrenadeIndicatorsVM,ref,"pass 2: property of DangerIndicatorsViewModel, 1006 occ.; → GrenadeIndicatorItemViewModel; expected false positives: 0.46",probable
 0xA24F989A,SpawnedDronesVM,ref,"pass 2: property of MatchViewModel, 1032 occ.; → DroneInfoViewModel (MatchViewModel); expected false positives: 0.46",probable
 0xC7A0D64C,OperatorAbilityVM,ref,"pass 2: property of PlayerLoadoutViewModel, 110 occ.; → GadgetViewModel / WeaponViewModel; expected false positives: 0.46",probable
 0xCA8DC027,GameModeInteractionVM,ref,"pass 2: property of PlayerViewModel, 310 occ.; → DefuserInteractionViewModel; expected false positives: 0.46",probable
-0x49EC7D97,SpawnLocationVoteVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → SpawnLocationVoteViewModel (independently named class); expected false positives: 15.1",probable
-0x895EF590,TeamSpawnLocationVoteVM,ref,"pass 2: property of TeamViewModel, 16 occ.; → TeamSpawnLocationVoteViewModel; expected false positives: 0.198",probable
+0x49EC7D97,SpawnLocationVoteVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → SpawnLocationVoteViewModel (independently named class); expected false positives: 15.1; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
+0x895EF590,TeamSpawnLocationVoteVM,ref,"pass 2: property of TeamViewModel, 16 occ.; → TeamSpawnLocationVoteViewModel; expected false positives: 0.198; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
 0x872827D8,ControllableCamerasVM,ref,"pass 2: property of MatchViewModel, 685 occ.; → ControllableCameraViewModel; expected false positives: 0.301",probable
-0x9DD9F75E,FriendlyFireFeedbackVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → 0x4F3DD833; expected false positives: 0.301",probable
-0x326B457E,RoundsHistoryVM,ref,"pass 2: property of MatchViewModel, 8 occ.; → RoundsHistoryViewModel; expected false positives: 0.301",probable
-0xD1D14B6E,OperatorBanningVM,ref,"pass 2: property of MatchViewModel, 8 occ.; → OperatorBanningViewModel; expected false positives: 0.301",probable
+0x9DD9F75E,FriendlyFireFeedbackVM,ref,"pass 2: property of PlayerViewModel, 80 occ.; → 0x4F3DD833; expected false positives: 0.301; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
+0x326B457E,RoundsHistoryVM,ref,"pass 2: property of MatchViewModel, 8 occ.; → RoundsHistoryViewModel; expected false positives: 0.301; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
+0xD1D14B6E,OperatorBanningVM,ref,"pass 2: property of MatchViewModel, 8 occ.; → OperatorBanningViewModel; expected false positives: 0.301; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
 0x2ED0C5D7,Operator,ref,"pass 2: property of 0x04B2B2C7, 84 occ.; → OperatorDetailViewModel; expected false positives: 0.032",probable
-0x1AB28332,OperatorInfo,ref,"pass 2: property of OperatorDetailViewModel, 155 occ.; → OperatorInfoViewModel; expected false positives: 0.45",probable
+0x1AB28332,OperatorInfo,ref,"pass 2: property of OperatorDetailViewModel, 155 occ.; → OperatorInfoViewModel; expected false positives: 0.45; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
 0x29AA7AA5,Detail,ref,"pass 2: property of GameObjectViewModel, GadgetViewModel, 1921 occ.; → *DetailViewModel; expected false positives: 0.032",probable
 0x8562838A,Reticle,ref,"pass 2: property of GadgetViewModel, 700 occ.; → *ReticleViewModel; expected false positives: 0.032",probable
 0xD2328680,Foreground,ref,"pass 2: property of OperatorCardDetailViewModel, 95 occ.; → OperatorCardPortraitElementViewModel; expected false positives: 0.032",probable
 0xF335B780,Background,ref,"pass 2: property of OperatorCardDetailViewModel, 95 occ.; → OperatorCardElementViewModel; expected false positives: 0.032",probable
 0xEED1A8C2,HackingDroneInfo,ref,"pass 2: property of HackingDroneViewModel, 9 occ.; → HackingDroneInfoViewModel; expected false positives: 0.194",probable
-0x2A042DC1,RoundsHistory,ref,"pass 2: property of RoundsHistoryViewModel, 108 occ.; list → RoundsHistoryItemViewModel; expected false positives: 0.296",probable
+0x2A042DC1,RoundsHistory,ref,"pass 2: property of RoundsHistoryViewModel, 108 occ.; list → RoundsHistoryItemViewModel; expected false positives: 0.296; H-570: every non-null target has class CRC-32(stem + ViewModel), 28 files",decoded
 0x8ED4EF7A,SortedPlayers,ref,"pass 2: property of 0x13DFA51A, 96 occ.; list → PlayerViewModel; expected false positives: 0.45",probable
 0xC72F2AB6,OperatorCard,ref,"pass 2: property of PlayerViewModel, 95 occ.; → GameObjectViewModel (PlayerViewModel); expected false positives: 0.45",probable
 0x33CB7D0A,GameModeViewModel,ref,"pass 2: property of MatchViewModel, 32 occ.; MatchViewModel → class 0x50541AD7 (IsDefuserStarted); expected false positives: 0.45",probable
-0x6C463718,TimerInMilliseconds,4,"pass 2: property of MatchTimerViewModel, 37309 occ.; u32 round milliseconds (37 k ops); twin of TimerInSeconds; expected false positives: 0.001",probable
+0x6C463718,TimerInMilliseconds,4,"pass 2: property of MatchTimerViewModel, 37309 occ.; u32 round milliseconds (37 k ops); twin of TimerInSeconds; expected false positives: 0.001; H-574: floor(ms / 1000) = TimerInSeconds in 5 245 / 5 245 entries, 28 files",decoded
 0xC9EF071F,TimerInSeconds,4,"pass 2: property of MatchTimerViewModel, 1380 occ.; u32 countdown in seconds; expected false positives: 0",probable
 0x4DDB34EE,Texture,u64 id,"pass 2: property of TextureViewModel, 80 occ.; u64 in TextureViewModel; expected false positives: 0.032",probable
 0x4E254E7C,FrontTexture,u64 id,"pass 2: property of OperatorCardPortraitElementViewModel, OperatorCardElementViewModel, 190 occ.; u64; Front/Mid/Back family; expected false positives: 0.45; pass 3: property of OperatorCardPortraitElementViewModel (companion to MidTexture/BackTexture); u64 id; exact CRC32",probable
@@ -1069,3 +1069,4 @@ hash,name,value,context,status
 0x82175732,UseAsEquippedWeapon,1,"HUDChannel bool (Y11S4); gadget view model; true only for the abilities of Blitz and Blackbeard (shields held in the weapon slot); UI widget has UsePrimaryWeaponPosition (H-450)",probable
 0x91EDF2DC,IsInPartyChat,1,"HUDChannel bool (Y11S4); GamerProfileViewModel, after IsBlocked and IsChatBlocked; read by the chat widget with TextChatPenaltyMuted and VoiceChatPenaltyMuted; 0 for all 111 profiles in the replays (H-450)",probable
 0x63236075,IsCloseToSurface,1,"HUDChannel bool (Y11S4); MaverickReticleViewModel with CanDisplayReticle and IsAiming; its UI widget (Y3S3_RETICLE_Maveric) plays SurfaceIn and SurfaceOut animations (H-450)",probable
+0xA374F4B6,SpreadPixelAmount,4,"HUDChannel u32 of WeaponReticleViewModel (268 109 / 268 109 ops, 28 files); 0 to about 250, grows and shrinks smoothly; two-to-three word search of reticle words, 1.3e-4 random hits expected (H-577); replaces the guess entity tick / sequence counter",probable

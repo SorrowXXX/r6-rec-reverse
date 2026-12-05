@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"testing"
 )
 
@@ -99,8 +100,73 @@ func TestHUDLotRootRef(t *testing.T) {
 		t.Fatal("not read exactly")
 	}
 	wantLevels(t, "lot", spanLevels(b.Len(), c.o), 5, map[[2]int]level{
-		{0, 1}: levelUnknown, {1, 9}: levelProbable, {9, 17}: levelUnknown,
+		{0, 1}: levelUnknown, {1, 9}: levelProbable, {9, 13}: levelUnknown, {13, 17}: levelDecoded,
 	})
+}
+
+// hudPayload wraps lots into a one-channel HUD payload.
+func hudPayload(lots ...[]byte) []byte {
+	le := binary.LittleEndian
+	var ch []byte
+	for _, l := range lots {
+		ch = append(ch, l...)
+	}
+	b := []byte{1}
+	b = le.AppendUint32(b, uint32(len(ch)))
+	return append(b, ch...)
+}
+
+// H-569: receivers, targets and classes are decoded when they agree with the
+// object graph; a target written with two classes stays at its name level.
+func TestHUDObjectGraph(t *testing.T) {
+	le := binary.LittleEndian
+	const root, a, bad = 0x1D9F92B3F20, 0x1D9F92B3F40, 0x1D9F92B3F60
+	lot := []byte{0x18}
+	lot = le.AppendUint64(lot, root)
+	lot = le.AppendUint32(lot, 0x12345678) // lot class
+	lot = le.AppendUint32(lot, 4)
+	// 1B root.h -> a (class 0xAAAA0001)
+	lot = append(lot, 0x1B)
+	lot = le.AppendUint64(lot, root)
+	lot = le.AppendUint32(lot, 0x0BADF00D)
+	lot = le.AppendUint64(lot, a)
+	lot = le.AppendUint32(lot, 0xAAAA0001)
+	// 23 a.h = u8 7
+	lot = append(lot, 0x23)
+	lot = le.AppendUint64(lot, a)
+	lot = le.AppendUint32(lot, 0x0BADF00E)
+	lot = append(lot, 1, 7)
+	// 1A h -> bad (class 1), then 1A h -> bad (class 2)
+	for _, cls := range []uint32{1, 2} {
+		lot = append(lot, 0x1A)
+		lot = le.AppendUint32(lot, 0x0BADF00F)
+		lot = le.AppendUint64(lot, bad)
+		lot = le.AppendUint32(lot, cls)
+	}
+	b := hudPayload(lot)
+	s := newScanner(b)
+	s.hud = newHUDGraph()
+	if !s.hud.addPayload(b, 0, len(b)) {
+		t.Fatal("graph pre-pass did not read the payload")
+	}
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.gOps(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	lv := spanLevels(len(b), c.o)
+	wantLevels(t, "graph", lv, 0, map[[2]int]level{
+		{0, 1}: levelUnknown, {1, 5}: levelDecoded, // K (constant), channel length
+		{5, 6}: levelUnknown, {6, 18}: levelDecoded, {18, 22}: levelDecoded, // lot
+		{22, 23}: levelDecoded, {23, 31}: levelDecoded, {31, 35}: levelUnknown, {35, 47}: levelDecoded, // 1B
+		{47, 48}: levelDecoded, {48, 56}: levelDecoded, {56, 60}: levelUnknown, {60, 61}: levelDecoded, {61, 62}: levelUnknown, // 23
+		{62, 63}: levelDecoded, {63, 79}: levelUnknown, // 1A with a two-class target
+	})
+	// Without the pre-pass only the structural words are decoded.
+	s.hud = nil
+	c = &cur{b: b, e: len(b), o: &out{}}
+	s.gOps(c, "test")
+	wantLevels(t, "no graph", spanLevels(len(b), c.o), 0, map[[2]int]level{{23, 31}: levelUnknown, {35, 47}: levelUnknown})
 }
 
 // H-562: an FX kind-3 scalar of a named parameter keeps 4 B of value and
@@ -150,7 +216,7 @@ func TestTimelineOldLayouts(t *testing.T) {
 		t.Fatal("Y9S2 timeline not read exactly")
 	}
 	wantLevels(t, "Y9S2", spanLevels(len(y9), c.o), 0, map[[2]int]level{
-		{0, 8}: levelUnknown, {8, 29}: levelProbable, {29, 33}: levelUnknown, {33, 41}: levelProbable,
+		{0, 4}: levelUnknown, {4, 8}: levelDecoded, {8, 29}: levelProbable, {29, 33}: levelDecoded, {33, 41}: levelProbable,
 	})
 	y9[12] = 2 // kind other than 1
 	c = &cur{b: y9, e: len(y9), o: &out{}}
@@ -167,7 +233,7 @@ func TestTimelineOldLayouts(t *testing.T) {
 	if c.bad || c.p != c.e {
 		t.Fatal("41 B timeline not read exactly")
 	}
-	wantLevels(t, "41 B", spanLevels(len(k41), c.o), 0, map[[2]int]level{{0, 4}: levelUnknown, {4, 45}: levelProbable})
+	wantLevels(t, "41 B", spanLevels(len(k41), c.o), 0, map[[2]int]level{{0, 4}: levelDecoded, {4, 45}: levelProbable})
 }
 
 // H-565 / H-566: a zero decal tangent and the marker ping float.
@@ -241,5 +307,215 @@ func TestFXList0EntityB(t *testing.T) {
 			t.Fatal("not read exactly")
 		}
 		wantLevels(t, "L0", spanLevels(len(fx), c.o), 5, map[[2]int]level{{20, 24}: levelUnknown, {24, 36}: tc.want})
+	}
+}
+
+// H-571: masks, counts and size-deciding tags of Sound, FX and World are decoded.
+func TestStructWordsDecoded(t *testing.T) {
+	le := binary.LittleEndian
+	snd := le.AppendUint16(nil, 0x01)
+	snd = le.AppendUint16(snd, 1)
+	snd = append(snd, make([]byte, 56)...)
+	snd = append(snd, 1, 0xFF, 0) // slot 0: present, empty; slot 1: absent
+	s := newScanner(snd)
+	c := &cur{b: snd, e: len(snd), o: &out{}}
+	s.gD354(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("sound not read exactly")
+	}
+	wantLevels(t, "sound", spanLevels(len(snd), c.o), 0, map[[2]int]level{
+		{0, 4}: levelDecoded, {4 + 8, 4 + 12}: levelUnknown, {60, 63}: levelDecoded,
+	})
+
+	fx := []byte{0x80}
+	fx = le.AppendUint32(fx, 1)
+	fx = append(fx, 2, 9, 0, 0, 0, 4) // destroy instance 9
+	c = &cur{b: fx, e: len(fx), o: &out{}}
+	s.g3D6A(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("fx not read exactly")
+	}
+	wantLevels(t, "fx", spanLevels(len(fx), c.o), 0, map[[2]int]level{{0, 6}: levelDecoded, {10, 11}: levelUnknown})
+
+	w := []byte{0x02, 3}
+	c = &cur{b: w, e: len(w), o: &out{}}
+	s.gSmall(sec1C78, c)
+	if c.bad || c.p != c.e {
+		t.Fatal("world not read exactly")
+	}
+	wantLevels(t, "world", spanLevels(len(w), c.o), 0, map[[2]int]level{{0, 2}: levelDecoded})
+}
+
+// H-572: List 0 emitter refs closed by List 7 and List 1-4 ids of objects with
+// a closed sound are decoded; other ids stay probable.
+func TestSoundKeysFromList7(t *testing.T) {
+	le := binary.LittleEndian
+	const r, other = 0x25EC44F5600, 0x25EC44F5700
+	b := le.AppendUint16(nil, 0x83) // lists 0, 1, 7
+	b = le.AppendUint16(b, 1)
+	l0 := make([]byte, 56)
+	le.PutUint64(l0, r)
+	le.PutUint32(l0[36:], 0x06EE02A3)
+	b = append(b, l0...)
+	b = append(b, 0, 0) // two empty slots
+	b = le.AppendUint16(b, 2)
+	for _, id := range []uint64{r, other} {
+		b = le.AppendUint64(b, id)
+		b = append(b, make([]byte, 16)...)
+	}
+	b = le.AppendUint16(b, 1)
+	b = le.AppendUint64(b, r)
+	b = le.AppendUint32(b, 0x06EE02A3)
+	keys, ok := soundList7(b, 0, len(b))
+	if !ok || len(keys) != 1 {
+		t.Fatalf("pre-pass: ok %v, %d keys", ok, len(keys))
+	}
+	s := newScanner(b)
+	s.snd = &soundKeys{pairs: map[soundKey]bool{keys[0]: true}, refs: map[uint64]bool{r: true}}
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.gD354(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	l1 := 4 + 56 + 2 + 2
+	wantLevels(t, "keys", spanLevels(len(b), c.o), 0, map[[2]int]level{
+		{4, 12}: levelDecoded, {l1, l1 + 8}: levelDecoded, {l1 + 24, l1 + 32}: levelProbable,
+	})
+}
+
+// H-573: FX ids that name a live effect / instance and kind-3 targets that are
+// Sound game objects are decoded.
+func TestFXLiveIDs(t *testing.T) {
+	le := binary.LittleEndian
+	const tgt = 0x25EC44F5600
+	b := []byte{0x89} // lists 0, 3, 7
+	b = le.AppendUint32(b, 1)
+	l0 := make([]byte, 36)
+	le.PutUint32(l0[16:], 5)
+	b = append(b, l0...)
+	b = le.AppendUint32(b, 2)
+	for _, id := range []uint32{5, 6} {
+		b = le.AppendUint32(b, id)
+		b = le.AppendUint32(b, 0x12345678)
+		b = le.AppendUint32(b, 0)
+	}
+	b = le.AppendUint32(b, 2)
+	b = append(b, 1) // kind 1: create instance 9
+	b = le.AppendUint32(b, 9)
+	b = append(b, make([]byte, 29)...)
+	k3 := len(b)
+	b = append(b, 3) // kind 3 on instance 9
+	b = le.AppendUint32(b, 9)
+	b = le.AppendUint32(b, 0x12345678)
+	b = append(b, 0)
+	b = append(b, make([]byte, 7)...)
+	b = le.AppendUint64(b, tgt)
+	b = append(b, make([]byte, 16)...)
+	s := newScanner(b)
+	s.blocks = []preludeBlock{{off: 0, n: len(b)}}
+	s.secs = []section{{hash: sec3D6A}}
+	s.snd = &soundKeys{refs: map[uint64]bool{tgt: true}}
+	s.collectFXLive()
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.g3D6A(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	l3 := 1 + 4 + 36 + 4
+	wantLevels(t, "fx", spanLevels(len(b), c.o), 0, map[[2]int]level{
+		{l3, l3 + 4}: levelDecoded, {l3 + 12, l3 + 16}: levelProbable,
+		{k3 + 1, k3 + 5}: levelDecoded, {k3 + 17, k3 + 25}: levelDecoded,
+	})
+}
+
+// H-575: in the 37 B era (no List 7) an emitter that is a spawned entity is decoded.
+func TestSoundSpawnedEmitter(t *testing.T) {
+	le := binary.LittleEndian
+	const r = 0xF062BE9A
+	b := le.AppendUint16(nil, 0x01)
+	b = le.AppendUint16(b, 1)
+	rec := make([]byte, 37)
+	le.PutUint64(rec, r)
+	b = append(b, rec...)
+	b = append(b, 0)
+	s := newScanner(b)
+	s.snd = &soundKeys{spawned: map[uint64]bool{r: true}}
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.gD354(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	wantLevels(t, "37 B", spanLevels(len(b), c.o), 0, map[[2]int]level{{4, 12}: levelDecoded, {16, 20}: levelProbable})
+}
+
+// H-576: an FX List 0 owner that is a spawned entity is decoded.
+func TestFXSpawnedOwner(t *testing.T) {
+	le := binary.LittleEndian
+	for _, tc := range []struct {
+		owner uint64
+		want  level
+	}{{0xF062BE9A, levelDecoded}, {0xF062BEAA, levelProbable}} {
+		b := []byte{0x01}
+		b = le.AppendUint32(b, 1)
+		b = le.AppendUint64(b, 0x1234)
+		b = le.AppendUint64(b, tc.owner)
+		b = append(b, make([]byte, 20)...)
+		s := newScanner(b)
+		s.snd = &soundKeys{spawned: map[uint64]bool{0xF062BE9A: true}}
+		c := &cur{b: b, e: len(b), o: &out{}}
+		s.g3D6A(c, "test")
+		if c.bad || c.p != c.e {
+			t.Fatal("not read exactly")
+		}
+		wantLevels(t, "owner", spanLevels(len(b), c.o), 5, map[[2]int]level{{0, 8}: levelProbable, {8, 16}: tc.want})
+	}
+}
+
+// H-578: a decal whose impact XYZ is an FX List 4 position of the same tick
+// is decoded, and its normal when it is the Z axis of an FX surface-normal
+// quaternion; a decal 1 m away stays probable.
+func TestDecalSeenByFX(t *testing.T) {
+	le := binary.LittleEndian
+	f := func(b []byte, v ...float32) []byte {
+		for _, x := range v {
+			b = le.AppendUint32(b, math.Float32bits(x))
+		}
+		return b
+	}
+	for _, tc := range []struct {
+		dx   float32
+		want level
+	}{{0, levelDecoded}, {1, levelProbable}} {
+		b := make([]byte, 12) // FX entry header
+		b = append(b, 0x30)   // lists 4 and 5
+		b = le.AppendUint32(b, 1)
+		b = le.AppendUint32(b, 7)
+		b = le.AppendUint32(b, 0x31B59556)
+		b = f(b, 10, 20, 3, 1)
+		b = le.AppendUint32(b, 1)
+		b = le.AppendUint32(b, 7)
+		b = le.AppendUint32(b, 0x5EE5E952)
+		b = f(b, 0, 0, 0, 1) // identity: normal +Z
+		fxLen := len(b) - 12
+		dOff := len(b)
+		b = append(b, make([]byte, 12)...) // Decal entry header
+		p := len(b)
+		b = le.AppendUint32(b, 1)
+		rec := make([]byte, 32)
+		rec = f(rec, 10+tc.dx, 20, 3, 0, 0, 1)
+		rec = append(rec, make([]byte, 82-len(rec))...)
+		b = append(b, rec...)
+		s := newScanner(b)
+		s.secs = []section{
+			{hash: sec3D6A, entries: [][3]int{{0, 100, fxLen}}},
+			{hash: sec6F97, entries: [][3]int{{dOff, 101, len(b) - p}}},
+		}
+		s.collectDecalFX()
+		c := &cur{b: b, p: p, e: len(b), o: &out{}}
+		s.gSmall(sec6F97, c)
+		if c.bad || c.p != c.e {
+			t.Fatal("decal not read exactly")
+		}
+		wantLevels(t, "decal", spanLevels(len(b), c.o), p+4, map[[2]int]level{{32, 44}: tc.want, {44, 56}: tc.want})
 	}
 }
