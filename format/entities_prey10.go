@@ -1,6 +1,9 @@
 package format
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"math"
+)
 
 // FC-UPDATE (0x60) records before Y9S2: the component chain and group layouts.
 //
@@ -168,6 +171,15 @@ const (
 	FPlayerDHistItem                             // history item payload (Bit = type)
 	FListBlock                                   // list header flag 1: 195 B block
 	FListBlockCount                              // list after the block: [a u8][cnt u8]
+	FDroneQuat                                   // drone camera orientation (unit quaternion)
+	FDroneRest                                   // drone 5 zero bytes (+ [u8 flag] in the 22 B form)
+	FCamRef                                      // camera own entity ref (u64)
+	FCamXYZ                                      // camera XYZ (= transform XYZ)
+	FCamQuat                                     // camera orientation (= transform quaternion)
+	FCamFOV                                      // camera FOV f32 (deg)
+	FCamSel                                      // camera tail selector [u8 0 | 1]
+	FCamWorldXYZ                                 // camera tail world XYZ
+	FCamOther                                    // other camera bytes
 )
 
 // UpdateField is one field of a pre-Y10 update body: [Off, Off+Len) of the
@@ -205,6 +217,10 @@ type preY10Walker struct {
 	// (see readPlayerDBit6); hit6 records that the record used it.
 	alt  int
 	hit6 bool
+	// drone22 selects the 22-byte drone component (Y8S4, Y9S1) over the
+	// 21-byte one (Y7S4-Y8S2); hitDrone records that the record had one.
+	drone22  bool
+	hitDrone bool
 }
 
 func (w *preY10Walker) need(n int) bool {
@@ -258,13 +274,20 @@ func WalkUpdatePreY10(era PreY10Era, chain []uint32, body []byte) ([]UpdateField
 	if era == PreY10None || len(chain) == 0 || len(chain) > 7 || len(body) == 0 {
 		return nil, false
 	}
-	for alt := 0; alt < 3; alt++ {
-		w := &preY10Walker{b: body, era: era, alt: alt}
-		w.walk(chain)
-		if !w.bad && w.p == len(body) {
-			return w.fields, true
+	for _, d22 := range [2]bool{era == PreY10EraB, era != PreY10EraB} {
+		hitDrone := false
+		for alt := 0; alt < 3; alt++ {
+			w := &preY10Walker{b: body, era: era, alt: alt, drone22: d22}
+			w.walk(chain)
+			if !w.bad && w.p == len(body) {
+				return w.fields, true
+			}
+			hitDrone = hitDrone || w.hitDrone
+			if !w.hit6 {
+				break
+			}
 		}
-		if !w.hit6 {
+		if !hitDrone {
 			break
 		}
 	}
@@ -297,6 +320,10 @@ func (w *preY10Walker) walk(chain []uint32) {
 			w.weaponD()
 		case CompLink:
 			w.field(FLink, 12, 0)
+		case CompDrone:
+			w.drone()
+		case CompCamera:
+			w.camera()
 		default:
 			w.bad = true
 		}
@@ -343,6 +370,62 @@ func (w *preY10Walker) transform() {
 			}
 		}
 	}
+}
+
+// drone reads the pre-Y9S2 component 0x00F6E547 (H-533): [unit quaternion]
+// [5 x u8 0], and [u8 flag <= 1] in the 22-byte form of Y8S4 and Y9S1 (the
+// Y9S2 layout, H-456).
+func (w *preY10Walker) drone() {
+	w.hitDrone = true
+	n := 21
+	if w.drone22 {
+		n = 22
+	}
+	if !w.need(n) {
+		return
+	}
+	b := w.b[w.p:]
+	if !unitQuatV4(b[:16]) || b[16]|b[17]|b[18]|b[19]|b[20] != 0 || n == 22 && b[21] > 1 {
+		w.bad = true
+		return
+	}
+	w.field(FDroneQuat, 16, 0)
+	w.field(FDroneRest, n-16, 0)
+}
+
+// camera reads the pre-Y9S2 component 0x725A7F58 (H-533), the Y9S2 layout
+// of H-456: [ref u64][XYZ f32 x 3][u32 0][unit quaternion][u8 0][FOV f32]
+// [u16 <= 1][f2 u8], then 8 B (f2 = 0) or, for f2 = 1, 60 B + world XYZ +
+// 12 B (era A) / 79 B + world XYZ + 13 B (era B, as Y9S2).
+func (w *preY10Walker) camera() {
+	if !w.need(48) {
+		return
+	}
+	b := w.b[w.p:]
+	fov := math.Float32frombits(binary.LittleEndian.Uint32(b[41:]))
+	if binary.LittleEndian.Uint32(b[20:]) != 0 || !unitQuatV4(b[24:40]) || b[40] != 0 ||
+		!(fov >= 10 && fov <= 150) || binary.LittleEndian.Uint16(b[45:]) > 1 || b[47] > 1 {
+		w.bad = true
+		return
+	}
+	w.field(FCamRef, 8, 0)
+	w.field(FCamXYZ, 12, 0)
+	w.field(FCamOther, 4, 0)
+	w.field(FCamQuat, 16, 0)
+	w.field(FCamOther, 1, 0)
+	w.field(FCamFOV, 4, 0)
+	w.field(FCamOther, 2, 0)
+	if w.u8(FCamSel) == 0 {
+		w.field(FCamOther, 8, 0)
+		return
+	}
+	pre, post := 60, 12
+	if w.era == PreY10EraB {
+		pre, post = 79, 13
+	}
+	w.field(FCamOther, pre, 0)
+	w.field(FCamWorldXYZ, 12, 0)
+	w.field(FCamOther, post, 0)
 }
 
 // packet (H-524): [u8 1][u8 n | 0xFF] n x (u32 value, u32 category)

@@ -62,7 +62,7 @@ func TestUpdatePreY10Scoring(t *testing.T) {
 	s.setCode("7601998")
 	o := &out{}
 	c := &cur{b: b, e: len(b), o: o}
-	s.gUpdatePreY10(c, chain)
+	s.gUpdatePreY10(c, 0, chain)
 	if c.bad || c.p != c.e {
 		t.Fatalf("not read exactly: bad %v, %d of %d", c.bad, c.p, c.e)
 	}
@@ -81,7 +81,7 @@ func TestUpdatePreY10Scoring(t *testing.T) {
 	s2 := newScanner(b)
 	s2.setCode("9319182") // Y10S3: modern layouts only
 	c2 := &cur{b: b, e: len(b), o: &out{}}
-	s2.gUpdatePreY10(c2, chain)
+	s2.gUpdatePreY10(c2, 0, chain)
 	if !c2.bad {
 		t.Error("a Y10S3 file must not use the pre-Y10 walker")
 	}
@@ -144,12 +144,50 @@ func TestPlayerDStanceLeanPreY10(t *testing.T) {
 	s.setCode("7601998")
 	o := &out{}
 	c := &cur{b: b, e: len(b), o: o}
-	s.gUpdatePreY10(c, chain)
+	s.gUpdatePreY10(c, 0, chain)
 	if c.bad || c.p != c.e {
 		t.Fatalf("not read exactly: bad %v, %d of %d", c.bad, c.p, c.e)
 	}
 	s.commit(o)
 	if s.lv[3] == levelProbable || s.lv[4] != levelProbable || s.lv[5] != levelProbable {
 		t.Errorf("bit 12 / stance / lean levels %v %v %v", s.lv[3], s.lv[4], s.lv[5])
+	}
+}
+
+// Drone + camera update (H-533): the camera ref is decoded only when it is
+// the entity's own ref.
+func TestDroneCameraPreY10(t *testing.T) {
+	b := []byte{0x90, 0x01}
+	b = binary.LittleEndian.AppendUint32(b, math.Float32bits(10))
+	b = binary.LittleEndian.AppendUint32(b, math.Float32bits(-5))
+	b = binary.LittleEndian.AppendUint32(b, math.Float32bits(1))
+	b = append(b, 0, 0, 0, 0)
+	cam := len(b)
+	b = binary.LittleEndian.AppendUint64(b, 0xF001AC15)
+	b = append(b, b[2:14]...) // XYZ = transform XYZ
+	b = append(b, 0, 0, 0, 0)
+	b = append(b, make([]byte, 12)...)
+	b = binary.LittleEndian.AppendUint32(b, math.Float32bits(1)) // unit quaternion
+	b = append(b, 0)
+	b = binary.LittleEndian.AppendUint32(b, math.Float32bits(60))
+	b = append(b, 1, 0, 0)
+	b = append(b, make([]byte, 8)...)
+	chain := []uint32{format.CompDrone, format.CompPawn, format.CompCamera, 0x16F69084}
+	for _, tc := range []struct {
+		ref uint64
+		own bool
+	}{{0xF001AC15, true}, {0xF001AC16, false}} {
+		s := newScanner(b)
+		s.setCode("7601998")
+		o := &out{}
+		c := &cur{b: b, e: len(b), o: o}
+		s.gUpdatePreY10(c, tc.ref, chain)
+		if c.bad || c.p != c.e {
+			t.Fatalf("not read exactly: bad %v, %d of %d", c.bad, c.p, c.e)
+		}
+		s.commit(o)
+		if (s.lv[cam] == levelDecoded) != tc.own || s.lv[cam+8] != levelDecoded {
+			t.Errorf("ref %x: ref level %v, XYZ level %v", tc.ref, s.lv[cam], s.lv[cam+8])
+		}
 	}
 }

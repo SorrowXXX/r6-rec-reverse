@@ -407,3 +407,72 @@ func TestWalkUpdatePreY10ListBlock(t *testing.T) {
 		}
 	}
 }
+
+var droneChainPreY10 = []uint32{format.CompDrone, format.CompPawn, format.CompCamera, 0x16F69084}
+
+// droneUpdatePreY10 writes transform + drone (21 or 22 B) + camera with tail
+// selector f2 (H-533).
+func droneUpdatePreY10(d22 bool, f2 byte, eraB bool) []byte {
+	w := &bw{}
+	w.u8(0xD0)
+	transformPQ(w)
+	w.zero(8) // drone quaternion
+	w.f32(0.6)
+	w.f32(0.8)
+	w.zero(5)
+	if d22 {
+		w.u8(1)
+	}
+	w.u64(0xF001AC15) // camera: own ref
+	w.f32(10)
+	w.f32(-5)
+	w.f32(1)
+	w.u32(0)
+	w.zero(8)
+	w.f32(0.6)
+	w.f32(0.8)
+	w.u8(0)
+	w.f32(60)
+	w.u16(1)
+	w.u8(f2)
+	switch {
+	case f2 == 0:
+		w.zero(8)
+	case eraB:
+		w.zero(79 + 12 + 13)
+	default:
+		w.zero(60 + 12 + 12)
+	}
+	return w.b
+}
+
+func TestWalkUpdatePreY10DroneCamera(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		era  format.PreY10Era
+		b    []byte
+	}{
+		{"era A, 21 B drone, short tail", format.PreY10EraA, droneUpdatePreY10(false, 0, false)},
+		{"era A, 21 B drone, world tail", format.PreY10EraA, droneUpdatePreY10(false, 1, false)},
+		{"era A, 22 B drone (Y8S4)", format.PreY10EraA, droneUpdatePreY10(true, 1, false)},
+		{"era B, 22 B drone", format.PreY10EraB, droneUpdatePreY10(true, 1, true)},
+	} {
+		fs := walks(t, tc.era, droneChainPreY10, tc.b)
+		if fs == nil {
+			t.Errorf("%s: not read exactly", tc.name)
+			continue
+		}
+		kinds := map[format.UpdateFieldKind]int{}
+		for _, f := range fs {
+			kinds[f.Kind]++
+		}
+		if kinds[format.FDroneQuat] != 1 || kinds[format.FCamRef] != 1 || kinds[format.FCamFOV] != 1 {
+			t.Errorf("%s: field kinds %v", tc.name, kinds)
+		}
+	}
+	b := droneUpdatePreY10(false, 1, false)
+	b[1+33+21+44] = 0 // FOV high byte: not a degree value
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, droneChainPreY10, b); ok {
+		t.Error("a camera FOV outside 10..150 must be rejected")
+	}
+}

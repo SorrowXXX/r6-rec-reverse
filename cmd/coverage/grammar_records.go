@@ -95,7 +95,7 @@ func (s *scanner) gRecords(c *cur, _ string) {
 			}
 			chain := s.spawnChain[ref]
 			if len(chain) > 0 && len(s.preY10) > 0 {
-				s.gUpdatePreY10(rc, chain)
+				s.gUpdatePreY10(rc, ref, chain)
 				if rc.bad || rc.p != end {
 					rc.restore(sp)
 				}

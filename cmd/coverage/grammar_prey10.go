@@ -23,8 +23,8 @@ func (s *scanner) setCode(code string) {
 }
 
 // gUpdatePreY10 reads one pre-Y10 update body [c.p, c.e) of an entity with
-// SPAWN chain chain.
-func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
+// SPAWN chain chain and entity ref ref.
+func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 	body := c.b[c.p:c.e]
 	var fields []format.UpdateField
 	ok := false
@@ -40,6 +40,7 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 	base := c.p
 	var itemType byte
 	var itemHash, animHash uint32
+	var pos, quat []byte // this record's transform position and orientation
 	for _, f := range fields {
 		if c.bad {
 			return
@@ -53,10 +54,12 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 		case format.FMask:
 			c.take(1, levelProbable) // group mask over the pre-Y10 chain order (H-520)
 		case format.FPosition:
+			pos = b
 			c.take(12, levelIf(finiteF32s(b), levelProbable)) // position (H-202)
 		case format.FPositionW:
 			c.take(4, levelIf(binary.LittleEndian.Uint32(b) == 0, levelProbable)) // 4th word, always 0 (H-201)
 		case format.FQuat:
+			quat = b
 			c.take(16, levelIf(isUnitQuatBytes(b), levelProbable)) // orientation (H-202)
 		case format.FAttachRefs:
 			c.take(16, levelProbable) // parent, child refs (H-232, H-523)
@@ -106,6 +109,24 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 			}
 		case format.FPlayerDHistCount, format.FPlayerDHistType:
 			c.take(f.Len, structLevel) // history item count / type: payload length (H-451, H-532)
+		case format.FDroneQuat:
+			c.take(16, levelIf(isUnitQuatBytes(b), levelProbable)) // drone camera orientation (H-533)
+		case format.FCamRef:
+			c.take(8, levelIf(binary.LittleEndian.Uint64(b) == ref, levelDecoded)) // own entity ref (H-533)
+		case format.FCamXYZ:
+			c.take(12, levelIf(pos != nil && string(b) == string(pos), levelDecoded)) // = transform XYZ (H-533)
+		case format.FCamQuat:
+			lv := levelIf(isUnitQuatBytes(b), levelProbable) // = transform quaternion when both are sent (H-533)
+			if quat != nil && string(b) == string(quat) {
+				lv = levelDecoded
+			}
+			c.take(16, lv)
+		case format.FCamFOV:
+			c.take(4, levelDecoded) // camera FOV deg (60, H-230, H-533)
+		case format.FCamSel:
+			c.take(1, structLevel) // tail selector (H-456, H-533)
+		case format.FCamWorldXYZ:
+			c.take(12, levelIf(pos != nil && near3(b, pos, 0.5), levelDecoded)) // world XYZ within 0.5 m of the transform (H-533)
 		case format.FWeaponDValue:
 			scoreWeaponDValuePreY10(c, byte(f.Bit), b)
 		case format.FLink:
@@ -115,6 +136,20 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 			c.take(f.Len, levelFramed)
 		}
 	}
+}
+
+// near3 reports whether the f32 vectors a and b (12 B each) are within d.
+func near3(a, b []byte, d float64) bool {
+	s := 0.0
+	for i := 0; i < 3; i++ {
+		x := float64(math.Float32frombits(binary.LittleEndian.Uint32(a[4*i:])))
+		y := float64(math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:])))
+		if math.IsNaN(x) || math.IsInf(x, 0) || math.IsNaN(y) || math.IsInf(y, 0) {
+			return false
+		}
+		s += (x - y) * (x - y)
+	}
+	return s <= d*d
 }
 
 // scoreWeaponDValuePreY10 marks one weapon D tag value b (cursor at its start).
