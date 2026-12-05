@@ -577,3 +577,38 @@ func TestWalkUpdatePreY10RealBlastPolyline(t *testing.T) {
 		t.Error("polyline not read exactly")
 	}
 }
+
+// H-537: era A player D bits 8 (1 B) and 9 (24 B), era B bits 9..13 (the
+// Y9S2 sizes), and an attachment of kind 0xFF with a zero parent ref only.
+func TestWalkUpdatePreY10PlayerDBitsAndZeroParent(t *testing.T) {
+	w := &bw{}
+	w.u8(0x40)
+	w.u16(0x0380) // bits 7, 8, 9
+	w.f32(0.5)
+	w.u8(1)
+	w.zero(24)
+	if walks(t, format.PreY10EraA, playerChainPreY10, w.b) == nil {
+		t.Error("era A bits 7, 8, 9 not read exactly")
+	}
+	w = &bw{}
+	w.u8(0x40)
+	w.u32(0x3E00) // bits 9..13
+	w.u8(1)
+	w.zero(24)
+	w.zero(9)
+	w.u8(0)
+	w.f32(1)
+	w.u8(0) // tail
+	if walks(t, format.PreY10EraB, playerChainPreY10, w.b) == nil {
+		t.Error("era B bits 9..13 not read exactly")
+	}
+	w = &bw{}
+	w.u8(0x80)
+	w.u8(0x10)
+	w.u8(1)
+	w.u8(0xFF)
+	w.u64(0)
+	if walks(t, format.PreY10EraA, weaponChainPreY10, w.b) == nil {
+		t.Error("zero-parent attachment not read exactly")
+	}
+}

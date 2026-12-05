@@ -62,7 +62,11 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			quat = b
 			c.take(16, levelIf(isUnitQuatBytes(b), levelProbable)) // orientation (H-202)
 		case format.FAttachRefs:
-			c.take(16, levelProbable) // parent, child refs (H-232, H-523)
+			if f.Len == 8 {
+				c.take(8, levelFramed) // zero parent ref (H-537)
+			} else {
+				c.take(16, levelProbable) // parent, child refs (H-232, H-523)
+			}
 		case format.FAttachHash:
 			h := binary.LittleEndian.Uint32(b)
 			lv := levelFramed

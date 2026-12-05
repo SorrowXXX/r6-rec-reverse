@@ -208,8 +208,8 @@ type UpdateField struct {
 
 // Sizes of the fixed player D fields, by mask bit (H-521 era A, H-522 era B).
 var (
-	playerDSizeEraA = map[int]int{1: 16, 2: 4, 3: 4, 4: 8, 5: 19, 7: 4, 10: 9, 12: 1, 14: 1, 15: 1}
-	playerDSizeEraB = map[int]int{1: 16, 2: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 15: 1, 16: 1}
+	playerDSizeEraA = map[int]int{1: 16, 2: 4, 3: 4, 4: 8, 5: 19, 7: 4, 8: 1, 9: 24, 10: 9, 12: 1, 14: 1, 15: 1}
+	playerDSizeEraB = map[int]int{1: 16, 2: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 9: 1, 10: 24, 11: 9, 12: 1, 13: 4, 15: 1, 16: 1}
 )
 
 // listItemSizePreY10: list item payload size by type (same as Y11, H-204).
@@ -352,9 +352,9 @@ func (w *preY10Walker) walk(chain []uint32) {
 
 // transform: the modern group (H-202) with the pre-Y10 attachment list
 // (H-523): [u8 n] n x ([u8 kind] kind 0xFF: [ref8 parent][ref8 child]
-// [4 x u32 hash][u8 0]; kind 0xFE: no payload). S&0x20 adds one byte after
-// the list; S = 0xFF (Y7S4, Y8S1, for S = 0x3F later) adds nothing more
-// (H-534).
+// [4 x u32 hash][u8 0], or only a zero parent ref (H-537); kind 0xFE: no
+// payload). S&0x20 adds one byte after the list; S = 0xFF (Y7S4, Y8S1, for
+// S = 0x3F later) adds nothing more (H-534).
 func (w *preY10Walker) transform() {
 	s := w.u8(FTransformFlags)
 	if hi := s & 0xE0; w.bad || hi != 0 && hi != 0x20 && hi != 0xE0 {
@@ -379,6 +379,10 @@ func (w *preY10Walker) transform() {
 		for i := 0; i < n && !w.bad; i++ {
 			switch w.u8(FAttachKind) {
 			case 0xFF:
+				if w.need(8) && binary.LittleEndian.Uint64(w.b[w.p:]) == 0 {
+					w.field(FAttachRefs, 8, 0) // no parent: nothing more (H-537)
+					continue
+				}
 				w.field(FAttachRefs, 16, 0)
 				for j := 0; j < 4; j++ {
 					w.field(FAttachHash, 4, 0)
