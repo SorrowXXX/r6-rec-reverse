@@ -1361,3 +1361,53 @@ var (
 	d3d6aSize    = map[int]int{0: 36, 2: 12, 3: 12, 4: 24, 5: 24, 1: 7}
 	d3d6aB7Kinds = map[byte]int{1: 34, 2: 6, 3: 41}
 )
+
+// pBlockField is one aligned word of a P-block sub-block 1 (offset from the
+// block body, after its schema hash).
+type pBlockField struct {
+	Off   int
+	Name  string
+	Level level
+}
+
+// preY10PlayerBlock gives the measured words of the pre-Y9S2 player blocks
+// (H-527): the block body size, its sub-block 1 length and the fields.
+type preY10PlayerBlock struct {
+	Size, N1 int
+	Fields   []pBlockField
+}
+
+// preY10PlayerFields returns the words shared by the three pre-Y9S2 player
+// schemas; vault, death f32 and rappel words move with the schema.
+func preY10PlayerFields(vault, deathF32, rappel int) []pBlockField {
+	return []pBlockField{
+		{0x004, "horizontal speed (r = +0.74 .. +0.87 vs transform speed)", levelProbable},
+		{0x018, "leaning flag u32 (r = 1.000 vs lean target != 0)", levelProbable},
+		{0x020, "leaning flag f32 (r = 1.000 vs lean target != 0)", levelProbable},
+		{0x034, "ADS f32 mirror (r = 1.000 vs ADS flag)", levelProbable},
+		{0x038, "yaw angular speed, opposite sign (r = -0.66 .. -0.87)", levelProbable},
+		{0x098, "death marker (r = 1.000 vs locomotion == 6)", levelProbable},
+		{0x10C, "observation-tool state (r = +0.81 .. +0.91 vs locomotion == 5)", levelProbable},
+		{0x124, "ADS state {1 = ADS, 2 = hip} (r = -0.95 .. -0.99 vs ADS flag)", levelProbable},
+		{vault, "vault state (r = +0.89 .. +0.97 vs locomotion == 4)", levelProbable},
+		{deathF32, "f32 1.0 -> 0.0 at the death (r = -0.70 .. -1.00 vs locomotion == 6)", levelProbable},
+		{rappel, "locomotion / rappel sub-state (r = -0.73 .. -0.94 vs locomotion == 12)", levelProbable},
+	}
+}
+
+var preY10PlayerBlocks = map[uint32]preY10PlayerBlock{
+	0x1A0F3C42: {960, 912, preY10PlayerFields(0x340, 0x380, 0x298)}, // Y7S4-Y8S2
+	// Y8S4: not in format.AnimSchemas, so its base words are listed here
+	// (found by the same signatures: lean {-90, 0, 90}, stance {0, 1, 2}...).
+	0x1DDAF2A6: {976, 928, append(preY10PlayerFields(0x354, 0x394, 0x2A8),
+		pBlockField{0x00C, "ADS flag {0, 1}", levelProbable},
+		pBlockField{0x01C, "lean target angle {-90, 0, 90}", levelProbable},
+		pBlockField{0x0F4, "stance f32 (r = -0.972 vs stance u32)", levelProbable},
+		pBlockField{0x238, "ground aim pitch", levelProbable},
+		pBlockField{0x268, "gait", levelProbable},
+		pBlockField{0x294, "locomotion state", levelProbable},
+		pBlockField{0x308, "stance u32 {0, 1, 2}", levelProbable},
+		pBlockField{0x348, "ADS blend (r = +0.939 vs ADS flag)", levelProbable},
+	)},
+	0x9FF38C8F: {992, 944, preY10PlayerFields(0x364, 0x3A4, 0x2B0)}, // Y8S3-Y9S1
+}

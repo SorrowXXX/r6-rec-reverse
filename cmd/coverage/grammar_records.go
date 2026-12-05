@@ -93,7 +93,16 @@ func (s *scanner) gRecords(c *cur, _ string) {
 			} else {
 				key = "update (empty)"
 			}
-			if chain := s.spawnChain[ref]; len(chain) > 0 {
+			chain := s.spawnChain[ref]
+			if len(chain) > 0 && len(s.preY10) > 0 {
+				s.gUpdatePreY10(rc, chain)
+				if rc.bad || rc.p != end {
+					rc.restore(sp)
+				}
+			}
+			if rc.p == end && !rc.bad {
+				// read by the pre-Y10 walker
+			} else if len(chain) > 0 {
 				s.gUpdateECS(rc, ref, chain)
 				if rc.bad || rc.p != end {
 					rc.restore(sp)
@@ -135,6 +144,16 @@ func (s *scanner) gRecords(c *cur, _ string) {
 }
 
 func (s *scanner) recordSpawnMeta(ref uint64, body, end int) {
+	if len(s.preY10) > 0 {
+		if chain, off, ok := format.SpawnChainPreY10(s.b[body:end]); ok {
+			s.spawnChain[ref] = chain
+			s.classHash[ref] = chain[len(chain)-1]
+			if q := body + off + 4 + 4*len(chain); q+8 <= end {
+				s.spawnAsset[ref] = binary.LittleEndian.Uint64(s.b[q:])
+			}
+			return
+		}
+	}
 	// Modern Y10S4+ SPAWN: parentRef at body+41, component count at body+49.
 	// Y9S4-Y10S3 SPAWN: 4 extra zero bytes before quat -> parentRef at body+45, count at body+53.
 	for _, off := range [2]int{49, 53} {
@@ -900,66 +919,73 @@ func gLists(c *cur) {
 				c.bad = true
 				return
 			}
-			bone, isBone := boneHashes[h]
-			if isBone {
-				c.markBack(c.p-4, levelDecoded) // verified IEEE CRC-32 bone/socket hash
-			} else if _, isHolster := holsterHashes[h]; isHolster {
-				c.markBack(c.p-4, levelProbable)
-			}
-			if t == 0x08 {
-				// Rotation-only 40 B Bone_Turret item (Brava Kludge Drone, H-502).
-				c.take(n, levelFramed)
-				continue
-			}
-			if isBone && t == 0x00 && (bone == "LeftFoot" || bone == "RightFoot" || bone == "LeftToeBase" || bone == "RightToeBase") {
-				c.take(12, levelDecoded) // foot / toe position (H-205, H-115)
-				c.take(4, levelFramed)   // f32 1.0
-				c.take(16, levelDecoded) // foot orientation
-				c.take(4, levelFramed)   // weight in [0, 1]
-				continue
-			}
-			if h == listRootOriginHash && t == 0x04 {
-				// SOCKET_ATT_Gun3rd (H-239, H-502).
-				c.take(12, levelProbable)
-				c.take(4, levelFramed)
-				c.take(16, levelDecoded)
-				c.take(4, levelFramed)
-				continue
-			}
-			if t == 0x00 || t == 0x04 {
-				c.take(12, levelProbable)
-				c.take(4, levelFramed)
-				c.take(16, levelProbable)
-				c.take(4, levelFramed)
-				continue
-			}
-			// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227,
-			// validated 6 619 228/6 619 228), u32 0 (100 %, H-239), then blend
-			// weight f32 in [0,1] (0x03) / pair of f32 weights in [0,1] (0x0B) / u32 (0x07).
-			c.take(2, levelFramed)
-			c.take(8, levelDecoded)
-			if t == 0x03 && c.need(8) {
-				c.take(4, levelFramed) // u32 0
-				w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
-				if !math.IsNaN(float64(w)) && w >= 0 && w <= 1 {
-					c.take(4, levelProbable) // attachment blend weight (1.0 in 100%, H-441)
-				} else {
-					c.take(4, levelFramed)
-				}
-			} else if t == 0x0B && c.need(12) {
-				c.take(4, levelFramed) // u32 0
-				w1 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
-				w2 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+4:]))
-				if !math.IsNaN(float64(w1)) && w1 >= 0 && w1 <= 1 && !math.IsNaN(float64(w2)) && w2 >= 0 && w2 <= 1 {
-					c.take(8, levelProbable) // holster/socket blend weight pair (H-441)
-				} else {
-					c.take(8, levelFramed)
-				}
-			} else {
-				c.take(n-10, levelFramed)
-			}
+			scoreListItem(c, t, h, n)
 		}
 		c.take(2, levelFramed) // Y (distinguishes local vs world feet frame at X=0,a=0)
+	}
+}
+
+// scoreListItem marks one list item whose [type u8][hash u32] were just read
+// (c.p is at the payload of n bytes): the hash and the payload fields by
+// type (H-204, H-205, H-227, H-239, H-441, H-502).
+func scoreListItem(c *cur, t byte, h uint32, n int) {
+	bone, isBone := boneHashes[h]
+	if isBone {
+		c.markBack(c.p-4, levelDecoded) // verified IEEE CRC-32 bone/socket hash
+	} else if _, isHolster := holsterHashes[h]; isHolster {
+		c.markBack(c.p-4, levelProbable)
+	}
+	if t == 0x08 {
+		// Rotation-only 40 B Bone_Turret item (Brava Kludge Drone, H-502).
+		c.take(n, levelFramed)
+		return
+	}
+	if isBone && t == 0x00 && (bone == "LeftFoot" || bone == "RightFoot" || bone == "LeftToeBase" || bone == "RightToeBase") {
+		c.take(12, levelDecoded) // foot / toe position (H-205, H-115)
+		c.take(4, levelFramed)   // f32 1.0
+		c.take(16, levelDecoded) // foot orientation
+		c.take(4, levelFramed)   // weight in [0, 1]
+		return
+	}
+	if h == listRootOriginHash && t == 0x04 {
+		// SOCKET_ATT_Gun3rd (H-239, H-502).
+		c.take(12, levelProbable)
+		c.take(4, levelFramed)
+		c.take(16, levelDecoded)
+		c.take(4, levelFramed)
+		return
+	}
+	if t == 0x00 || t == 0x04 {
+		c.take(12, levelProbable)
+		c.take(4, levelFramed)
+		c.take(16, levelProbable)
+		c.take(4, levelFramed)
+		return
+	}
+	// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227,
+	// validated 6 619 228/6 619 228), u32 0 (100 %, H-239), then blend
+	// weight f32 in [0,1] (0x03) / pair of f32 weights in [0,1] (0x0B) / u32 (0x07).
+	c.take(2, levelFramed)
+	c.take(8, levelDecoded)
+	if t == 0x03 && c.need(8) {
+		c.take(4, levelFramed) // u32 0
+		w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+		if !math.IsNaN(float64(w)) && w >= 0 && w <= 1 {
+			c.take(4, levelProbable) // attachment blend weight (1.0 in 100%, H-441)
+		} else {
+			c.take(4, levelFramed)
+		}
+	} else if t == 0x0B && c.need(12) {
+		c.take(4, levelFramed) // u32 0
+		w1 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+		w2 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+4:]))
+		if !math.IsNaN(float64(w1)) && w1 >= 0 && w1 <= 1 && !math.IsNaN(float64(w2)) && w2 >= 0 && w2 <= 1 {
+			c.take(8, levelProbable) // holster/socket blend weight pair (H-441)
+		} else {
+			c.take(8, levelFramed)
+		}
+	} else {
+		c.take(n-10, levelFramed)
 	}
 }
 
@@ -1010,140 +1036,7 @@ func gPacket(c *cur) {
 				return
 			}
 			h := c.u32()
-			start := c.p
-			sz := l - 4
-			c.take(sz, levelFramed)
-			var n1, n2 int
-			hasTwoSub := false
-			if !c.bad && knownPBlockHashes[h] && sz >= 8 {
-				n1U := binary.LittleEndian.Uint32(c.b[start:])
-				if n1U <= uint32(sz-8) {
-					n1 = int(n1U)
-					n2U := binary.LittleEndian.Uint32(c.b[start+4+n1:])
-					if n2U <= uint32(sz-8-n1) && n1+int(n2U)+8 == sz && n2U%8 == 0 {
-						n2 = int(n2U)
-						hasTwoSub = true
-						// Only emit generic n1/n2 spans when they match the schema's
-						// known split (preventing malformed n1 from marking inside
-						// the protected [0x2C2, 0x2D2) tail of player blocks).
-						if h != playerBlockHashY11S4 || (sz == 722 && n1 == 698 && n2 == 16) {
-							c.o.spans = append(c.o.spans,
-								span{start, start + 4, levelDecoded},               // n1 sub-block length (H-238/H-501)
-								span{start + 4 + n1, start + 8 + n1, levelDecoded}, // n2 sub-block length (H-238/H-501)
-							)
-						}
-					}
-				}
-			}
-			if !c.bad && h == playerBlockHash && sz == 717 && hasTwoSub && n1 == 693 && n2 == 16 {
-				for _, f := range playerBlockFields {
-					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level})
-				}
-			}
-			if !c.bad && h == playerBlockHashY11S4 && sz == 722 && hasTwoSub && n1 == 698 && n2 == 16 {
-				for _, f := range playerBlockFieldsY11S4 {
-					w := f.Width
-					if w == 0 {
-						w = 4
-					}
-					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, f.Level})
-				}
-				// Note: +0x2C2..+0x2D2 (16 B) is all-zero in every sampled season -> stays levelFramed.
-			} else if !c.bad && h == playerBlockHashY11S3 && sz == 718 && hasTwoSub && n1 == 694 && n2 == 16 {
-				for _, f := range playerBlockFieldsY11S3 {
-					c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-401
-				}
-				c.o.spans = append(c.o.spans,
-					span{start + 88, start + 89, levelProbable},   // shield in hand (H-435)
-					span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
-					span{start + 532, start + 533, levelProbable}) // same
-				if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
-					c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
-				}
-			} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 {
-				if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) && binary.LittleEndian.Uint32(c.b[start:]) == uint32(sc.Len2) {
-					c.o.spans = append(c.o.spans,
-						span{start, start + 2, levelProbable},
-						span{start + sc.Pitch - 4, start + sc.Pitch, levelProbable},
-						span{start + sc.StanceU32 - 4, start + sc.StanceU32, levelProbable},
-						span{start + sc.StanceF32 - 4, start + sc.StanceF32, levelProbable},
-						span{start + sc.Loco - 4, start + sc.Loco, levelProbable},
-						span{start + sc.LeanTgt - 4, start + sc.LeanTgt, levelProbable},
-						span{start + sc.ADSBlend - 4, start + sc.ADSBlend, levelProbable},
-						span{start + sc.Gait - 4, start + sc.Gait, levelProbable},
-					)
-					if sc.ADSBool >= 4 {
-						c.o.spans = append(c.o.spans, span{start + sc.ADSBool - 4, start + sc.ADSBool, levelProbable})
-					}
-				}
-			}
-			if !c.bad && h == weaponBlockHash && sz == 72 && hasTwoSub && n1 == 16 && n2 == 48 {
-				c.o.spans = append(c.o.spans,
-					span{start + 4, start + 12, levelProbable},  // state + duration
-					span{start + 24, start + 72, levelProbable}, // 6 x u64 clip UIDs
-				)
-			}
-			if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
-				c.o.spans = append(c.o.spans,
-					span{start + 4, start + 8, levelDecoded},    // weapon state (0 idle, 4<->5 fire 99.95%)
-					span{start + 12, start + 16, levelProbable}, // state duration (r=0.970)
-					span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
-					span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
-					span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
-					span{start + 40, start + 88, levelProbable}, // 6 x u64 animation clip UIDs (84.99% catalog)
-				)
-			}
-			if !c.bad && h == 0xF288B395 && sz == 24 && hasTwoSub && n1 == 8 && n2 == 8 {
-				c.o.spans = append(c.o.spans,
-					span{start + 8, start + 12, levelProbable}, // normalized progress [0, 1]
-					span{start + 16, start + 24, levelDecoded}, // prop animation clip UID (62/62 catalog hits)
-				)
-			}
-			if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 &&
-				h != weaponBlockHash && !(h == weaponBlockHashY11S4 && sz == 88) && sz >= 8 {
-				// Universal AnvilNext two-subblock anim-graph framing (H-238, H-442):
-				// [u32 sub1_len][sub1 vars][u32 sub2_len][sub2 = (sub2_len/8) x u64 asset slots].
-				bodyLen := sz
-				s1 := int(binary.LittleEndian.Uint32(c.b[start:]))
-				if s1 >= 0 && 4+s1+4 <= bodyLen {
-					s2 := int(binary.LittleEndian.Uint32(c.b[start+4+s1:]))
-					if 4+s1+4+s2 == bodyLen && s2%8 == 0 {
-						c.o.spans = append(c.o.spans,
-							span{start, start + 4, levelProbable},               // sub-block 1 length
-							span{start + 4 + s1, start + 8 + s1, levelProbable}, // sub-block 2 length
-						)
-						if s2 > 0 {
-							c.o.spans = append(c.o.spans, span{start + 8 + s1, start + 8 + s1 + s2, levelProbable}) // u64 asset slots
-						}
-						// Known non-player anim-graph sub1 scalar fields (H-445, probable).
-						switch h {
-						case 0xF288B395:
-							if s1 == 8 {
-								c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // weight (1.0 in 90.2%) + monotonic elapsed timer
-							}
-						case 0x1BBEADBD: // wall reinforcement animation block
-							if s1 == 28 {
-								c.o.spans = append(c.o.spans, span{start + 20, start + 32, levelProbable}) // state (12) + progress (0..1) + duration (4.5s)
-							}
-						case 0x8E2318E6: // gadget/prop deployment animation block
-							if s1 == 20 {
-								c.o.spans = append(c.o.spans,
-									span{start + 4, start + 8, levelProbable},   // state enum
-									span{start + 12, start + 24, levelProbable}, // timer + progress (0..1) + elapsed
-								)
-							}
-						case 0xECBB4B55: // gadget state block (Jager ADS / unique gadgets)
-							if s1 >= 4 {
-								c.o.spans = append(c.o.spans, span{start + 4, start + 8, levelProbable}) // state enum (1=idle, 3=triggered, 4=rearm)
-							}
-						case 0x758D6336: // deployable/gadget timer block
-							if s1 >= 8 {
-								c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // 60 Hz step timer + state/progress
-							}
-						}
-					}
-				}
-			}
+			scorePBlock(c, h, l)
 		}
 	}
 	if sb&8 != 0 {
@@ -1190,6 +1083,151 @@ func gPacket(c *cur) {
 	if sb&0x10 != 0 {
 		n := c.u8()
 		c.take(15*n, levelFramed)
+	}
+}
+
+// scorePBlock marks the body of a P-packet anim block (len l, block hash h
+// just read; c.p is at the l-4 byte body): two-sub-block framing (H-238,
+// H-501) and the known fields of the player / weapon / anim-graph schemas.
+func scorePBlock(c *cur, h uint32, l int) {
+	start := c.p
+	sz := l - 4
+	c.take(sz, levelFramed)
+	var n1, n2 int
+	hasTwoSub := false
+	if !c.bad && knownPBlockHashes[h] && sz >= 8 {
+		n1U := binary.LittleEndian.Uint32(c.b[start:])
+		if n1U <= uint32(sz-8) {
+			n1 = int(n1U)
+			n2U := binary.LittleEndian.Uint32(c.b[start+4+n1:])
+			if n2U <= uint32(sz-8-n1) && n1+int(n2U)+8 == sz && n2U%8 == 0 {
+				n2 = int(n2U)
+				hasTwoSub = true
+				// Only emit generic n1/n2 spans when they match the schema's
+				// known split (preventing malformed n1 from marking inside
+				// the protected [0x2C2, 0x2D2) tail of player blocks).
+				if h != playerBlockHashY11S4 || (sz == 722 && n1 == 698 && n2 == 16) {
+					c.o.spans = append(c.o.spans,
+						span{start, start + 4, levelDecoded},               // n1 sub-block length (H-238/H-501)
+						span{start + 4 + n1, start + 8 + n1, levelDecoded}, // n2 sub-block length (H-238/H-501)
+					)
+				}
+			}
+		}
+	}
+	if !c.bad && h == playerBlockHash && sz == 717 && hasTwoSub && n1 == 693 && n2 == 16 {
+		for _, f := range playerBlockFields {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level})
+		}
+	}
+	if !c.bad && h == playerBlockHashY11S4 && sz == 722 && hasTwoSub && n1 == 698 && n2 == 16 {
+		for _, f := range playerBlockFieldsY11S4 {
+			w := f.Width
+			if w == 0 {
+				w = 4
+			}
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, f.Level})
+		}
+		// Note: +0x2C2..+0x2D2 (16 B) is all-zero in every sampled season -> stays levelFramed.
+	} else if !c.bad && h == playerBlockHashY11S3 && sz == 718 && hasTwoSub && n1 == 694 && n2 == 16 {
+		for _, f := range playerBlockFieldsY11S3 {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-401
+		}
+		c.o.spans = append(c.o.spans,
+			span{start + 88, start + 89, levelProbable},   // shield in hand (H-435)
+			span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
+			span{start + 532, start + 533, levelProbable}) // same
+		if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
+			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
+		}
+	} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 {
+		if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) && binary.LittleEndian.Uint32(c.b[start:]) == uint32(sc.Len2) {
+			c.o.spans = append(c.o.spans,
+				span{start, start + 2, levelProbable},
+				span{start + sc.Pitch - 4, start + sc.Pitch, levelProbable},
+				span{start + sc.StanceU32 - 4, start + sc.StanceU32, levelProbable},
+				span{start + sc.StanceF32 - 4, start + sc.StanceF32, levelProbable},
+				span{start + sc.Loco - 4, start + sc.Loco, levelProbable},
+				span{start + sc.LeanTgt - 4, start + sc.LeanTgt, levelProbable},
+				span{start + sc.ADSBlend - 4, start + sc.ADSBlend, levelProbable},
+				span{start + sc.Gait - 4, start + sc.Gait, levelProbable},
+			)
+			if sc.ADSBool >= 4 {
+				c.o.spans = append(c.o.spans, span{start + sc.ADSBool - 4, start + sc.ADSBool, levelProbable})
+			}
+		}
+	}
+	if pb, ok := preY10PlayerBlocks[h]; ok && !c.bad && sz == pb.Size && binary.LittleEndian.Uint32(c.b[start:]) == uint32(pb.N1) {
+		for _, f := range pb.Fields {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-527
+		}
+	}
+	if !c.bad && h == weaponBlockHash && sz == 72 && hasTwoSub && n1 == 16 && n2 == 48 {
+		c.o.spans = append(c.o.spans,
+			span{start + 4, start + 12, levelProbable},  // state + duration
+			span{start + 24, start + 72, levelProbable}, // 6 x u64 clip UIDs
+		)
+	}
+	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
+		c.o.spans = append(c.o.spans,
+			span{start + 4, start + 8, levelDecoded},    // weapon state (0 idle, 4<->5 fire 99.95%)
+			span{start + 12, start + 16, levelProbable}, // state duration (r=0.970)
+			span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
+			span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
+			span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
+			span{start + 40, start + 88, levelProbable}, // 6 x u64 animation clip UIDs (84.99% catalog)
+		)
+	}
+	if !c.bad && h == 0xF288B395 && sz == 24 && hasTwoSub && n1 == 8 && n2 == 8 {
+		c.o.spans = append(c.o.spans,
+			span{start + 8, start + 12, levelProbable}, // normalized progress [0, 1]
+			span{start + 16, start + 24, levelDecoded}, // prop animation clip UID (62/62 catalog hits)
+		)
+	}
+	if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 &&
+		h != weaponBlockHash && !(h == weaponBlockHashY11S4 && sz == 88) && sz >= 8 {
+		// Universal AnvilNext two-subblock anim-graph framing (H-238, H-442):
+		// [u32 sub1_len][sub1 vars][u32 sub2_len][sub2 = (sub2_len/8) x u64 asset slots].
+		bodyLen := sz
+		s1 := int(binary.LittleEndian.Uint32(c.b[start:]))
+		if s1 >= 0 && 4+s1+4 <= bodyLen {
+			s2 := int(binary.LittleEndian.Uint32(c.b[start+4+s1:]))
+			if 4+s1+4+s2 == bodyLen && s2%8 == 0 {
+				c.o.spans = append(c.o.spans,
+					span{start, start + 4, levelProbable},               // sub-block 1 length
+					span{start + 4 + s1, start + 8 + s1, levelProbable}, // sub-block 2 length
+				)
+				if s2 > 0 {
+					c.o.spans = append(c.o.spans, span{start + 8 + s1, start + 8 + s1 + s2, levelProbable}) // u64 asset slots
+				}
+				// Known non-player anim-graph sub1 scalar fields (H-445, probable).
+				switch h {
+				case 0xF288B395:
+					if s1 == 8 {
+						c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // weight (1.0 in 90.2%) + monotonic elapsed timer
+					}
+				case 0x1BBEADBD: // wall reinforcement animation block
+					if s1 == 28 {
+						c.o.spans = append(c.o.spans, span{start + 20, start + 32, levelProbable}) // state (12) + progress (0..1) + duration (4.5s)
+					}
+				case 0x8E2318E6: // gadget/prop deployment animation block
+					if s1 == 20 {
+						c.o.spans = append(c.o.spans,
+							span{start + 4, start + 8, levelProbable},   // state enum
+							span{start + 12, start + 24, levelProbable}, // timer + progress (0..1) + elapsed
+						)
+					}
+				case 0xECBB4B55: // gadget state block (Jager ADS / unique gadgets)
+					if s1 >= 4 {
+						c.o.spans = append(c.o.spans, span{start + 4, start + 8, levelProbable}) // state enum (1=idle, 3=triggered, 4=rearm)
+					}
+				case 0x758D6336: // deployable/gadget timer block
+					if s1 >= 8 {
+						c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // 60 Hz step timer + state/progress
+					}
+				}
+			}
+		}
 	}
 }
 

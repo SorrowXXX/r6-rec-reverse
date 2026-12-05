@@ -1,0 +1,160 @@
+package main
+
+import (
+	"encoding/binary"
+	"math"
+	"strconv"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+)
+
+// Pre-Y9S2 FC-UPDATE records (Y7S4-Y9S1, H-520..H-525).
+//
+// format.WalkUpdatePreY10 frames the record body exactly from the entity's
+// SPAWN chain (format.SpawnChainPreY10); this file gives each field its level.
+// A field is probable when its meaning carries over from a validated Y11
+// hypothesis and its value fits (finite position, unit quaternion, known
+// bone hash...); everything else stays framed.
+
+// setCode records the header code of the file and the pre-Y10 layouts to try.
+func (s *scanner) setCode(code string) {
+	s.codeVer, _ = strconv.Atoi(code)
+	s.preY10 = format.PreY10ErasForCode(s.codeVer)
+}
+
+// gUpdatePreY10 reads one pre-Y10 update body [c.p, c.e) of an entity with
+// SPAWN chain chain.
+func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
+	body := c.b[c.p:c.e]
+	var fields []format.UpdateField
+	ok := false
+	for _, era := range s.preY10 {
+		if fields, ok = format.WalkUpdatePreY10(era, chain, body); ok {
+			break
+		}
+	}
+	if !ok {
+		c.bad = true
+		return
+	}
+	base := c.p
+	var itemType byte
+	var itemHash, animHash uint32
+	for _, f := range fields {
+		if c.bad {
+			return
+		}
+		if c.p != base+f.Off {
+			c.bad = true
+			return
+		}
+		b := c.b[c.p : c.p+f.Len]
+		switch f.Kind {
+		case format.FMask:
+			c.take(1, levelProbable) // group mask over the pre-Y10 chain order (H-520)
+		case format.FPosition:
+			c.take(12, levelIf(finiteF32s(b), levelProbable)) // position (H-202)
+		case format.FPositionW:
+			c.take(4, levelIf(binary.LittleEndian.Uint32(b) == 0, levelProbable)) // 4th word, always 0 (H-201)
+		case format.FQuat:
+			c.take(16, levelIf(isUnitQuatBytes(b), levelProbable)) // orientation (H-202)
+		case format.FAttachRefs:
+			c.take(16, levelProbable) // parent, child refs (H-232, H-523)
+		case format.FAttachHash:
+			h := binary.LittleEndian.Uint32(b)
+			lv := levelFramed
+			if _, ok := boneHashes[h]; ok {
+				lv = levelDecoded // verified IEEE CRC-32 bone/socket hash
+			} else if _, ok := holsterHashes[h]; ok {
+				lv = levelProbable
+			}
+			c.take(4, lv)
+		case format.FPacketTagValue:
+			c.take(4, p2Level(p2ValueConfirmed[binary.LittleEndian.Uint32(b)])) // CRC-32 tag value (H-233)
+		case format.FPacketTagCat:
+			c.take(4, p2Level(p2CategoryConfirmed[binary.LittleEndian.Uint32(b)])) // tag category
+		case format.FAnimHash:
+			animHash = binary.LittleEndian.Uint32(b)
+			c.take(4, levelFramed)
+		case format.FAnimBody:
+			scorePBlock(c, animHash, f.Len+4)
+		case format.FItemType:
+			itemType = b[0]
+			c.take(1, levelFramed)
+		case format.FItemHash:
+			itemHash = binary.LittleEndian.Uint32(b)
+			c.take(4, levelFramed)
+		case format.FItemPayload:
+			scoreListItem(c, itemType, itemHash, f.Len)
+		case format.FPlayerDRef:
+			c.take(8, levelProbable) // associated entity ref (bit 0, H-208)
+		case format.FPlayerDField:
+			if f.Bit == 1 {
+				c.take(16, levelIf(isUnitQuatBytes(b), levelProbable)) // aim quaternion (H-521)
+			} else {
+				c.take(f.Len, levelFramed)
+			}
+		case format.FWeaponDValue:
+			scoreWeaponDValuePreY10(c, byte(f.Bit), b)
+		case format.FLink:
+			c.take(4, levelFramed)
+			c.take(8, levelProbable) // parent / attachment entity ref
+		default:
+			c.take(f.Len, levelFramed)
+		}
+	}
+}
+
+// scoreWeaponDValuePreY10 marks one weapon D tag value b (cursor at its start).
+func scoreWeaponDValuePreY10(c *cur, tag byte, b []byte) {
+	switch {
+	case tag == 0x06 && len(b) == 46 && isUnitVec3(b[18:30]) && finiteF32s(b[2:14]):
+		c.take(2, levelFramed)
+		c.take(12, levelProbable) // shot origin XYZ (H-229)
+		c.take(4, levelFramed)    // f32 1.0
+		c.take(12, levelProbable) // unit shot direction
+		c.take(4, levelFramed)    // f32 0.0
+		c.take(4, levelProbable)  // range (m)
+		c.take(4, levelProbable)  // impact distance (m)
+		c.take(4, levelFramed)
+	case tag == 0x09 && len(b) == 10:
+		c.take(2, levelFramed)
+		c.take(8, levelProbable) // target / carrier entity ref (H-441)
+	case tag == 0x04 && len(b) == 6 && b[0] == 0 && b[1] <= 1:
+		fv := math.Float32frombits(binary.LittleEndian.Uint32(b[2:]))
+		if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
+			c.take(1, levelFramed)
+			c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
+			return
+		}
+		c.take(6, levelFramed)
+	default:
+		c.take(len(b), levelFramed)
+	}
+}
+
+func levelIf(ok bool, l level) level {
+	if ok {
+		return l
+	}
+	return levelFramed
+}
+
+func p2Level(confirmed bool) level {
+	if confirmed {
+		return levelDecoded
+	}
+	return levelProbable
+}
+
+func isUnitVec3(b []byte) bool {
+	if len(b) < 12 || !finiteF32s(b[:12]) {
+		return false
+	}
+	var n2 float64
+	for i := 0; i < 3; i++ {
+		v := float64(math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:])))
+		n2 += v * v
+	}
+	return n2 >= 0.98 && n2 <= 1.02
+}

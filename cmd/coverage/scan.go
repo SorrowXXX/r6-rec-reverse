@@ -90,6 +90,8 @@ type scanner struct {
 	// secClasses, when aligned with secs, gives the entity class of each
 	// V4 entity stream section (container views, see containerView).
 	secClasses []uint32
+	codeVer    int                // header code (0 if unknown)
+	preY10     []format.PreY10Era // pre-Y9S2 update layouts to try (nil from Y9S2 on)
 }
 
 func newScanner(b []byte) *scanner {

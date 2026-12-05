@@ -129,6 +129,7 @@ func main() {
 			}
 		}
 		s := newScanner(raw)
+		s.setCode(repFile.Header.Get("code"))
 		if repFile.Container != nil {
 			s.preludeKinds = repFile.Container.PreludeKinds
 			s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
@@ -141,6 +142,7 @@ func main() {
 			if view, kinds, classes := containerView(repFile.Container); len(view) > 0 {
 				raw = view
 				s = newScanner(raw)
+				s.setCode(repFile.Header.Get("code"))
 				s.preludeKinds, s.maxPrelude = kinds, len(kinds)
 				s.secClasses = classes
 				s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
