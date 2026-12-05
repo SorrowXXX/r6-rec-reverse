@@ -521,6 +521,25 @@ Second pass (H-529), same blocks and signals; the health scalar `+0x218` (0.5 on
 | H-529 | Player D group (`DDA8C5A6`) one-byte fields: era A (Y7S4-Y8S4) bit 14 = stance `{0, 1, 2}`, bit 15 = lean `{0, 1 left, 2 right}`; era B (Y9S1) bits 15 / 16 (the Y9S2-Y10S3 bit numbers). Bit 12 (era A) is always 1 and stays framed | records with the D bit and a player block: stance = block stance on 1 509 / 1 509 (Y7S4-Y8S2), 177 / 177 (Y8S4), 266 / 266 (Y9S1); lean 1 / 2 = lean target -90 / +90, 0 = 0, on 3 084 / 3 084, 437 / 437, 952 / 952; bit 12 = 1 on 933 / 933 (Y8S2) | probable |
 
 Coverage after H-529: `EntityChannel` Y7S4 49.8 %, Y8S1 50.2 %, Y8S2 50.0 %, Y8S4 47.8 %, Y9S1 49.9 % (TOTAL 72.7, 73.0, 72.8, 69.9, 74.0); `-shuffle` 0.0 %.
+
+Third pass (H-530): words that are non-zero only for one team side (`+0x354`, H-529) and only for a few players per round, the way the Y11 operator ability words are (`playerBlockFields`, H-440, H-441), and words tied to the firing phase, the turn and the paired timing. A side-only word is kept only when it comes from at least two players.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-530 | `+0x088` / - / `+0x088` attacker-only word (operator ability) | Y7S4-Y8S2: non-zero only on attacker blocks (team side 3): 22 369 / 22 369, from 7 players in 6 of 9 rounds; Y9S1: non-zero only on attacker blocks (team side 3): 4 712 / 4 712, from 2 players in 2 of 2 rounds | probable |
+| H-530 | `+0x148` / - / `+0x148` attacker-only flag (operator ability) | Y7S4-Y8S2: non-zero only on attacker blocks (team side 3): 10 505 / 10 505, from 6 players in 5 of 9 rounds; Y9S1: non-zero only on attacker blocks (team side 3): 3 255 / 3 255, from 2 players in 2 of 2 rounds | probable |
+| H-530 | `+0x1F4` / - / - attacker-only f32 0.8 (operator ability) | Y7S4-Y8S2: non-zero only on attacker blocks (team side 3): 15 977 / 15 977, from 6 players in 5 of 9 rounds | probable |
+| H-530 | `+0x200` / - / - attacker-only state {1, 2} (operator ability) | Y7S4-Y8S2: non-zero only on attacker blocks (team side 3): 1 206 / 1 206, from 6 players in 3 of 9 rounds | probable |
+| H-530 | `+0x31C` / - / - attacker-only flag with weapon class 4 (operator ability) | Y7S4-Y8S2: non-zero only on attacker blocks (team side 3): 9 578 / 9 578, from 3 players in 3 of 9 rounds; only with weapon class 4: 9 578 / 9 578 | probable |
+| H-530 | `+0x320` / - / - attacker-only f32 ~0.995 (operator ability) | Y7S4-Y8S2: non-zero only on attacker blocks (team side 3): 15 976 / 15 976, from 6 players in 5 of 9 rounds | probable |
+| H-530 | `+0x070` / - / - defender-only word (operator ability) | Y7S4-Y8S2: differs from 0x3F3A4DF2 only on defender blocks: 9 106 / 9 106, from 3 players | probable |
+| H-530 | `+0x150` / `+0x150` / `+0x150` firing flag (non-zero only with a firing phase) | Y7S4-Y8S2: non-zero only with the firing phase (+310) non-zero: 7 318 / 7 318; changes with the firing phase: 1 606 / 1 606; Y8S4: non-zero only with the firing phase (+310) non-zero: 939 / 939; changes with the firing phase: 246 / 246; Y9S1: non-zero only with the firing phase (+310) non-zero: 2 844 / 2 844; changes with the firing phase: 496 / 496 | probable |
+| H-530 | `+0x13C` / `+0x13C` / - loco 1 sub-state {3} | Y7S4-Y8S2: non-zero only with loco 1: 423 / 423; Y8S4: non-zero only with loco 1: 53 / 53 | probable |
+| H-530 | `+0x1BC` / `+0x1BC` / `+0x1BC` paired-timing transition sub-kind | Y7S4-Y8S2: non-zero only with timing A = 0.233 s: 3 779 / 3 779; Y8S4: non-zero only with timing A = 0.233 s: 186 / 186; Y9S1: non-zero only with timing A = 0.233 s: 346 / 346 | probable |
+| H-530 | `+0x0F0` / `+0x0F0` / `+0x0F0` turning angle (non-zero while the yaw rate is) | Y7S4-Y8S2: non-zero on 131 998 / 133 498 blocks with a yaw rate (+038), 430 / 195 681 without; Y8S4: non-zero on 18 480 / 18 765 blocks with a yaw rate (+038), 90 / 32 131 without; Y9S1: non-zero on 26 656 / 27 936 blocks with a yaw rate (+038), 548 / 40 247 without | probable |
+| H-530 | `+0x2D4` / - / - airborne state (non-zero only with gait 5) | Y7S4-Y8S2: non-zero only with gait 5: 63 / 63 | probable |
+
+Coverage after H-530: `EntityChannel` Y7S4 52.5 %, Y8S1 53.0 %, Y8S2 52.7 %, Y8S4 48.6 %, Y9S1 50.9 % (TOTAL 74.1, 74.4, 74.1, 70.3, 74.5); `-shuffle` 0.0 %.
 ## H-451: FC-UPDATE group layouts of Y9S2 and Y10S3 (contributor)
 
 Measured on 4 Y9S2 rounds (one match, 293 MB of EntityChannel) and 1 Y10S3 round (59.9 MB). The group mask and the component dispatch by SPAWN chain (H-200, H-500) are the same as in Y11; three components change shape. `format.DetectUpdateEra` picks the layout once per file (Y9S2: the slot-list packet explains more single-group packet updates than the bit-mask packet; Y10S3: its player block `0x37D9254C` is present). Under `-shuffle` neither signal fires and no record of the new layouts is read.
