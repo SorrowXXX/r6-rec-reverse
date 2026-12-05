@@ -172,3 +172,21 @@ func TestActorPostureY10S3(t *testing.T) {
 		t.Fatal("DetectAnimBlob missed the Y10S3 block")
 	}
 }
+
+func TestAnimSchemaVars(t *testing.T) {
+	for h, want := range map[uint32]int{
+		format.PlayerBlockHashY9S2: 251, format.PlayerBlockHashY10S3: 176, 0x1DA01F18: 187, 0xF288B395: 3,
+	} {
+		if n, ok := format.AnimSchemaVars(h); !ok || n != want {
+			t.Errorf("AnimSchemaVars(%08X) = %d, %v, want %d", h, n, ok, want)
+		}
+	}
+	for _, n := range []int{0, 1, 999, 4096} {
+		if got, ok := format.AnimSchemaVars(format.ComputeAnimSchemaHash(n)); !ok || got != n {
+			t.Errorf("round trip %d: %d, %v", n, got, ok)
+		}
+	}
+	if _, ok := format.AnimSchemaVars(0x30A3D8C3); ok {
+		t.Error("non-schema hash accepted")
+	}
+}

@@ -1103,9 +1103,9 @@ var playerBlockFieldsY11S3 = []struct {
 }
 
 // playerBlockFieldsY10S3: words of the 705-byte Y10S3 player block 0x37D9254C
-// (H-453, offsets after the block hash). Sub-block 1 = [u32 677] 167 x 4-byte
-// words + 9 x 1-byte words (176 variables: the hash is CRC32 of 16 x 176 zero
-// bytes), sub-block 2 = [u32 16][2 x u64]. Decoded words were checked against
+// (H-453, offsets after the block hash). Sub-block 1 = [u32 677][677 B],
+// sub-block 2 = [u32 16][2 x u64]; the hash is CRC-32 of 16 x 176 zero bytes
+// (176 schema variables, H-455). Decoded words were checked against
 // another component of the record; the aim pitch (+212) is added by gAnimBlock
 // when loco (+92) is 0.
 var playerBlockFieldsY10S3 = []struct {
@@ -1169,8 +1169,8 @@ var playerBlockFieldsY10S3 = []struct {
 }
 
 // playerBlockFieldsY9S2: words of the 1005-byte Y9S2 player block 0x8B294F62
-// (H-454, offsets after the block hash). Sub-block 1 = [u32 953] 234 x 4-byte
-// words + 17 x 1-byte words (251 variables), sub-block 2 = [u32 40][5 x u64].
+// (H-454, offsets after the block hash). Sub-block 1 = [u32 953][953 B],
+// sub-block 2 = [u32 40][5 x u64]; 251 schema variables (H-455).
 // The aim pitch (+588) is added by gAnimBlock when loco (+680) is 0.
 var playerBlockFieldsY9S2 = []struct {
 	Off   int

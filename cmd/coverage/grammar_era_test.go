@@ -233,3 +233,20 @@ func TestPlayerDAimCopyBit(t *testing.T) {
 		}
 	}
 }
+
+func TestAnimBlockSchemaHashMarked(t *testing.T) {
+	for h, want := range map[uint32]level{0xF288B395: levelDecoded, 0x30A3D8C3: levelUnknown} {
+		b := binary.LittleEndian.AppendUint32(nil, h)
+		b = binary.LittleEndian.AppendUint32(b, 8)
+		b = append(b, make([]byte, 8)...)
+		b = binary.LittleEndian.AppendUint32(b, 8)
+		b = append(b, make([]byte, 8)...)
+		c, ok := readAll(format.UpdateEraModern, b, func(c *cur) { gAnimBlock(c, len(b)) })
+		if !ok {
+			t.Fatalf("%08X: not read", h)
+		}
+		if lv := spanLevels(len(b), c.o.spans); lv[0] != want || lv[3] != want {
+			t.Errorf("%08X: hash level %v, want %v", h, lv[0], want)
+		}
+	}
+}

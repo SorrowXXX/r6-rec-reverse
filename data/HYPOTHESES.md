@@ -418,7 +418,7 @@ Effect on EntityChannel decoded + probable: Y9S2 32.1 → 34.2 %, Y10S3 35.0 →
 
 ## H-453: the Y10S3 player animation block 0x37D9254C (contributor)
 
-The Y10S3 player block is `[705 u16][0x37D9254C][u32 677][677 B][u32 16][16 B]`; the hash is CRC-32 of 16 × 176 zero bytes (the AnimSchema formula, 176 variables: 167 four-byte words and 9 one-byte words in sub-block 1). Fields were mapped on one Y10S3 round (`corpus\issues\i123`, 42 911 player blocks; offsets after the hash). Every field reads at a fixed offset once the block reads exactly; the table is `playerBlockFieldsY10S3` in `cmd/coverage/rules.go`, and the posture subset is the `0x37D9254C` entry of `format.AnimSchemas`.
+The Y10S3 player block is `[705 u16][0x37D9254C][u32 677][677 B][u32 16][16 B]`; the hash is CRC-32 of 16 × 176 zero bytes (the AnimSchema formula, 176 variables, H-455). Fields were mapped on one Y10S3 round (`corpus\issues\i123`, 42 911 player blocks; offsets after the hash). Every field reads at a fixed offset once the block reads exactly; the table is `playerBlockFieldsY10S3` in `cmd/coverage/rules.go`, and the posture subset is the `0x37D9254C` entry of `format.AnimSchemas`.
 
 | Id | Claim | Evidence | Status |
 |---|---|---|---|
@@ -439,7 +439,7 @@ Effect on EntityChannel decoded + probable: Y10S3 37.5 → 52.8 %, TOTAL 49.2 �
 
 ## H-454: the Y9S2 player animation block 0x8B294F62 and the player D bit 2 (contributor)
 
-The Y9S2 player block is `[0xFF slot][1005 u16][0x8B294F62][u32 953][953 B][u32 40][40 B]` in the slot-list P packet (H-451); the hash is CRC-32 of 16 × 251 zero bytes (234 four-byte and 17 one-byte variables). Fields were mapped on the four Y9S2 rounds (`corpus\issues\i99`, 156 693 player blocks; offsets after the hash); the table is `playerBlockFieldsY9S2` in `cmd/coverage/rules.go`. Many fields keep the Y10S3 value sets (H-453) at new offsets.
+The Y9S2 player block is `[0xFF slot][1005 u16][0x8B294F62][u32 953][953 B][u32 40][40 B]` in the slot-list P packet (H-451); the hash is CRC-32 of 16 × 251 zero bytes (251 variables, H-455). Fields were mapped on the four Y9S2 rounds (`corpus\issues\i99`, 156 693 player blocks; offsets after the hash); the table is `playerBlockFieldsY9S2` in `cmd/coverage/rules.go`. Many fields keep the Y10S3 value sets (H-453) at new offsets.
 
 | Id | Claim | Evidence | Status |
 |---|---|---|---|
@@ -458,3 +458,13 @@ The Y9S2 player block is `[0xFF slot][1005 u16][0x8B294F62][u32 953][953 B][u32 
 | H-454 | Player D bits 15 and 16 (stance, lean) in Y9S2 / Y10S3, bit 10 health ratio in Y10S3 | the block checks above; Y10S3 health ≤ 0 on all 2 748 dead blocks (H-453). Y9S2 bit 10 stays framed: positive values on dead blocks | probable |
 
 Effect on decoded + probable: Y9S2 EntityChannel 34.2 → 43.6 %, TOTAL 62.9 → 67.9 %; Y9S1 36.3 → 36.7 %; Y10S3 52.8 → 53.4 %. `-shuffle` stays 0.0 % EntityChannel, ≤ 0.1 % TOTAL.
+
+## H-455: P-packet anim block hash = schema variable count (contributor)
+
+The `u32` hash at the start of every P-packet anim block is `ComputeAnimSchemaHash(N)`, CRC-32 over 16 × N zero bytes (the formula already checked on the known player and weapon schemas). `format.AnimSchemaVars` inverts it for N ≤ 4096; the coverage grammar marks the hash `decoded` when it inverts. The one stray hash below is left `framed`.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-455 | Every two-sub-block anim block hash is CRC-32 of 16 × N zero bytes | 100 028 / 100 028 blocks of the Y10S3 round (N ∈ {3, 4, 5, 6, 20, 176}), 439 398 / 439 399 of the four Y9S2 rounds (N 3 … 23, 251; one `0x30A3D8C3`), 142 832 / 142 832 of two Y11S4 rounds (N ∈ {3, 4, 5, 6, 7, 14, 187}) | decoded |
+
+Effect on EntityChannel decoded + probable: Y11S4 68.7 → 69.8 %, Y10S3 53.4 → 54.2 %, Y9S2 43.6 → 44.2 %; `-shuffle` unchanged (0.0 %).

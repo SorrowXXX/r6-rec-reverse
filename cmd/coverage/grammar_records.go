@@ -1081,6 +1081,9 @@ func gPacketY9S2(c *cur) {
 // (H-206, H-238, H-442).
 func gAnimBlock(c *cur, l int) {
 	h := c.u32()
+	if _, ok := format.AnimSchemaVars(h); ok && !c.bad {
+		c.markBack(c.p-4, levelDecoded) // schema hash = CRC-32 of 16 x N zero bytes (H-455)
+	}
 	start := c.p
 	sz := l - 4
 	c.take(sz, levelFramed)
