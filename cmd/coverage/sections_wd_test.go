@@ -39,11 +39,11 @@ func TestSoundOldEraList0Fields(t *testing.T) {
 		want   map[[2]int]level
 	}{
 		{"Y8S2-Y9S3 53 B", 53, map[[2]int]level{
-			{0, 8}: levelProbable, {8, 12}: levelUnknown, {12, 28}: levelProbable,
+			{0, 8}: levelProbable, {8, 12}: levelConstant, {12, 28}: levelProbable,
 			{28, 29}: levelConstant, {29, 36}: levelUnknown, {36, 40}: levelDecoded, {40, 53}: levelProbable,
 		}},
 		{"Y7S4-Y8S1 37 B", 37, map[[2]int]level{
-			{0, 8}: levelProbable, {8, 12}: levelUnknown, {12, 37}: levelProbable,
+			{0, 8}: levelProbable, {8, 12}: levelConstant, {12, 37}: levelProbable, // u32 0 (H-620)
 		}},
 	} {
 		var b bytes.Buffer
@@ -325,7 +325,7 @@ func TestStructWordsDecoded(t *testing.T) {
 		t.Fatal("sound not read exactly")
 	}
 	wantLevels(t, "sound", spanLevels(len(snd), c.o), 0, map[[2]int]level{
-		{0, 4}: levelDecoded, {4 + 8, 4 + 12}: levelUnknown, {60, 63}: levelDecoded,
+		{0, 4}: levelDecoded, {4 + 8, 4 + 12}: levelConstant, {60, 63}: levelDecoded, // u32 0 (H-620)
 	})
 
 	fx := []byte{0x80}

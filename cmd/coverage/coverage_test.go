@@ -270,7 +270,8 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 			}
 		}
 	}
-	for off := 28; off < 36; off++ {
+	// +28 is a u8 0 on every record (H-620); +29..+35 are stale padding.
+	for off := 29; off < 36; off++ {
 		if slv[4+off] > levelFramed {
 			t.Fatalf("Sound L0 +%d padding leaked level %v (want <= levelFramed)", off, slv[4+off])
 		}

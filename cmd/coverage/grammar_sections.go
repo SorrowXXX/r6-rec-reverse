@@ -173,9 +173,10 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					// (a, seq closed by List 7, H-330), +40 carrier ref, +48 category,
 					// +52 flag, then 2 optional 38 B Wwise extension slots (kn <= 1).
 					c.take(8, s.soundEmitterLevel(c, 36))
-					c.take(4, levelFramed)
+					c.takeZero(4) // u32 0 (H-620)
 					c.take(16, levelProbable)
-					c.take(8, levelFramed)  // H-309 falsified: u8 0x00 + 7 B uninit padding
+					c.takeZero(1)          // u8 0 (H-620)
+					c.take(7, levelFramed) // H-309 falsified: 7 B stale padding
 					c.take(4, levelDecoded) // AkPlayingID (a, seq; validated by List 7)
 					c.take(16, levelProbable)
 				} else if l0Prefix == 53 {
@@ -183,7 +184,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					// 1-byte flag at +52. AkPlayingID +36 closed by List 7
 					// (99.99 % vs 12 % for seq+1).
 					c.take(8, s.soundEmitterLevel(c, 36))
-					c.take(4, levelFramed)
+					c.takeZero(4) // u32 0 (H-620)
 					c.take(16, levelProbable)
 					c.takeZero(1)           // u8 0 on 238 904 / 238 904 (H-309, H-600)
 					c.take(7, levelFramed)  // stale padding, as in Y9S4+ (H-309)
@@ -195,7 +196,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					// +24 carrier ref, +32 category, +36 u8 flag. No List 7
 					// in this era to check the id against.
 					c.take(8, s.soundEmitterLevel(c, -1))
-					c.take(4, levelFramed)
+					c.takeZero(4) // u32 0 (H-620)
 					c.take(l0Prefix-12, levelProbable)
 				}
 				// nOpts < 0 (Y6S1): slots repeat until a kn 0, which is
