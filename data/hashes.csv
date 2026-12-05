@@ -387,7 +387,7 @@ hash,name,value,context,status
 0x8ED4EF7A,SortedPlayers,ref,"pass 2: property of 0x13DFA51A, 96 occ.; list → PlayerViewModel; expected false positives: 0.45",probable
 0xC72F2AB6,OperatorCard,ref,"pass 2: property of PlayerViewModel, 95 occ.; → GameObjectViewModel (PlayerViewModel); expected false positives: 0.45",probable
 0x33CB7D0A,GameModeViewModel,ref,"pass 2: property of MatchViewModel, 32 occ.; MatchViewModel → class 0x50541AD7 (IsDefuserStarted); expected false positives: 0.45",probable
-0x6C463718,TimerInMilliseconds,4,"pass 2: property of MatchTimerViewModel, 37309 occ.; u32 round milliseconds (37 k ops); twin of TimerInSeconds; expected false positives: 0.001",probable
+0x6C463718,TimerInMilliseconds,4,"pass 2: property of MatchTimerViewModel, 37309 occ.; u32 round milliseconds (37 k ops); twin of TimerInSeconds; expected false positives: 0.001; H-574: floor(ms / 1000) = TimerInSeconds in 5 245 / 5 245 entries, 28 files",decoded
 0xC9EF071F,TimerInSeconds,4,"pass 2: property of MatchTimerViewModel, 1380 occ.; u32 countdown in seconds; expected false positives: 0",probable
 0x4DDB34EE,Texture,u64 id,"pass 2: property of TextureViewModel, 80 occ.; u64 in TextureViewModel; expected false positives: 0.032",probable
 0x4E254E7C,FrontTexture,u64 id,"pass 2: property of OperatorCardPortraitElementViewModel, OperatorCardElementViewModel, 190 occ.; u64; Front/Mid/Back family; expected false positives: 0.45; pass 3: property of OperatorCardPortraitElementViewModel (companion to MidTexture/BackTexture); u64 id; exact CRC32",probable

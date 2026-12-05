@@ -58,7 +58,7 @@ var knownHashes = map[uint32]knownHash{
 	0x8F0292B5: {"kill: reserved (always 0)", Confirmed},
 	0x37BF3E90: {"TickerLogType (kill-type marker, H-120)", Confirmed},
 	0x0B64ADA5: {"kill: reserved (always 0)", Confirmed},
-	0x6C463718: {"TimerInMilliseconds (countdown, ms; not elapsed time, H-113)", Probable},
+	0x6C463718: {"TimerInMilliseconds (countdown, ms; floor / 1000 = TimerInSeconds, H-574)", Confirmed},
 	0x2219EC10: {"kill: sub-stream flag", Confirmed},
 	0x5BC4BC84: {"TickerItemState (H-113)", Probable},
 	0xEDB81094: {"kill: extra enum A", Probable},
