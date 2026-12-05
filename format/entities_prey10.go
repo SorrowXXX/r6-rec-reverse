@@ -23,7 +23,7 @@ type PreY10Era int
 const (
 	PreY10None PreY10Era = iota
 	// PreY10EraA: Y7S4-Y8S4. Player D group with a u16 mask and no tail,
-	// weapon D tag 0x0A of 7 bytes.
+	// weapon D tag 0x0A of 7 bytes (10 in Y8S4, H-534).
 	PreY10EraA
 	// PreY10EraB: Y9S1. Player D group with a u32 mask and a [u8 n][n B]
 	// tail, weapon D tag 0x0A of 10 bytes.
@@ -204,7 +204,10 @@ var (
 var listItemSizePreY10 = map[byte]int{0x00: 36, 0x04: 36, 0x08: 40, 0x03: 18, 0x07: 18, 0x0B: 22}
 
 // weaponDTagSize: fixed weapon D value sizes (0x02 and 0x0A are variable).
-var weaponDTagSize = map[byte]int{0x03: 2, 0x04: 6, 0x06: 46, 0x09: 10}
+var weaponDTagSize = map[byte]int{0x03: 2, 0x04: 6, 0x06: 46, 0x08: 6, 0x09: 10}
+
+// weaponD02Long: tag 0x02 / 0x0A flag bits that add 32 bytes.
+var weaponD02Long = uint16(0x1800)
 
 type preY10Walker struct {
 	b      []byte
@@ -217,10 +220,11 @@ type preY10Walker struct {
 	// (see readPlayerDBit6); hit6 records that the record used it.
 	alt  int
 	hit6 bool
-	// drone22 selects the 22-byte drone component (Y8S4, Y9S1) over the
-	// 21-byte one (Y7S4-Y8S2); hitDrone records that the record had one.
-	drone22  bool
-	hitDrone bool
+	// late selects the Y8S4 / Y9S1 forms of the drone component (22 B,
+	// not 21) and of the weapon D tag 0x0A ([sub u32], not u8) over the
+	// Y7S4-Y8S2 forms; hitLate records that the record had either.
+	late    bool
+	hitLate bool
 }
 
 func (w *preY10Walker) need(n int) bool {
@@ -274,20 +278,20 @@ func WalkUpdatePreY10(era PreY10Era, chain []uint32, body []byte) ([]UpdateField
 	if era == PreY10None || len(chain) == 0 || len(chain) > 7 || len(body) == 0 {
 		return nil, false
 	}
-	for _, d22 := range [2]bool{era == PreY10EraB, era != PreY10EraB} {
-		hitDrone := false
+	for _, late := range [2]bool{era == PreY10EraB, era != PreY10EraB} {
+		hitLate := false
 		for alt := 0; alt < 3; alt++ {
-			w := &preY10Walker{b: body, era: era, alt: alt, drone22: d22}
+			w := &preY10Walker{b: body, era: era, alt: alt, late: late}
 			w.walk(chain)
 			if !w.bad && w.p == len(body) {
 				return w.fields, true
 			}
-			hitDrone = hitDrone || w.hitDrone
+			hitLate = hitLate || w.hitLate
 			if !w.hit6 {
 				break
 			}
 		}
-		if !hitDrone {
+		if !hitLate {
 			break
 		}
 	}
@@ -332,10 +336,12 @@ func (w *preY10Walker) walk(chain []uint32) {
 
 // transform: the modern group (H-202) with the pre-Y10 attachment list
 // (H-523): [u8 n] n x ([u8 kind] kind 0xFF: [ref8 parent][ref8 child]
-// [4 x u32 hash][u8 0]; kind 0xFE: no payload).
+// [4 x u32 hash][u8 0]; kind 0xFE: no payload). S&0x20 adds one byte after
+// the list; S = 0xFF (Y7S4, Y8S1, for S = 0x3F later) adds nothing more
+// (H-534).
 func (w *preY10Walker) transform() {
 	s := w.u8(FTransformFlags)
-	if w.bad || s&0xE0 != 0 {
+	if hi := s & 0xE0; w.bad || hi != 0 && hi != 0x20 && hi != 0xE0 {
 		w.bad = true
 		return
 	}
@@ -370,15 +376,18 @@ func (w *preY10Walker) transform() {
 			}
 		}
 	}
+	if s&0x20 != 0 {
+		w.field(FTransformU8, 1, 0x20)
+	}
 }
 
 // drone reads the pre-Y9S2 component 0x00F6E547 (H-533): [unit quaternion]
 // [5 x u8 0], and [u8 flag <= 1] in the 22-byte form of Y8S4 and Y9S1 (the
 // Y9S2 layout, H-456).
 func (w *preY10Walker) drone() {
-	w.hitDrone = true
+	w.hitLate = true
 	n := 21
-	if w.drone22 {
+	if w.late {
 		n = 22
 	}
 	if !w.need(n) {
@@ -600,8 +609,8 @@ func (w *preY10Walker) playerDBit6() {
 
 // weaponD reads the weapon D group (H-229 tags): [u8 n] n x [tag u8][value].
 // Tags 0x02 and 0x0A start with [u16 fl] and carry 32 more bytes when
-// fl&0x1000 (as in Y11); 0x0A then has [sub] (u8 in era A, u32 in era B),
-// an f32, and 8 more bytes when sub == 8.
+// fl&0x1000 (as in Y11); 0x0A then has [sub] (u8 in Y7S4-Y8S2, u32 from
+// Y8S4 on: H-534), an f32, and 8 more bytes when sub == 8.
 func (w *preY10Walker) weaponD() {
 	n := w.u8(FWeaponDCount)
 	for i := 0; i < n && !w.bad; i++ {
@@ -619,12 +628,13 @@ func (w *preY10Walker) weaponD() {
 			return
 		}
 		sz := 2
-		if binary.LittleEndian.Uint16(w.b[w.p:])&0x1000 != 0 {
+		if binary.LittleEndian.Uint16(w.b[w.p:])&weaponD02Long != 0 {
 			sz += 32
 		}
 		if t == 0x0A {
+			w.hitLate = true
 			subW := 1
-			if w.era == PreY10EraB {
+			if w.late {
 				subW = 4
 			}
 			if !w.need(sz + subW) {

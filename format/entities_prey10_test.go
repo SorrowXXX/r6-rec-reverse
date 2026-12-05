@@ -476,3 +476,56 @@ func TestWalkUpdatePreY10DroneCamera(t *testing.T) {
 		t.Error("a camera FOV outside 10..150 must be rejected")
 	}
 }
+
+// H-534: weapon D tag 0x08 (6 B), tag 0x02 with fl&0x0800 (+32 B), the
+// Y8S4 tag 0x0A with [sub u32] under era A.
+func TestWalkUpdatePreY10WeaponDLate(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		tags func(w *bw)
+		n    byte
+	}{
+		{"08", func(w *bw) { w.u8(0x08); w.u16(0x0200); w.f32(0.5) }, 1},
+		{"02 fl 0x0804", func(w *bw) { w.u8(0x02); w.u16(0x0804); w.zero(32) }, 1},
+		{"Y8S4 0A sub u32", func(w *bw) { w.u8(0x0A); w.u16(1); w.u32(0); w.f32(56.8) }, 1},
+	} {
+		w := &bw{}
+		w.u8(0x60)
+		w.u8(tc.n)
+		tc.tags(w)
+		packetPreY10(w, 0, 28, 0)
+		if walks(t, format.PreY10EraA, weaponChainPreY10, w.b) == nil {
+			t.Errorf("%s: not read exactly", tc.name)
+		}
+	}
+}
+
+// H-534: S&0x20 adds one byte after the attachment list; S = 0xFF (Y7S4,
+// Y8S1) reads as S = 0x3F; other high bits are rejected.
+func TestWalkUpdatePreY10TransformHighBits(t *testing.T) {
+	build := func(s byte) []byte {
+		w := &bw{}
+		w.u8(0x80)
+		w.u8(s)
+		w.f32(1)
+		w.f32(2)
+		w.f32(3)
+		w.u32(0)
+		w.zero(12)
+		w.f32(1)
+		w.u8(1)
+		w.u16(0x0700)
+		w.u8(1)
+		w.u8(0xFE)
+		w.u8(0) // S&0x20 byte
+		return w.b
+	}
+	for _, s := range []byte{0x3F, 0xFF} {
+		if walks(t, format.PreY10EraA, weaponChainPreY10, build(s)) == nil {
+			t.Errorf("S = %02X: not read exactly", s)
+		}
+	}
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, weaponChainPreY10, build(0x7F)); ok {
+		t.Error("S = 0x7F must be rejected")
+	}
+}
