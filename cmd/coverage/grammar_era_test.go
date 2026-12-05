@@ -250,3 +250,73 @@ func TestAnimBlockSchemaHashMarked(t *testing.T) {
 		}
 	}
 }
+
+func f32s(b []byte, vs ...float32) []byte {
+	for _, v := range vs {
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+	}
+	return b
+}
+
+func TestDroneY9S2(t *testing.T) {
+	cam := func(f2 byte) []byte {
+		b := binary.LittleEndian.AppendUint64(nil, 0xF062BD5F)
+		b = f32s(b, 1, 2, 3)
+		b = binary.LittleEndian.AppendUint32(b, 0)
+		b = f32s(b, 0, 0, 0.6, 0.8)
+		b = append(b, 0)
+		b = f32s(b, 60)
+		b = append(b, 1, 0, f2)
+		if f2 == 0 {
+			return append(b, make([]byte, 8)...)
+		}
+		b = append(b, make([]byte, 79)...)
+		b = f32s(b, 1, 2, 3)
+		return append(b, make([]byte, 13)...)
+	}
+	for _, f2 := range []byte{0, 1} {
+		b := cam(f2)
+		c, ok := readAll(format.UpdateEraY9S2, b, gCamera725AY9S2)
+		if !ok {
+			t.Fatalf("725A f2=%d not read exactly", f2)
+		}
+		if lv := spanLevels(len(b), c.o.spans); lv[8] != levelDecoded || lv[41] != levelDecoded || lv[20] > levelFramed {
+			t.Errorf("725A f2=%d levels: XYZ %v, FOV %v, pad %v", f2, lv[8], lv[41], lv[20])
+		}
+		if _, ok := readAll(format.UpdateEraModern, b, gCamera725A); ok {
+			t.Errorf("725A f2=%d read with the modern layout", f2)
+		}
+	}
+	bad := cam(1)
+	bad[40] = 1 // the u8 before the FOV is 0
+	if _, ok := readAll(format.UpdateEraY9S2, bad, gCamera725AY9S2); ok {
+		t.Error("725A with a non-zero pad byte accepted")
+	}
+	d := f32s(nil, 0, 0, 0.6, 0.8)
+	d = append(d, 0, 0, 0, 0, 0, 1)
+	if _, ok := readAll(format.UpdateEraY9S2, d, gDrone00F6Y9S2); !ok {
+		t.Error("00F6 not read exactly")
+	}
+	d[16] = 7
+	if _, ok := readAll(format.UpdateEraY9S2, d, gDrone00F6Y9S2); ok {
+		t.Error("00F6 with a non-zero pad accepted")
+	}
+}
+
+func TestWeaponDShort0AY9S2(t *testing.T) {
+	// [n=2] [0x02][fl u16] [0x0A][fl u16][sub=8][f32][f32 1.0][u32 0]
+	b := []byte{0x02, 0x02, 0x04, 0x00, 0x0A, 0x06, 0x00}
+	b = binary.LittleEndian.AppendUint32(b, 8)
+	b = f32s(b, -29.67, 1)
+	b = binary.LittleEndian.AppendUint32(b, 0)
+	if _, ok := readAll(format.UpdateEraY9S2, b, func(c *cur) { gD266Tags(c, false, true) }); !ok {
+		t.Error("short tag 0x0A not read exactly")
+	}
+	if _, ok := readAll(format.UpdateEraY9S2, b, func(c *cur) { gD266(c, false) }); ok {
+		t.Error("short tag 0x0A read with the 14-byte layout")
+	}
+	b[7] = 0 // sub = 0: no extra 8 bytes
+	if _, ok := readAll(format.UpdateEraY9S2, b[:len(b)-8], func(c *cur) { gD266Tags(c, false, true) }); !ok {
+		t.Error("short tag 0x0A with sub 0 not read exactly")
+	}
+}

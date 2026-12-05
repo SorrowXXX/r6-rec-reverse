@@ -216,11 +216,20 @@ func (s *scanner) gUpdateECS(c *cur, ref uint64, chain []uint32) {
 			c.try(exactLast,
 				func() { gD266(c, true) },
 				func() { gD266(c, false) },
+				func() { gD266Tags(c, false, s.updEra == format.UpdateEraY9S2) },
 			)
 		case 0x725A7F58:
-			gCamera725A(c)
+			if s.updEra == format.UpdateEraY9S2 {
+				c.try(exactLast, func() { gCamera725AY9S2(c) }, func() { gCamera725A(c) })
+			} else {
+				gCamera725A(c)
+			}
 		case 0x00F6E547:
-			gDrone00F6(c)
+			if s.updEra == format.UpdateEraY9S2 {
+				c.try(exactLast, func() { gDrone00F6Y9S2(c) }, func() { gDrone00F6(c) })
+			} else {
+				gDrone00F6(c)
+			}
 		case 0xEB0B476D:
 			gPolyline(c)
 		case 0xF7D56BD9:
@@ -388,6 +397,56 @@ func gCamera725A(c *cur) {
 	default:
 		c.bad = true
 	}
+}
+
+// gCamera725AY9S2 reads the Y9S2 component 0x725A7F58 (H-456):
+// [ref u64][XYZ f32 x 3][u32 0][unit quaternion][u8 0][FOV f32][u16 <= 1]
+// [f2 u8] + 8 B (f2 = 0) or 79 B, world XYZ, 13 B (f2 = 1, as gCamera725A).
+func gCamera725AY9S2(c *cur) {
+	if !c.need(48) {
+		return
+	}
+	b := c.b[c.p:]
+	fov := math.Float32frombits(binary.LittleEndian.Uint32(b[41:]))
+	if binary.LittleEndian.Uint32(b[20:]) != 0 || !isUnitQuatBytes(b[24:40]) || b[40] != 0 ||
+		!isFiniteF32(fov) || fov < 10 || fov > 150 || binary.LittleEndian.Uint16(b[45:]) > 1 || b[47] > 1 {
+		c.bad = true
+		return
+	}
+	c.take(8, levelDecoded)  // own entity ref (23 625 / 23 625)
+	c.take(12, levelDecoded) // = transform XYZ (22 686 / 22 686)
+	c.take(4, levelFramed)   // u32 0
+	c.take(16, levelDecoded) // = transform quaternion (14 792 / 14 792)
+	c.take(1, levelFramed)   // u8 0
+	c.take(4, levelDecoded)  // camera FOV deg (60)
+	c.take(2, levelProbable)
+	f2 := c.u8()
+	c.markBack(c.p-1, structLevel) // tail selector
+	if f2 == 0 {
+		c.take(8, levelFramed)
+		return
+	}
+	if !c.need(104) {
+		return
+	}
+	c.take(79, levelFramed)
+	c.take(12, levelDecoded) // world XYZ (within 0.5 m of the transform, 22 361 / 22 374)
+	c.take(13, levelFramed)
+}
+
+// gDrone00F6Y9S2 reads the Y9S2 component 0x00F6E547 (H-456): no mask byte,
+// [unit quaternion][5 x u8 0][u8 flag <= 1].
+func gDrone00F6Y9S2(c *cur) {
+	if !c.need(22) {
+		return
+	}
+	b := c.b[c.p:]
+	if !isUnitQuatBytes(b[:16]) || b[16]|b[17]|b[18]|b[19]|b[20] != 0 || b[21] > 1 {
+		c.bad = true
+		return
+	}
+	c.take(16, levelProbable) // drone camera orientation (unit quaternion, not the body's)
+	c.take(6, levelFramed)
 }
 
 // gDrone00F6 reads component 0x00F6E547 (Y10S4-Y11S4 masked drone state, H-236, H-500).
@@ -1525,7 +1584,12 @@ func gHistoryList(c *cur, width int) {
 }
 
 // gD266 reads component 0xF8017953 (weapon D group, H-212, H-229, H-236, H-500).
-func gD266(c *cur, y11s3Plus bool) {
+func gD266(c *cur, y11s3Plus bool) { gD266Tags(c, y11s3Plus, false) }
+
+// gD266Tags reads the weapon D tag list; short0A selects the Y9S2 tag 0x0A
+// value [fl u16][sub u32][f32] (+ 8 B when sub = 8), 4 bytes shorter than
+// later seasons (H-456).
+func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 	n := c.u8()
 	c.markBack(c.p-1, structLevel) // tag count (H-212)
 	tagMap := class266DTag
@@ -1585,6 +1649,19 @@ func gD266(c *cur, y11s3Plus bool) {
 			c.take(sz-10, levelFramed)
 		case 0x0A:
 			fl := c.u16()
+			if short0A {
+				if c.bad || fl&0x1000 != 0 {
+					c.bad = true
+					return
+				}
+				sub := c.u32()
+				c.markBack(c.p-4, structLevel) // sub-type: 8 adds 8 bytes
+				c.take(4, levelFramed)
+				if !c.bad && sub == 8 {
+					c.take(8, levelFramed)
+				}
+				continue
+			}
 			ext := !c.bad && fl&0x1000 != 0
 			if ext {
 				c.take(32, levelFramed)

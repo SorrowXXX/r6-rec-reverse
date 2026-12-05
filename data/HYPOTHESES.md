@@ -468,3 +468,15 @@ The `u32` hash at the start of every P-packet anim block is `ComputeAnimSchemaHa
 | H-455 | Every two-sub-block anim block hash is CRC-32 of 16 × N zero bytes | 100 028 / 100 028 blocks of the Y10S3 round (N ∈ {3, 4, 5, 6, 20, 176}), 439 398 / 439 399 of the four Y9S2 rounds (N 3 … 23, 251; one `0x30A3D8C3`), 142 832 / 142 832 of two Y11S4 rounds (N ∈ {3, 4, 5, 6, 7, 14, 187}) | decoded |
 
 Effect on EntityChannel decoded + probable: Y11S4 68.7 → 69.8 %, Y10S3 53.4 → 54.2 %, Y9S2 43.6 → 44.2 %; `-shuffle` unchanged (0.0 %).
+
+## H-456: Y9S2 drone components and the weapon D tag 0x0A (contributor)
+
+Drone update records of Y9S2 (chain `0x725A7F58, 0x00F6E547, 0x8FC28A7A, 0x16F69084`) did not read with the Y10S4+ readers, and weapon D groups with tag `0x0A` missed their end by 4 bytes. Measured on the four Y9S2 rounds; the readers are tried first when the file is detected as Y9S2 (H-451) and fall back to the later layouts.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-456 | `0x725A7F58` (Y9S2) = `[ref u64][XYZ f32 x 3][u32 0][unit quaternion][u8 0][FOV f32][u16 ≤ 1][f2 u8]` + 8 B (f2 = 0) or 79 B, world XYZ, 13 B (f2 = 1, as in later seasons) | ref = own entity ref 23 625 / 23 625; XYZ = transform XYZ 22 686 / 22 686; quaternion = transform quaternion 14 792 / 14 792; FOV 60 on all; tail XYZ within 0.5 m of the transform 22 361 / 22 374 | decoded |
+| H-456 | `0x00F6E547` (Y9S2) = `[unit quaternion][5 x u8 0][u8 flag]`, no mask byte | unit norm 16 173 / 16 173; equal to the body quaternion on only 217 / 14 792 (a separate camera orientation); pad 0 on all, flag 1 on 5 | probable (quaternion), framed (rest) |
+| H-456 | Weapon D tag `0x0A` (Y9S2) = `[fl u16][sub u32][f32]` + `[f32 1.0][u32 0]` when sub = 8 | sub ∈ {0, 3, 7, 8, 9}, fl ∈ 1 … 7; with this size the weapon records end exactly (Y9S2 M=0x38 57 577 / 57 695 exact, was 55 808) | probable (framing) |
+
+Effect: Y9S2 update records read exactly 483 133 → 519 208 of 530 489; EntityChannel decoded + probable Y9S2 44.2 → 45.3 %, Y9S1 36.7 → 37.5 %, Y8S4 23.6 → 23.8 %. `-shuffle` 0.0 %.
