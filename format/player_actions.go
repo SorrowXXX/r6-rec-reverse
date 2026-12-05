@@ -97,7 +97,8 @@ func (a PlayerActions) Planting() bool {
 }
 
 // Disabling reports whether the player is disabling the planted defuser (H-432,
-// probable: 11 complete cases).
+// probable: 11 complete cases). Checked on Y11S3 only: no Y11S4 round of H-447
+// has a disable.
 func (a PlayerActions) Disabling() bool {
 	return a.Locomotion == 1 && a.PickupID == ItemDefuser
 }
