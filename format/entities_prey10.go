@@ -1,6 +1,9 @@
 package format
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"math"
+)
 
 // FC-UPDATE (0x60) records before Y9S2: the component chain and group layouts.
 //
@@ -20,7 +23,7 @@ type PreY10Era int
 const (
 	PreY10None PreY10Era = iota
 	// PreY10EraA: Y7S4-Y8S4. Player D group with a u16 mask and no tail,
-	// weapon D tag 0x0A of 7 bytes.
+	// weapon D tag 0x0A of 7 bytes (10 in Y8S4, H-534).
 	PreY10EraA
 	// PreY10EraB: Y9S1. Player D group with a u32 mask and a [u8 n][n B]
 	// tail, weapon D tag 0x0A of 10 bytes.
@@ -64,6 +67,7 @@ const (
 	CompCamera    uint32 = 0x725A7F58 // camera config (H-230)
 	CompDrone     uint32 = 0x00F6E547 // drone state (H-236)
 	CompRealBlast uint32 = 0x351CA56E // destruction (H-211)
+	CompPolyline  uint32 = 0xEB0B476D // rope / trajectory polyline (H-404)
 )
 
 // knownComponents are the component hashes the modern ECS walker reads; a
@@ -76,6 +80,10 @@ var knownComponents = map[uint32]bool{
 	0x2ED4A9C9: true, 0x4C3413CE: true, 0xAB88D908: true, 0xB05392D0: true,
 	0x2744CADD: true, 0x2959F6D0: true, 0xC76B6FA3: true,
 }
+
+// IsKnownComponentPreY10 reports whether h is a component hash of the
+// measured pre-Y9S2 SPAWN chains.
+func IsKnownComponentPreY10(h uint32) bool { return knownComponents[h] }
 
 // SpawnChainPreY10 returns the component chain of a pre-Y9S2 SPAWN body (the
 // bytes after the archetype word) and the body offset of its [u32 n] count.
@@ -126,43 +134,64 @@ func SpawnChainPreY10(body []byte) (chain []uint32, countOff int, ok bool) {
 type UpdateFieldKind uint8
 
 const (
-	FMask            UpdateFieldKind = iota + 1 // [M u8] group mask
-	FTransformFlags                             // transform [S u8]
-	FPosition                                   // transform XYZ f32 x3
-	FPositionW                                  // 4th word of the position vector (0)
-	FQuat                                       // transform orientation quaternion
-	FTransformU8                                // transform S&4 u8
-	FTransformU16                               // transform S&8 u16
-	FAttachCount                                // transform S&0x10 [u8 n]
-	FAttachKind                                 // attachment [u8 kind] (0xFF socket, 0xFE detach)
-	FAttachRefs                                 // attachment parent + child refs (2 x u64)
-	FAttachHash                                 // attachment bone / socket hash (u32)
-	FAttachFlag                                 // attachment trailing u8
-	FPacketFlag                                 // packet [u8 1]
-	FPacketTagCount                             // packet [u8 n] (0xFF: no list)
-	FPacketTagValue                             // packet tag u32 value (CRC-32)
-	FPacketTagCat                               // packet tag u32 category
-	FAnimLen                                    // packet [u16 len]
-	FAnimHash                                   // packet block schema hash
-	FAnimBody                                   // packet block body (len-4 B)
-	FPacketTailCount                            // packet [u8 n] trailing items
-	FPacketTailItem                             // packet trailing item (15 B)
-	FListCount                                  // lists [u8 nL]
-	FListHeader                                 // list header (5 B: X, ?, ?, a, cnt)
-	FItemType                                   // list item type
-	FItemHash                                   // list item bone / socket hash
-	FItemPayload                                // list item payload
-	FListTrailer                                // list [Y u16]
-	FPlayerDMask                                // player D mask (u16 era A, u32 era B)
-	FPlayerDRefCount                            // player D bit 0 [u16 n]
-	FPlayerDRef                                 // player D bit 0 entity ref (u64)
-	FPlayerDField                               // player D fixed field (Bit says which)
-	FPlayerDTailLen                             // player D era B tail [u8 n]
-	FPlayerDTail                                // player D era B tail bytes
-	FWeaponDCount                               // weapon D [u8 n]
-	FWeaponDTag                                 // weapon D tag u8
-	FWeaponDValue                               // weapon D tag value
-	FLink                                       // F7D56BD9 12 B link
+	FMask             UpdateFieldKind = iota + 1 // [M u8] group mask
+	FTransformFlags                              // transform [S u8]
+	FPosition                                    // transform XYZ f32 x3
+	FPositionW                                   // 4th word of the position vector (0)
+	FQuat                                        // transform orientation quaternion
+	FTransformU8                                 // transform S&4 u8
+	FTransformU16                                // transform S&8 u16
+	FAttachCount                                 // transform S&0x10 [u8 n]
+	FAttachKind                                  // attachment [u8 kind] (0xFF socket, 0xFE detach)
+	FAttachRefs                                  // attachment parent + child refs (2 x u64)
+	FAttachHash                                  // attachment bone / socket hash (u32)
+	FAttachFlag                                  // attachment trailing u8
+	FPacketFlag                                  // packet [u8 1]
+	FPacketTagCount                              // packet [u8 n] (0xFF: no list)
+	FPacketTagValue                              // packet tag u32 value (CRC-32)
+	FPacketTagCat                                // packet tag u32 category
+	FAnimLen                                     // packet [u16 len]
+	FAnimHash                                    // packet block schema hash
+	FAnimBody                                    // packet block body (len-4 B)
+	FPacketTailCount                             // packet [u8 n] trailing items
+	FPacketTailItem                              // packet trailing item (15 B)
+	FListCount                                   // lists [u8 nL]
+	FListHeader                                  // list header (5 B: X, ?, ?, a, cnt)
+	FItemType                                    // list item type
+	FItemHash                                    // list item bone / socket hash
+	FItemPayload                                 // list item payload
+	FListTrailer                                 // list [Y u16]
+	FPlayerDMask                                 // player D mask (u16 era A, u32 era B)
+	FPlayerDRefCount                             // player D bit 0 [u16 n]
+	FPlayerDRef                                  // player D bit 0 entity ref (u64)
+	FPlayerDField                                // player D fixed field (Bit says which)
+	FPlayerDTailLen                              // player D era B tail [u8 n]
+	FPlayerDTail                                 // player D era B tail bytes
+	FWeaponDCount                                // weapon D [u8 n]
+	FWeaponDTag                                  // weapon D tag u8
+	FWeaponDValue                                // weapon D tag value
+	FLink                                        // F7D56BD9 12 B link
+	FPlayerDHistCount                            // player D era B bit 7 [u32 n]
+	FPlayerDHistType                             // history item type (1, 2: 24 B; 3: 64 B)
+	FPlayerDHistItem                             // history item payload (Bit = type)
+	FListBlock                                   // list header flag 1: 195 B block
+	FListBlockCount                              // list after the block: [a u8][cnt u8]
+	FDroneQuat                                   // drone camera orientation (unit quaternion)
+	FDroneRest                                   // drone 5 zero bytes (+ [u8 flag] in the 22 B form)
+	FCamRef                                      // camera own entity ref (u64)
+	FCamXYZ                                      // camera XYZ (= transform XYZ)
+	FCamQuat                                     // camera orientation (= transform quaternion)
+	FCamFOV                                      // camera FOV f32 (deg)
+	FCamSel                                      // camera tail selector [u8 0 | 1]
+	FCamWorldXYZ                                 // camera tail world XYZ
+	FCamOther                                    // other camera bytes
+	FRBGroupCount                                // RealBlast [u32 groups]
+	FRBOp                                        // RealBlast group op u8 (0xFE collapse, 0..3 header)
+	FRBHeader                                    // RealBlast 104 B group header
+	FRBHoleCount                                 // RealBlast [u32 n] hole records
+	FRBHole                                      // RealBlast 40 B hole record
+	FPolyCount                                   // polyline [u32 n]
+	FPolyVertex                                  // polyline vertex (x, y, z, w f32)
 )
 
 // UpdateField is one field of a pre-Y10 update body: [Off, Off+Len) of the
@@ -179,15 +208,18 @@ type UpdateField struct {
 
 // Sizes of the fixed player D fields, by mask bit (H-521 era A, H-522 era B).
 var (
-	playerDSizeEraA = map[int]int{1: 16, 2: 4, 3: 4, 4: 8, 5: 19, 7: 4, 10: 9, 12: 1, 14: 1, 15: 1}
-	playerDSizeEraB = map[int]int{1: 16, 2: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 15: 1, 16: 1}
+	playerDSizeEraA = map[int]int{1: 16, 2: 4, 3: 4, 4: 8, 5: 19, 7: 4, 8: 1, 9: 24, 10: 9, 12: 1, 14: 1, 15: 1}
+	playerDSizeEraB = map[int]int{1: 16, 2: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 9: 1, 10: 24, 11: 9, 12: 1, 13: 4, 15: 1, 16: 1}
 )
 
 // listItemSizePreY10: list item payload size by type (same as Y11, H-204).
 var listItemSizePreY10 = map[byte]int{0x00: 36, 0x04: 36, 0x08: 40, 0x03: 18, 0x07: 18, 0x0B: 22}
 
 // weaponDTagSize: fixed weapon D value sizes (0x02 and 0x0A are variable).
-var weaponDTagSize = map[byte]int{0x03: 2, 0x04: 6, 0x06: 46, 0x09: 10}
+var weaponDTagSize = map[byte]int{0x03: 2, 0x04: 6, 0x06: 46, 0x08: 6, 0x09: 10}
+
+// weaponD02Long: tag 0x02 / 0x0A flag bits that add 32 bytes.
+var weaponD02Long = uint16(0x1800)
 
 type preY10Walker struct {
 	b      []byte
@@ -200,6 +232,11 @@ type preY10Walker struct {
 	// (see readPlayerDBit6); hit6 records that the record used it.
 	alt  int
 	hit6 bool
+	// late selects the Y8S4 / Y9S1 forms of the drone component (22 B,
+	// not 21) and of the weapon D tag 0x0A ([sub u32], not u8) over the
+	// Y7S4-Y8S2 forms; hitLate records that the record had either.
+	late    bool
+	hitLate bool
 }
 
 func (w *preY10Walker) need(n int) bool {
@@ -253,13 +290,20 @@ func WalkUpdatePreY10(era PreY10Era, chain []uint32, body []byte) ([]UpdateField
 	if era == PreY10None || len(chain) == 0 || len(chain) > 7 || len(body) == 0 {
 		return nil, false
 	}
-	for alt := 0; alt < 3; alt++ {
-		w := &preY10Walker{b: body, era: era, alt: alt}
-		w.walk(chain)
-		if !w.bad && w.p == len(body) {
-			return w.fields, true
+	for _, late := range [2]bool{era == PreY10EraB, era != PreY10EraB} {
+		hitLate := false
+		for alt := 0; alt < 3; alt++ {
+			w := &preY10Walker{b: body, era: era, alt: alt, late: late}
+			w.walk(chain)
+			if !w.bad && w.p == len(body) {
+				return w.fields, true
+			}
+			hitLate = hitLate || w.hitLate
+			if !w.hit6 {
+				break
+			}
 		}
-		if !w.hit6 {
+		if !hitLate {
 			break
 		}
 	}
@@ -292,6 +336,14 @@ func (w *preY10Walker) walk(chain []uint32) {
 			w.weaponD()
 		case CompLink:
 			w.field(FLink, 12, 0)
+		case CompRealBlast:
+			w.realBlast()
+		case CompPolyline:
+			w.polyline()
+		case CompDrone:
+			w.drone()
+		case CompCamera:
+			w.camera()
 		default:
 			w.bad = true
 		}
@@ -300,10 +352,12 @@ func (w *preY10Walker) walk(chain []uint32) {
 
 // transform: the modern group (H-202) with the pre-Y10 attachment list
 // (H-523): [u8 n] n x ([u8 kind] kind 0xFF: [ref8 parent][ref8 child]
-// [4 x u32 hash][u8 0]; kind 0xFE: no payload).
+// [4 x u32 hash][u8 0], or only a zero parent ref (H-537); kind 0xFE: no
+// payload). S&0x20 adds one byte after the list; S = 0xFF (Y7S4, Y8S1, for
+// S = 0x3F later) adds nothing more (H-534).
 func (w *preY10Walker) transform() {
 	s := w.u8(FTransformFlags)
-	if w.bad || s&0xE0 != 0 {
+	if hi := s & 0xE0; w.bad || hi != 0 && hi != 0x20 && hi != 0xE0 {
 		w.bad = true
 		return
 	}
@@ -325,6 +379,10 @@ func (w *preY10Walker) transform() {
 		for i := 0; i < n && !w.bad; i++ {
 			switch w.u8(FAttachKind) {
 			case 0xFF:
+				if w.need(8) && binary.LittleEndian.Uint64(w.b[w.p:]) == 0 {
+					w.field(FAttachRefs, 8, 0) // no parent: nothing more (H-537)
+					continue
+				}
 				w.field(FAttachRefs, 16, 0)
 				for j := 0; j < 4; j++ {
 					w.field(FAttachHash, 4, 0)
@@ -338,6 +396,112 @@ func (w *preY10Walker) transform() {
 			}
 		}
 	}
+	if s&0x20 != 0 {
+		w.field(FTransformU8, 1, 0x20)
+	}
+}
+
+// realBlast reads component 0x351CA56E (H-536), the Y8S1-Y11S3 layout of
+// H-402: [u32 groups] groups x ([op u8] op 0xFE: nothing; op 0..3: a 104 B
+// header whose u32 at +100 is 0xFFFFFFFF or <= 1024, [u32 n] n x 40 B).
+func (w *preY10Walker) realBlast() {
+	g := int(w.u32(FRBGroupCount))
+	if w.bad || g < 0 || g >= 512 {
+		w.bad = true
+		return
+	}
+	for i := 0; i < g && !w.bad; i++ {
+		op := w.u8(FRBOp)
+		if w.bad || op == 0xFE {
+			continue
+		}
+		if op > 3 || !w.need(108) {
+			w.bad = true
+			return
+		}
+		if sent := binary.LittleEndian.Uint32(w.b[w.p+100:]); sent != 0xFFFFFFFF && sent > 1024 {
+			w.bad = true
+			return
+		}
+		w.field(FRBHeader, 104, 0)
+		n := int(w.u32(FRBHoleCount))
+		if w.bad || n < 0 || n > 1024 || n > (len(w.b)-w.p)/40 {
+			w.bad = true
+			return
+		}
+		for k := 0; k < n; k++ {
+			w.field(FRBHole, 40, 0)
+		}
+	}
+}
+
+// polyline reads component 0xEB0B476D (H-404, H-536): [u32 n] (1..128)
+// n x (x, y, z, w f32).
+func (w *preY10Walker) polyline() {
+	n := int(w.u32(FPolyCount))
+	if w.bad || n < 1 || n > 128 {
+		w.bad = true
+		return
+	}
+	for i := 0; i < n; i++ {
+		w.field(FPolyVertex, 16, 0)
+	}
+}
+
+// drone reads the pre-Y9S2 component 0x00F6E547 (H-533): [unit quaternion]
+// [5 x u8 0], and [u8 flag <= 1] in the 22-byte form of Y8S4 and Y9S1 (the
+// Y9S2 layout, H-456).
+func (w *preY10Walker) drone() {
+	w.hitLate = true
+	n := 21
+	if w.late {
+		n = 22
+	}
+	if !w.need(n) {
+		return
+	}
+	b := w.b[w.p:]
+	if !unitQuatV4(b[:16]) || b[16]|b[17]|b[18]|b[19]|b[20] != 0 || n == 22 && b[21] > 1 {
+		w.bad = true
+		return
+	}
+	w.field(FDroneQuat, 16, 0)
+	w.field(FDroneRest, n-16, 0)
+}
+
+// camera reads the pre-Y9S2 component 0x725A7F58 (H-533), the Y9S2 layout
+// of H-456: [ref u64][XYZ f32 x 3][u32 0][unit quaternion][u8 0][FOV f32]
+// [u16 <= 1][f2 u8], then 8 B (f2 = 0) or, for f2 = 1, 60 B + world XYZ +
+// 12 B (era A) / 79 B + world XYZ + 13 B (era B, as Y9S2).
+func (w *preY10Walker) camera() {
+	if !w.need(48) {
+		return
+	}
+	b := w.b[w.p:]
+	fov := math.Float32frombits(binary.LittleEndian.Uint32(b[41:]))
+	if binary.LittleEndian.Uint32(b[20:]) != 0 || !unitQuatV4(b[24:40]) || b[40] != 0 ||
+		!(fov >= 10 && fov <= 150) || binary.LittleEndian.Uint16(b[45:]) > 1 || b[47] > 1 {
+		w.bad = true
+		return
+	}
+	w.field(FCamRef, 8, 0)
+	w.field(FCamXYZ, 12, 0)
+	w.field(FCamOther, 4, 0)
+	w.field(FCamQuat, 16, 0)
+	w.field(FCamOther, 1, 0)
+	w.field(FCamFOV, 4, 0)
+	w.field(FCamOther, 2, 0)
+	if w.u8(FCamSel) == 0 {
+		w.field(FCamOther, 8, 0)
+		return
+	}
+	pre, post := 60, 12
+	if w.era == PreY10EraB {
+		pre, post = 79, 13
+	}
+	w.field(FCamOther, pre, 0)
+	w.field(FCamWorldXYZ, 12, 0)
+	w.field(FCamOther, post, 0)
 }
 
 // packet (H-524): [u8 1][u8 n | 0xFF] n x (u32 value, u32 category)
@@ -370,19 +534,29 @@ func (w *preY10Walker) packet() {
 
 // lists (H-525): [u8 nL] nL x ([X u8][u8][u8 0][a u8][cnt u8] cnt x item
 // [Y u16]), item = [type u8][hash u32][payload] as in Y11 (H-204). A header
-// whose third byte is not 0 announces a block this walker does not read.
+// whose third byte is 1 has cnt 0 and is followed by a 195-byte block and
+// [a u8][cnt u8], then the items (H-532).
 func (w *preY10Walker) lists() {
 	nl := w.u8(FListCount)
 	for i := 0; i < nl && !w.bad; i++ {
 		if !w.need(5) {
 			return
 		}
-		if w.b[w.p+2] != 0 {
+		flag := w.b[w.p+2]
+		if flag > 1 || flag == 1 && w.b[w.p+4] != 0 {
 			w.bad = true
 			return
 		}
 		cnt := int(w.b[w.p+4])
 		w.field(FListHeader, 5, 0)
+		if flag == 1 {
+			w.field(FListBlock, 195, 0)
+			if !w.need(2) {
+				return
+			}
+			cnt = int(w.b[w.p+1])
+			w.field(FListBlockCount, 2, 0)
+		}
 		for k := 0; k < cnt && !w.bad; k++ {
 			t := byte(w.u8(FItemType))
 			n, ok := listItemSizePreY10[t]
@@ -425,6 +599,8 @@ func (w *preY10Walker) playerD() {
 			}
 		case bit == 6 && w.era == PreY10EraA:
 			w.playerDBit6()
+		case bit == 7 && w.era == PreY10EraB:
+			w.playerDHistory()
 		default:
 			sz, ok := sizes[bit]
 			if !ok {
@@ -439,6 +615,26 @@ func (w *preY10Walker) playerD() {
 		if n > 0 {
 			w.field(FPlayerDTail, n, 0)
 		}
+	}
+}
+
+// playerDHistory reads the era B player D bit 7: the Y9S2 history list
+// (H-451) [u32 n] n x ([type u8][HistoryItemLen(type) B]); empty, it is the
+// 4-byte field H-522 measured.
+func (w *preY10Walker) playerDHistory() {
+	n := int(w.u32(FPlayerDHistCount))
+	if w.bad || n < 0 || n > (len(w.b)-w.p)/25 {
+		w.bad = true
+		return
+	}
+	for i := 0; i < n && !w.bad; i++ {
+		t := w.u8(FPlayerDHistType)
+		sz, ok := HistoryItemLen(byte(t))
+		if w.bad || !ok {
+			w.bad = true
+			return
+		}
+		w.field(FPlayerDHistItem, sz, t)
 	}
 }
 
@@ -480,8 +676,8 @@ func (w *preY10Walker) playerDBit6() {
 
 // weaponD reads the weapon D group (H-229 tags): [u8 n] n x [tag u8][value].
 // Tags 0x02 and 0x0A start with [u16 fl] and carry 32 more bytes when
-// fl&0x1000 (as in Y11); 0x0A then has [sub] (u8 in era A, u32 in era B),
-// an f32, and 8 more bytes when sub == 8.
+// fl&0x1000 (as in Y11); 0x0A then has [sub] (u8 in Y7S4-Y8S2, u32 from
+// Y8S4 on: H-534), an f32, and 8 more bytes when sub == 8.
 func (w *preY10Walker) weaponD() {
 	n := w.u8(FWeaponDCount)
 	for i := 0; i < n && !w.bad; i++ {
@@ -499,12 +695,13 @@ func (w *preY10Walker) weaponD() {
 			return
 		}
 		sz := 2
-		if binary.LittleEndian.Uint16(w.b[w.p:])&0x1000 != 0 {
+		if binary.LittleEndian.Uint16(w.b[w.p:])&weaponD02Long != 0 {
 			sz += 32
 		}
 		if t == 0x0A {
+			w.hitLate = true
 			subW := 1
-			if w.era == PreY10EraB {
+			if w.late {
 				subW = 4
 			}
 			if !w.need(sz + subW) {
