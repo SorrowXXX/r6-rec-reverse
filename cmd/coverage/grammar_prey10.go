@@ -139,6 +139,35 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 				lv = levelDecoded
 			}
 			c.take(16, lv)
+		case format.FCamOther:
+			// The Y9S2 layout of H-456 (H-617): the u32 after the XYZ and
+			// the u8 after the quaternion are 0 (required by the walker),
+			// [u16 <= 1], the 8 B of a selector 0 are 0; the tail of a
+			// selector 1 is camera slots, then fixed zero bytes.
+			switch f.Len {
+			case 4, 1, 8, 12:
+				c.takeZero(f.Len)
+			case 2:
+				c.take(2, levelProbable)
+			case 60: // era A: 6 slots, [8 x 0][3 B][u8 0]
+				gCameraSlots(c, 6)
+				c.takeZero(8)
+				c.take(3, levelFramed)
+				c.takeZero(1)
+			case 79: // era B: 9 slots, [2 x 0][u8][u8 0][u8][2 x 0]
+				gCameraSlots(c, 9)
+				c.takeZero(2)
+				c.take(1, levelFramed)
+				c.takeZero(1)
+				c.take(1, levelFramed)
+				c.takeZero(2)
+			case 13:
+				c.takeZero(5)
+				c.takeZero(4)
+				c.takeZero(4)
+			default:
+				c.take(f.Len, levelFramed)
+			}
 		case format.FCamFOV:
 			c.take(4, levelDecoded) // camera FOV deg (60, H-230, H-533)
 		case format.FCamSel:

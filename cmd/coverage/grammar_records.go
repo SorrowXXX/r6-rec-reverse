@@ -468,10 +468,7 @@ func gCamera725AY9S2(c *cur) {
 // the low five bytes of the slots hold one value per camera class (H-475,
 // scored by gCameraSlots). Of the last 13 B, bytes 0..4 and 9..12 are 0.
 func gCameraTail(c *cur) {
-	for i := 0; i < 9; i++ {
-		c.take(5, levelFramed)
-		c.takeZero(3)
-	}
+	gCameraSlots(c, 9)
 	c.take(3, levelFramed)
 	c.takeZero(1)
 	c.take(1, levelFramed)
@@ -481,6 +478,22 @@ func gCameraTail(c *cur) {
 	c.take(4, levelFramed)
 	c.takeZero(4)
 }
+
+// gCameraSlots reads n camera tail slots [u40][3 x u8 0]: the u40 holds one
+// value per camera class in a round (H-617), constant when it equals the
+// first one of the round.
+func gCameraSlots(c *cur, n int) {
+	for i := 0; i < n && c.need(8); i++ {
+		if c.roundConstAt(roundKey{c.cls*0x9E3779B97F4A7C15 ^ camSlotKey, i}, c.p, 5) {
+			c.o.spans = append(c.o.spans, span{c.p, c.p + 5, levelConstant})
+		}
+		c.p += 5
+		c.takeZero(3)
+	}
+}
+
+// camSlotKey tags the camera tail slots in the round table ("CS").
+const camSlotKey = 0x4353
 
 // gDrone00F6Y9S2 reads the Y9S2 component 0x00F6E547 (H-456): no mask byte,
 // [unit quaternion][5 x u8 0][u8 flag <= 1].
@@ -1334,6 +1347,12 @@ func gAnimBlock(c *cur, l int) {
 func scorePBlock(c *cur, h uint32, l int) {
 	start := c.p
 	sz := l - 4
+	if _, ok := blockConsts[blockKey{h, sz}]; ok && !c.bad && start >= 4 {
+		// Block hash: the id of the block layout, one (size, first
+		// sub-block length) per hash on 453 276 / 453 276 pre-Y10 blocks
+		// (H-616); checked against the size of the sampled layout.
+		c.o.spans = append(c.o.spans, span{start - 4, start, levelProbable})
+	}
 	if censusOn {
 		c.siteBlock(h, sz)
 	}
