@@ -63,6 +63,14 @@ type Replay struct {
 	Data      []byte     // decompressed stream, starting at the prelude
 	Chunked   bool       // true for the Y8S4+ chunked layout
 	Container *Container // exact V7/V8 container metadata, Frame Time Table and stream tables (nil on legacy fallback)
+	// ContainerErr is the error DecodeContainer returned when this file
+	// carried a container magic but did not parse as a container, and the
+	// legacy path below was used instead. It is nil when the container
+	// parsed, and for plain legacy files (ErrNotContainer). A non-nil
+	// ContainerErr on a file that should be a V7/V8 container means the
+	// container is corrupt or its layout has drifted: the replay still
+	// reads, but without the Frame Time Table and stream tables.
+	ContainerErr error
 }
 
 // Open reads and decodes the .rec file at path.
@@ -82,6 +90,7 @@ func Decode(in io.Reader) (*Replay, error) {
 	if err != nil {
 		return nil, err
 	}
+	var containerErr error
 	switch {
 	case bytes.Equal(magic, dissectMagic):
 		raw, err := io.ReadAll(br)
@@ -90,6 +99,8 @@ func Decode(in io.Reader) (*Replay, error) {
 		}
 		if c, data, err := DecodeContainer(raw); err == nil {
 			return &Replay{Header: c.Header, Data: data, Chunked: true, Container: c}, nil
+		} else if !errors.Is(err, ErrNotContainer) {
+			containerErr = err
 		}
 		h, off, err := readHeader(raw)
 		if err != nil {
@@ -99,7 +110,7 @@ func Decode(in io.Reader) (*Replay, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &Replay{Header: h, Data: data, Chunked: true}, nil
+		return &Replay{Header: h, Data: data, Chunked: true, ContainerErr: containerErr}, nil
 	case bytes.Equal(magic, zstdMagic):
 		raw, err := io.ReadAll(br)
 		if err != nil {
@@ -107,6 +118,8 @@ func Decode(in io.Reader) (*Replay, error) {
 		}
 		if c, data, err := DecodeContainer(raw); err == nil {
 			return &Replay{Header: c.Header, Data: data, Chunked: false, Container: c}, nil
+		} else if !errors.Is(err, ErrNotContainer) {
+			containerErr = err
 		}
 		dec, err := zstd.NewReader(bytes.NewReader(raw))
 		if err != nil {
@@ -121,7 +134,7 @@ func Decode(in io.Reader) (*Replay, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &Replay{Header: h, Data: decompressed[off:]}, nil
+		return &Replay{Header: h, Data: decompressed[off:], ContainerErr: containerErr}, nil
 	}
 	return nil, ErrInvalidFile
 }
