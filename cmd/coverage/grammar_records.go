@@ -1539,6 +1539,10 @@ func gPacketProps(c *cur) {
 		if typ <= 2 {
 			c.markBack(c.p-4, structLevel) // value type
 		}
+		// Property id: each known hash carries one value type (H-621).
+		if (h == pPacketS8BoolHash && typ == 0) || (h == cameraItemHash && typ == 1) || (h == pPacketS8EnumHash && typ == 2) {
+			c.markAt(c.p-8, c.p-4, levelProbable)
+		}
 		switch typ {
 		case 0:
 			v := c.u8()

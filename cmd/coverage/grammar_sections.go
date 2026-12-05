@@ -435,7 +435,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			} else {
 				c.take(12, levelProbable)
 			}
-			c.take(4, levelFramed)
+			c.take(4, levelIf(isWFlag(c), levelProbable)) // w: 0.0 or 1.0 (H-622)
 		case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338, H-505: 100% unit + specular law)
 			c.take(4, s.fxIDLevel(c.p))
 			ph := c.u32()
@@ -521,8 +521,8 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				case typ == 2 && op == 0x89ABADD3:
 					c.take(16, levelProbable) // RGBA colour (x intensity) (H-441, PR #6)
 				case typ == 2 && (op == format.VFXWorldPosHash || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA):
-					c.take(12, levelProbable) // world XYZ position (H-441, H-446, PR #6)
-					c.take(4, levelFramed)    // 0.0 / 1.0 homogeneous
+					c.take(12, levelProbable)                     // world XYZ position (H-441, H-446, PR #6)
+					c.take(4, levelIf(isWFlag(c), levelProbable)) // w: 0.0 or 1.0 (H-622)
 				case typ == 3 && op == 0x5EE5E952:
 					c.take(16, levelProbable) // unit orientation quaternion (H-441, PR #6)
 				default:
@@ -1187,4 +1187,14 @@ func gTimelineY9S2(c *cur) {
 		}
 		c.take(8, levelProbable)
 	}
+}
+
+// isWFlag reports the f32 at c.p is 0.0, -0.0 or 1.0: the fourth component of
+// an FX vector, a flag (H-622).
+func isWFlag(c *cur) bool {
+	if !c.need(4) {
+		return false
+	}
+	v := binary.LittleEndian.Uint32(c.b[c.p:])
+	return v&0x7FFFFFFF == 0 || v == f32One
 }
