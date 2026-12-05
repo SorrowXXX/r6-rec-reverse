@@ -13,8 +13,11 @@ import (
 //	0x80 transform        (transformLenV4)
 //	0x40 animation head   (playerHeadLenV4: the "A" form or the item list)
 //	0x20 event list       (eventLenAnyV4)
-//	0x10 [u32 0][u64 uid] (12 bytes)
+//	0x10 [u32 0 / 0xFFFFFFFF / 0xFFFFFFFE][u64 uid] (12 bytes)
 //	0x08 pose             (PoseLenV4)
+//
+// Masks 0xA0 and 0x20 (a 0x20 bit without 0x40, 0x10, 0x08) carry a pose
+// group in the 0x20 slot instead of an event list.
 //
 // Measured on the ten Y6S1 rounds: with this order and these group forms the
 // records of the common player masks (0xE8, 0x68, 0x88, 0xA8, 0x28, 0x08) end
@@ -79,8 +82,10 @@ func unitQuatV4(b []byte) bool {
 	return n2 >= 0.98 && n2 <= 1.02
 }
 
+// isEntityUIDV4 reports a V4 entity uid 0xF0nnxxxx with nn != 0 (the
+// spawn uids and parents of the Y6S1 registry have this form).
 func isEntityUIDV4(u uint64) bool {
-	return u>>32 == 0 && uint32(u)>>28 == 0xF
+	return u>>32 == 0 && uint32(u)>>24 == 0xF0 && uint32(u)>>16&0xFF != 0
 }
 
 // poseNodeOKV4 checks the fixed parts of a 64-byte pose node.
@@ -172,6 +177,7 @@ func PoseLenV4(b []byte) int {
 const (
 	PlayerHeadA    = 'A' // [a][b]...[quaternion][f32][f32][u16]...[trailer]
 	PlayerHeadList = 'L' // [u8 n][n x item]
+	PlayerHeadUID  = 'U' // [u32 0xFFFFFFFF / 0xFFFFFFFE][u64 entity uid]
 )
 
 // PlayerHeadV4 locates the fields of a decoded player 0x40 group, as offsets
@@ -179,9 +185,10 @@ const (
 type PlayerHeadV4 struct {
 	Form    byte
 	Len     int
-	UIDList int // a&0x08: [u8 cnt][cnt x u64 entity uid]
-	Quat    int // facing quaternion (A form)
-	UID     int // a&0x40: u64 entity uid
+	UIDList int   // a&0x08: [u8 cnt][cnt x u64 entity uid]
+	Quat    int   // facing quaternion (A form)
+	UID     int   // a&0x40: u64 entity uid
+	Poses   []int // list form: type-06 items (position + quaternion at +3)
 }
 
 // playerHeadAV4 decodes the A form of the player 0x40 group:
@@ -269,10 +276,12 @@ func playerHeadAV4(b []byte) (PlayerHeadV4, bool) {
 //
 //	02, 03  no payload
 //	04      [f32]
+//	0A      [u8 k][f32], plus 8 bytes when k&0x08
 //	06      [vec4 position (w = 1)][unit quaternion][f32][f32][u32][u32]
 //
-// The type-06 positions are world coordinates (they follow the transform
-// position); type 03 items read [03][10 00] or [03][00 00].
+// The type-06 positions are world coordinates near the character: 0.3 to
+// 0.9 m (p10 to p99) from the stream's last transform position over 79,162
+// items; type 03 items read [03][10 00] or [03][00 00].
 func playerHeadListV4(b []byte) (PlayerHeadV4, bool) {
 	h := PlayerHeadV4{Form: PlayerHeadList, UIDList: -1, Quat: -1, UID: -1}
 	if len(b) < 1 {
@@ -295,12 +304,23 @@ func playerHeadListV4(b []byte) (PlayerHeadV4, bool) {
 				return h, false
 			}
 			p += 7
+		case 0x0A:
+			// [0A][2 B][u8 k][f32], 8 more bytes when k&0x08.
+			l := 8
+			if b[p+3]&0x08 != 0 {
+				l = 16
+			}
+			if p+l > len(b) || !finite32(f32le(b[p+4:])) {
+				return h, false
+			}
+			p += l
 		case 0x06:
 			if p+51 > len(b) || binary.LittleEndian.Uint32(b[p+15:]) != 0x3F800000 ||
 				!finite32(f32le(b[p+3:])) || !finite32(f32le(b[p+7:])) || !finite32(f32le(b[p+11:])) ||
 				!unitQuatV4(b[p+19:]) {
 				return h, false
 			}
+			h.Poses = append(h.Poses, p)
 			p += 51
 		default:
 			return h, false
@@ -308,6 +328,30 @@ func playerHeadListV4(b []byte) (PlayerHeadV4, bool) {
 	}
 	h.Len = p
 	return h, true
+}
+
+// playerHeadUIDV4 decodes the 12-byte form of the player 0x40 group:
+// [u32 0xFFFFFFFF or 0xFFFFFFFE][u64 entity uid].
+func playerHeadUIDV4(b []byte) (PlayerHeadV4, bool) {
+	h := PlayerHeadV4{Form: PlayerHeadUID, UIDList: -1, Quat: -1, UID: 4, Len: 12}
+	if len(b) < 12 || !group12OKV4(b) || binary.LittleEndian.Uint32(b) == 0 {
+		return h, false
+	}
+	return h, true
+}
+
+// group12OKV4 checks a 12-byte [u32 0, 0xFFFFFFFF or 0xFFFFFFFE][u64 entity
+// uid] group (the 0x10 group and the 12-byte 0x40 head).
+func group12OKV4(b []byte) bool {
+	if len(b) < 12 {
+		return false
+	}
+	switch binary.LittleEndian.Uint32(b) {
+	case 0, 0xFFFFFFFF, 0xFFFFFFFE:
+	default:
+		return false
+	}
+	return isEntityUIDV4(binary.LittleEndian.Uint64(b[4:]))
 }
 
 // PlayerUpdateV4 locates the groups of a decoded V4 player update, as
@@ -334,8 +378,7 @@ func playerTailV4(m byte, d []byte, p int, u *PlayerUpdateV4) bool {
 		p += l
 	}
 	if m&0x10 != 0 {
-		if p+12 > len(d) || binary.LittleEndian.Uint32(d[p:]) != 0 ||
-			!isEntityUIDV4(binary.LittleEndian.Uint64(d[p+4:])) {
+		if !group12OKV4(d[p:]) {
 			return false
 		}
 		u.Group10 = p
@@ -356,9 +399,10 @@ func playerTailV4(m byte, d []byte, p int, u *PlayerUpdateV4) bool {
 
 // DecodePlayerUpdateV4 decodes a V4 player update record (packet type 0x60)
 // with the explicit group grammar above. It reports false for the forms the
-// grammar does not cover (masks with bits 0x07, a 0x20 bit without the 0x40
-// or 0x08 group, and the other 0x40 head forms); FrameUpdateV4 frames those
-// with the older heuristics.
+// grammar does not cover (masks with bits 0x07, a 0x20 bit with the 0x10
+// group but without the 0x40 or 0x08 group, and the other 0x40 head forms);
+// FrameUpdateV4 frames those with the older heuristics. A 0x20 bit alone
+// (masks 0xA0, 0x20) carries a pose group, read as the 0x08 group.
 func DecodePlayerUpdateV4(d []byte) (PlayerUpdateV4, bool) {
 	u := PlayerUpdateV4{Transform: -1, Head: -1, Event: -1, Group10: -1, Pose: -1}
 	if len(d) < 5 || d[0] != 0x60 {
@@ -366,6 +410,11 @@ func DecodePlayerUpdateV4(d []byte) (PlayerUpdateV4, bool) {
 	}
 	m := d[4]
 	u.Mask = m
+	if m&0x20 != 0 && m&0x58 == 0 {
+		// A 0x20 bit without the 0x40, 0x10 and 0x08 groups carries a
+		// pose group in the 0x20 slot (masks 0xA0 and 0x20).
+		m = m&^0x20 | 0x08
+	}
 	if m&0x07 != 0 || (m&0x20 != 0 && m&0x48 == 0) {
 		return u, false
 	}
@@ -382,7 +431,7 @@ func DecodePlayerUpdateV4(d []byte) (PlayerUpdateV4, bool) {
 		return u, playerTailV4(m, d, p, &u)
 	}
 	u.Head = p
-	for _, head := range []func([]byte) (PlayerHeadV4, bool){playerHeadAV4, playerHeadListV4} {
+	for _, head := range []func([]byte) (PlayerHeadV4, bool){playerHeadAV4, playerHeadListV4, playerHeadUIDV4} {
 		if h, ok := head(d[p:]); ok {
 			v := u
 			v.HeadInfo = h

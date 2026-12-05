@@ -106,8 +106,8 @@ func gTransformV4(c *cur, b []byte) {
 }
 
 // gPlayerV4 marks the groups of a V4 player update decoded by
-// format.DecodePlayerUpdateV4 (H-460). Probable: the facing quaternion and
-// entity uids of the 0x40 head, the uid of the 0x10 group, and in the 0x08
+// format.DecodePlayerUpdateV4 (H-460). Probable: the facing quaternion,
+// entity uids and list-item positions / quaternions of the 0x40 head, the uid of the 0x10 group, and in the 0x08
 // pose group the layer / node counts and per node the two node hashes, the
 // entity reference, the position, the quaternion and the two weights A / B;
 // the event list is read by gEventListV4. The other head fields, the layer
@@ -127,6 +127,9 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 		}
 		if h.UID >= 0 {
 			put(u.Head+h.UID, 8) // entity uid
+		}
+		for _, it := range h.Poses {
+			put(u.Head+it+3, 32) // list item: world position (w = 1) and quaternion
 		}
 	}
 	if u.Event >= 0 {

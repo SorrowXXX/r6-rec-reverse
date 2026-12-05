@@ -146,7 +146,7 @@ func TestDecodePlayerUpdateV4ListHead(t *testing.T) {
 	b = append(b, eventV4Bytes()...)
 	b = append(b, poseV4Bytes()...)
 	u, ok := DecodePlayerUpdateV4(b)
-	if !ok || u.HeadInfo.Form != PlayerHeadList || u.HeadInfo.Len != 1+3+51+7 {
+	if !ok || u.HeadInfo.Form != PlayerHeadList || u.HeadInfo.Len != 1+3+51+7 || len(u.HeadInfo.Poses) != 1 || u.HeadInfo.Poses[0] != 4 {
 		t.Fatalf("ok=%v u=%+v", ok, u)
 	}
 }
@@ -162,7 +162,13 @@ func TestDecodePlayerUpdateV4Rejects(t *testing.T) {
 	b = append(b, 0x20)
 	b = append(b, eventV4Bytes()...)
 	if _, ok := DecodePlayerUpdateV4(b); ok {
-		t.Fatal("0x20 without 0x40/0x08 accepted")
+		t.Fatal("event list in the 0x20 slot of mask 0x20 accepted")
+	}
+	// Mask 0x20 alone carries a pose group.
+	b = append(binary.LittleEndian.AppendUint32(nil, 0xFE857360), 0x20)
+	b = append(b, poseV4Bytes()...)
+	if u, ok := DecodePlayerUpdateV4(b); !ok || u.Pose != 5 || u.Event != -1 {
+		t.Fatalf("mask 0x20 pose: ok=%v u=%+v", ok, u)
 	}
 }
 
@@ -182,5 +188,28 @@ func TestDecodeEventListV4(t *testing.T) {
 	}
 	if _, _, ok := DecodeEventListV4(b[:len(b)-1]); ok {
 		t.Fatal("truncated event list accepted")
+	}
+}
+
+// The 12-byte head [FFFFFFFF][uid] and a 0x10 group [FFFFFFFE][uid].
+func TestDecodePlayerUpdateV4UIDGroups(t *testing.T) {
+	b := append(binary.LittleEndian.AppendUint32(nil, 0xFE857360), 0xC0, 0x02)
+	b = appF32(b, 0, 0, 0, 1)
+	b = binary.LittleEndian.AppendUint32(b, 0xFFFFFFFF)
+	b = binary.LittleEndian.AppendUint64(b, 0xF001B4E3)
+	u, ok := DecodePlayerUpdateV4(b)
+	if !ok || u.HeadInfo.Form != PlayerHeadUID || u.HeadInfo.UID != 4 {
+		t.Fatalf("C0: ok=%v u=%+v", ok, u)
+	}
+	binary.LittleEndian.PutUint32(b[len(b)-8:], 0xF1000001) // not an entity uid
+	if _, ok := DecodePlayerUpdateV4(b); ok {
+		t.Fatal("C0 with a non-uid accepted")
+	}
+	d := append(binary.LittleEndian.AppendUint32(nil, 0xFE857360), 0x18)
+	d = binary.LittleEndian.AppendUint32(d, 0xFFFFFFFE)
+	d = binary.LittleEndian.AppendUint64(d, 0xF001AEC1)
+	d = append(d, poseV4Bytes()...)
+	if u, ok := DecodePlayerUpdateV4(d); !ok || u.Group10 != 5 || u.Pose != 17 {
+		t.Fatalf("0x18: ok=%v u=%+v", ok, u)
 	}
 }
