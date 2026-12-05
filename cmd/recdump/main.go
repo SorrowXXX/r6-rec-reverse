@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strconv"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
@@ -49,8 +50,25 @@ func main() {
 	f, ok := format.Frame(r.Data)
 	if !ok {
 		if r.Container != nil {
-			printContainerSummary(os.Stdout, r)
-			return
+			// The container fallback is the whole layout of a
+			// pre-Y10 file. On a file at or past the u32 switch
+			// the sections model should have framed, so a Frame
+			// failure there means the file is corrupt or drifted:
+			// print the streams with neutral wording and keep
+			// the non-zero exit.
+			// V4 headers carry the code in the "version" pair
+			// and have no "code" pair.
+			codeStr := r.Header.Get("code")
+			if codeStr == "" {
+				codeStr = r.Header.Get("version")
+			}
+			code, _ := strconv.Atoi(codeStr)
+			preY10 := code > 0 && code < codeFirstU32
+			printContainerSummary(os.Stdout, r, preY10)
+			if preY10 {
+				return
+			}
+			os.Exit(2)
 		}
 		fmt.Println("frame     the prelude + channels model does not read this file exactly")
 		os.Exit(2)
@@ -113,14 +131,24 @@ func containerSummary(r *rec.Replay) []streamSummary {
 	return out
 }
 
-func printContainerSummary(w io.Writer, r *rec.Replay) {
+// codeFirstU32 is the first header code measured with the u32
+// EntityChannel record layout (format's codeFirstU32, a Y9S2 beta
+// build). Below it, a container whose streams Frame cannot read is
+// a pre-Y10 file; at or above it, the same failure is an error.
+const codeFirstU32 = 8365666
+
+func printContainerSummary(w io.Writer, r *rec.Replay, preY10 bool) {
 	rows := containerSummary(r)
 	total := 0
 	for _, s := range rows {
 		total += s.Bytes
 	}
 	fmt.Fprintln(w, "frame     the prelude + channels model does not read this file exactly;")
-	fmt.Fprintln(w, "          the container streams are the whole layout (pre-Y10 file)")
+	if preY10 {
+		fmt.Fprintln(w, "          the container streams are the whole layout (pre-Y10 file)")
+	} else {
+		fmt.Fprintln(w, "          the container streams are the whole layout")
+	}
 	fmt.Fprintf(w, "%-12s %-22s %10s %12s %7s\n", "hash", "channel", "entries", "bytes", "share")
 	for _, s := range rows {
 		name := format.SectionName(s.Hash)
