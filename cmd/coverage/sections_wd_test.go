@@ -217,3 +217,29 @@ func TestFXList4ColourAlpha(t *testing.T) {
 		wantLevels(t, "L4", spanLevels(len(fx), c.o), 5, map[[2]int]level{{20, 24}: tc.want})
 	}
 }
+
+// H-568: a non-blood List 0 record keeps its entity B and tag when they agree.
+func TestFXList0EntityB(t *testing.T) {
+	le := binary.LittleEndian
+	for _, tc := range []struct {
+		eb   uint64
+		tag  uint32
+		want level
+	}{{0, 0, levelProbable}, {0xF00F7557, 1, levelProbable}, {0, 2, levelUnknown}} {
+		fx := []byte{0x01}
+		fx = le.AppendUint32(fx, 1)
+		fx = le.AppendUint64(fx, 0x1234)
+		fx = le.AppendUint64(fx, 0xF0000001)
+		fx = le.AppendUint32(fx, 9)
+		fx = le.AppendUint32(fx, 0)
+		fx = le.AppendUint64(fx, tc.eb)
+		fx = le.AppendUint32(fx, tc.tag)
+		s := newScanner(fx)
+		c := &cur{b: fx, e: len(fx), o: &out{}}
+		s.g3D6A(c, "test")
+		if c.bad || c.p != c.e {
+			t.Fatal("not read exactly")
+		}
+		wantLevels(t, "L0", spanLevels(len(fx), c.o), 5, map[[2]int]level{{20, 24}: levelUnknown, {24, 36}: tc.want})
+	}
+}
