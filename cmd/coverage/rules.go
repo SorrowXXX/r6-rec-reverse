@@ -84,7 +84,7 @@ var knownHashes = map[uint32]knownHash{
 	0x44186B66: {"Count", Probable},
 
 	// Per-entity catalogue (pass 0 guesses, renamed by pass 1/3 when a name exists).
-	0xA374F4B6: {"entity tick / sequence counter", Probable},
+	0xA374F4B6: {"SpreadPixelAmount (WeaponReticleViewModel, H-577)", Probable},
 	0xA80080B0: {"CanDisplayReticle (H-120)", Probable},
 	0xD373835C: {"ProgressRatio", Probable},
 	0x54E5D055: {"RefillRatio", Probable},
