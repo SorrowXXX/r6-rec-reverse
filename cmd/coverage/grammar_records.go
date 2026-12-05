@@ -1198,7 +1198,12 @@ func gAnimBlock(c *cur, l int) {
 func scorePBlock(c *cur, h uint32, l int) {
 	start := c.p
 	sz := l - 4
-	c.take(sz, levelFramed)
+	if censusOn {
+		c.siteBlock(h, sz)
+	}
+	if c.need(sz) {
+		c.p += sz
+	}
 	var n1, n2 int
 	hasTwoSub := false
 	if !c.bad && knownPBlockHashes[h] && sz >= 8 {

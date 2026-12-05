@@ -12,13 +12,20 @@ import (
 type level uint8
 
 const (
-	levelUnknown  level = iota // nothing known
-	levelFramed                // structure / boundaries known, meaning not
-	levelProbable              // meaning guessed from value patterns
-	levelDecoded               // meaning confirmed against ground truth
+	levelUnknown level = iota // nothing known
+	levelFramed               // structure / boundaries known, meaning not
+	// levelConstant: the bytes hold the one value they hold on every record of
+	// the sample (fixed for all files, or fixed per round / entity class where
+	// the grammar says so), and the grammar checked that value on this record.
+	// The meaning is "unused / reserved as far as the replays show": the byte
+	// is accounted for, not understood (H-600).
+	levelConstant
+	levelProbable // meaning guessed from value patterns
+	levelDecoded  // meaning confirmed against ground truth
+	numLevels     = int(levelDecoded) + 1
 )
 
-var levelNames = [...]string{"unknown", "framed", "probable", "decoded"}
+var levelNames = [...]string{"unknown", "framed", "constant", "probable", "decoded"}
 
 func (l level) String() string { return levelNames[l] }
 
@@ -96,6 +103,7 @@ type scanner struct {
 	// V4 entity stream section (container views, see containerView).
 	secClasses []uint32
 	codeVer    int                // header code (0 if unknown)
+	roundFirst map[roundKey]uint64 // values seen first in this round (takeRoundConst)
 	preY10     []format.PreY10Era // pre-Y9S2 update layouts to try (nil from Y9S2 on)
 	hudV4      *format.HudStateV4 // V4 HUD tree after the records read so far (gHud)
 }
@@ -110,6 +118,7 @@ func newScanner(b []byte) *scanner {
 		spawnChain:  map[uint64][]uint32{},
 		spawnAsset:  map[uint64]uint64{},
 		spawnParent: map[uint64]uint64{},
+		roundFirst:  map[roundKey]uint64{},
 	}
 }
 
@@ -182,9 +191,31 @@ type out struct {
 	spans   []span
 	tlvs    []tlvHit
 	records []recordRef
+	cen     []censusSpan // framed reads, for -census
+	// first is the scanner's table of values seen first in this round (file)
+	// for the fields that hold one value per round; pend holds the values
+	// this entry saw first, added to the table when the entry is committed.
+	first map[roundKey]uint64
+	pend  []roundVal
 }
 
-func (o *out) reset() { o.spans, o.tlvs, o.records = o.spans[:0], o.tlvs[:0], o.records[:0] }
+func (o *out) reset() {
+	o.spans, o.tlvs, o.records = o.spans[:0], o.tlvs[:0], o.records[:0]
+	o.cen, o.pend = o.cen[:0], o.pend[:0]
+}
+
+// roundKey names a field that holds one value per round and class: class is
+// the block or component hash (or any id the grammar gives the class), off the
+// field offset in it.
+type roundKey struct {
+	class uint64
+	off   int
+}
+
+type roundVal struct {
+	k roundKey
+	v uint64
+}
 
 type cur struct {
 	b    []byte
@@ -206,6 +237,9 @@ func (c *cur) u8() int {
 	if !c.need(1) {
 		return 0
 	}
+	if censusOn {
+		c.site(1)
+	}
 	v := c.b[c.p]
 	c.p++
 	return int(v)
@@ -214,6 +248,9 @@ func (c *cur) u8() int {
 func (c *cur) u16() int {
 	if !c.need(2) {
 		return 0
+	}
+	if censusOn {
+		c.site(2)
 	}
 	v := binary.LittleEndian.Uint16(c.b[c.p:])
 	c.p += 2
@@ -224,6 +261,9 @@ func (c *cur) u32() uint32 {
 	if !c.need(4) {
 		return 0
 	}
+	if censusOn {
+		c.site(4)
+	}
 	v := binary.LittleEndian.Uint32(c.b[c.p:])
 	c.p += 4
 	return v
@@ -232,6 +272,9 @@ func (c *cur) u32() uint32 {
 func (c *cur) u64() uint64 {
 	if !c.need(8) {
 		return 0
+	}
+	if censusOn {
+		c.site(8)
 	}
 	v := binary.LittleEndian.Uint64(c.b[c.p:])
 	c.p += 8
@@ -245,8 +288,98 @@ func (c *cur) take(n int, l level) {
 	}
 	if l > levelFramed {
 		c.o.spans = append(c.o.spans, span{c.p, c.p + n, l})
+	} else if censusOn {
+		c.site(n)
 	}
 	c.p += n
+}
+
+// takeConst advances over len(want) bytes. They are constant when they equal
+// want on this record, the value the sample always shows there (H-600); any
+// other value leaves them framed.
+func (c *cur) takeConst(want ...byte) {
+	n := len(want)
+	if !c.need(n) {
+		return
+	}
+	if string(c.b[c.p:c.p+n]) == string(want) {
+		c.o.spans = append(c.o.spans, span{c.p, c.p + n, levelConstant})
+	} else if censusOn {
+		c.site(n)
+	}
+	c.p += n
+}
+
+// takeZero is takeConst for n zero bytes.
+func (c *cur) takeZero(n int) {
+	if !c.need(n) {
+		return
+	}
+	for i := 0; i < n; i++ {
+		if c.b[c.p+i] != 0 {
+			if censusOn {
+				c.site(n)
+			}
+			c.p += n
+			return
+		}
+	}
+	c.o.spans = append(c.o.spans, span{c.p, c.p + n, levelConstant})
+	c.p += n
+}
+
+// takeConstU32 is takeConst for one little-endian u32.
+func (c *cur) takeConstU32(v uint32) {
+	c.takeConst(byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+}
+
+// constAt marks [a, a+len(want)) constant when the bytes equal want (fields
+// already read, or inside a block taken as framed).
+func (c *cur) constAt(a int, want ...byte) {
+	if c.bad || a < 0 || a+len(want) > c.e {
+		return
+	}
+	if string(c.b[a:a+len(want)]) == string(want) {
+		c.o.spans = append(c.o.spans, span{a, a + len(want), levelConstant})
+	}
+}
+
+// takeRoundConst advances over n <= 8 bytes of a field that holds one value
+// per round for its class (key k). They are constant when they equal the value
+// the field had on the first record of this round that was read exactly
+// (H-600); a later different value leaves them framed.
+func (c *cur) takeRoundConst(k roundKey, n int) {
+	if !c.need(n) {
+		return
+	}
+	if c.roundConstAt(k, c.p, n) {
+		c.o.spans = append(c.o.spans, span{c.p, c.p + n, levelConstant})
+	} else if censusOn {
+		c.site(n)
+	}
+	c.p += n
+}
+
+// roundConstAt reports whether the n <= 8 bytes at a equal the value seen
+// first in this round for key k (and records the value if it is the first).
+func (c *cur) roundConstAt(k roundKey, a, n int) bool {
+	if n <= 0 || n > 8 || a < 0 || a+n > c.e {
+		return false
+	}
+	var v uint64
+	for i := 0; i < n; i++ {
+		v |= uint64(c.b[a+i]) << (8 * uint(i))
+	}
+	if w, ok := c.o.first[k]; ok {
+		return w == v
+	}
+	for _, pv := range c.o.pend {
+		if pv.k == k {
+			return pv.v == v
+		}
+	}
+	c.o.pend = append(c.o.pend, roundVal{k, v})
+	return true
 }
 
 // markBack marks [a, c.p) at level l (fields already read).
@@ -268,15 +401,16 @@ func (c *cur) markAt(a, z int, l level) {
 // record exactly to its last byte (H-452).
 const structLevel = levelDecoded
 
-type savePoint struct{ p, ns, nt, nr int }
+type savePoint struct{ p, ns, nt, nr, nc, np int }
 
 func (c *cur) save() savePoint {
-	return savePoint{c.p, len(c.o.spans), len(c.o.tlvs), len(c.o.records)}
+	return savePoint{c.p, len(c.o.spans), len(c.o.tlvs), len(c.o.records), len(c.o.cen), len(c.o.pend)}
 }
 
 func (c *cur) restore(sp savePoint) {
 	c.p, c.bad = sp.p, false
 	c.o.spans, c.o.tlvs, c.o.records = c.o.spans[:sp.ns], c.o.tlvs[:sp.nt], c.o.records[:sp.nr]
+	c.o.cen, c.o.pend = c.o.cen[:sp.nc], c.o.pend[:sp.np]
 }
 
 // try runs alternatives until one succeeds (and, if exact, ends at c.e).
@@ -299,6 +433,14 @@ func (s *scanner) commit(o *out) {
 	}
 	s.tlvs = append(s.tlvs, o.tlvs...)
 	s.records = append(s.records, o.records...)
+	for _, pv := range o.pend {
+		if _, ok := s.roundFirst[pv.k]; !ok {
+			s.roundFirst[pv.k] = pv.v
+		}
+	}
+	if censusOn {
+		theCensus.add(s, o.cen)
+	}
 }
 
 // ---- File model (H-300a) -----------------------------------------------------
@@ -449,7 +591,7 @@ func (s *scanner) run() {
 	for _, sc := range s.secs {
 		present[sc.hash] = true
 	}
-	var o out
+	o := out{first: s.roundFirst}
 	// Prelude: one block per section (H-300a); each block is read by the
 	// grammar of its section (H-300b, probable). When V7/V8 Track Directory
 	// metadata is present, preludeKinds gives the channel deterministically.
