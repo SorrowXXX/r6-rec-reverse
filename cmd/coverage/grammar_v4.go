@@ -160,6 +160,10 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 			n := o + 11 + j*format.PoseNodeLenV4
 			put(n, 16)    // node hash, second hash, entity reference
 			put(n+20, 32) // position (w = 1) and quaternion
+			// Unused node bytes: +16 u32 0 and +53..+55 FF FF FF on
+			// 14 146 289 / 14 146 289 nodes (H-492, H-600).
+			c.constAt(start+n+16, 0, 0, 0, 0)
+			c.constAt(start+n+53, 0xFF, 0xFF, 0xFF)
 			if isWeightV4(nd.A) {
 				put(n+56, 4) // weight A
 			}

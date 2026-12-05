@@ -223,6 +223,11 @@ type cur struct {
 	bad  bool
 	o    *out
 	era  format.UpdateEra // FC-UPDATE group layout of the file (H-451)
+	// cls is the entity class of the record being read (its SPAWN asset id,
+	// or its class hash when it has none; 0 outside entity records). cenSub
+	// splits one read site of the census by a tag the grammar sets.
+	cls    uint64
+	cenSub uint32
 }
 
 func (c *cur) need(n int) bool {

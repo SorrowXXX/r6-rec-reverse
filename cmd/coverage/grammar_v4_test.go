@@ -218,7 +218,7 @@ func TestGEntityV4PlayerPose(t *testing.T) {
 		{16, levelProbable},        // node count
 		{node, levelProbable},      // node hash
 		{node + 15, levelProbable}, // entity uid
-		{node + 16, 0},             // u32 0
+		{node + 16, levelConstant}, // u32 0 (H-492)
 		{node + 20, levelProbable}, // position
 		{node + 51, levelProbable}, // quaternion
 		{node + 52, 0},             // slot

@@ -24,12 +24,25 @@ var censusOn, censusSites bool
 
 type censusKey struct {
 	pc  uintptr // call site of the read (0 for a block site)
-	sub uint64  // block hash << 32 | block size (0 for a code site)
+	sub uint64  // block hash << 32 | block size; for a code site, the cursor's cenSub
 }
 
 type censusSpan struct {
 	a, z int
 	key  censusKey
+	cls  uint64 // entity class of the record (0 outside entity records)
+}
+
+// censusClassKey names the bytes of one site read on the entities of one
+// class inside one file.
+type censusClassKey struct {
+	key censusKey
+	cls uint64
+}
+
+type censusClassFirst struct {
+	seen  []bool
+	first []byte
 }
 
 type censusStat struct {
@@ -40,6 +53,8 @@ type censusStat struct {
 	files      int32
 	fileFirst  byte
 	fileVaries bool // changed inside at least one file
+	clsVaries  bool // changed inside at least one (file, entity class)
+	clsGroups  int32
 	vals       [4]byte
 	cnts       [4]uint32
 	nv         uint8
@@ -48,9 +63,13 @@ type censusStat struct {
 type census struct {
 	sites map[censusKey][]censusStat
 	file  int32
+	// byClass holds the first value per (site, entity class) of the current
+	// file; clsFile is the file it belongs to.
+	byClass map[censusClassKey]*censusClassFirst
+	clsFile int32
 }
 
-var theCensus = &census{sites: map[censusKey][]censusStat{}}
+var theCensus = &census{sites: map[censusKey][]censusStat{}, clsFile: -1}
 
 const censusMaxOff = 4096
 
@@ -64,7 +83,7 @@ func (c *cur) site(n int) {
 	if runtime.Callers(3, pcs[:]) == 0 {
 		return
 	}
-	c.o.cen = append(c.o.cen, censusSpan{c.p, c.p + n, censusKey{pc: pcs[0]}})
+	c.o.cen = append(c.o.cen, censusSpan{c.p, c.p + n, censusKey{pc: pcs[0], sub: uint64(c.cenSub)}, c.cls})
 }
 
 // siteBlock records the next n bytes as the body of block hash h.
@@ -72,15 +91,31 @@ func (c *cur) siteBlock(h uint32, n int) {
 	if c.bad || n <= 0 || c.o == nil || c.p+n > c.e {
 		return
 	}
-	c.o.cen = append(c.o.cen, censusSpan{c.p, c.p + n, censusKey{sub: uint64(h)<<32 | uint64(uint32(n))}})
+	c.o.cen = append(c.o.cen, censusSpan{c.p, c.p + n, censusKey{sub: uint64(h)<<32 | uint64(uint32(n))}, c.cls})
 }
 
 // add counts the bytes of the committed spans that no grammar gave a meaning.
 func (cs *census) add(s *scanner, spans []censusSpan) {
+	if cs.clsFile != cs.file || cs.byClass == nil {
+		cs.byClass, cs.clsFile = map[censusClassKey]*censusClassFirst{}, cs.file
+	}
 	for _, sp := range spans {
 		n := sp.z - sp.a
 		if n > censusMaxOff {
 			n = censusMaxOff
+		}
+		var cf *censusClassFirst
+		if sp.cls != 0 {
+			ck := censusClassKey{sp.key, sp.cls}
+			cf = cs.byClass[ck]
+			if cf == nil {
+				cf = &censusClassFirst{}
+				cs.byClass[ck] = cf
+			}
+			if len(cf.seen) < n {
+				cf.seen = append(cf.seen, make([]bool, n-len(cf.seen))...)
+				cf.first = append(cf.first, make([]byte, n-len(cf.first))...)
+			}
 		}
 		st := cs.sites[sp.key]
 		if len(st) < n {
@@ -104,6 +139,14 @@ func (cs *census) add(s *scanner, spans []censusSpan) {
 				t.files++
 			} else if b != t.fileFirst {
 				t.fileVaries = true
+			}
+			if cf == nil {
+				t.clsVaries = true // no class: not a per-class byte
+			} else if !cf.seen[i] {
+				cf.seen[i], cf.first[i] = true, b
+				t.clsGroups++
+			} else if b != cf.first[i] {
+				t.clsVaries = true
 			}
 			t.n++
 			k := 0
@@ -175,6 +218,9 @@ func (cs *census) write(w io.Writer) {
 			fn := runtime.FuncForPC(r.key.pc - 1)
 			file, line := fn.FileLine(r.key.pc - 1)
 			fmt.Fprintf(w, "SITE %s:%d %s", filepath.Base(file), line, filepath.Ext(fn.Name()))
+			if r.key.sub != 0 {
+				fmt.Fprintf(w, " sub %#x", r.key.sub)
+			}
 		}
 		fmt.Fprintf(w, "  bytes %d  records %d  files %d  constant %d  per-file %d  varying %d\n", r.bytes, maxN, files, cB, fB, vB)
 		// Runs of offsets of one kind: C constant (with the value), F constant
@@ -214,6 +260,8 @@ func (cs *census) write(w io.Writer) {
 				}
 				if !t.fileVaries {
 					fmt.Fprintf(w, " (one value per file)")
+				} else if !t.clsVaries {
+					fmt.Fprintf(w, " (one value per class and file: %d groups)", t.clsGroups)
 				}
 			}
 			fmt.Fprintln(w)

@@ -84,7 +84,7 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		c.o.spans = append(c.o.spans, span{q, body, levelDecoded}) // ref8 + size + archetype (H-001)
 		var key string
 		parsed := false
-		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra}
+		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref)}
 		sp := rc.save()
 		switch arch {
 		case archUpdate:
@@ -145,6 +145,15 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		c.o.records = append(c.o.records, recordRef{off: q, end: end, key: key, parsed: parsed})
 	}
 	c.p = c.e
+}
+
+// classOf is the entity class of ref: its SPAWN asset id, or its class hash
+// when the SPAWN carried none (0 before the SPAWN is read).
+func (s *scanner) classOf(ref uint64) uint64 {
+	if a := s.spawnAsset[ref]; a != 0 {
+		return a
+	}
+	return uint64(s.classHash[ref])
 }
 
 func (s *scanner) recordSpawnMeta(ref uint64, body, end int) {
@@ -1592,6 +1601,7 @@ const (
 
 // gPlayerD reads component 0xDDA8C5A6 (player D group, H-208, H-235, H-500).
 func gPlayerD(c *cur, mode playerDMode) {
+	defer func() { c.cenSub = 0 }()
 	mask := c.u32()
 	c.markBack(c.p-4, structLevel) // field mask (H-208)
 	order := playerDOrder
@@ -1625,6 +1635,7 @@ func gPlayerD(c *cur, mode playerDMode) {
 			continue
 		}
 		mask &^= 1 << uint(bit)
+		c.cenSub = uint32(mode)<<8 | uint32(bit)
 		switch bit {
 		case 0:
 			n := c.u16()
@@ -1726,6 +1737,7 @@ func gD266(c *cur, y11s3Plus bool) { gD266Tags(c, y11s3Plus, false) }
 // value [fl u16][sub u32][f32] (+ 8 B when sub = 8), 4 bytes shorter than
 // later seasons (H-456).
 func gD266Tags(c *cur, y11s3Plus, short0A bool) {
+	defer func() { c.cenSub = 0 }()
 	n := c.u8()
 	c.markBack(c.p-1, structLevel) // tag count (H-212)
 	tagMap := class266DTag
@@ -1737,6 +1749,7 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 		if _, ok := tagMap[tag]; ok {
 			c.markBack(c.p-1, structLevel) // tag: value layout (H-212)
 		}
+		c.cenSub = uint32(tag)
 		switch tag {
 		case 0x02:
 			fl := c.u16()

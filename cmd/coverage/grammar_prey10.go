@@ -37,6 +37,7 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 		c.bad = true
 		return
 	}
+	defer func() { c.cenSub = 0 }()
 	base := c.p
 	var itemType byte
 	var itemHash, animHash uint32
@@ -50,6 +51,7 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			return
 		}
 		b := c.b[c.p : c.p+f.Len]
+		c.cenSub = uint32(f.Kind)<<16 | uint32(f.Bit)&0xFFFF
 		switch f.Kind {
 		case format.FMask:
 			c.take(1, levelProbable) // group mask over the pre-Y10 chain order (H-520)
@@ -156,6 +158,41 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 		case format.FLink:
 			c.take(4, levelFramed)
 			c.take(8, levelProbable) // parent / attachment entity ref
+		case format.FTransformFlags, format.FAttachCount, format.FAttachKind, format.FPacketTagCount,
+			format.FAnimLen, format.FPacketTailCount, format.FListCount, format.FPlayerDMask,
+			format.FPlayerDRefCount, format.FPlayerDTailLen, format.FWeaponDCount, format.FWeaponDTag,
+			format.FPolyCount:
+			// Masks, counts, lengths and tags that decide how many bytes
+			// follow: checked by the exact read of the record (H-452, as the
+			// same words of the Y9S2+ groups).
+			c.take(f.Len, structLevel)
+		case format.FListHeader:
+			if f.Len != 5 {
+				c.take(f.Len, levelFramed)
+				break
+			}
+			c.take(2, levelFramed) // X and the second byte: open
+			c.take(1, structLevel) // 1: a 195 B block follows (H-532)
+			c.take(1, levelFramed) // a: open
+			c.take(1, structLevel) // item count (H-203, H-452)
+		case format.FListBlockCount:
+			if f.Len != 2 {
+				c.take(f.Len, levelFramed)
+				break
+			}
+			c.take(1, levelFramed) // a: open
+			c.take(1, structLevel) // item count (H-532, H-452)
+		case format.FPacketFlag:
+			c.takeConst(1) // u8 1 on 1 194 176 / 1 194 176 packets (H-600)
+		case format.FAttachFlag:
+			c.takeZero(f.Len) // u8 0 on 5 890 / 5 890 attachments (H-600)
+		case format.FDroneRest:
+			if f.Len < 5 {
+				c.take(f.Len, levelFramed)
+				break
+			}
+			c.takeZero(5) // 5 x u8 0 on 58 880 / 58 880 (H-533, H-600)
+			c.take(f.Len-5, levelFramed)
 		default:
 			c.take(f.Len, levelFramed)
 		}
@@ -225,6 +262,14 @@ func scoreWeaponDValuePreY10(c *cur, tag byte, b []byte) {
 			return
 		}
 		c.take(6, levelFramed)
+	case tag == 0x08 && len(b) == 6:
+		c.takeConst(0x00, 0x02) // u16 0x0200 on 30 249 / 30 249 values (H-600)
+		c.take(4, levelFramed)
+	case tag == 0x03 && len(b) == 2:
+		// [u16]: the high byte is 0 on 554 080 / 554 080 values (H-600);
+		// the low byte (0x10 or 0) is open.
+		c.take(1, levelFramed)
+		c.takeZero(1)
 	default:
 		c.take(len(b), levelFramed)
 	}
