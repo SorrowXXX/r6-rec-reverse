@@ -971,6 +971,93 @@ func DecodeSoundChannel(b []byte) (SoundFrame, error) {
 	return out, nil
 }
 
+// ============================================================================
+// TimelineChannel (0x832DE4EE) — Y9S2 compact multi-list format
+// ============================================================================
+
+// TimelineKillY9S2 is one 21-byte kill record from a Y9S2 TimelineChannel
+// payload: [u32 tick][u32 kind][u64 killer ref][u32 side][u8 ordinal].
+// Kind is 1 on every record of the measured corpus. KillerRef is a per-round
+// pawn/source ref (it changes every round; it is not an account id). Side is
+// the team side carried by the record (3 or 4), constant per killer within a
+// round; which team's side it is cannot be distinguished on the measured
+// corpus (probable: the victim's). Ordinal is the killer's sequential kill
+// count within the round, starting at 1.
+type TimelineKillY9S2 struct {
+	Tick      uint32
+	Kind      uint32
+	KillerRef uint64
+	Side      uint32
+	Ordinal   byte
+}
+
+// TimelinePhaseY9S2 is one 8-byte flow record from a Y9S2 TimelineChannel
+// payload: [u32 tick][u32 code]. Measured anchors (4 rounds): code 1 is
+// always the first record (tick 2, round start), code 2 lands within 17
+// ticks of the HUD clock's action-phase start, code 3 is always the last
+// record (round end). Codes 4 and 5 are unmeasured.
+type TimelinePhaseY9S2 struct {
+	Tick uint32
+	Code uint32
+}
+
+// TimelineY9S2Frame holds the two lists of the Y9S2 TimelineChannel format.
+type TimelineY9S2Frame struct {
+	Kills  []TimelineKillY9S2
+	Phases []TimelinePhaseY9S2
+}
+
+// DecodeTimelineY9S2 decodes a Y9S2 (measured on Y9S2_Beta01, code 8365666)
+// TimelineChannel payload exactly:
+//
+//	[u32 0][u32 nk][nk x 21 B kills][u32 np][np x 8 B phases]
+//
+// The channel re-sends the full cumulative lists on each update. The leading
+// word is 0 on every measured payload (29/29 across 4 rounds); a non-zero
+// value would head a first list whose record size is unmeasured, so it is
+// rejected. Kills match the rounds' PlayerLifeState -> 4 (death) transitions
+// 25/25, the timeline tick 0..7 ticks before the transition; -> 3 (DBNO)
+// transitions have no kill record. The flat 57 B format is measured again at
+// Y10S3 (code 9319182), so this compact layout is a Y9S2-era island as far as
+// measured.
+func DecodeTimelineY9S2(b []byte) (TimelineY9S2Frame, error) {
+	c := &cursor{b: b, p: 0, e: len(b)}
+	var out TimelineY9S2Frame
+	if z := c.u32(); c.bad || z != 0 {
+		return TimelineY9S2Frame{}, errShort
+	}
+	nk := int(c.u32())
+	if c.bad || nk < 0 || nk > maxAuxItems {
+		return TimelineY9S2Frame{}, errShort
+	}
+	for i := 0; i < nk && !c.bad; i++ {
+		k := TimelineKillY9S2{
+			Tick:      c.u32(),
+			Kind:      c.u32(),
+			KillerRef: c.u64(),
+			Side:      c.u32(),
+			Ordinal:   byte(c.u8()),
+		}
+		if !c.bad {
+			out.Kills = append(out.Kills, k)
+		}
+	}
+	np := int(c.u32())
+	if c.bad || np < 0 || np > maxAuxItems {
+		return TimelineY9S2Frame{}, errShort
+	}
+	for i := 0; i < np && !c.bad; i++ {
+		ph := TimelinePhaseY9S2{Tick: c.u32(), Code: c.u32()}
+		if !c.bad {
+			out.Phases = append(out.Phases, ph)
+		}
+	}
+	if c.bad || c.p != c.e {
+		return TimelineY9S2Frame{}, errShort
+	}
+	return out, nil
+}
+
 // TimelineY11S2Frame holds the five sequential lists of the Y11S2 TimelineChannel format.
 type TimelineY11S2Frame struct {
 	Kills    []TimelineEventY11S3
@@ -983,6 +1070,13 @@ type TimelineY11S2Frame struct {
 // DecodeTimelineY11S2 decodes the Y11S2 5-list TimelineChannel payload:
 // kills (65 B each), downs (52 B each), revives (52 B each), phases (8 B each),
 // and defusers (36 B each: tick u32, kind u32, source u64, seat 20 B).
+// A second, independent measurement on Y11S2_Alpha04 (code 9838928): all 19
+// payloads of two public rounds frame exactly with the fifth list, kills match
+// the rounds' PlayerLifeState -> 4 transitions 17/17 and downs the -> 3
+// transitions 3/3 (timeline tick 0..6 ticks before the transition). The
+// defuser list holds exactly one kind 1 and, 841-842 ticks later (~7 s, the
+// plant time), one kind 2 by the same actor (probable: plant start, planted).
+// The revive list is empty there; its 52 B shape is kept unverified.
 func DecodeTimelineY11S2(b []byte) (TimelineY11S2Frame, error) {
 	c := &cursor{b: b, p: 0, e: len(b)}
 	readSeat := func() TimelineSeat {
