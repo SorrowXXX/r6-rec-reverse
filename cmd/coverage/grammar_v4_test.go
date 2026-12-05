@@ -222,7 +222,7 @@ func TestGEntityV4PlayerPose(t *testing.T) {
 		{node + 20, levelProbable}, // position
 		{node + 51, levelProbable}, // quaternion
 		{node + 52, 0},             // slot
-		{node + 56, 0},             // A
+		{node + 56, levelProbable}, // weight A (1)
 		{len(d) - 1, 0},            // F2
 	} {
 		if lv[tc.off] != tc.want {
@@ -274,6 +274,27 @@ func TestGEntityV4PlayerEvent(t *testing.T) {
 	}{{5, levelProbable}, {6, levelDecoded}, {10, 0}, {13, levelProbable}, {14, 0}, {15, levelProbable}, {18, levelProbable}, {19, 0}} {
 		if lv[tc.off] != tc.want {
 			t.Fatalf("byte %d level %v, want %v", tc.off, lv[tc.off], tc.want)
+		}
+	}
+}
+
+// A node weight outside [0, 1] and other than -1 stays framed.
+func TestGEntityV4PlayerWeightGate(t *testing.T) {
+	d := playerPoseUpdateV4()
+	a := 5 + 12 + 56
+	binary.LittleEndian.PutUint32(d[a:], math.Float32bits(2))
+	var o out
+	c := &cur{b: d, e: len(d), o: &o}
+	(&scanner{}).gEntityV4(c, format.ClassPlayerV4)
+	if c.bad || c.p != c.e {
+		t.Fatal("record not read")
+	}
+	for _, sp := range o.spans {
+		if sp.a <= a && a < sp.z {
+			t.Fatalf("weight 2 marked %v", sp.l)
+		}
+		if sp.a <= a+4 && a+4 < sp.z && sp.l != levelProbable {
+			t.Fatalf("weight B marked %v", sp.l)
 		}
 	}
 }

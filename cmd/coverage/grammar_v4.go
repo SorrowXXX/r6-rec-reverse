@@ -109,9 +109,9 @@ func gTransformV4(c *cur, b []byte) {
 // format.DecodePlayerUpdateV4 (H-460). Probable: the facing quaternion and
 // entity uids of the 0x40 head, the uid of the 0x10 group, and in the 0x08
 // pose group the layer / node counts and per node the two node hashes, the
-// entity reference, the position and the quaternion; the event list is read
-// by gEventListV4. The other head fields, the layer X/Y/Z/F1/F2 bytes and
-// the node slot / A / B fields stay framed.
+// entity reference, the position, the quaternion and the two weights A / B;
+// the event list is read by gEventListV4. The other head fields, the layer
+// X/Y/Z/F1/F2 bytes and the node slot stay framed.
 func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 	put := func(a, n int) {
 		c.o.spans = append(c.o.spans, span{start + a, start + a + n, levelProbable})
@@ -142,13 +142,22 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 	for _, ly := range u.Layers {
 		o := u.Pose + ly.Off
 		put(o+10, 1) // node count
-		for j := range ly.Nodes {
+		for j, nd := range ly.Nodes {
 			n := o + 11 + j*format.PoseNodeLenV4
 			put(n, 16)    // node hash, second hash, entity reference
 			put(n+20, 32) // position (w = 1) and quaternion
+			if isWeightV4(nd.A) {
+				put(n+56, 4) // weight A
+			}
+			if isWeightV4(nd.B) {
+				put(n+60, 4) // weight B
+			}
 		}
 	}
 }
+
+// isWeightV4 reports a pose node weight: a value in [0, 1], or -1 (unset).
+func isWeightV4(v float32) bool { return v == -1 || v >= 0 && v <= 1 }
 
 // gEventListV4 marks a V4 event list at record offset at (H-461): the entry
 // count and each entry's byte count probable, dt decoded (it equals the
