@@ -182,6 +182,7 @@ func main() {
 				s = newScanner(raw)
 				s.setCode(repFile.Header.Get("code"))
 				s.preludeKinds, s.maxPrelude = kinds, len(kinds)
+				s.view = true
 				s.secClasses = classes
 				s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
 				s.shuffle = *shuffle

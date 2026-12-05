@@ -94,6 +94,36 @@ func (c *cur) siteBlock(h uint32, n int) {
 	c.o.cen = append(c.o.cen, censusSpan{c.p, c.p + n, censusKey{sub: uint64(h)<<32 | uint64(uint32(n))}, c.cls})
 }
 
+// Census keys of the file framing (H-300a): the ASCII tags "FBLK" (prelude
+// block header), "FTRL" (prelude trailer), "FSEC" (section header) and "FENT"
+// (entry header).
+const (
+	cenBlockHdr = 0x46424C4B
+	cenTrailer  = 0x4654524C
+	cenSecHdr   = 0x46534543
+	cenEntryHdr = 0x46454E54
+)
+
+// censusFraming records the headers of the prelude blocks, sections and
+// entries of a framed file.
+func (s *scanner) censusFraming() {
+	var sp []censusSpan
+	key := func(h uint32, n int) censusKey { return censusKey{sub: uint64(h)<<32 | uint64(uint32(n))} }
+	q := 0
+	for _, bl := range s.blocks {
+		sp = append(sp, censusSpan{bl.off - 8, bl.off, key(cenBlockHdr, 8), 0})
+		q = bl.off + bl.n
+	}
+	sp = append(sp, censusSpan{q, q + 16, key(cenTrailer, 16), 0})
+	for _, sc := range s.secs {
+		sp = append(sp, censusSpan{sc.off, sc.off + 21, key(cenSecHdr, 21), 0})
+		for _, en := range sc.entries {
+			sp = append(sp, censusSpan{en[0], en[0] + 12, key(cenEntryHdr, 12), 0})
+		}
+	}
+	theCensus.add(s, sp)
+}
+
 // add counts the bytes of the committed spans that no grammar gave a meaning.
 func (cs *census) add(s *scanner, spans []censusSpan) {
 	if cs.clsFile != cs.file || cs.byClass == nil {

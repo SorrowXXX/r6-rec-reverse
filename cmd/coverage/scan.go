@@ -99,6 +99,7 @@ type scanner struct {
 	framed       bool
 	shuffle      bool // control: shuffle entry payloads before reading them
 	maxPrelude   int  // prelude blocks to try (0 = 40); set for container views
+	view         bool // the bytes are a container view (containerView), not file bytes
 	// secClasses, when aligned with secs, gives the entity class of each
 	// V4 entity stream section (container views, see containerView).
 	secClasses []uint32
@@ -501,9 +502,69 @@ func (s *scanner) frameFile() bool {
 			}
 			s.regions = append(s.regions, Region{secName(sc.hash), sc.off, sc.end})
 		}
+		s.scoreFraming(p)
 		return true
 	}
 	return false
+}
+
+// scoreFraming scores the words of the file framing (H-300a) once the file
+// reads as blocks, trailer at p and sections to its last byte (H-602):
+//
+//   - block length, block count, section kind, entry count and entry length
+//     decide how many bytes follow and which grammar reads them; the walk ends
+//     exactly on the last byte of the file (structLevel, H-452 rule);
+//   - the zero words the walk checks, the zero word after each entry length
+//     and the high byte of the two open section header words are constant
+//     (checked here, H-600);
+//   - the trailer word N is the tick of the last entry of the file.
+//
+// A container view (Y6S1 to Y8S2) writes these words itself, with zero in
+// the open ones: there they are constant by construction (view).
+func (s *scanner) scoreFraming(p int) {
+	zero := func(a, n int) {
+		for i := a; i < a+n; i++ {
+			if s.b[i] != 0 {
+				return
+			}
+		}
+		s.mark(a, a+n, levelConstant)
+	}
+	for _, bl := range s.blocks {
+		s.mark(bl.off-8, bl.off-4, structLevel) // block length
+		zero(bl.off-4, 4)
+	}
+	zero(p, 4)
+	s.mark(p+8, p+12, structLevel) // block count
+	zero(p+12, 4)
+	last := -1
+	for _, sc := range s.secs {
+		if s.grammarFor(sc.hash) != nil {
+			s.mark(sc.off, sc.off+4, structLevel) // channel kind
+		}
+		if s.view {
+			zero(sc.off+4, 8)
+		} else {
+			zero(sc.off+7, 1)
+			zero(sc.off+11, 1)
+		}
+		zero(sc.off+12, 1)
+		s.mark(sc.off+13, sc.off+17, structLevel) // entry count
+		zero(sc.off+17, 4)
+		for _, en := range sc.entries {
+			s.mark(en[0]+4, en[0]+8, structLevel) // payload length
+			zero(en[0]+8, 4)
+			if en[1] > last {
+				last = en[1]
+			}
+		}
+	}
+	switch n := int(s.u32(p + 4)); {
+	case s.view && n == len(s.blocks):
+		s.mark(p+4, p+8, levelConstant) // written by the view
+	case !s.view && n == last:
+		s.mark(p+4, p+8, levelProbable) // N: last tick of the round
+	}
 }
 
 func (s *scanner) walkSections(p int) ([]section, bool) {
@@ -582,6 +643,9 @@ func (s *scanner) run() {
 		return
 	}
 	s.framed = true
+	if censusSites {
+		s.censusFraming()
+	}
 	if s.shuffle {
 		s.shufflePayloads()
 	}

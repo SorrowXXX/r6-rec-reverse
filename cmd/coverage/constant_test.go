@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -228,5 +229,82 @@ func TestBlockConstsPreY10(t *testing.T) {
 	}
 	if l := read(7); l != levelConstant {
 		t.Fatalf("the round value again: %v", l)
+	}
+}
+
+// TestScoreFraming: the words of the file framing (H-602). Lengths and
+// counts are structure, the checked zero words constant, a non-zero word in
+// their place stays framed, and N is probable only as the last tick.
+func TestScoreFraming(t *testing.T) {
+	le := binary.LittleEndian
+	build := func(n, third uint32) []byte {
+		var b []byte
+		b = le.AppendUint32(b, 2) // block length
+		b = le.AppendUint32(b, 0)
+		b = append(b, 0xAA, 0xBB)
+		b = le.AppendUint32(b, 0)
+		b = le.AppendUint32(b, n) // N
+		b = le.AppendUint32(b, 1) // block count
+		b = le.AppendUint32(b, 0)
+		b = le.AppendUint32(b, 0x12345678)                      // a kind with no grammar
+		b = append(b, 0x11, 0x22, 0x33, 0, 0x44, 0x55, 0x66, 0) // two open words, high byte 0
+		b = append(b, 0)
+		b = le.AppendUint32(b, 2) // entry count
+		b = le.AppendUint32(b, 0)
+		b = le.AppendUint32(b, 5) // tick
+		b = le.AppendUint32(b, 1) // length
+		b = le.AppendUint32(b, 0)
+		b = append(b, 0xCC)
+		b = le.AppendUint32(b, 7) // tick
+		b = le.AppendUint32(b, 0) // length
+		b = le.AppendUint32(b, third)
+		return b
+	}
+	s := newScanner(build(7, 9))
+	if !s.frameFile() {
+		t.Fatal("not framed")
+	}
+	sec := 10 + 16
+	en := sec + 21
+	for _, tc := range []struct {
+		off  int
+		want level
+	}{
+		{0, structLevel},       // block length
+		{4, levelConstant},     // u32 0
+		{8, levelFramed},       // block payload
+		{10, levelConstant},    // trailer u32 0
+		{14, levelProbable},    // N = last tick
+		{18, structLevel},      // block count
+		{22, levelConstant},    // trailer u32 0
+		{sec, levelFramed},     // kind without a grammar
+		{sec + 4, levelFramed}, // open word
+		{sec + 7, levelConstant},
+		{sec + 8, levelFramed},
+		{sec + 11, levelConstant},
+		{sec + 12, levelConstant},
+		{sec + 13, structLevel}, // entry count
+		{sec + 17, levelConstant},
+		{en, levelProbable},     // tick
+		{en + 4, structLevel},   // length
+		{en + 8, levelConstant}, // u32 0
+		{en + 12, levelFramed},  // payload
+		{en + 13 + 4, structLevel},
+		{en + 13 + 8, levelFramed}, // third word 9: not the constant
+	} {
+		if s.lv[tc.off] != tc.want {
+			t.Errorf("byte %d level %s, want %s", tc.off, levelNames[s.lv[tc.off]], levelNames[tc.want])
+		}
+	}
+	// N that is not the last tick stays framed.
+	s = newScanner(build(8, 0))
+	if !s.frameFile() {
+		t.Fatal("not framed")
+	}
+	if s.lv[14] != levelFramed {
+		t.Errorf("N level %s, want framed", levelNames[s.lv[14]])
+	}
+	if s.lv[en+13+8] != levelConstant {
+		t.Errorf("third word level %s, want constant", levelNames[s.lv[en+13+8]])
 	}
 }
