@@ -153,6 +153,39 @@ func TestStructuralWordsMarked(t *testing.T) {
 	}
 }
 
+// TestListFrameFlagAndBoneIndex: the [Y u16] trailer is probable only when it
+// is a frame flag (0 or 0x0101), the u16 of a type 0x03 item always (H-470).
+func TestListFrameFlagAndBoneIndex(t *testing.T) {
+	levels := func(b []byte) []level {
+		c, ok := readAll(format.UpdateEraY9S2, b, gLists)
+		if !ok {
+			t.Fatal("list not read")
+		}
+		lv := make([]level, len(b))
+		for _, sp := range c.o.spans {
+			for i := sp.a; i < sp.z; i++ {
+				lv[i] = max(lv[i], sp.l)
+			}
+		}
+		return lv
+	}
+	l := y9s2Lists()
+	n := len(l)
+	for _, tc := range []struct {
+		y    uint16
+		want bool
+	}{{0, true}, {0x0101, true}, {0x0202, false}} {
+		binary.LittleEndian.PutUint16(l[n-2:], tc.y)
+		lv := levels(l)
+		if (lv[n-2] == levelProbable) != tc.want || lv[n-1] != lv[n-2] {
+			t.Errorf("Y %#x marked %v", tc.y, lv[n-2])
+		}
+		if lv[11] != levelProbable || lv[12] != levelProbable {
+			t.Errorf("item bone index marked %v", lv[11])
+		}
+	}
+}
+
 func TestPlayerBlockFieldsY10S3AndY9S2(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
@@ -306,5 +339,94 @@ func TestWeaponDShort0AY9S2(t *testing.T) {
 	b[7] = 0 // sub = 0: no extra 8 bytes
 	if _, ok := readAll(format.UpdateEraY9S2, b[:len(b)-8], func(c *cur) { gD266Tags(c, false, true) }); !ok {
 		t.Error("short tag 0x0A with sub 0 not read exactly")
+	}
+}
+
+// y9s2Spawn returns a Y9S2 SPAWN / 0x62 body (H-471) with m slot entries.
+func y9s2Spawn(id uint32, m int) []byte {
+	b := binary.LittleEndian.AppendUint64(nil, 0xF062BD5F)
+	b = binary.LittleEndian.AppendUint32(b, 0)
+	b = binary.LittleEndian.AppendUint32(b, id)
+	for _, v := range []float32{1, 2, 3, 0, 0, 0, 1} { // XYZ, unit quaternion
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+	}
+	b = append(b, 0x01)
+	b = binary.LittleEndian.AppendUint64(b, 0)
+	b = binary.LittleEndian.AppendUint32(b, 1)
+	b = binary.LittleEndian.AppendUint32(b, 0x351CA56E)
+	b = binary.LittleEndian.AppendUint64(b, 0x5420_6C60AC)
+	b = binary.LittleEndian.AppendUint32(b, 0)
+	b = binary.LittleEndian.AppendUint32(b, uint32(m))
+	b = append(b, make([]byte, 16*m)...)
+	return append(b, make([]byte, 16)...)
+}
+
+func TestSpawnLayoutY9S2(t *testing.T) {
+	for _, m := range []int{0, 2} {
+		b := y9s2Spawn(0x2BC689, m)
+		if _, ok := readAll(format.UpdateEraY9S2, b, func(c *cur) { gSpawnLayoutY9S2(c, false) }); !ok {
+			t.Errorf("Y9S2 spawn with %d slots not read exactly", m)
+		}
+		if _, ok := readAll(format.UpdateEraModern, b, func(c *cur) { gSpawnLayout(c, false, false) }); ok {
+			t.Errorf("Y9S2 spawn with %d slots read with the later layout", m)
+		}
+	}
+	if _, ok := readAll(format.UpdateEraY9S2, y9s2Spawn(0, 0)[:92], func(c *cur) { gSpawnLayoutY9S2(c, true) }); ok {
+		t.Error("truncated Y9S2 0x62 body accepted")
+	}
+}
+
+// TestWeaponBlockStateY10S3AndY9S2: the state and duration words of the
+// Y10S3 / Y9S2 weapon blocks are probable only with the measured sub-block size
+// (H-473).
+func TestWeaponBlockStateY10S3AndY9S2(t *testing.T) {
+	for _, tc := range []struct {
+		hash      uint32
+		n1, n2    int
+		want, not []int
+	}{
+		{0xADC7574D, 20, 120, []int{4, 12}, []int{8, 16, 20}},
+		{0xE43A66D2, 24, 136, []int{4, 8}, []int{12, 16, 20, 24}},
+	} {
+		for _, n1 := range []int{tc.n1, tc.n1 + 4} {
+			b := binary.LittleEndian.AppendUint32(nil, uint32(n1))
+			b = append(b, make([]byte, n1)...)
+			b = binary.LittleEndian.AppendUint32(b, uint32(tc.n2))
+			b = append(b, make([]byte, tc.n2)...)
+			c := &cur{b: b, e: len(b), o: &out{}}
+			scorePBlock(c, tc.hash, len(b)+4)
+			lv := make([]level, len(b))
+			for _, sp := range c.o.spans {
+				for i := sp.a; i < sp.z; i++ {
+					lv[i] = max(lv[i], sp.l)
+				}
+			}
+			for _, o := range tc.want {
+				if got := lv[o] == levelProbable; got != (n1 == tc.n1) {
+					t.Errorf("%08X n1 %d: +%d marked %v", tc.hash, n1, o, lv[o])
+				}
+			}
+			for _, o := range tc.not {
+				if o < 4+n1 && lv[o] > levelFramed {
+					t.Errorf("%08X n1 %d: +%d marked %v", tc.hash, n1, o, lv[o])
+				}
+			}
+		}
+	}
+}
+
+// TestTransformBit20Y9S2: transform sub-mask bit 0x20 adds one byte in Y9S2
+// only (H-474).
+func TestTransformBit20Y9S2(t *testing.T) {
+	b := []byte{0x3F}
+	for _, v := range []float32{1, 2, 3, 0, 0, 0, 0, 1} { // XYZ, w, unit quaternion
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+	}
+	b = append(b, 0x01, 0x00, 0x80, 0x00, 0x00) // u8, u16, attachment count 0, bit 0x20 byte
+	if _, ok := readAll(format.UpdateEraY9S2, b, func(c *cur) { gTransform(c, false) }); !ok {
+		t.Error("Y9S2 transform with bit 0x20 not read exactly")
+	}
+	if _, ok := readAll(format.UpdateEraModern, b, func(c *cur) { gTransform(c, false) }); ok {
+		t.Error("transform bit 0x20 accepted outside Y9S2")
 	}
 }

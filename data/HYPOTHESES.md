@@ -659,3 +659,77 @@ Drone update records of Y9S2 (chain `0x725A7F58, 0x00F6E547, 0x8FC28A7A, 0x16F69
 | H-456 | Weapon D tag `0x0A` (Y9S2) = `[fl u16][sub u32][f32]` + `[f32 1.0][u32 0]` when sub = 8 | sub ∈ {0, 3, 7, 8, 9}, fl ∈ 1 … 7; with this size the weapon records end exactly (Y9S2 M=0x38 57 577 / 57 695 exact, was 55 808) | probable (framing) |
 
 Effect: Y9S2 update records read exactly 483 133 → 519 208 of 530 489; EntityChannel decoded + probable Y9S2 44.2 → 45.3 %, Y9S1 36.7 → 37.5 %, Y8S4 23.6 → 23.8 %. `-shuffle` 0.0 %.
+
+## H-470: Lists L trailer Y and item bone index (contributor)
+
+Measured on the four Y9S2 rounds (`corpus\issues\i99`), the Y10S3 round (`corpus\issues\i123`) and three Y11S4 rounds, on the lists of player records (`0x24A9CE56`, H-203).
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-470 | `[Y u16]` list trailer = frame flag: `0x0101` items in the pawn's local frame, `0` world or parent frame (extends H-502 from the feet lists at X = 0, a = 0 to every list) | Y in {0, 0x0101} on every list; lists of type 0x00 items with Y = 0x0101: all items within 1.5 m of the origin on 45 613 / 45 844 (Y10S3), 68 734 / 69 061 (Y11S4), 165 020 / 165 279 (Y9S2); with Y = 0: all farther on 876 / 876, 33 752 / 33 752, 77 142 / 77 142 | probable |
+| H-470 | `[idx u16]` of items 0x03 / 0x07 / 0x0B = bone index in the skeleton of the target (the ref after it, H-227); it is not fixed per hash because each target skeleton numbers its bones from a different base | on one target in one record: `SOCKET_ATT_MGHolster` idx = `MGHolsterSide` idx on 37 212 / 37 212 (Y10S3), 58 122 / 58 122 (Y11S4), 139 327 / 139 327 (Y9S2); `RightHand` = `MGHolster` − 4 on 37 163 / 37 175, 58 043 / 58 046, 139 249 / 139 259 (control, targets shuffled: 5 423, 5 409, 11 476); `0x83D81C2B` = `RightHand` − 2 on 32 039 / 32 050, 53 039 / 53 041, 116 081 / 116 089; the absolute values move from target to target (`RightHand` 113, 128, 137, 227 on four Y10S3 targets) | probable |
+| H-470 | Item tail word `0xFFFFFFxx` (type 0x07 last u32, type 0x04 last u32): bytes 1..3 are always `FF`; byte 0 (1 … 12) is fixed per list header and hash (Y10S3 `(X=2, a=0)` RightHand 6 / LeftHand 3 on 39 193 / 39 193; `SOCKET_ATT_Gun3rd` 12 at `(2, 1)` on 32 074 / 32 074), except in the `(1, 0)` / `(1, 3)` hand lists where LeftHand / RightHand swap 1 and 4; meaning open | Y10S3, Y11S4, Y9S2 lists | framed |
+| H-470 | The `0x00` item weight (last f32) is one value per list: all items of a list carry the same weight | 46 720 / 46 720 (Y10S3), 102 813 / 102 813 (Y11S4) lists; 1.0 on every local-frame list; no relation to foot speed found (r = 0.14 / −0.04), so it stays framed | framed |
+
+Effect on EntityChannel decoded + probable: Y9S2 47.5 → 49.2 %, Y10S3 55.1 → 57.2 %, Y11S4 69.8 → 71.9 %; TOTAL Y9S2 70.5 → 71.4 %, Y10S3 63.4 → 65.0 %, Y11S4 71.9 → 73.7 %. Older seasons: Y8S4 TOTAL 64.1 → 64.2 % (records read by the same list reader); the pre-Y10 walker keeps the bone index framed (not measured there).
+
+## H-471: Y9S2 SPAWN and static-object (0x62) bodies (contributor)
+
+Y9S2 SPAWN (`0x61`) and static map object (`0x62`, single component `0x351CA56E`) bodies did not read with the later layouts (0 % of both). Measured on the four Y9S2 rounds (`corpus\issues\i99`); the reader is `gSpawnLayoutY9S2` and is tried first when the file is detected as Y9S2 (H-451).
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-471 | Body = `[ref u64][u32 0][u32 id][XYZ f32 x 3][unit quaternion][u8][parent u64][n u32][n x class hash][asset u64][u32][m u32][m x 16 B][16 B]`: no pad word around the position (later seasons have one) and a 16-byte tail (later 17); `0x62` bodies carry no transform group after it | read exactly: 1 660 / 1 660 SPAWN and 6 236 / 6 236 `0x62` bodies (were 0); ref echo = record ref and unit quaternion on all of them | probable (layout), decoded (ref echo, SPAWN position and orientation as in later seasons) |
+| H-471 | The u32 after the zero word is distinct per SPAWN of a round and 0 in every `0x62` body; meaning open | 401 / 401, 377 / 377, 404 / 404, 478 / 478 distinct values in the four rounds | framed |
+
+Effect: Y9S2 TOTAL 71.4 → 71.5 %; `archetype 0x62` records 0 → 100 % read, decoded + probable 14.7 → 73.4 %. Y8S1 and Y8S2 TOTAL +0.1 (files the era detection reads with the Y9S2 layout, H-451).
+
+## H-472: more words of the Y9S2 and Y10S3 player blocks (contributor)
+
+Words of the Y9S2 block `0x8B294F62` (H-454) and the Y10S3 block `0x37D9254C` (H-453) that vary and were left `framed`. Offsets after the block hash; the tables are `playerBlockFieldsY9S2` / `playerBlockFieldsY10S3` in `cmd/coverage/rules.go`, each entry with its count. "Event" = a block whose mapped weapon class, swap, reload, fire, hands or item word changed from the previous block of the pawn; "base" = the share of all block-to-block steps that carry such an event; "rolled control" = the same correlation against the signal rolled by n/3.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-472 | Y9S2 hit words: `+120` last hit side, `+124` last hit zone, `+132` damage type | change at a player D bit 10 (health) change on 37 / 46, 53 / 102, 27 / 31 of their changes, while bit 10 changes in 72 of 156 693 blocks; `+120` ≠ 0 exactly with `+124` (24 737 / 24 737) | probable |
+| H-472 | Y9S2 kinematics: `+168` target speed, `+240` pitch angular speed (sign flipped) | r = 0.650 vs position speed (rolled control 0.000), mean 0.90 … 4.34 for gait 0 … 4; r = −0.811 vs the D bit 1 pitch rate on 151 817 steps (rolled control 0.001) | probable |
+| H-472 | Y9S2 weapon / item timing: `+20` weapon action duration, `+36` item / action transition time, `+136` item cycle state, `+428` item phase timer, `+756` item action flag, `+336` f32 1.0 while fire phase `+840` ∈ {1, 2}, `+500` / `+856` weapon-specific f32 of classes 2 and 8, `+920` / `+924` item 532 duration and state | `+20`: 3 149 / 3 163 changes at an event (base 2.7 %); `+36`: 369 / 433 (item alone 301, base 0.4 %); `+136`: 33 / 36; `+428`: 31 / 31; `+756`: 33 / 33; `+336`: 156 693 / 156 693; `+500` ≠ 0 only with class 8 or 2 (5 575 / 5 575), `+856` ≠ 0 exactly with `+500`; `+920` ≠ 0 only with item 532 (390 / 391), `+924` exactly with `+920` | probable |
+| H-472 | Y9S2 states: `+140` death state word, `+320` death sub-state, `+228` vault sub-flag, `+312` loco transition parameter, `+200` idle / walk flag | `+140` ∈ {4, 6, 11} on dead blocks (1 652 / 1 673 such values; as Y10S3 `+32`); `+320` ≠ 0 only with loco 6 (262 / 262); `+228` ≠ 0 only with loco 4 (266 / 266); `+312`: 25 / 27 changes at a loco change; `+200` set with gait 0 / 1 on 31 449 / 32 111, 3 107 / 4 667 changes at a gait change (base 6.4 %) | probable |
+| H-472 | Melee and rappel latches, same words in both seasons and Y11S4: melee action state (Y9S2 `+684`, Y10S3 `+272`, Y11S4 `+0x120`), melee sub-state (`+444` / `+496`), melee target id (`+236` / `+500`); rappel latched states (`+704` / `+468`, `+708` / `+36`) and parameters (Y9S2 `+184`, `+188`; Y10S3 `+524`, `+528`) | Y9S2: ADS 0 and hands 1 at all 18 melee starts; `+444` ≠ 0 exactly with `+684` (156 692 / 156 693); `+236` = −1 on 20 322 / 20 322 blocks after the first melee, 0 before (Y10S3 3 460 / 3 460); rappel words 0 on all blocks before the pawn's first rappel (Y9S2 116 176, Y10S3 29 692), `+704` = −1 after it on 39 197 / 40 517 (Y10S3 13 033 / 13 219); `+184` / `+188` zero exactly when the ever-rappelled flag `+720` is (156 693 / 156 693) | probable |
+| H-472 | Y9S2 `+908` team role: 3 attack, 4 defence | fixed per pawn (45 / 45 pawns); of the value-3 pawns 13 / 20 rappel and 13 drone, 0 reinforce; of the value-4 pawns 0 / 25 rappel, 1 drone, 15 reinforce | probable |
+| H-472 | Y10S3 item timers: `+352` item / action transition time, `+372` item action timer | 105 / 118 changes at an event (item alone 85, base 0.5 %; value set of Y9S2 `+36`); 12 / 12 at an item event | probable |
+| H-472 | Still unexplained and varying (bytes outside the tables that change at least once): Y9S2 103 bytes in 45 words (`+76 108 112 116 128 148 156 160 164 216 220 232 288 304 328 340 348 376 380 400 416 420 432 440 512 520 560 564 616 620 624 628 632 644 776 816 820 824 884 896 904 912 928 984 988`; partial relations: `+824` = `+912` on every block, `+340` follows lean with r = 0.634, `+620` behaves like a smoothed angle, `+624` like a 0 … 1 blend); Y10S3 46 bytes in 22 words (`+80 180 224 228 240 244 284 288 292 348 360 368 384 388 392 412 424 484 548 568 608 636`) | no relation above the thresholds used here | framed |
+
+Effect on decoded + probable: Y9S2 EntityChannel 49.2 → 55.2 %, TOTAL 71.5 → 74.7 %; Y10S3 EntityChannel 57.2 → 59.8 %, TOTAL 65.0 → 66.8 %. Other seasons unchanged (the block hashes only occur in these two).
+
+## H-473: Y10S3 and Y9S2 weapon block state and duration (contributor)
+
+The weapon P-packet blocks `0xADC7574D` (Y10S3, sub-block 1 of 20 B) and `0xE43A66D2` (Y9S2, 24 B) carry the same two words as the Y11S4 weapon block `0x3D215B63` (`+4` state, `+12` duration). Each weapon entity was joined to its owner pawn as the pawn whose player-block fire or reload phase (H-453 `+592` / `+632`, H-454 `+840` / `+848`) changes at the most of the weapon's state-change ticks. Offsets after the block hash.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-473 | Weapon state: Y10S3 `+4`, Y9S2 `+8`; 0 idle, 2 / 3 / 7 / 9 reload, 4 / 5 fire | state changes at the same tick as the owner's fire / reload phase change: 831 / 1 086 (Y10S3), 2 060 / 2 842 (Y9S2); with the ticks shifted by 37: 23 and 7. On the joined blocks (40 594 / 183 340): reload states with the reload phase ≠ 0 on 3 643 / 3 643 (Y10S3) and 9 333 / 9 495 (Y9S2); fire states with the fire phase ≠ 0 on 1 342 / 1 342 and 4 995 / 5 352. Y9S2 state 13 occurs with every hands state (weapon not in hand, open) | probable |
+| H-473 | State duration s: Y10S3 `+12`, Y9S2 `+4` (values 2.4, 2.2, 0.65 … as Y11S4 `+12`) | changes together with the state on 904 / 973 (Y10S3) and 2 004 / 2 692 (Y9S2) of its changes; r = 0.770 / 0.650 vs the length of the non-idle state segment (775 / 2 135 segments) | probable |
+| H-473 | Y10S3 `+20` / Y9S2 `+12` sparse parameter (0.5, 0.85, 0.65 / 1.77, 0.8, 0.4), Y9S2 `+20` flag {0, 1}; Y10S3 `+8`, `+16` and Y9S2 `+16`, `+24` are always 0 | no relation measured; constant on 41 001 / 203 120 blocks | framed |
+
+Effect on decoded + probable: Y10S3 EntityChannel 59.8 → 60.4 %, TOTAL 66.8 → 67.2 %; Y9S2 EntityChannel 55.2 → 55.8 %, TOTAL 74.7 → 75.0 %.
+
+## H-474: Y9S2 transform sub-mask bit 0x20 (contributor)
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-474 | In Y9S2 the transform sub-mask (H-202) can carry bit 0x20 (seen as `S = 0x3F`), which adds one byte; it is 0 whenever the attachment list is empty, and its place relative to that list is open (the two orders read the same records) | 7 798 Y9S2 updates with the bit, 7 338 with an empty list and the byte 0; with it, Y9S2 updates `M=0xC0` read exactly 43.1 → 92.5 % (the single-component `0x351CA56E` updates `M=0xC0` 96 → 6 268 / 6 268). Older files read with the Y9S2 layout carry it too: records with the bit read exactly 3 611 / 4 085 (Y9S1), 2 065 / 2 325 (Y8S4), 10 026 / 11 346 (Y8S2); Y10S3 and later never set it | probable (framing) |
+
+Effect on decoded + probable: Y9S2 EntityChannel 55.8 → 55.9 %; Y8S2 TOTAL 66.0 → 66.1 %, Y8S4 64.2 → 64.3 %, Y9S1 68.4 → 68.5 %.
+
+## H-475: framed bytes that never change (documented as unused)
+
+Bytes that are read exactly by a grammar, stay `framed`, and hold one value in every record measured. They are unused as far as the replays show and stay `framed` (H-452, H-454). Counted on the records read exactly: player and weapon records (`roles` of `0x24A9CE56` lists, P packet blocks, player D) and drone / camera records (chains with `0x725A7F58`, grouped by chain, mask, length and offset, groups of 100 records or more). Corpora: four Y9S2 rounds, one Y10S3 round, eleven Y11S4 rounds.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-475 | Player block: Y9S2 `0x8B294F62` 535 of the 1 001 bytes after the hash, Y10S3 `0x37D9254C` 367 of 701, Y11S4 `0x1DA01F18` 252 positions; the bytes outside the tables that do vary are 103, 50 and 10 | 83.8 MB (Y9S2), 15.8 MB (Y10S3), 87.6 MB (Y11S4) of never-changing bytes | documented as unused |
+| H-475 | Lists L (H-203, H-204): `u32 0` after the ref of items 0x03 / 0x07 / 0x0B, `f32 1.0` after the XYZ of items 0x00 / 0x04, bytes 1 … 3 (`FF FF FF`) of the item 0x07 / 0x04 tail word, and the zero byte of the list header (second byte in Y10S3 / Y11S4, third in Y9S2, H-451) | 12.3 MB (Y9S2), 3.0 MB (Y10S3), 25.6 MB (Y11S4) | documented as unused |
+| H-475 | Weapon blocks: Y9S2 `0xE43A66D2` 12 positions, Y10S3 `0xADC7574D` 8, Y11S4 `0x3D215B63` 12 (`+16`, `+20` and the tail) | 2.3 MB, 0.3 MB, 4.3 MB | documented as unused |
+| H-475 | Drone / camera records: the `0x725A7F58` tail of 79 bytes holds the same eight u64 values (`0x5E6A525458`, `0x5E6A5253D9`, `0x35C93BE9E2`, `0x2B5661C06E`, `0x063B34303C`, `0x0144542116`, `0x0144546392`, `0x0109361347`, top 24 bits 0) and 15 zero bytes in Y9S2, Y10S3 and Y11S4; with the other constant drone bytes | 2.69 MB (Y9S2), 0.43 MB (Y10S3), 3.42 MB (Y11S4); the eight values in 18 696 / 3 490 / 4 616 camera tails (one Y9S2 round has one extra drone type) | documented as unused |
+
+Totals of the rows above (with the Y9S2 P-packet slot byte, 0xFF, 0.35 MB): Y9S2 101.5 MB of 293 MB EntityChannel, Y10S3 19.5 MB of 60 MB, Y11S4 121.0 MB of 526 MB stay `framed` as unused.

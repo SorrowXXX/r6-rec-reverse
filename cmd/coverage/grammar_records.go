@@ -922,6 +922,10 @@ func gTransform(c *cur, in62 bool) {
 		lv = levelProbable // H-211 is probable
 	}
 	sb := c.u8()
+	y9s2Bit := c.era == format.UpdateEraY9S2 && sb&0x20 != 0 // Y9S2 one-byte field (H-474)
+	if y9s2Bit {
+		sb &^= 0x20
+	}
 	if c.bad || sb&0xE0 != 0 {
 		c.bad = true
 		return
@@ -978,6 +982,11 @@ func gTransform(c *cur, in62 bool) {
 			}
 		}
 	}
+	if y9s2Bit {
+		// S&0x20 (Y9S2): one byte, 0 in every record measured; its place relative
+		// to the attachment list is open (the list is empty in every such record).
+		c.take(1, levelFramed)
+	}
 }
 
 // gLists reads component 0x24A9CE56 (Lists L, H-203, H-204, H-502):
@@ -999,16 +1008,23 @@ func gLists(c *cur) {
 				return
 			}
 			c.markAt(c.p-5, c.p-4, structLevel) // item type: payload layout (H-204)
-			scoreListItem(c, t, h, n)
+			scoreListItem(c, t, h, n, levelProbable)
 		}
-		c.take(2, levelFramed) // Y (distinguishes local vs world feet frame at X=0,a=0)
+		// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 = world /
+		// parent frame (H-502, H-470).
+		y := c.u16()
+		if !c.bad {
+			c.markBack(c.p-2, levelIf(y == 0 || y == 0x0101, levelProbable))
+		}
 	}
 }
 
 // scoreListItem marks one list item whose [type u8][hash u32] were just read
 // (c.p is at the payload of n bytes): the hash and the payload fields by
-// type (H-204, H-205, H-227, H-239, H-441, H-502).
-func scoreListItem(c *cur, t byte, h uint32, n int) {
+// type (H-204, H-205, H-227, H-239, H-441, H-502). idxLevel is the level of
+// the u16 bone index of items 0x03 / 0x07 / 0x0B (H-470, measured on Y9S2 and
+// later).
+func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 	bone, isBone := boneHashes[h]
 	if isBone {
 		c.markBack(c.p-4, levelDecoded) // verified IEEE CRC-32 bone/socket hash
@@ -1045,7 +1061,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int) {
 	// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227,
 	// validated 6 619 228/6 619 228), u32 0 (100 %, H-239), then blend
 	// weight f32 in [0,1] (0x03) / pair of f32 weights in [0,1] (0x0B) / u32 (0x07).
-	c.take(2, levelFramed)
+	c.take(2, idxLevel) // bone index in the target's skeleton (H-470)
 	c.take(8, levelDecoded)
 	if t == 0x03 && c.need(8) {
 		c.take(4, levelFramed) // u32 0
@@ -1324,6 +1340,20 @@ func scorePBlock(c *cur, h uint32, l int) {
 				case 0xECBB4B55: // gadget state block (Jager ADS / unique gadgets)
 					if s1 >= 4 {
 						c.o.spans = append(c.o.spans, span{start + 4, start + 8, levelProbable}) // state enum (1=idle, 3=triggered, 4=rearm)
+					}
+				case 0xADC7574D: // Y10S3 weapon block (H-473)
+					if s1 == 20 {
+						c.o.spans = append(c.o.spans,
+							span{start + 4, start + 8, levelProbable},   // weapon state (reload 2/3/7/9, fire 4/5)
+							span{start + 12, start + 16, levelProbable}, // state duration s
+						)
+					}
+				case 0xE43A66D2: // Y9S2 weapon block (H-473)
+					if s1 == 24 {
+						c.o.spans = append(c.o.spans,
+							span{start + 4, start + 8, levelProbable},  // state duration s
+							span{start + 8, start + 12, levelProbable}, // weapon state (reload 2/3/7, fire 4/5)
+						)
 					}
 				case 0x758D6336: // deployable/gadget timer block
 					if s1 >= 8 {
@@ -1732,10 +1762,66 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 // gSpawn reads a SPAWN body (H-210, validated): supports both modern Y10S4+
 // layout and Y9S4-Y10S3 (extra 4 zero bytes before quat).
 func (s *scanner) gSpawn(c *cur, in62 bool) {
+	if s.updEra == format.UpdateEraY9S2 {
+		c.try(true,
+			func() { gSpawnLayoutY9S2(c, in62) },
+			func() { gSpawnLayout(c, in62, false) },
+			func() { gSpawnLayout(c, in62, true) },
+		)
+		return
+	}
 	c.try(true,
 		func() { gSpawnLayout(c, in62, false) },
 		func() { gSpawnLayout(c, in62, true) },
 	)
+}
+
+// gSpawnLayoutY9S2 reads a Y9S2 SPAWN (0x61) or static object (0x62) body
+// (H-471): [ref u64][u32 0][u32 id][XYZ][quaternion][u8][parent u64]
+// [n u32][n x class hash][asset u64][u32][m u32][m x 16 B][16 B]; the 0x62
+// body has no transform group after it and id 0.
+func gSpawnLayoutY9S2(c *cur, in62 bool) {
+	lv := levelDecoded
+	if in62 {
+		lv = levelProbable
+	}
+	c.take(8, lv)          // echo of the entity ref
+	c.take(4, lv)          // always 0
+	c.take(4, levelFramed) // u32 id: distinct per SPAWN of a round, 0 in 0x62 bodies
+	c.take(12, lv)         // position
+	if !c.need(16) {
+		return
+	}
+	c.take(16, levelIf(isUnitQuatBytes(c.b[c.p:c.p+16]), lv)) // orientation
+	c.take(1, levelFramed)
+	c.take(8, levelProbable) // parent ref (0 or F0)
+	n := int(c.u32())
+	if c.bad || n < 0 || n > 32 {
+		c.bad = true
+		return
+	}
+	c.markBack(c.p-4, structLevel) // class hash count
+	c.take(4*n, levelFramed)       // class hash chain
+	c.take(8, levelProbable)       // asset id
+	c.take(4, levelFramed)
+	m := int(c.u32())
+	if c.bad || m < 0 || m > 256 {
+		c.bad = true
+		return
+	}
+	c.markBack(c.p-4, structLevel) // slot count
+	for i := 0; i < m && !c.bad; i++ {
+		if !c.need(16) {
+			return
+		}
+		key := binary.LittleEndian.Uint32(c.b[c.p+8:])
+		if kh, ok := slotHashes[key]; ok {
+			c.take(16, kh.Confidence) // [item id u64][slot hash][category]
+		} else {
+			c.take(16, levelFramed)
+		}
+	}
+	c.take(16, levelFramed)
 }
 
 func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
