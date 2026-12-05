@@ -99,8 +99,73 @@ func TestHUDLotRootRef(t *testing.T) {
 		t.Fatal("not read exactly")
 	}
 	wantLevels(t, "lot", spanLevels(b.Len(), c.o), 5, map[[2]int]level{
-		{0, 1}: levelUnknown, {1, 9}: levelProbable, {9, 17}: levelUnknown,
+		{0, 1}: levelDecoded, {1, 9}: levelProbable, {9, 13}: levelUnknown, {13, 17}: levelDecoded,
 	})
+}
+
+// hudPayload wraps lots into a one-channel HUD payload.
+func hudPayload(lots ...[]byte) []byte {
+	le := binary.LittleEndian
+	var ch []byte
+	for _, l := range lots {
+		ch = append(ch, l...)
+	}
+	b := []byte{1}
+	b = le.AppendUint32(b, uint32(len(ch)))
+	return append(b, ch...)
+}
+
+// H-569: receivers, targets and classes are decoded when they agree with the
+// object graph; a target written with two classes stays at its name level.
+func TestHUDObjectGraph(t *testing.T) {
+	le := binary.LittleEndian
+	const root, a, bad = 0x1D9F92B3F20, 0x1D9F92B3F40, 0x1D9F92B3F60
+	lot := []byte{0x18}
+	lot = le.AppendUint64(lot, root)
+	lot = le.AppendUint32(lot, 0x12345678) // lot class
+	lot = le.AppendUint32(lot, 4)
+	// 1B root.h -> a (class 0xAAAA0001)
+	lot = append(lot, 0x1B)
+	lot = le.AppendUint64(lot, root)
+	lot = le.AppendUint32(lot, 0x0BADF00D)
+	lot = le.AppendUint64(lot, a)
+	lot = le.AppendUint32(lot, 0xAAAA0001)
+	// 23 a.h = u8 7
+	lot = append(lot, 0x23)
+	lot = le.AppendUint64(lot, a)
+	lot = le.AppendUint32(lot, 0x0BADF00E)
+	lot = append(lot, 1, 7)
+	// 1A h -> bad (class 1), then 1A h -> bad (class 2)
+	for _, cls := range []uint32{1, 2} {
+		lot = append(lot, 0x1A)
+		lot = le.AppendUint32(lot, 0x0BADF00F)
+		lot = le.AppendUint64(lot, bad)
+		lot = le.AppendUint32(lot, cls)
+	}
+	b := hudPayload(lot)
+	s := newScanner(b)
+	s.hud = newHUDGraph()
+	if !s.hud.addPayload(b, 0, len(b)) {
+		t.Fatal("graph pre-pass did not read the payload")
+	}
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.gOps(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	lv := spanLevels(len(b), c.o)
+	wantLevels(t, "graph", lv, 0, map[[2]int]level{
+		{0, 5}: levelDecoded, // K, channel length
+		{5, 6}: levelDecoded, {6, 18}: levelDecoded, {18, 22}: levelDecoded, // lot
+		{22, 23}: levelDecoded, {23, 31}: levelDecoded, {31, 35}: levelUnknown, {35, 47}: levelDecoded, // 1B
+		{47, 48}: levelDecoded, {48, 56}: levelDecoded, {56, 60}: levelUnknown, {60, 61}: levelDecoded, {61, 62}: levelUnknown, // 23
+		{62, 63}: levelDecoded, {63, 79}: levelUnknown, // 1A with a two-class target
+	})
+	// Without the pre-pass only the structural words are decoded.
+	s.hud = nil
+	c = &cur{b: b, e: len(b), o: &out{}}
+	s.gOps(c, "test")
+	wantLevels(t, "no graph", spanLevels(len(b), c.o), 0, map[[2]int]level{{23, 31}: levelUnknown, {35, 47}: levelUnknown})
 }
 
 // H-562: an FX kind-3 scalar of a named parameter keeps 4 B of value and

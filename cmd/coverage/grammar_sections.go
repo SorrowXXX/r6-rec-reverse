@@ -15,10 +15,20 @@ import (
 //	op      = 22 hash u8len val | 23 ref8 hash u8len val   (H-302, validated)
 //	        | 1A hash ref8 hash2 | 1B ref8 hash ref8 hash2 (hash2 = class of the target, H-305)
 //	        | 26 hash u32idx u8len val | 1E hash u32idx ref8 hash2 (arrays, H-304)
+//
+// The structural words (K, channel lengths, lot header byte and count, opcodes,
+// value lengths) decide how many bytes follow and are structLevel (H-569, as
+// H-452). Receivers, targets, classes and lot roots are decoded when they agree
+// with the file's object graph (hud_graph.go, H-569).
 func (s *scanner) gOps(c *cur, region string) {
-	k := c.u8()
+	c.take(1, structLevel)
+	k := int(c.b[c.p-1])
 	for i := 0; i < k && !c.bad; i++ {
-		l := int(c.u32())
+		c.take(4, structLevel)
+		if c.bad {
+			return
+		}
+		l := int(binary.LittleEndian.Uint32(c.b[c.p-4:]))
 		if !c.need(l) {
 			return
 		}
@@ -36,6 +46,7 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	save := c.e
 	c.e = end
 	defer func() { c.e = save }()
+	hdrAt := c.p
 	hdr := byte(c.u8())
 	switch hdr {
 	case 0x18:
@@ -45,6 +56,7 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 		c.bad = true
 		return
 	}
+	c.markAt(hdrAt, hdrAt+1, structLevel)
 	// root ref8 (H-561: the view-model object the lot addresses, one per
 	// channel, also the receiver of its 0x23/0x1B ops), class, n.
 	c.take(8, levelProbable)
@@ -52,13 +64,19 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	if c.bad {
 		return
 	}
-	if cls := binary.LittleEndian.Uint32(c.b[c.p-8:]); classNames[cls] != "" {
+	root := binary.LittleEndian.Uint64(c.b[c.p-16:])
+	cls := binary.LittleEndian.Uint32(c.b[c.p-8:])
+	if classNames[cls] != "" {
 		lv := levelProbable
 		if classConfirmed[cls] {
 			lv = levelDecoded // H-407, H-506 Pass B validated
 		}
 		c.o.spans = append(c.o.spans, span{c.p - 8, c.p - 4, lv})
 	}
+	if s.hud != nil && s.hud.rootOK(root, cls) {
+		c.markAt(c.p-16, c.p-4, levelDecoded) // root and its class (H-569)
+	}
+	c.markAt(c.p-4, c.p, structLevel)
 	n := int(binary.LittleEndian.Uint32(c.b[c.p-4:]))
 	for i := 0; i < n && !c.bad; i++ {
 		s.gOp(c, region)
@@ -107,6 +125,7 @@ func (s *scanner) gOp(c *cur, region string) {
 	if c.bad {
 		return
 	}
+	s.markOpGraph(c, start, op, vlen >= 0)
 	if kh, ok := knownHashes[h]; ok {
 		c.markBack(start, kh.Confidence)
 		return
