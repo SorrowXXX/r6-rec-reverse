@@ -101,6 +101,7 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			// The bone index of items 0x03 / 0x07 / 0x0B follows the Y9S2+
 			// relations on these seasons too (H-470, H-601).
 			scoreListItem(c, itemType, itemHash, f.Len, levelProbable)
+			c.listItem++
 		case format.FListTrailer:
 			// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 =
 			// world / parent frame (H-470, measured on Y7S4-Y9S1 in H-601).
@@ -174,6 +175,7 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			// same words of the Y9S2+ groups).
 			c.take(f.Len, structLevel)
 		case format.FListHeader:
+			c.listKey, c.listItem = listKeyOf(c.cls, b[:f.Len]), 0
 			if f.Len != 5 {
 				c.take(f.Len, levelFramed)
 				break
@@ -274,8 +276,9 @@ func scoreWeaponDValuePreY10(c *cur, tag byte, b []byte) {
 		c.take(4, levelFramed)
 	case tag == 0x03 && len(b) == 2:
 		// [u16]: the high byte is 0 on 554 080 / 554 080 values (H-600);
-		// the low byte (0x10 or 0) is open.
-		c.take(1, levelFramed)
+		// the low byte 0x10 / 0 = weapon active, as the tag 0x04 active
+		// flag of the same record (H-611).
+		c.take(1, levelIf(b[0] == 0 || b[0] == 0x10, levelProbable))
 		c.takeZero(1)
 	default:
 		c.take(len(b), levelFramed)

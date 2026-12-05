@@ -1038,10 +1038,12 @@ func gLists(c *cur) {
 		// (X, a), and in Y9S2 (X, b), name the list: each key carries one
 		// bone / socket set. The Y9S2 a does not change the set: open.
 		if c.era == format.UpdateEraY9S2 {
+			c.listKey = listKeyOf(c.cls, c.b[c.p:c.p+4])
 			c.take(2, levelProbable) // X, b
 			c.takeZero(1)
 			c.take(1, levelFramed) // a
 		} else {
+			c.listKey = 0
 			c.take(1, levelProbable) // X
 			c.takeZero(1)
 			c.take(1, levelProbable) // a
@@ -1057,6 +1059,7 @@ func gLists(c *cur) {
 				return
 			}
 			c.markAt(c.p-5, c.p-4, structLevel) // item type: payload layout (H-204)
+			c.listItem = k
 			scoreListItem(c, t, h, n, levelProbable)
 		}
 		// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 = world /
@@ -1102,7 +1105,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		c.take(12, levelDecoded) // foot / toe position (H-205, H-115)
 		c.takeConstU32(f32One)   // f32 1.0 on every item (H-204, H-475)
 		c.take(16, levelDecoded) // foot orientation
-		c.take(4, levelFramed)   // weight in [0, 1]
+		scoreListWeight(c)
 		return
 	}
 	if h == listRootOriginHash && t == 0x04 {
@@ -1112,7 +1115,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		c.take(12, levelProbable)
 		c.takeConstU32(f32One)
 		c.take(16, levelDecoded)
-		c.take(1, levelFramed)
+		scoreListTail(c, h)
 		c.takeConst(0xFF, 0xFF, 0xFF)
 		return
 	}
@@ -1121,12 +1124,12 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		c.takeConstU32(f32One) // f32 1.0 on every item (H-204, H-475)
 		c.take(16, levelProbable)
 		if t == 0x04 {
-			// Tail word 0xFFFFFFxx: bytes 1..3 are FF on every item, the
-			// low byte is open (H-470, H-475).
-			c.take(1, levelFramed)
+			// Tail word 0xFFFFFFxx: bytes 1..3 are FF on every item (H-470,
+			// H-475); the low byte is fixed per list key and hash (H-612).
+			scoreListTail(c, h)
 			c.takeConst(0xFF, 0xFF, 0xFF)
 		} else {
-			c.take(4, levelFramed)
+			scoreListWeight(c)
 		}
 		return
 	}
@@ -1153,12 +1156,53 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 			c.take(8, levelFramed)
 		}
 	} else if t == 0x07 && n == 18 {
-		c.takeZero(4)          // u32 0 on every item (H-239, H-475)
-		c.take(1, levelFramed) // low byte of the tail word 0xFFFFFFxx, open (H-470)
+		c.takeZero(4)     // u32 0 on every item (H-239, H-475)
+		scoreListTail(c, h) // low byte of the tail word 0xFFFFFFxx (H-470, H-612)
 		c.takeConst(0xFF, 0xFF, 0xFF)
 	} else {
 		c.take(n-10, levelFramed)
 	}
+}
+
+// scoreListWeight scores the last f32 of a type 0x00 item: a blend weight in
+// [0, 1] (H-612; 1.0 while the list is applied, eased fades at its ends).
+func scoreListWeight(c *cur) {
+	if !c.need(4) {
+		return
+	}
+	w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+	c.take(4, levelIf(w >= 0 && w <= 1, levelProbable))
+}
+
+// scoreListTail scores the low byte of the 0xFFFFFFxx tail word of items
+// 0x04 / 0x07. Where the list key holds b (Y9S2 and before, H-610) the byte is
+// one value per (entity class, list key, item hash, item index) (H-612): it
+// is constant when it equals the first such item of the round. Without b it
+// is open.
+func scoreListTail(c *cur, h uint32) {
+	if !c.need(1) {
+		return
+	}
+	if c.listKey != 0 {
+		k := roundKey{c.listKey ^ (uint64(h)<<32|uint64(uint32(c.listItem)))*0x9E3779B97F4A7C15, listTailKey}
+		if c.roundConstAt(k, c.p, 1) {
+			c.o.spans = append(c.o.spans, span{c.p, c.p + 1, levelConstant})
+		}
+	}
+	c.p++
+}
+
+// listTailKey tags the list tail bytes in the round table ("LT").
+const listTailKey = 0x4C54
+
+// listKeyOf mixes an entity class and the bytes of a list header into a key
+// that is never 0.
+func listKeyOf(cls uint64, hdr []byte) uint64 {
+	k := cls*0x100000001B3 + 0xCBF29CE484222325
+	for _, x := range hdr {
+		k = (k ^ uint64(x)) * 0x100000001B3
+	}
+	return k | 1
 }
 
 // f32One is the bit pattern of f32 1.0.
@@ -1845,8 +1889,9 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 			}
 			if sz == 2 {
 				// [u16]: the high byte is 0 on 1 375 978 / 1 375 978 values
-				// (H-600); the low byte (0x10 or 0) is open.
-				c.take(1, levelFramed)
+				// (H-600). Tag 0x03 low byte 0x10 / 0 = weapon active, as
+				// the tag 0x04 active flag of the same record (H-611).
+				c.take(1, levelIf(tag == 0x03 && (c.b[c.p] == 0 || c.b[c.p] == 0x10), levelProbable))
 				c.takeZero(1)
 			} else {
 				c.take(sz, levelFramed)

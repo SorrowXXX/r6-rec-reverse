@@ -229,6 +229,10 @@ type cur struct {
 	// splits one read site of the census by a tag the grammar sets.
 	cls    uint64
 	cenSub uint32
+	// listKey / listItem: key of the list being read and index of its item
+	// (H-612); listKey 0 when the list key holds no b byte.
+	listKey  uint64
+	listItem int
 }
 
 func (c *cur) need(n int) bool {
