@@ -194,3 +194,26 @@ func TestDecalZeroTangentAndMarkerFlag(t *testing.T) {
 	}
 	wantLevels(t, "marker", spanLevels(len(m), c.o), 2, map[[2]int]level{{12, 16}: levelProbable, {40, 44}: levelUnknown})
 }
+
+// H-567: the fourth lane of a List 4 colour is its alpha; other vectors keep it framed.
+func TestFXList4ColourAlpha(t *testing.T) {
+	le := binary.LittleEndian
+	for _, tc := range []struct {
+		hash uint32
+		want level
+	}{{0x4AB8E3F1, levelDecoded}, {0x31B59556, levelUnknown}} {
+		fx := []byte{0x10} // list 4 only
+		fx = le.AppendUint32(fx, 1)
+		fx = le.AppendUint32(fx, 7)
+		fx = le.AppendUint32(fx, tc.hash)
+		fx = append(fx, make([]byte, 12)...)
+		fx = le.AppendUint32(fx, 0x3E70F0F2) // 60/255
+		s := newScanner(fx)
+		c := &cur{b: fx, e: len(fx), o: &out{}}
+		s.g3D6A(c, "test")
+		if c.bad || c.p != c.e {
+			t.Fatal("not read exactly")
+		}
+		wantLevels(t, "L4", spanLevels(len(fx), c.o), 5, map[[2]int]level{{20, 24}: tc.want})
+	}
+}

@@ -367,6 +367,10 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			if lv, ok := fxParamHashes[ph]; ok {
 				c.markBack(c.p-4, lv)
 				c.take(12, lv)
+				if ph == 0x66B0F313 || ph == 0x4AB8E3F1 || ph == 0x301274B5 {
+					c.take(4, lv) // alpha of an RGBA colour (H-567: 0, 1 or n/255)
+					continue
+				}
 			} else {
 				c.take(12, levelProbable)
 			}
