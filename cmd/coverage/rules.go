@@ -840,7 +840,7 @@ const (
 // n1 + n2 + 8 == len_after_hash && n2 % 8 == 0 (H-238, H-501 Pass B validated).
 var knownPBlockHashes = map[uint32]bool{
 	0x37D9254C: true, // Y10S3 player (N=176, H-453)
-	0x8B294F62: true, // Y9S2 player (N=251, H-453)
+	0x8B294F62: true, // Y9S2 player (N=251, H-454)
 	0x1DA01F18: true, // Y11S4 player (N=187)
 	0x2405010A: true, // Y11S3 player (N=184)
 	0x93FD52AC: true, // Y11S2 player (N=182)
@@ -1166,6 +1166,58 @@ var playerBlockFieldsY10S3 = []struct {
 	{604, "paired 0.833 s transition timing B (same values as Y11S4)", levelProbable},
 	{632, "reload phase (non-zero only with hands = 2)", levelProbable},
 	{636, "held weapon phase mirror", levelProbable},
+}
+
+// playerBlockFieldsY9S2: words of the 1005-byte Y9S2 player block 0x8B294F62
+// (H-454, offsets after the block hash). Sub-block 1 = [u32 953] 234 x 4-byte
+// words + 17 x 1-byte words (251 variables), sub-block 2 = [u32 40][5 x u64].
+// The aim pitch (+588) is added by gAnimBlock when loco (+680) is 0.
+var playerBlockFieldsY9S2 = []struct {
+	Off   int
+	Name  string
+	Level level
+}{
+	{4, "horizontal speed (r = 0.637 vs position speed)", levelProbable},
+	{12, "ADS flag {0, 1} (ADS state +292 = 1 on 38 345 / 38 345)", levelProbable},
+	{16, "f32 1.0, 0.0 iff gait 4 (sprint) on 156 693 / 156 693", levelProbable},
+	{24, "leaning flag (= lean != 0 on 156 693 / 156 693)", levelProbable},
+	{28, "lean target angle {-90, 0, +90} (= player D bit 16 in 1 059 / 1 061 records with both)", levelDecoded},
+	{32, "leaning flag f32 mirror", levelProbable},
+	{52, "ADS flag f32 mirror (= +12 on 156 693 / 156 693)", levelProbable},
+	{56, "yaw angular speed, opposite sign (r = -0.647 vs aim yaw rate; = +600)", levelProbable},
+	{68, "ADS transition time (different value sets with the ADS flag on and off)", levelProbable},
+	{80, "weapon ready blend (0 at 2 813 / 2 837 dead blocks)", levelProbable},
+	{84, "equipped weapon blend (0 at 2 813 / 2 837 dead blocks)", levelProbable},
+	{144, "movement direction deg (r = 0.848 vs body yaw - heading)", levelProbable},
+	{152, "death marker (= loco 6 on 156 693 / 156 693)", levelDecoded},
+	{292, "ADS state {1 ADS, 2 hip}", levelProbable},
+	{308, "id of the object picked up (202, 300, 532)", levelProbable},
+	{324, "item id (207 reinforcement, 213 defuser; non-zero with the category)", levelProbable},
+	{372, "foot stride phase {1, 2}", levelProbable},
+	{536, "health / mobility scalar (0.5 on every dead block, 1.0 otherwise mostly)", levelProbable},
+	{580, "movement direction copy (r = 0.853)", levelProbable},
+	{600, "yaw angular speed copy (= +56)", levelProbable},
+	{608, "request-state CRC (same two values as Y10S3 and Y11S4)", levelProbable},
+	{612, "vertical speed (r = 0.411 vs position vz)", levelProbable},
+	{636, "movement gait phase (0 only with gait 0)", levelProbable},
+	{640, "gait (0 idle .. 4 sprint; median speed rises 0 -> 4)", levelProbable},
+	{680, "locomotion state (0 ground, 5 observation tool, 6 dead, 12 rappel)", levelDecoded},
+	{692, "paired 0.833 s transition timing A (same values as Y10S3 / Y11S4)", levelProbable},
+	{696, "paired 0.833 s transition timing B", levelProbable},
+	{700, "locomotion / rappel graph sub-state (9 default, 1 / 3 / 4 on rappel)", levelProbable},
+	{720, "ever-rappelled flag (0 before, 1 from the first rappel: 0 resets in 40 517 blocks)", levelProbable},
+	{724, "rappel latched param A (zero exactly when +720 is)", levelProbable},
+	{728, "rappel latched param B (zero exactly when +720 is)", levelProbable},
+	{760, "item phase (12 placing; non-zero with the item id)", levelProbable},
+	{764, "item category (1 throw, 7 drone, 8 deploy; non-zero with the item id)", levelProbable},
+	{812, "stance u32 (0 stand, 1 crouch, 2 prone; = player D bit 15 in 435 / 435 records with both)", levelDecoded},
+	{832, "hands state (2 on every block with a reload phase)", levelProbable},
+	{836, "weapon class of the held weapon", levelProbable},
+	{844, "weapon swap phase (2 before, 1 at 73 / 121 weapon class changes)", levelProbable},
+	{848, "reload phase (non-zero only with hands = 2)", levelProbable},
+	{864, "fire mode of the held weapon (0 automatic, 3 semi)", levelProbable},
+	{876, "ADS blend 0..1 (mean 0.03 hip, 0.92 ADS)", levelProbable},
+	{952, "f32 1.0 -> 0.0 at death (2 835 / 2 837 dead blocks, never alive)", levelProbable},
 }
 
 // weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237, H-501).

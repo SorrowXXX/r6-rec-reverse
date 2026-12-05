@@ -398,7 +398,7 @@ Measured on 4 Y9S2 rounds (one match, 293 MB of EntityChannel) and 1 Y10S3 round
 |---|---|---|---|
 | H-451 | Y9S2 Lists L list header is `[X u16][a u8][b u8][cnt u8]` (one byte more than H-203); items and `[Y u16]` unchanged | weapon updates `M=0x30` (lists + packet): 86 831 / 86 854 read exactly; player `M=0x30`: 42 556 / 42 655 | probable |
 | H-451 | Y9S2 P packet (`0xB2133B51`) = `[n u8]` n x (`[slot u8][len u16][hash u32][len-4 B]`) + `[k u8]` k x 15 B, replacing the `[S u8]` bit mask of H-206/H-233. Every block measured has n = 1 and slot `0xFF`; the 15-byte records are the `S&0x10` records (`[u16][u64][f32][u8]`); the blocks keep the two-sub-block framing (H-442) | 151 607 packets with `01 FF`, 23 with `00 00` (empty); weapon `M=0x10` 64 776 / 64 776 exact; player block `0x8B294F62` (len 1005 = hash + 953 + 40), 157 626 blocks | probable |
-| H-451 | Y9S2 player D (`0xDDA8C5A6`) = Y11S1 order (H-208) with bit 2 a 16-byte unit quaternion (next to the bit 1 aim quaternion, equal to it within 1e-3 in the samples read) and bit 7 = `[u32 n]` n x history item | 84 948 / 84 973 player D groups read exactly; mask `0x6` leaves 33 B (16 + 16 + tail) on 70 395 / 70 422 groups | probable (framing) |
+| H-451 | Y9S2 player D (`0xDDA8C5A6`) = Y11S1 order (H-208) with bit 2 a 16-byte unit quaternion (the same rotation as the bit 1 aim quaternion, H-454) and bit 7 = `[u32 n]` n x history item | 84 948 / 84 973 player D groups read exactly; mask `0x6` leaves 33 B (16 + 16 + tail) on 70 395 / 70 422 groups | probable (framing) |
 | H-451 | Y10S3 player D = the same layout with bit 7 a 4-byte field; bit 19 = `[u32 n]` n x (`0xDB16A235` OperatorArmorRTPC, f32) as in Y11; bit 20 = `[0xA644FE30][f32]` | 21 361 / 21 362 player `M=0xB8` updates read exactly (2 477 before) | probable (framing) |
 | H-451 | Y10S3 pawn component (`0x8FC28A7A`) bit 0x20 = `[u16 n]` n x history item, after the H-231 bits | `M=0xBC` 360 / 360, `M=0x34` 256 / 256 (0 before); `m = 0x20` alone in 367 groups | probable (framing) |
 | H-451 | History item = `[type u8]` + 24 B (types 1, 2) or 64 B (type 3). The first word is a native pointer of the game process (`0x7FF754CDB4E8`, `…B508`, `…B528` for types 1, 2, 3 in the Y10S3 round, `0x7FF7746E8FA0` in Y9S2): the item is a C++ object copied with its vtable, so the words are memory, not data. Kept `framed` | 367 / 367 Y10S3 pawn lists end exactly with these sizes | probable (framing); meaning open |
@@ -436,3 +436,25 @@ The Y10S3 player block is `[705 u16][0x37D9254C][u32 677][677 B][u32 16][16 B]`;
 | H-453 | `+396` request-state CRC, `+600` / `+604` paired timing, `+504` health / mobility scalar | same two values as Y11S4 (H-401); `+504` = 0.5 on all dead blocks | probable |
 
 Effect on EntityChannel decoded + probable: Y10S3 37.5 → 52.8 %, TOTAL 49.2 → 60.3 %; `-shuffle` 0.0 / 0.1 %. Other seasons unchanged (the block hash only occurs in Y10S3).
+
+## H-454: the Y9S2 player animation block 0x8B294F62 and the player D bit 2 (contributor)
+
+The Y9S2 player block is `[0xFF slot][1005 u16][0x8B294F62][u32 953][953 B][u32 40][40 B]` in the slot-list P packet (H-451); the hash is CRC-32 of 16 × 251 zero bytes (234 four-byte and 17 one-byte variables). Fields were mapped on the four Y9S2 rounds (`corpus\issues\i99`, 156 693 player blocks; offsets after the hash); the table is `playerBlockFieldsY9S2` in `cmd/coverage/rules.go`. Many fields keep the Y10S3 value sets (H-453) at new offsets.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-454 | `+680` locomotion (0 ground, 5 observation tool, 6 dead, 12 rappel), `+152` death marker | `+152` = 1 iff `+680` = 6 on 156 693 / 156 693; `+952` f32 1.0 → 0.0 on 2 835 of the 2 837 dead blocks and on no live block | decoded |
+| H-454 | `+812` stance u32, `+28` lean target f32 {-90, 0, +90} | = player D bit 15 in 435 / 435 records carrying both; = D bit 16 in 1 059 / 1 061 | decoded |
+| H-454 | `+588` aim pitch, when loco = 0 | within 0.5° of the D bit 1 pitch on 99.87 % of 127 595 blocks, r = 0.966 over all | decoded |
+| H-454 | ADS: `+12` flag, `+52` f32 mirror, `+292` state, `+876` blend, `+68` transition time | `+52` = `+12` on 156 693 / 156 693; `+292` = 1 on 38 345 / 38 345 ADS blocks; mean `+876` 0.03 hip, 0.92 ADS | probable |
+| H-454 | `+24` leaning flag and `+32` mirror; `+16` f32 = 0 iff gait 4 | 156 693 / 156 693 each | probable |
+| H-454 | `+4` horizontal speed, `+612` vertical speed, `+144` / `+580` movement direction, `+56` / `+600` yaw rate (sign flipped) | r = 0.637, 0.411, 0.848 / 0.853 (body yaw − heading, moving), −0.647; `+56` = `+600` on every block | probable |
+| H-454 | `+640` gait 0..4, `+636` gait phase | median position speed rises from gait 0 to 4; `+636` = 0 only with gait 0 | probable |
+| H-454 | `+720` ever-rappelled flag, `+724` / `+728` rappel parameters, `+700` rappel graph sub-state | 0 until the first rappel, then never 0 (13 pawns, 40 517 blocks); `+724` / `+728` zero exactly when `+720` is; `+700` ≠ 9 only on rappel | probable |
+| H-454 | `+324` item id, `+764` category, `+760` phase, `+308` picked-up object id | the three item words are non-zero together on 14 680 / 15 264 blocks; most common item ids 207, 209, 203, 215, 301, 213 | probable |
+| H-454 | `+832` hands state, `+848` reload phase, `+836` weapon class, `+864` fire mode, `+844` weapon swap phase | `+848` ≠ 0 only with `+832` = 2; `+844` goes 2 → 1 at 73 / 121 class changes | probable |
+| H-454 | `+80` / `+84` weapon blends, `+536` health / mobility scalar, `+608` request-state CRC, `+692` / `+696` paired timing | 0 at 2 813 / 2 837 dead blocks; 0.5 on every dead block; same two values / same timing values as Y10S3 and Y11S4 | probable |
+| H-454 | Player D bit 2 (Y9S2, Y9S1, Y10S3) is the same rotation as the bit 1 aim quaternion | q or −q within 1e-3 on 80 480 / 80 480 Y9S2, 34 914 / 34 914 Y9S1 and 21 263 / 21 263 Y10S3 groups (max angle 0.12°) | probable |
+| H-454 | Player D bits 15 and 16 (stance, lean) in Y9S2 / Y10S3, bit 10 health ratio in Y10S3 | the block checks above; Y10S3 health ≤ 0 on all 2 748 dead blocks (H-453). Y9S2 bit 10 stays framed: positive values on dead blocks | probable |
+
+Effect on decoded + probable: Y9S2 EntityChannel 34.2 → 43.6 %, TOTAL 62.9 → 67.9 %; Y9S1 36.3 → 36.7 %; Y10S3 52.8 → 53.4 %. `-shuffle` stays 0.0 % EntityChannel, ≤ 0.1 % TOTAL.

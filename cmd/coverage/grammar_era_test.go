@@ -153,46 +153,83 @@ func TestStructuralWordsMarked(t *testing.T) {
 	}
 }
 
-func TestPlayerBlockY10S3Fields(t *testing.T) {
-	block := func(loco uint32) []byte {
-		b := binary.LittleEndian.AppendUint32(nil, format.PlayerBlockHashY10S3)
-		b = binary.LittleEndian.AppendUint32(b, 677)
-		b = append(b, make([]byte, 677)...)
-		b = binary.LittleEndian.AppendUint32(b, 16)
-		b = append(b, make([]byte, 16)...)
-		binary.LittleEndian.PutUint32(b[4+92:], loco)
-		return b
-	}
-	levels := func(b []byte) []level {
-		c, ok := readAll(format.UpdateEraY10S3, b, func(c *cur) { gAnimBlock(c, len(b)) })
-		if !ok {
-			t.Fatal("block not read exactly")
-		}
-		lv := make([]level, len(b))
-		for _, sp := range c.o.spans {
-			for i := sp.a; i < sp.z; i++ {
-				if sp.l > lv[i] {
-					lv[i] = sp.l
-				}
+func spanLevels(n int, spans []span) []level {
+	lv := make([]level, n)
+	for _, sp := range spans {
+		for i := sp.a; i < sp.z; i++ {
+			if sp.l > lv[i] {
+				lv[i] = sp.l
 			}
 		}
-		return lv
 	}
-	lv := levels(block(0))
-	for off, want := range map[int]level{92: levelDecoded, 28: levelDecoded, 168: levelDecoded, 212: levelDecoded, 332: levelProbable} {
-		if got := lv[4+off]; got != want {
-			t.Errorf("+%d level %v, want %v", off, got, want)
+	return lv
+}
+
+func TestPlayerBlockFieldsY10S3AndY9S2(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		era            format.UpdateEra
+		hash           uint32
+		n1, n2         int
+		loco, pitch    int
+		decoded, other []int
+	}{
+		{"Y10S3", format.UpdateEraY10S3, format.PlayerBlockHashY10S3, 677, 16, 92, 212, []int{8, 28, 92, 168}, []int{332, 640}},
+		{"Y9S2", format.UpdateEraY9S2, format.PlayerBlockHashY9S2, 953, 40, 680, 588, []int{28, 152, 680, 812}, []int{12, 900}},
+	} {
+		block := func(loco uint32, n1 int) []byte {
+			b := binary.LittleEndian.AppendUint32(nil, tc.hash)
+			b = binary.LittleEndian.AppendUint32(b, uint32(n1))
+			b = append(b, make([]byte, n1)...)
+			b = binary.LittleEndian.AppendUint32(b, uint32(tc.n2+tc.n1-n1))
+			b = append(b, make([]byte, tc.n2+tc.n1-n1)...)
+			binary.LittleEndian.PutUint32(b[4+tc.loco:], loco)
+			return b
+		}
+		levels := func(b []byte) []level {
+			c, ok := readAll(tc.era, b, func(c *cur) { gAnimBlock(c, len(b)) })
+			if !ok {
+				t.Fatalf("%s: block not read exactly", tc.name)
+			}
+			return spanLevels(len(b), c.o.spans)
+		}
+		lv := levels(block(0, tc.n1))
+		for _, off := range append(tc.decoded, tc.pitch) {
+			if lv[4+off] != levelDecoded {
+				t.Errorf("%s: +%d level %v, want decoded", tc.name, off, lv[4+off])
+			}
+		}
+		if lv[4+tc.other[0]] != levelProbable || lv[4+tc.other[1]] > levelFramed {
+			t.Errorf("%s: +%d %v, +%d %v", tc.name, tc.other[0], lv[4+tc.other[0]], tc.other[1], lv[4+tc.other[1]])
+		}
+		if lv := levels(block(6, tc.n1)); lv[4+tc.pitch] > levelFramed {
+			t.Errorf("%s: aim pitch marked while dead", tc.name)
+		}
+		// n1 off by 8 (n2 still a multiple of 8): no field table.
+		if lv := levels(block(0, tc.n1-8)); lv[4+tc.loco] > levelFramed {
+			t.Errorf("%s: field table applied to a block with the wrong split", tc.name)
 		}
 	}
-	if lv[4+640] > levelFramed {
-		t.Error("+640 marked")
+}
+
+func TestPlayerDAimCopyBit(t *testing.T) {
+	b := binary.LittleEndian.AppendUint32(nil, 1<<1|1<<2)
+	for i := 0; i < 2; i++ {
+		for _, v := range []float32{0, 0, 0, 1} {
+			b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+		}
 	}
-	if lv := levels(block(6)); lv[4+212] > levelFramed {
-		t.Error("aim pitch marked while dead")
-	}
-	short := block(0)
-	binary.LittleEndian.PutUint32(short[4:], 676) // n1 off by one: no field table
-	if lv := levels(short); lv[4+92] > levelFramed {
-		t.Error("field table applied to a block with the wrong split")
+	b = append(b, 0x00)
+	for _, tc := range []struct {
+		era  format.UpdateEra
+		mode playerDMode
+	}{{format.UpdateEraY10S3, playerModeY10S3}, {format.UpdateEraY9S2, playerModeY9S2}} {
+		c, ok := readAll(tc.era, b, func(c *cur) { gPlayerD(c, tc.mode) })
+		if !ok {
+			t.Fatalf("%v: not read exactly", tc.era)
+		}
+		if lv := spanLevels(len(b), c.o.spans); lv[4] != levelDecoded || lv[20] != levelProbable || lv[35] != levelProbable {
+			t.Errorf("%v: bit 1 %v, bit 2 %v..%v", tc.era, lv[4], lv[20], lv[35])
+		}
 	}
 }

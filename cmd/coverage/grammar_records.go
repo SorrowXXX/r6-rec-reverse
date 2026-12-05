@@ -1138,6 +1138,13 @@ func gAnimBlock(c *cur, l int) {
 		if binary.LittleEndian.Uint32(c.b[start+92:]) == 0 {
 			c.o.spans = append(c.o.spans, span{start + 212, start + 216, levelDecoded}) // aim pitch, only when loco = 0 (H-453)
 		}
+	} else if !c.bad && h == format.PlayerBlockHashY9S2 && sz == 1001 && hasTwoSub && n1 == 953 && n2 == 40 {
+		for _, f := range playerBlockFieldsY9S2 {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-454
+		}
+		if binary.LittleEndian.Uint32(c.b[start+680:]) == 0 {
+			c.o.spans = append(c.o.spans, span{start + 588, start + 592, levelDecoded}) // aim pitch, only when loco = 0 (H-454)
+		}
 	} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 {
 		if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) && binary.LittleEndian.Uint32(c.b[start:]) == uint32(sc.Len2) {
 			c.o.spans = append(c.o.spans,
@@ -1393,15 +1400,17 @@ func gPlayerD(c *cur, mode playerDMode) {
 	szMap := playerDBitSize
 	listBit, speedBit, historyBit := 19, 20, -1
 	stanceBit, leanBit, dmgBit := 15, 16, 10
+	aimCopyBit := -1
 	switch mode {
 	case playerModeY10S3, playerModeY9S2:
 		ly := format.PlayerDY10S3
 		if mode == playerModeY9S2 {
 			ly = format.PlayerDY9S2
+			dmgBit = -1 // health <= 0 not seen on dead Y9S2 blocks
 		}
 		order, szMap = ly.Order, ly.Size
 		listBit, speedBit, historyBit = ly.ListBit, ly.SpeedBit, ly.HistoryBit
-		stanceBit, leanBit, dmgBit = -1, -1, -1 // not validated before Y11S1
+		aimCopyBit = 2 // stance, lean (and Y10S3 health): checked on the player block (H-453, H-454)
 	case playerModeY11S4:
 		order = playerDOrderY11S4
 		szMap = playerDBitSizeY11S4
@@ -1429,6 +1438,8 @@ func gPlayerD(c *cur, mode playerDMode) {
 			c.take(8*n, levelProbable)     // associated entity refs
 		case 1:
 			c.take(16, levelDecoded) // aim quaternion (H-209)
+		case aimCopyBit:
+			c.take(16, levelProbable) // same rotation as the bit 1 aim quaternion (H-454)
 		case historyBit:
 			gHistoryList(c, 4)
 		case 5:
