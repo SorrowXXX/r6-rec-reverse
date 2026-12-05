@@ -220,7 +220,7 @@ func TestPlayerBlockFieldsY10S3AndY9S2(t *testing.T) {
 				t.Errorf("%s: +%d level %v, want decoded", tc.name, off, lv[4+off])
 			}
 		}
-		if lv[4+tc.other[0]] != levelProbable || lv[4+tc.other[1]] > levelFramed {
+		if lv[4+tc.other[0]] != levelProbable || lv[4+tc.other[1]] > levelConstant {
 			t.Errorf("%s: +%d %v, +%d %v", tc.name, tc.other[0], lv[4+tc.other[0]], tc.other[1], lv[4+tc.other[1]])
 		}
 		if lv := levels(block(6, tc.n1)); lv[4+tc.pitch] > levelFramed {
@@ -407,7 +407,7 @@ func TestWeaponBlockStateY10S3AndY9S2(t *testing.T) {
 				}
 			}
 			for _, o := range tc.not {
-				if o < 4+n1 && lv[o] > levelFramed {
+				if o < 4+n1 && lv[o] > levelConstant {
 					t.Errorf("%08X n1 %d: +%d marked %v", tc.hash, n1, o, lv[o])
 				}
 			}

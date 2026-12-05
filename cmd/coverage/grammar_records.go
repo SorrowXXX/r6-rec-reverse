@@ -1367,6 +1367,9 @@ func scorePBlock(c *cur, h uint32, l int) {
 			}
 		}
 	}
+	if !c.bad {
+		scoreBlockConsts(c, h, start, sz)
+	}
 }
 
 // gPacketProps reads the P-packet S&0x08 property list:

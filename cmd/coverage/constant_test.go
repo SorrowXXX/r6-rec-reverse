@@ -125,3 +125,108 @@ func TestConstantOrder(t *testing.T) {
 		t.Fatalf("levels %v", s.lv)
 	}
 }
+
+// A table byte of a P-packet block is constant when the block holds the
+// table value there and stays framed when it does not (H-600); a per-round
+// byte follows the first block of the round.
+func TestBlockConsts(t *testing.T) {
+	const h, sz = 0x1DA01F18, 722 // Y11S4 player block
+	tab, ok := blockConsts[blockKey{h, sz}]
+	if !ok || len(tab.runs) == 0 {
+		t.Fatal("no constant table for the Y11S4 player block")
+	}
+	body := make([]byte, sz)
+	for i := range body {
+		body[i] = 0x5A // no table value is 0x5A at every offset
+	}
+	n := 0
+	for _, r := range tab.runs {
+		copy(body[r.off:], r.val)
+		n += len(r.val)
+	}
+	levels := func(b []byte) []level {
+		c := &cur{b: b, e: len(b), o: &out{}}
+		scorePBlock(c, h, len(b)+4)
+		if c.bad || c.p != len(b) {
+			t.Fatalf("block not read: at %d bad %v", c.p, c.bad)
+		}
+		return spanLevels(len(b), c.o)
+	}
+	lv := levels(body)
+	got := 0
+	for _, l := range lv {
+		if l == levelConstant {
+			got++
+		}
+	}
+	if got != n {
+		t.Fatalf("%d constant bytes, want the %d of the table", got, n)
+	}
+	// One byte off its value: that byte stays framed, its neighbours do not.
+	r := tab.runs[0]
+	if len(r.val) < 3 {
+		t.Fatalf("first run too short: %d", len(r.val))
+	}
+	bad := append([]byte(nil), body...)
+	bad[r.off+1] ^= 0xFF
+	lv = levels(bad)
+	if lv[r.off] != levelConstant || lv[r.off+1] != levelUnknown || lv[r.off+2] != levelConstant {
+		t.Fatalf("levels around the changed byte: %v %v %v", lv[r.off], lv[r.off+1], lv[r.off+2])
+	}
+	// The same bytes under another block size have no table.
+	c := &cur{b: body[:sz-4], e: sz - 4, o: &out{}}
+	scorePBlock(c, h, sz)
+	for _, l := range spanLevels(sz-4, c.o) {
+		if l == levelConstant {
+			t.Fatal("constant byte in a block of another size")
+		}
+	}
+}
+
+// The measured table holds the words H-531 lists for the Y7S4-Y8S2 player
+// block, and its per-round words follow the round.
+func TestBlockConstsPreY10(t *testing.T) {
+	const h, sz = 0x1A0F3C42, 960
+	tab, ok := blockConsts[blockKey{h, sz}]
+	if !ok {
+		t.Fatal("no constant table for 0x1A0F3C42")
+	}
+	at := func(off int) (uint32, bool) {
+		for _, r := range tab.runs {
+			if off >= r.off && off+4 <= r.off+len(r.val) {
+				v := r.val[off-r.off:]
+				return uint32(v[0]) | uint32(v[1])<<8 | uint32(v[2])<<16 | uint32(v[3])<<24, true
+			}
+		}
+		return 0, false
+	}
+	for off, want := range map[int]uint32{0x008: 0, 0x0F8: 0x8ABB37F1, 0x114: 0x98C11363, 0x1D0: 0x7C2DB2EC, 0x2A8: 0x40751EB8, 0x374: 0x3FC00000} {
+		if v, ok := at(off); !ok || v != want {
+			t.Errorf("+%#x: %#x (in table %v), want %#x", off, v, ok, want)
+		}
+	}
+	if len(tab.round) == 0 {
+		t.Fatal("no per-round bytes")
+	}
+	rr := tab.round[0]
+	s := newScanner(nil)
+	o := &out{first: s.roundFirst}
+	read := func(v byte) level {
+		o.reset()
+		body := make([]byte, sz)
+		body[rr.off] = v
+		c := &cur{b: body, e: sz, o: o}
+		scorePBlock(c, h, sz+4)
+		return spanLevels(sz, c.o)[rr.off]
+	}
+	if l := read(7); l != levelConstant {
+		t.Fatalf("first block of the round: %v", l)
+	}
+	s.commit(o)
+	if l := read(8); l != levelUnknown {
+		t.Fatalf("another value in the same round: %v, want framed", l)
+	}
+	if l := read(7); l != levelConstant {
+		t.Fatalf("the round value again: %v", l)
+	}
+}

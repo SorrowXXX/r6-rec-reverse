@@ -102,10 +102,10 @@ type scanner struct {
 	// secClasses, when aligned with secs, gives the entity class of each
 	// V4 entity stream section (container views, see containerView).
 	secClasses []uint32
-	codeVer    int                // header code (0 if unknown)
+	codeVer    int                 // header code (0 if unknown)
 	roundFirst map[roundKey]uint64 // values seen first in this round (takeRoundConst)
-	preY10     []format.PreY10Era // pre-Y9S2 update layouts to try (nil from Y9S2 on)
-	hudV4      *format.HudStateV4 // V4 HUD tree after the records read so far (gHud)
+	preY10     []format.PreY10Era  // pre-Y9S2 update layouts to try (nil from Y9S2 on)
+	hudV4      *format.HudStateV4  // V4 HUD tree after the records read so far (gHud)
 }
 
 func newScanner(b []byte) *scanner {

@@ -291,7 +291,8 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	}
 
 	// 4. Y11S4 Player P-block (0x1DA01F18, 722 B): stained 1-byte lanes and [0x2C2, 0x2D2) tail
-	//    must stay <= levelFramed, and malformed inner n1/n2 splits must not mark fields.
+	//    are never understood (framed, or constant when they hold their one value, H-600),
+	//    and malformed inner n1/n2 splits must not mark fields.
 	buildPkt := func(n1, n2 uint32) []byte {
 		var p bytes.Buffer
 		p.WriteByte(0x04) // S = 0x04 (block only)
@@ -329,13 +330,13 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	}
 	const blkBase = 7 // S(1) + len(2) + hash(4)
 	for _, off := range []int{0x018, 0x058, 0x059, 0x29C, 0x29D, 0x29E, 0x29F} {
-		if plv[blkBase+off] > levelFramed {
+		if plv[blkBase+off] > levelConstant {
 			t.Fatalf("player P-block stained lane +0x%03X leaked level %v", off, plv[blkBase+off])
 		}
 	}
 	for off := 0x2C2; off < 0x2D2; off++ {
-		if plv[blkBase+off] > levelFramed {
-			t.Fatalf("player P-block tail +0x%03X leaked level %v", off, plv[blkBase+off])
+		if plv[blkBase+off] != levelConstant {
+			t.Fatalf("player P-block zero tail +0x%03X is %v, want constant (H-452, H-600)", off, plv[blkBase+off])
 		}
 	}
 	// Malformed inner split n1=706, n2=8 (same total 722 B, shifts n2 header into tail).
@@ -343,7 +344,7 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	cpBad := &cur{b: badPkt, e: len(badPkt), o: &out{}}
 	gPacket(cpBad)
 	for _, sp := range cpBad.o.spans {
-		if sp.a >= blkBase && sp.l > levelFramed {
+		if sp.a >= blkBase && sp.l > levelConstant {
 			t.Fatalf("malformed player P-block (n1=706,n2=8) marked level %v at [%d,%d)", sp.l, sp.a, sp.z)
 		}
 	}

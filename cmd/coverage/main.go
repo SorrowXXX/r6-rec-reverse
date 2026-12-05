@@ -22,6 +22,8 @@
 //
 // -census lists, per read site, the bytes the grammars read without a meaning
 // and whether they ever change: the measurement behind the constant level.
+// -consts writes consts_blocks.go, the constant bytes of the P-packet blocks,
+// from the same measurement on the files given.
 //
 // Directories are walked recursively for *.rec files; results are aggregated.
 // -dump writes the decompressed binary of the first file (for xxd / scripts).
@@ -125,8 +127,10 @@ func main() {
 	minGap := flag.Int("mingap", 64, "minimum unknown run length reported as a gap")
 	shuffle := flag.Bool("shuffle", false, "control: shuffle entry payloads before reading them")
 	censusOut := flag.String("census", "", "write the census of the bytes read without a meaning (constant / varying, per read site) to this file")
+	constsOut := flag.String("consts", "", "write the constant table of the P-packet blocks (consts_blocks.go) measured on the given files")
 	flag.Parse()
-	censusOn = *censusOut != ""
+	censusOn = *censusOut != "" || *constsOut != ""
+	censusSites = *censusOut != ""
 	if flag.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: coverage [-json out.json] [-top N] [-dump out.bin] <file.rec|dir> ...")
 		os.Exit(1)
@@ -281,7 +285,19 @@ func main() {
 
 	printReport(&rep, *top)
 
-	if censusOn {
+	if *constsOut != "" {
+		f, err := os.Create(*constsOut)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		w := bufio.NewWriter(f)
+		theCensus.writeGo(w, len(rep.Files))
+		w.Flush()
+		f.Close()
+		fmt.Fprintf(os.Stderr, "constant table written to %s\n", *constsOut)
+	}
+	if *censusOut != "" {
 		f, err := os.Create(*censusOut)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
