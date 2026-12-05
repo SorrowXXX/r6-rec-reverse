@@ -153,11 +153,13 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-2, c.p, structLevel) // list mask (H-571)
 	for i := 0; i < 8 && !c.bad; i++ {
 		if mask>>uint(i)&1 == 0 {
 			continue
 		}
 		n := c.u16()
+		c.markAt(c.p-2, c.p, structLevel) // record count (H-571)
 		for k := 0; k < n && !c.bad; k++ {
 			switch i {
 			case 0:
@@ -198,8 +200,11 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 						c.bad = true
 						return
 					}
+					c.markAt(c.p-1, c.p, structLevel) // slot present (H-571)
 					if kn == 1 && !c.bad {
-						if c.u8() != 0xFF {
+						kind := c.u8()
+						c.markAt(c.p-1, c.p, structLevel) // 0xFF = empty slot (H-571)
+						if kind != 0xFF {
 							// 38 B Wwise extension slot (H-408 Pass B validated 99.934%):
 							// +0 wwise_event_id, +4 pad, +8 max_dist_sq, +12 pad, +16 duration_sec, +20 rest.
 							c.take(4, levelDecoded) // Wwise HIRC event ID
@@ -316,8 +321,10 @@ func (s *scanner) g3D6AEra(c *cur, twoByte bool, l0Stride int) {
 			c.bad = true
 			return
 		}
+		c.markAt(c.p-2, c.p, structLevel) // list mask (H-571)
 	} else {
 		mask = uint16(c.u8())
+		c.markAt(c.p-1, c.p, structLevel) // list mask (H-571)
 	}
 	for _, i := range d3d6aOrder {
 		if c.bad {
@@ -346,6 +353,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 	for k := 0; k < n && !c.bad; k++ {
 		switch i {
 		case 0: // 36 B (Y11S1+): [u64 asset][u64 owner][u32 fx_id][4 B][u64 entityB][4 B]; 24 B (Y8S1-Y10S4)
@@ -415,6 +423,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p-4, c.p, structLevel) // point count (H-571)
 			for j := 0; j < kk && !c.bad; j++ {
 				c.take(12, levelProbable)
 				c.take(4, levelFramed)
@@ -429,6 +438,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p, c.p+1, structLevel) // kind decides the size (H-571)
 			switch kind {
 			case 1:
 				c.take(1, levelProbable)  // kind 1 = create (H-327)
@@ -533,10 +543,14 @@ func g35C4Y11S1(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-1, c.p, structLevel) // account count (H-571)
 	for i := 0; i < n && !c.bad; i++ {
 		c.take(8, levelDecoded) // account id64
 		f := c.u8()
 		g := c.u8()
+		// g holds presence bits only; f also has 3 low flag bits of open
+		// meaning and stays framed (H-571).
+		c.markAt(c.p-1, c.p, structLevel)
 		if g&0xE1 != 0 {
 			c.bad = true
 			return
@@ -571,6 +585,7 @@ func g35C4Y11S1(c *cur) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p-4, c.p, structLevel) // target count (H-571)
 			for j := 0; j < cnt && !c.bad; j++ {
 				c.take(8, levelProbable) // target account id64
 				c.take(1, levelFramed)
@@ -585,10 +600,14 @@ func g35C4Y11S3(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-1, c.p, structLevel) // account count (H-571)
 	for i := 0; i < n && !c.bad; i++ {
 		c.take(8, levelDecoded) // account id64
 		f := c.u8()
 		g := c.u8()
+		// g holds presence bits only; f also has 3 low flag bits of open
+		// meaning and stays framed (H-571).
+		c.markAt(c.p-1, c.p, structLevel)
 		flags := uint16(f) | uint16(g)<<8
 		if flags&0xC000 != 0 {
 			c.bad = true
@@ -626,6 +645,7 @@ func g35C4Y11S3(c *cur) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p-4, c.p, structLevel) // target count (H-571)
 			for j := 0; j < cnt && !c.bad; j++ {
 				c.take(8, levelProbable)
 				c.take(1, levelFramed)
@@ -640,10 +660,14 @@ func g35C4Y11S4(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-1, c.p, structLevel) // account count (H-571)
 	for i := 0; i < n && !c.bad; i++ {
 		c.take(8, levelDecoded) // account id64
 		f := c.u8()
 		g := c.u8()
+		// g holds presence bits only; f also has 3 low flag bits of open
+		// meaning and stays framed (H-571).
+		c.markAt(c.p-1, c.p, structLevel)
 		if f&0x80 != 0 || g&0xF0 != 0 {
 			c.bad = true
 			return
@@ -675,6 +699,7 @@ func g35C4Y11S4(c *cur) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p-4, c.p, structLevel) // target count (H-571)
 			for j := 0; j < cnt && !c.bad; j++ {
 				c.take(8, levelProbable) // target account id64
 				c.take(1, levelFramed)
@@ -751,6 +776,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			c.bad = true
 			return
 		}
+		c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 		for i := 0; i < n && !c.bad; i++ {
 			c.take(16, levelProbable) // target/surface id + decal asset id
 			c.take(16, levelFramed)   // 4 x f32 (stretch / mostly 1.0)
@@ -777,8 +803,10 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p-4, c.p, structLevel) // zone count (H-571)
 			for j := 0; j < zcnt && !c.bad; j++ {
 				tag := c.u8()
+				c.markAt(c.p-1, c.p, structLevel) // zone tag decides the size (H-571)
 				switch tag {
 				case 1: // 29 B freeze zone: [tag 1][12 B][XYZ 12 B][4 B]
 					c.take(12, levelFramed)
@@ -818,6 +846,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			c.bad = true
 			return
 		}
+		c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 		for i := 0; i < n1 && !c.bad; i++ {
 			c.take(8, levelFramed)
 			c.take(8, levelProbable) // account/target id64
@@ -827,6 +856,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			c.bad = true
 			return
 		}
+		c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 		for i := 0; i < n2 && !c.bad; i++ {
 			c.take(8, levelFramed)
 			c.take(8, levelProbable) // account/target id64
@@ -836,6 +866,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		if c.bad {
 			return
 		}
+		c.markAt(c.p-2, c.p, structLevel) // record count (H-571)
 		stride := 55
 		if n > 0 && 4+55*n <= l {
 			m55 := int(binary.LittleEndian.Uint16(c.b[c.p+55*n:]))
@@ -896,6 +927,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			c.bad = true
 			return
 		}
+		c.markAt(c.p-2, c.p, structLevel) // record count (H-571)
 		for i := 0; i < m && !c.bad; i++ {
 			// 42 B secondary tracked entity lifecycle (H-413 Pass B validated 45/45):
 			// +0 action (1/2/3), +4 markerID, +8 4B, +12 entityID, +20 1B, +21 updated, +22 XYZ, +34 8B.
@@ -919,6 +951,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			c.bad = true
 			return
 		}
+		c.markAt(c.p-1, c.p, structLevel) // field mask (H-571)
 		if m&0x01 != 0 {
 			c.take(4, levelDecoded) // phase duration in ms (45000 prep, 180000 action, 3000/12000 end)
 		}
@@ -956,10 +989,12 @@ func gTimelineTyped(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-4, c.p, structLevel) // event count (H-571)
 	n := int(nU)
 	// H-334 / H-414: Y11S3-Y11S4 typed events (Pass B validated 329/329 in Y11S4, 40/40 in Y11S3).
 	for i := 0; i < n && !c.bad; i++ {
 		kind := byte(c.u8())
+		c.markAt(c.p-1, c.p, structLevel) // kind decides the size (H-571)
 		if !c.need(4) {
 			return
 		}
@@ -1039,6 +1074,7 @@ func gTimelineY11S2(c *cur) {
 			c.bad = true
 			return
 		}
+		c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 		if n := int(nU); n > 0 {
 			c.take(n*sz, levelProbable)
 		}
@@ -1057,6 +1093,7 @@ func gTimelineY11S1(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 	if l != 4+41*n || n == 0 {
 		c.p = c.e
 		return
@@ -1087,6 +1124,7 @@ func gTimelineY9S2(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-4, c.p, structLevel) // kill count (H-571)
 	for i := 0; i < int(n) && !c.bad; i++ {
 		if !c.need(21) {
 			return
@@ -1106,6 +1144,7 @@ func gTimelineY9S2(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markAt(c.p-4, c.p, structLevel) // phase count (H-571)
 	for i := 0; i < int(m) && !c.bad; i++ {
 		if binary.LittleEndian.Uint32(c.b[c.p+4:]) > 64 {
 			c.bad = true

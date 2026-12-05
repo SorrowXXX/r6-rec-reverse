@@ -215,7 +215,7 @@ func TestTimelineOldLayouts(t *testing.T) {
 		t.Fatal("Y9S2 timeline not read exactly")
 	}
 	wantLevels(t, "Y9S2", spanLevels(len(y9), c.o), 0, map[[2]int]level{
-		{0, 8}: levelUnknown, {8, 29}: levelProbable, {29, 33}: levelUnknown, {33, 41}: levelProbable,
+		{0, 4}: levelUnknown, {4, 8}: levelDecoded, {8, 29}: levelProbable, {29, 33}: levelDecoded, {33, 41}: levelProbable,
 	})
 	y9[12] = 2 // kind other than 1
 	c = &cur{b: y9, e: len(y9), o: &out{}}
@@ -232,7 +232,7 @@ func TestTimelineOldLayouts(t *testing.T) {
 	if c.bad || c.p != c.e {
 		t.Fatal("41 B timeline not read exactly")
 	}
-	wantLevels(t, "41 B", spanLevels(len(k41), c.o), 0, map[[2]int]level{{0, 4}: levelUnknown, {4, 45}: levelProbable})
+	wantLevels(t, "41 B", spanLevels(len(k41), c.o), 0, map[[2]int]level{{0, 4}: levelDecoded, {4, 45}: levelProbable})
 }
 
 // H-565 / H-566: a zero decal tangent and the marker ping float.
@@ -307,4 +307,40 @@ func TestFXList0EntityB(t *testing.T) {
 		}
 		wantLevels(t, "L0", spanLevels(len(fx), c.o), 5, map[[2]int]level{{20, 24}: levelUnknown, {24, 36}: tc.want})
 	}
+}
+
+// H-571: masks, counts and size-deciding tags of Sound, FX and World are decoded.
+func TestStructWordsDecoded(t *testing.T) {
+	le := binary.LittleEndian
+	snd := le.AppendUint16(nil, 0x01)
+	snd = le.AppendUint16(snd, 1)
+	snd = append(snd, make([]byte, 56)...)
+	snd = append(snd, 1, 0xFF, 0) // slot 0: present, empty; slot 1: absent
+	s := newScanner(snd)
+	c := &cur{b: snd, e: len(snd), o: &out{}}
+	s.gD354(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("sound not read exactly")
+	}
+	wantLevels(t, "sound", spanLevels(len(snd), c.o), 0, map[[2]int]level{
+		{0, 4}: levelDecoded, {4 + 8, 4 + 12}: levelUnknown, {60, 63}: levelDecoded,
+	})
+
+	fx := []byte{0x80}
+	fx = le.AppendUint32(fx, 1)
+	fx = append(fx, 2, 9, 0, 0, 0, 4) // destroy instance 9
+	c = &cur{b: fx, e: len(fx), o: &out{}}
+	s.g3D6A(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("fx not read exactly")
+	}
+	wantLevels(t, "fx", spanLevels(len(fx), c.o), 0, map[[2]int]level{{0, 6}: levelDecoded, {10, 11}: levelUnknown})
+
+	w := []byte{0x02, 3}
+	c = &cur{b: w, e: len(w), o: &out{}}
+	s.gSmall(sec1C78, c)
+	if c.bad || c.p != c.e {
+		t.Fatal("world not read exactly")
+	}
+	wantLevels(t, "world", spanLevels(len(w), c.o), 0, map[[2]int]level{{0, 2}: levelDecoded})
 }
