@@ -446,3 +446,26 @@ func TestSoundSpawnedEmitter(t *testing.T) {
 	}
 	wantLevels(t, "37 B", spanLevels(len(b), c.o), 0, map[[2]int]level{{4, 12}: levelDecoded, {16, 20}: levelProbable})
 }
+
+// H-576: an FX List 0 owner that is a spawned entity is decoded.
+func TestFXSpawnedOwner(t *testing.T) {
+	le := binary.LittleEndian
+	for _, tc := range []struct {
+		owner uint64
+		want  level
+	}{{0xF062BE9A, levelDecoded}, {0xF062BEAA, levelProbable}} {
+		b := []byte{0x01}
+		b = le.AppendUint32(b, 1)
+		b = le.AppendUint64(b, 0x1234)
+		b = le.AppendUint64(b, tc.owner)
+		b = append(b, make([]byte, 20)...)
+		s := newScanner(b)
+		s.snd = &soundKeys{spawned: map[uint64]bool{0xF062BE9A: true}}
+		c := &cur{b: b, e: len(b), o: &out{}}
+		s.g3D6A(c, "test")
+		if c.bad || c.p != c.e {
+			t.Fatal("not read exactly")
+		}
+		wantLevels(t, "owner", spanLevels(len(b), c.o), 5, map[[2]int]level{{0, 8}: levelProbable, {8, 16}: tc.want})
+	}
+}

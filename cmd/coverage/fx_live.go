@@ -201,10 +201,20 @@ func (s *scanner) fxIDLevel(a int) level {
 	return levelProbable
 }
 
-// fxTargetLevel is the level of a List 7 kind 3 target: decoded when the
-// target is a Sound game object with a closed sound (H-572, H-573).
+// fxTargetLevel is the level of a List 7 kind 3 target or kind 1 carrier:
+// decoded when it is a Sound game object with a closed sound (H-572, H-573)
+// or a spawned entity (H-576).
 func (s *scanner) fxTargetLevel(ref uint64) level {
-	if s.snd != nil && s.snd.refs[ref] {
+	if s.snd != nil && (s.snd.refs[ref] || s.snd.spawned[ref]) {
+		return levelDecoded
+	}
+	return levelProbable
+}
+
+// fxEntityLevel is the level of a List 0 owner or entity B: decoded when it
+// is a spawned entity (H-576).
+func (s *scanner) fxEntityLevel(ref uint64) level {
+	if s.snd != nil && s.snd.spawned[ref] {
 		return levelDecoded
 	}
 	return levelProbable

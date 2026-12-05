@@ -364,7 +364,8 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				return
 			}
 			assetHash := binary.LittleEndian.Uint32(c.b[c.p:])
-			c.take(16, levelProbable)
+			c.take(8, levelProbable)
+			c.take(8, s.fxEntityLevel(binary.LittleEndian.Uint64(c.b[c.p:]))) // owner (H-576)
 			c.take(4, levelProbable)
 			if l0Stride == 36 {
 				c.take(4, levelFramed)
@@ -377,7 +378,8 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 					eb := binary.LittleEndian.Uint64(c.b[c.p:])
 					tag := binary.LittleEndian.Uint32(c.b[c.p+8:])
 					if (eb == 0 && tag == 0) || (eb != 0 && (tag == 1 || tag == 2)) {
-						c.take(12, levelProbable)
+						c.take(8, s.fxEntityLevel(eb)) // spawned entity B (H-576)
+						c.take(4, levelProbable)
 					} else {
 						c.take(12, levelFramed)
 					}
@@ -444,10 +446,11 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			c.markAt(c.p, c.p+1, structLevel) // kind decides the size (H-571)
 			switch kind {
 			case 1:
-				c.take(1, levelProbable)  // kind 1 = create (H-327)
-				c.take(4, levelProbable)  // instance id
-				c.take(8, levelProbable)  // asset id
-				c.take(16, levelProbable) // carrier refs r1, r2
+				c.take(1, levelProbable)                                          // kind 1 = create (H-327)
+				c.take(4, levelProbable)                                          // instance id
+				c.take(8, levelProbable)                                          // asset id
+				c.take(8, s.fxTargetLevel(binary.LittleEndian.Uint64(c.b[c.p:]))) // carrier r1 (H-576)
+				c.take(8, s.fxTargetLevel(binary.LittleEndian.Uint64(c.b[c.p:]))) // carrier r2 (H-576)
 				c.take(5, levelFramed)
 			case 2:
 				c.take(1, levelProbable)      // kind 2 = destroy (H-327)
