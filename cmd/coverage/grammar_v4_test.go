@@ -247,3 +247,33 @@ func TestContainerViewV4PlayerShuffle(t *testing.T) {
 		t.Fatalf("shuffled player records read: %d of %d", st.EntriesOK, st.Entries)
 	}
 }
+
+// The event list of a player update: count probable, dt decoded, patches
+// probable, the FF FF FF marker framed.
+func TestGEntityV4PlayerEvent(t *testing.T) {
+	d := binary.LittleEndian.AppendUint32(nil, archWordUpdateV4)
+	d = append(d, 0x28, 1)
+	d = putF32s(d, 0.0186)
+	d = append(d, 0xFF, 0xFF, 0xFF, 2, 0, 0x50, 0x58, 0xFF, 0x00, 0)
+	d = append(d, playerPoseUpdateV4()[5:]...)
+	var o out
+	c := &cur{b: d, e: len(d), o: &o}
+	(&scanner{}).gEntityV4(c, format.ClassPlayerV4)
+	if c.bad || c.p != c.e {
+		t.Fatal("player 0x28 record not read")
+	}
+	lv := make([]level, len(d))
+	for _, sp := range o.spans {
+		for i := sp.a; i < sp.z; i++ {
+			lv[i] = sp.l
+		}
+	}
+	for _, tc := range []struct {
+		off  int
+		want level
+	}{{5, levelProbable}, {6, levelDecoded}, {10, 0}, {13, levelProbable}, {14, 0}, {15, levelProbable}, {18, levelProbable}, {19, 0}} {
+		if lv[tc.off] != tc.want {
+			t.Fatalf("byte %d level %v, want %v", tc.off, lv[tc.off], tc.want)
+		}
+	}
+}

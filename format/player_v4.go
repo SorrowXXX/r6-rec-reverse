@@ -393,3 +393,46 @@ func DecodePlayerUpdateV4(d []byte) (PlayerUpdateV4, bool) {
 	}
 	return u, false
 }
+
+// EventEntryV4 locates one entry of a V4 event list (see eventLenV4), as
+// offsets within the list. Patch entries are [f32 dt][FF FF FF][u8 cnt][u8 0]
+// [cnt x (u8 index, u8 value)][u8 0]; the other form (eventLenA0V4) is
+// [f32 dt][FF][u16 cnt][cnt bytes][u8 0].
+//
+// dt is the time in seconds since the stream's previous event entry (H-461).
+// The (index, value) pairs of a patch entry are byte changes to a state
+// buffer of 256-byte pages: indexes rise strictly within a page and an index
+// 0xFF ends the page (H-461).
+type EventEntryV4 struct {
+	Off   int
+	Patch bool
+	Count int
+}
+
+// DecodeEventListV4 decodes the V4 event list at the start of b with the
+// same rules as eventLenAnyV4 and returns its entries and length.
+func DecodeEventListV4(b []byte) ([]EventEntryV4, int, bool) {
+	patch := true
+	l := eventLenV4(b)
+	if l < 0 {
+		patch = false
+		if l = eventLenA0V4(b); l < 0 {
+			return nil, -1, false
+		}
+	}
+	n := int(b[0])
+	es := make([]EventEntryV4, 0, n)
+	p := 1
+	for i := 0; i < n; i++ {
+		e := EventEntryV4{Off: p, Patch: patch}
+		if patch {
+			e.Count = int(b[p+7])
+			p += 9 + 2*e.Count + 1
+		} else {
+			e.Count = int(binary.LittleEndian.Uint16(b[p+5:]))
+			p += 7 + e.Count + 1
+		}
+		es = append(es, e)
+	}
+	return es, l, p == l
+}

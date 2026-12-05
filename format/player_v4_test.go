@@ -165,3 +165,22 @@ func TestDecodePlayerUpdateV4Rejects(t *testing.T) {
 		t.Fatal("0x20 without 0x40/0x08 accepted")
 	}
 }
+
+func TestDecodeEventListV4(t *testing.T) {
+	b := eventV4Bytes()
+	es, n, ok := DecodeEventListV4(b)
+	if !ok || n != len(b) || len(es) != 1 || !es[0].Patch || es[0].Off != 1 || es[0].Count != 2 {
+		t.Fatalf("ok=%v n=%d es=%+v", ok, n, es)
+	}
+	// Non-patch form: [f32 dt][FF][u16 3][3 B][00].
+	a := []byte{1}
+	a = appF32(a, 0.02)
+	a = append(a, 0xFF, 3, 0, 9, 9, 9, 0)
+	es, n, ok = DecodeEventListV4(a)
+	if !ok || n != len(a) || es[0].Patch || es[0].Count != 3 {
+		t.Fatalf("ok=%v n=%d es=%+v", ok, n, es)
+	}
+	if _, _, ok := DecodeEventListV4(b[:len(b)-1]); ok {
+		t.Fatal("truncated event list accepted")
+	}
+}
