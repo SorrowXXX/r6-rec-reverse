@@ -819,29 +819,42 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		}
 		for i := 0; i < n && !c.bad; i++ {
 			if stride == 55 {
-				c.take(12, levelDecoded) // XYZ (H-413)
-				c.take(4, levelProbable) // f32 1.0 on player pings (flag 0), else 0 (H-566)
-				c.take(8, levelDecoded)  // owner account id64 or pawn ref (721+709 / 1430)
-				c.take(8, levelProbable) // target object id
-				c.take(4, levelProbable) // flag (0=player, 1=red_scan, 2=live_track)
-				c.take(4, levelDecoded)  // alliance channel (3/4; 721/721)
-				c.take(4, levelFramed)   // source tag
-				c.take(4, levelDecoded)  // ping number (1..5)
-				c.take(4, levelDecoded)  // kind code (1/2/3/6)
-				c.take(1, levelDecoded)  // cleared (== (XYZ==0), 1430/1430)
-				c.take(2, levelFramed)   // trailing flags
+				c.take(12, levelDecoded)                  // XYZ (H-413)
+				c.take(4, markerPingLevel(c.b[c.p:], 20)) // f32 1.0 on player pings (flag 0), else 0 (H-566)
+				c.take(8, levelDecoded)                   // owner account id64 or pawn ref (721+709 / 1430)
+				c.take(8, levelProbable)                  // target object id
+				c.take(4, levelProbable)                  // flag (0=player, 1=red_scan, 2=live_track)
+				c.take(4, levelDecoded)                   // alliance channel (3/4; 721/721)
+				c.take(4, levelFramed)                    // source tag
+				c.take(4, levelDecoded)                   // ping number (1..5)
+				c.take(4, levelDecoded)                   // kind code (1/2/3/6)
+				c.take(1, levelDecoded)                   // cleared (== (XYZ==0), 1430/1430)
+				c.take(2, levelFramed)                    // trailing flags
 			} else {
 				// Y7S4-Y8S1 (H-566): 48 B prefix of x64 pointers and stale
-				// bytes, then the 55 B fields with 11 B of tail.
+				// bytes, then the 55 B fields with 11 B of tail. The fields
+				// count only when alliance, kind and cleared take their values.
+				r := c.b[c.p : c.p+112]
+				all := binary.LittleEndian.Uint32(r[84:])
+				kind := binary.LittleEndian.Uint32(r[96:])
+				xyz0 := binary.LittleEndian.Uint32(r[48:])|binary.LittleEndian.Uint32(r[52:])|binary.LittleEndian.Uint32(r[56:]) == 0
+				lv := levelFramed
+				if (all == 3 || all == 4) && (kind == 1 || kind == 2 || kind == 3 || kind == 6) && (r[100] == 1) == xyz0 && r[100] <= 1 {
+					lv = levelProbable
+				}
 				c.take(48, levelFramed)
-				c.take(12, levelProbable) // XYZ
-				c.take(4, levelProbable)  // f32 1.0 on player pings
-				c.take(8, levelProbable)  // owner id
-				c.take(12, levelProbable) // target object id, flag
-				c.take(4, levelProbable)  // alliance channel (3/4: 111/111)
-				c.take(4, levelFramed)    // source tag
-				c.take(8, levelProbable)  // ping number, kind code (1/2/3/6: 111/111)
-				c.take(1, levelProbable)  // cleared (== (XYZ==0), 111/111)
+				c.take(12, lv) // XYZ
+				if lv == levelProbable {
+					c.take(4, markerPingLevel(r[60:], 20)) // f32 1.0 on player pings
+				} else {
+					c.take(4, levelFramed)
+				}
+				c.take(8, lv)          // owner id
+				c.take(12, lv)         // target object id, flag
+				c.take(4, lv)          // alliance channel (3/4: 111/111)
+				c.take(4, levelFramed) // source tag
+				c.take(8, lv)          // ping number, kind code (1/2/3/6: 111/111)
+				c.take(1, lv)          // cleared (== (XYZ==0), 111/111)
 				c.take(11, levelFramed)
 			}
 		}
@@ -888,6 +901,20 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 	default:
 		c.bad = true
 	}
+}
+
+// markerPingLevel scores the marker f32 at b[0:4] against the flag at
+// b[flagOff:]: 1.0 with flag 0 or 0.0 with flag 1 or 2 is probable (H-566).
+func markerPingLevel(b []byte, flagOff int) level {
+	if len(b) < flagOff+4 {
+		return levelFramed
+	}
+	w := binary.LittleEndian.Uint32(b)
+	flag := binary.LittleEndian.Uint32(b[flagOff:])
+	if (w == 0x3F800000 && flag == 0) || (w == 0 && (flag == 1 || flag == 2)) {
+		return levelProbable
+	}
+	return levelFramed
 }
 
 func gTimelineTyped(c *cur) {
