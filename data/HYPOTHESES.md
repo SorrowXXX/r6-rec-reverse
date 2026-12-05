@@ -548,7 +548,7 @@ Measured on the four Y9S2 rounds (`corpus\issues\i99`), the Y10S3 round (`corpus
 | H-470 | Item tail word `0xFFFFFFxx` (type 0x07 last u32, type 0x04 last u32): bytes 1..3 are always `FF`; byte 0 (1 … 12) is fixed per list header and hash (Y10S3 `(X=2, a=0)` RightHand 6 / LeftHand 3 on 39 193 / 39 193; `SOCKET_ATT_Gun3rd` 12 at `(2, 1)` on 32 074 / 32 074), except in the `(1, 0)` / `(1, 3)` hand lists where LeftHand / RightHand swap 1 and 4; meaning open | Y10S3, Y11S4, Y9S2 lists | framed |
 | H-470 | The `0x00` item weight (last f32) is one value per list: all items of a list carry the same weight | 46 720 / 46 720 (Y10S3), 102 813 / 102 813 (Y11S4) lists; 1.0 on every local-frame list; no relation to foot speed found (r = 0.14 / −0.04), so it stays framed | framed |
 
-Effect on EntityChannel decoded + probable: Y9S2 47.5 → 49.2 %, Y10S3 55.1 → 57.2 %, Y11S4 69.8 → 71.9 %; TOTAL Y9S2 70.5 → 71.4 %, Y10S3 63.4 → 65.0 %, Y11S4 71.9 → 73.7 %. Pre-Y9S2 seasons unchanged (their lists keep the bone index framed: not measured there).
+Effect on EntityChannel decoded + probable: Y9S2 47.5 → 49.2 %, Y10S3 55.1 → 57.2 %, Y11S4 69.8 → 71.9 %; TOTAL Y9S2 70.5 → 71.4 %, Y10S3 63.4 → 65.0 %, Y11S4 71.9 → 73.7 %. Older seasons: Y8S4 TOTAL 64.1 → 64.2 % (records read by the same list reader); the pre-Y10 walker keeps the bone index framed (not measured there).
 
 ## H-471: Y9S2 SPAWN and static-object (0x62) bodies (contributor)
 
@@ -559,7 +559,7 @@ Y9S2 SPAWN (`0x61`) and static map object (`0x62`, single component `0x351CA56E`
 | H-471 | Body = `[ref u64][u32 0][u32 id][XYZ f32 x 3][unit quaternion][u8][parent u64][n u32][n x class hash][asset u64][u32][m u32][m x 16 B][16 B]`: no pad word around the position (later seasons have one) and a 16-byte tail (later 17); `0x62` bodies carry no transform group after it | read exactly: 1 660 / 1 660 SPAWN and 6 236 / 6 236 `0x62` bodies (were 0); ref echo = record ref and unit quaternion on all of them | probable (layout), decoded (ref echo, SPAWN position and orientation as in later seasons) |
 | H-471 | The u32 after the zero word is distinct per SPAWN of a round and 0 in every `0x62` body; meaning open | 401 / 401, 377 / 377, 404 / 404, 478 / 478 distinct values in the four rounds | framed |
 
-Effect: Y9S2 TOTAL 71.4 → 71.5 %; `archetype 0x62` records 0 → 100 % read, decoded + probable 14.7 → 73.4 %.
+Effect: Y9S2 TOTAL 71.4 → 71.5 %; `archetype 0x62` records 0 → 100 % read, decoded + probable 14.7 → 73.4 %. Y8S1 and Y8S2 TOTAL +0.1 (files the era detection reads with the Y9S2 layout, H-451).
 
 ## H-472: more words of the Y9S2 and Y10S3 player blocks (contributor)
 
@@ -594,9 +594,9 @@ Effect on decoded + probable: Y10S3 EntityChannel 59.8 → 60.4 %, TOTAL 66.8 �
 
 | Id | Claim | Evidence | Status |
 |---|---|---|---|
-| H-474 | In Y9S2 the transform sub-mask (H-202) can carry bit 0x20 (seen as `S = 0x3F`), which adds one byte; it is 0 whenever the attachment list is empty, and its place relative to that list is open (the two orders read the same records) | 7 798 Y9S2 updates with the bit, 7 338 with an empty list and the byte 0; with it, updates `M=0xC0` read exactly 43.1 → 92.5 % (the single-component `0x351CA56E` updates `M=0xC0` 96 → 6 268 / 6 268), no other season has the bit | probable (framing) |
+| H-474 | In Y9S2 the transform sub-mask (H-202) can carry bit 0x20 (seen as `S = 0x3F`), which adds one byte; it is 0 whenever the attachment list is empty, and its place relative to that list is open (the two orders read the same records) | 7 798 Y9S2 updates with the bit, 7 338 with an empty list and the byte 0; with it, Y9S2 updates `M=0xC0` read exactly 43.1 → 92.5 % (the single-component `0x351CA56E` updates `M=0xC0` 96 → 6 268 / 6 268). Older files read with the Y9S2 layout carry it too: records with the bit read exactly 3 611 / 4 085 (Y9S1), 2 065 / 2 325 (Y8S4), 10 026 / 11 346 (Y8S2); Y10S3 and later never set it | probable (framing) |
 
-Effect: Y9S2 EntityChannel decoded + probable 55.8 → 55.9 %.
+Effect on decoded + probable: Y9S2 EntityChannel 55.8 → 55.9 %; Y8S2 TOTAL 66.0 → 66.1 %, Y8S4 64.2 → 64.3 %, Y9S1 68.4 → 68.5 %.
 
 ## H-475: framed bytes that never change (documented as unused)
 
