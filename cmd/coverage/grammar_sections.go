@@ -482,7 +482,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.take(1, levelFramed)
 			case 3:
 				// H-505: +9 is a 1-byte u8 value type in {0..3}; +10..+16 is 7 B of
-				// uninitialized alignment padding (strictly levelFramed!). H-562:
+				// alignment padding (H-619). H-562:
 				// +17 is the target entity ref (H-327) and the type selects the
 				// value: 0 u32 (as list 2), 1 f32 (list 3), 2 vec4 (list 4),
 				// 3 quaternion (list 5); a scalar leaves 12 B of stale bytes.
@@ -501,7 +501,11 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 					c.take(4, levelFramed)
 				}
 				c.take(1, levelDecoded)                                           // u8 type in {0..3} (0/1,398,044 violations)
-				c.take(7, levelFramed)                                            // 7 B uninitialized alignment padding
+				// 7 B alignment padding: the first 3 B complete the type to a
+				// u32 and are 0 unless the whole padding holds stale bytes
+				// (H-619); the last 4 B are stale or 8.
+				c.takeZero(3)
+				c.take(4, levelFramed)
 				c.take(8, s.fxTargetLevel(binary.LittleEndian.Uint64(c.b[c.p:]))) // target object (H-562, H-573)
 				switch {
 				case typ <= 1:

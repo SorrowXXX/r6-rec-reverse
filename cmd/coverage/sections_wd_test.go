@@ -170,7 +170,8 @@ func TestHUDObjectGraph(t *testing.T) {
 }
 
 // H-562: an FX kind-3 scalar of a named parameter keeps 4 B of value and
-// leaves 12 B of stale bytes framed.
+// leaves 12 B of stale bytes framed; the zero padding bytes are constant
+// (H-619).
 func TestFXKind3ScalarValue(t *testing.T) {
 	var fx bytes.Buffer
 	fx.WriteByte(0x80)
@@ -192,7 +193,7 @@ func TestFXKind3ScalarValue(t *testing.T) {
 		t.Fatal("not read exactly")
 	}
 	wantLevels(t, "kind3", spanLevels(fx.Len(), c.o), 5, map[[2]int]level{
-		{10, 17}: levelUnknown, {17, 25}: levelProbable, {25, 29}: levelProbable, {29, 41}: levelUnknown,
+		{10, 13}: levelConstant, {13, 17}: levelUnknown, {17, 25}: levelProbable, {25, 29}: levelProbable, {29, 41}: levelUnknown,
 	})
 }
 
