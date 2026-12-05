@@ -1529,18 +1529,19 @@ func preY10PlayerFields(vault, deathF32, rappel int) []pBlockField {
 }
 
 var preY10PlayerBlocks = map[uint32]preY10PlayerBlock{
-	0x1A0F3C42: {960, 912, preY10PlayerFields(0x340, 0x380, 0x298)}, // Y7S4-Y8S2
+	0x1A0F3C42: {960, 912, append(preY10PlayerFields(0x340, 0x380, 0x298), preY10BlockWords[0x1A0F3C42]...)}, // Y7S4-Y8S2
 	// Y8S4: not in format.AnimSchemas, so its base words are listed here
 	// (found by the same signatures: lean {-90, 0, 90}, stance {0, 1, 2}...).
-	0x1DDAF2A6: {976, 928, append(preY10PlayerFields(0x354, 0x394, 0x2A8),
+	0x1DDAF2A6: {976, 928, append(append(preY10PlayerFields(0x354, 0x394, 0x2A8),
 		pBlockField{0x00C, "ADS flag {0, 1}", levelProbable},
 		pBlockField{0x01C, "lean target angle {-90, 0, 90}", levelProbable},
 		pBlockField{0x0F4, "stance f32 (r = -0.972 vs stance u32)", levelProbable},
 		pBlockField{0x238, "ground aim pitch", levelProbable},
-		pBlockField{0x268, "gait", levelProbable},
+		pBlockField{0x268, "movement gait phase (0 on 25 744 / 25 951 gait-0 blocks, H-528)", levelProbable},
+		pBlockField{0x26C, "gait (0.0 at +0x010 iff gait 4 on 50 896 / 50 896, H-528)", levelProbable},
 		pBlockField{0x294, "locomotion state", levelProbable},
 		pBlockField{0x308, "stance u32 {0, 1, 2}", levelProbable},
 		pBlockField{0x348, "ADS blend (r = +0.939 vs ADS flag)", levelProbable},
-	)},
-	0x9FF38C8F: {992, 944, preY10PlayerFields(0x364, 0x3A4, 0x2B0)}, // Y8S3-Y9S1
+	), preY10BlockWords[0x1DDAF2A6]...)},
+	0x9FF38C8F: {992, 944, append(preY10PlayerFields(0x364, 0x3A4, 0x2B0), preY10BlockWords[0x9FF38C8F]...)}, // Y8S3-Y9S1
 }
