@@ -152,3 +152,47 @@ func TestStructuralWordsMarked(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayerBlockY10S3Fields(t *testing.T) {
+	block := func(loco uint32) []byte {
+		b := binary.LittleEndian.AppendUint32(nil, format.PlayerBlockHashY10S3)
+		b = binary.LittleEndian.AppendUint32(b, 677)
+		b = append(b, make([]byte, 677)...)
+		b = binary.LittleEndian.AppendUint32(b, 16)
+		b = append(b, make([]byte, 16)...)
+		binary.LittleEndian.PutUint32(b[4+92:], loco)
+		return b
+	}
+	levels := func(b []byte) []level {
+		c, ok := readAll(format.UpdateEraY10S3, b, func(c *cur) { gAnimBlock(c, len(b)) })
+		if !ok {
+			t.Fatal("block not read exactly")
+		}
+		lv := make([]level, len(b))
+		for _, sp := range c.o.spans {
+			for i := sp.a; i < sp.z; i++ {
+				if sp.l > lv[i] {
+					lv[i] = sp.l
+				}
+			}
+		}
+		return lv
+	}
+	lv := levels(block(0))
+	for off, want := range map[int]level{92: levelDecoded, 28: levelDecoded, 168: levelDecoded, 212: levelDecoded, 332: levelProbable} {
+		if got := lv[4+off]; got != want {
+			t.Errorf("+%d level %v, want %v", off, got, want)
+		}
+	}
+	if lv[4+640] > levelFramed {
+		t.Error("+640 marked")
+	}
+	if lv := levels(block(6)); lv[4+212] > levelFramed {
+		t.Error("aim pitch marked while dead")
+	}
+	short := block(0)
+	binary.LittleEndian.PutUint32(short[4:], 676) // n1 off by one: no field table
+	if lv := levels(short); lv[4+92] > levelFramed {
+		t.Error("field table applied to a block with the wrong split")
+	}
+}

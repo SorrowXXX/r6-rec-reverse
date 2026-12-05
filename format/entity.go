@@ -30,7 +30,7 @@ type AnimSchema struct {
 	Gait      int    // u32 gait: 0=idle, 1=slow, 2=walk, 3=run, 4=sprint, 5=airborne/dead
 }
 
-// AnimSchemas maps all 9 verified multi-season player animation blob hashes (Y8S1-Y11S4 TS).
+// AnimSchemas maps the verified multi-season player animation blob hashes (Y8S1-Y11S4 TS).
 // From Y9S1-Y9S4 (0x8827FBFF) onward, each schema hash equals CRC32(bytes(16*N));
 // the two oldest Y8 schemas (0x1A0F3C42, 0x9FF38C8F) predate that formula.
 var AnimSchemas = map[uint32]AnimSchema{
@@ -38,6 +38,9 @@ var AnimSchemas = map[uint32]AnimSchema{
 	0x9FF38C8F: {Hash: 0x9FF38C8F, Seasons: "Y8S3-Y9S1", Len1: 996, Len2: 944, Pitch: 580, StanceU32: 796, StanceF32: 248, Loco: 672, LeanTgt: 32, ADSBlend: 860, ADSBool: 16, Gait: 632},
 	0x8827FBFF: {Hash: 0x8827FBFF, Seasons: "Y9S1-Y9S4", Len1: 1032, Len2: 980, Pitch: 604, StanceU32: 832, StanceF32: 248, Loco: 696, LeanTgt: 32, ADSBlend: 896, ADSBool: 16, Gait: 656},
 	0xDB309A6C: {Hash: 0xDB309A6C, Seasons: "Y9S4-Y10S1", Len1: 682, Len2: 654, Pitch: 216, StanceU32: 36, StanceF32: 228, Loco: 100, LeanTgt: 176, ADSBlend: 468, ADSBool: -1, Gait: 180},
+	// Y10S3 (H-453): offsets measured on one round (stance = player D bit 15,
+	// lean = D bit 16, pitch = D bit 1 aim, loco 6 = death marker).
+	0x37D9254C: {Hash: 0x37D9254C, Seasons: "Y10S3", Len1: 705, Len2: 677, Pitch: 216, StanceU32: 32, StanceF32: 240, Loco: 96, LeanTgt: 172, ADSBlend: 476, ADSBool: 336, Gait: 176},
 	0x33F3D4A0: {Hash: 0x33F3D4A0, Seasons: "Y10S2-Y10S4", Len1: 709, Len2: 681, Pitch: 216, StanceU32: 32, StanceF32: 240, Loco: 100, LeanTgt: 132, ADSBlend: 460, ADSBool: 336, Gait: 128},
 	0x42D554AB: {Hash: 0x42D554AB, Seasons: "Y10S4-Y11S1", Len1: 721, Len2: 693, Pitch: 216, StanceU32: 32, StanceF32: 236, Loco: 104, LeanTgt: 180, ADSBlend: 476, ADSBool: 344, Gait: 184},
 	0x93FD52AC: {Hash: 0x93FD52AC, Seasons: "Y11S2", Len1: 717, Len2: 689, Pitch: 212, StanceU32: 28, StanceF32: 232, Loco: 68, LeanTgt: 184, ADSBlend: 464, ADSBool: 340, Gait: 188},

@@ -3,6 +3,7 @@ package format_test
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"testing"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
@@ -143,5 +144,31 @@ func TestDetectUpdateEra(t *testing.T) {
 		if got := format.DetectUpdateEra(b, f); got != tc.want {
 			t.Errorf("%s: DetectUpdateEra = %v, want %v", tc.name, got, tc.want)
 		}
+	}
+}
+
+func TestActorPostureY10S3(t *testing.T) {
+	sc, ok := format.AnimSchemas[format.PlayerBlockHashY10S3]
+	if !ok || sc.Len1 != 705 || sc.Len2 != 677 {
+		t.Fatalf("Y10S3 schema = %+v, %v", sc, ok)
+	}
+	blob := make([]byte, sc.Len1)
+	put := func(off int, v uint32) { binary.LittleEndian.PutUint32(blob[off:], v) }
+	put(0, format.PlayerBlockHashY10S3)
+	put(4, 677)
+	put(4+4+677, 16)
+	put(sc.StanceU32, 1)
+	put(sc.LeanTgt, math.Float32bits(90))
+	put(sc.Pitch, math.Float32bits(-12.5))
+	put(sc.Gait, 3)
+	put(sc.ADSBlend, math.Float32bits(1))
+	got, ok := format.DecodeActorPosture(blob)
+	if !ok || got.Stance != 1 || got.Lean != 1 || !got.HasPitch || got.PitchDeg != -12.5 || got.Gait != 3 || got.ADSBlend != 1 {
+		t.Fatalf("DecodeActorPosture = %+v, %v", got, ok)
+	}
+	pay := append([]byte{0x60, 0x73, 0x85, 0xFE, 0x10, 0x04}, binary.LittleEndian.AppendUint16(nil, sc.Len1)...)
+	pay = append(pay, blob...)
+	if b, s, ok := format.DetectAnimBlob(pay); !ok || s.Hash != format.PlayerBlockHashY10S3 || len(b) != 705 {
+		t.Fatal("DetectAnimBlob missed the Y10S3 block")
 	}
 }

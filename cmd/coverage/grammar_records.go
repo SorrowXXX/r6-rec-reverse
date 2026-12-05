@@ -1131,6 +1131,13 @@ func gAnimBlock(c *cur, l int) {
 		if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
 			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
 		}
+	} else if !c.bad && h == format.PlayerBlockHashY10S3 && sz == 701 && hasTwoSub && n1 == 677 && n2 == 16 {
+		for _, f := range playerBlockFieldsY10S3 {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-453
+		}
+		if binary.LittleEndian.Uint32(c.b[start+92:]) == 0 {
+			c.o.spans = append(c.o.spans, span{start + 212, start + 216, levelDecoded}) // aim pitch, only when loco = 0 (H-453)
+		}
 	} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 {
 		if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) && binary.LittleEndian.Uint32(c.b[start:]) == uint32(sc.Len2) {
 			c.o.spans = append(c.o.spans,

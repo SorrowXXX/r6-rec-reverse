@@ -415,3 +415,24 @@ Counts, lengths, presence masks and type tags of the update groups were read but
 | H-452 | Words that are constant in every record measured stay `framed` (unused as far as the replay shows): u32 0 after the ref of list items 0x03 / 0x07 / 0x0B (H-239), f32 1.0 after the XYZ of list items 0x00 / 0x04, the 16-byte zero sub-block 2 of the Y11S4 player block (`+0x2C2`) | constant on 100 % of items (H-239, H-204) | documented as unused |
 
 Effect on EntityChannel decoded + probable: Y9S2 32.1 → 34.2 %, Y10S3 35.0 → 37.5 %, Y11S4 65.7 → 68.7 %, Y9S1 34.2 → 36.3 %, Y8S4 22.3 → 23.6 %.
+
+## H-453: the Y10S3 player animation block 0x37D9254C (contributor)
+
+The Y10S3 player block is `[705 u16][0x37D9254C][u32 677][677 B][u32 16][16 B]`; the hash is CRC-32 of 16 × 176 zero bytes (the AnimSchema formula, 176 variables: 167 four-byte words and 9 one-byte words in sub-block 1). Fields were mapped on one Y10S3 round (`corpus\issues\i123`, 42 911 player blocks; offsets after the hash). Every field reads at a fixed offset once the block reads exactly; the table is `playerBlockFieldsY10S3` in `cmd/coverage/rules.go`, and the posture subset is the `0x37D9254C` entry of `format.AnimSchemas`.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-453 | `+28` stance u32 (0 stand, 1 crouch, 2 prone) | = player D bit 15 on 34 126 / 34 126 blocks with both | decoded |
+| H-453 | `+168` lean target f32 {-90, 0, +90} | D bit 16 value 2 ↔ +90 (13 446), 1 ↔ -90 (8 492); `+476` = (lean ≠ 0) on 42 911 / 42 911 | decoded |
+| H-453 | `+92` locomotion (0 ground, 5 observation tool, 6 dead, 12 rappel) and `+8` death marker | `+8` = 1 iff `+92` = 6 on 42 911 / 42 911; health ≤ 0 on all 2 748 dead blocks; `+584` f32 1.0 → 0.0 on exactly those blocks | decoded |
+| H-453 | `+212` aim pitch, when loco = 0 | within 0.5° of the D bit 1 aim quaternion pitch on 95.8 % of 39 440 blocks, r = 0.806 over all blocks | decoded |
+| H-453 | ADS: `+332` flag, `+260` f32 mirror, `+328` state, `+472` blend, `+256` transition time | `+260` = `+332` on 42 911 / 42 911; `+328` = 1 with the flag on 93.9 %; mean `+472` 0.06 hip, 0.92 ADS | probable |
+| H-453 | `+312` horizontal speed, `+48` target speed, `+380` vertical speed, `+52` / `+316` movement direction, `+408` yaw rate (sign flipped) | r = 0.735 / 0.544 / 0.479 vs position speed and vz, 0.907 / 0.905 vs body yaw − heading (moving), −0.781 vs aim yaw rate | probable |
+| H-453 | `+172` gait 0..4 and `+124` gait phase | mean position speed 0.007 → 0.043 from gait 0 to 4; `+124` = 0 iff gait 0 | probable |
+| H-453 | `+60` last hit zone, `+44` hit type, `+56` hit side | `+60` changes at 15 of 18 health drops; `+44` / `+56` change only with `+60` (6 / 6, 11 / 11) | probable |
+| H-453 | `+64` item id, `+72` item category, `+68` item phase, `+88` picked-up object id | the three item words are non-zero together on 3 414 / 3 463 blocks; same value sets as Y11S4 (H-401) | probable |
+| H-453 | `+488` / `+516` ever-rappelled flags, `+156` / `+160` / `+532` / `+536` rappel parameters | 0 until the first rappel block, then never 0 again (0 resets in 13 219 blocks, 4 pawns); zero together on 99.99 % | probable |
+| H-453 | `+164` weapon swap phase, `+416` weapon class, `+596` fire mode, `+592` fire cycle phase, `+632` reload phase, `+116` hands state | `+164` goes 2 → 1 at 57 / 61 class changes; fire mode fixed per class; `+632` ≠ 0 only with `+116` = 2 | probable |
+| H-453 | `+396` request-state CRC, `+600` / `+604` paired timing, `+504` health / mobility scalar | same two values as Y11S4 (H-401); `+504` = 0.5 on all dead blocks | probable |
+
+Effect on EntityChannel decoded + probable: Y10S3 37.5 → 52.8 %, TOTAL 49.2 → 60.3 %; `-shuffle` 0.0 / 0.1 %. Other seasons unchanged (the block hash only occurs in Y10S3).
