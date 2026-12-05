@@ -40,12 +40,15 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	switch hdr {
 	case 0x18:
 	case 0x19:
-		c.take(8, levelFramed) // explicit header receiver (H-406)
+		c.take(8, levelProbable) // explicit header receiver ref (H-406, H-561)
 	default:
 		c.bad = true
 		return
 	}
-	c.take(16, levelFramed) // root ref8, class, n
+	// root ref8 (H-561: the view-model object the lot addresses, one per
+	// channel, also the receiver of its 0x23/0x1B ops), class, n.
+	c.take(8, levelProbable)
+	c.take(8, levelFramed)
 	if c.bad {
 		return
 	}
@@ -153,9 +156,24 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(8, levelFramed)  // H-309 falsified: u8 0x00 + 7 B uninit padding
 					c.take(4, levelDecoded) // AkPlayingID (a, seq; validated by List 7)
 					c.take(16, levelProbable)
-				} else {
+				} else if l0Prefix == 53 {
+					// Sound start (Y8S2-Y9S3, H-560): the Y9S4 layout with a
+					// 1-byte flag at +52. AkPlayingID +36 closed by List 7
+					// (99.99 % vs 12 % for seq+1).
 					c.take(8, levelProbable)
-					c.take(l0Prefix-8, levelFramed)
+					c.take(4, levelFramed)
+					c.take(16, levelProbable)
+					c.take(8, levelFramed)  // stale padding, as in Y9S4+ (H-309)
+					c.take(4, levelDecoded) // AkPlayingID (a, seq)
+					c.take(13, levelProbable)
+				} else {
+					// Sound start (Y7S4-Y8S1, H-560): +0 emitter ref, +8 u32,
+					// +12 asset id A (no A', no padding), +20 AkPlayingID,
+					// +24 carrier ref, +32 category, +36 u8 flag. No List 7
+					// in this era to check the id against.
+					c.take(8, levelProbable)
+					c.take(4, levelFramed)
+					c.take(l0Prefix-12, levelProbable)
 				}
 				for j := 0; j < nOpts && !c.bad; j++ {
 					kn := c.u8()
@@ -236,7 +254,10 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(4, levelDecoded)
 					c.take(3, levelFramed)
 				} else {
-					c.take(l5Size, levelFramed)
+					// Pre-Y9S4: [f32 fade_time][u32 AkPlayingID] (H-560): the
+					// id names an active List 0 sound on 98.8 % (Y8S2-Y9S3),
+					// 69 % in Y7S4-Y8S1 (no List 7 era).
+					c.take(8, levelProbable)
 				}
 			case 6: // localized-string id ...65 (8 B Y9S4+, 4 B pre-Y9S4, H-108)
 				if l6Size == 8 {
@@ -391,8 +412,11 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.take(4, levelProbable) // instance id
 				c.take(1, levelFramed)
 			case 3:
-				// H-505: +9 is a 1-byte u8 value type in {0..3}; +10..+24 is 15 B of
-				// uninitialized SIMD alignment padding (strictly levelFramed!).
+				// H-505: +9 is a 1-byte u8 value type in {0..3}; +10..+16 is 7 B of
+				// uninitialized alignment padding (strictly levelFramed!). H-562:
+				// +17 is the target entity ref (H-327) and the type selects the
+				// value: 0 u32 (as list 2), 1 f32 (list 3), 2 vec4 (list 4),
+				// 3 quaternion (list 5); a scalar leaves 12 B of stale bytes.
 				op := binary.LittleEndian.Uint32(c.b[c.p+5:])
 				typ := c.b[c.p+9]
 				if typ > 3 {
@@ -403,16 +427,26 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 					(typ == 3 && op == 0x5EE5E952)
 				c.take(1, levelFramed)
 				c.take(4, levelProbable) // instance id
-				if lv, ok := fxParamHashes[op]; ok {
-					c.take(4, lv)
-				} else if knownOp {
+				opLv, opKnown := fxParamHashes[op]
+				switch {
+				case opKnown:
+					c.take(4, opLv)
+				case knownOp:
 					c.take(4, levelProbable) // known parameter hash (H-328, H-441, H-446)
-				} else {
+				default:
 					c.take(4, levelFramed)
 				}
 				c.take(1, levelDecoded) // u8 type in {0..3} (0/1,398,044 violations)
-				c.take(15, levelFramed) // 15 B uninitialized alignment padding
+				c.take(7, levelFramed)  // 7 B uninitialized alignment padding
+				c.take(8, levelProbable) // target entity ref (H-562)
 				switch {
+				case typ <= 1:
+					if opKnown {
+						c.take(4, opLv) // u32 / f32 value of a named parameter
+					} else {
+						c.take(4, levelFramed)
+					}
+					c.take(12, levelFramed) // stale bytes after a scalar
 				case typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C):
 					c.take(16, levelDecoded) // RGBA team colour (H-328, H-505 Pass B validated)
 				case typ == 2 && op == 0x89ABADD3:

@@ -199,8 +199,9 @@ func TestBoneAndP2HashesCRC32(t *testing.T) {
 }
 
 func TestPass5PaddingGuardrails(t *testing.T) {
-	// 1. FXChannel List 7 kind 3: +9 is u8 in {0..3}; +10..+24 is 15 B uninit padding
-	//    which MUST remain strictly levelFramed (never probable/decoded).
+	// 1. FXChannel List 7 kind 3: +9 is u8 in {0..3}; +10..+16 is 7 B uninit padding
+	//    which MUST remain strictly levelFramed (never probable/decoded); +17..+24
+	//    is the target entity ref (H-562), probable.
 	var fx bytes.Buffer
 	fx.WriteByte(0x80) // bit 7 only
 	var tmp [4]byte
@@ -211,8 +212,8 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	binary.LittleEndian.PutUint32(rec[1:], 99)         // instance id
 	binary.LittleEndian.PutUint32(rec[5:], 0x66B0F313) // FX_TEAMCOLOR
 	rec[9] = 2                                         // u8 type == 2
-	// Put nonzero junk in +10..+24 (uninit padding that old code misread as u32+h13+target)
-	for i := 10; i < 25; i++ {
+	// Put nonzero junk in +10..+16 (uninit padding that old code misread as u32+h13)
+	for i := 10; i < 17; i++ {
 		rec[i] = 0xAA
 	}
 	fx.Write(rec)
@@ -235,9 +236,14 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	if lv[5+9] != levelDecoded {
 		t.Fatalf("FX L7k3 +9 u8 type should be levelDecoded, got %v", lv[5+9])
 	}
-	for off := 10; off < 25; off++ {
+	for off := 10; off < 17; off++ {
 		if lv[5+off] > levelFramed {
 			t.Fatalf("FX L7k3 +%d uninit padding leaked level %v (want <= levelFramed)", off, lv[5+off])
+		}
+	}
+	for off := 17; off < 25; off++ {
+		if lv[5+off] != levelProbable {
+			t.Fatalf("FX L7k3 +%d target ref should be levelProbable, got %v", off, lv[5+off])
 		}
 	}
 
