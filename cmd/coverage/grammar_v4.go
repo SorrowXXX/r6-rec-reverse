@@ -176,6 +176,12 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 				put(n+60, 4) // weight B
 			}
 		}
+		// Layer tail [F1][F2]: F2 repeats F1 on 9 317 190 / 9 317 190
+		// layers (H-492). A byte that always repeats another byte of its
+		// record has no content of its own: constant when it does (H-600).
+		if e := start + o + 11 + len(ly.Nodes)*format.PoseNodeLenV4; e+2 <= c.e && c.b[e+1] == c.b[e] {
+			c.o.spans = append(c.o.spans, span{e + 1, e + 2, levelConstant})
+		}
 	}
 }
 

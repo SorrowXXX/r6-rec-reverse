@@ -213,17 +213,17 @@ func TestGEntityV4PlayerPose(t *testing.T) {
 		off  int
 		want level
 	}{
-		{5, levelProbable},         // layer count
-		{6, 0},                     // layer X
-		{16, levelProbable},        // node count
-		{node, levelProbable},      // node hash
-		{node + 15, levelProbable}, // entity uid
-		{node + 16, levelConstant}, // u32 0 (H-492)
-		{node + 20, levelProbable}, // position
-		{node + 51, levelProbable}, // quaternion
-		{node + 52, 0},             // slot
-		{node + 56, levelProbable}, // weight A (1)
-		{len(d) - 1, 0},            // F2
+		{5, levelProbable},          // layer count
+		{6, 0},                      // layer X
+		{16, levelProbable},         // node count
+		{node, levelProbable},       // node hash
+		{node + 15, levelProbable},  // entity uid
+		{node + 16, levelConstant},  // u32 0 (H-492)
+		{node + 20, levelProbable},  // position
+		{node + 51, levelProbable},  // quaternion
+		{node + 52, 0},              // slot
+		{node + 56, levelProbable},  // weight A (1)
+		{len(d) - 1, levelConstant}, // F2 repeats F1 (H-492)
 	} {
 		if lv[tc.off] != tc.want {
 			t.Fatalf("byte %d level %v, want %v", tc.off, lv[tc.off], tc.want)

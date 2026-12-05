@@ -98,7 +98,14 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			itemHash = binary.LittleEndian.Uint32(b)
 			c.take(4, levelFramed)
 		case format.FItemPayload:
-			scoreListItem(c, itemType, itemHash, f.Len, levelFramed)
+			// The bone index of items 0x03 / 0x07 / 0x0B follows the Y9S2+
+			// relations on these seasons too (H-470, H-601).
+			scoreListItem(c, itemType, itemHash, f.Len, levelProbable)
+		case format.FListTrailer:
+			// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 =
+			// world / parent frame (H-470, measured on Y7S4-Y9S1 in H-601).
+			y := binary.LittleEndian.Uint16(b)
+			c.take(f.Len, levelIf(f.Len == 2 && (y == 0 || y == 0x0101), levelProbable))
 		case format.FPlayerDRef:
 			c.take(8, levelProbable) // associated entity ref (bit 0, H-208)
 		case format.FPlayerDField:
