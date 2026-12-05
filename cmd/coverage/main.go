@@ -141,6 +141,12 @@ func main() {
 			// in the prelude + sections layout instead.
 			if view, kinds, classes := containerView(repFile.Container); len(view) > 0 {
 				raw = view
+				if fi == 0 && *dump != "" {
+					// The rebuilt layout is what the grammars read.
+					if err := os.WriteFile(*dump, raw, 0o644); err != nil {
+						fmt.Fprintln(os.Stderr, err)
+					}
+				}
 				s = newScanner(raw)
 				s.setCode(repFile.Header.Get("code"))
 				s.preludeKinds, s.maxPrelude = kinds, len(kinds)
