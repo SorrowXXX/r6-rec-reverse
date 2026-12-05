@@ -80,6 +80,10 @@ var knownComponents = map[uint32]bool{
 	0x2744CADD: true, 0x2959F6D0: true, 0xC76B6FA3: true,
 }
 
+// IsKnownComponentPreY10 reports whether h is a component hash of the
+// measured pre-Y9S2 SPAWN chains.
+func IsKnownComponentPreY10(h uint32) bool { return knownComponents[h] }
+
 // SpawnChainPreY10 returns the component chain of a pre-Y9S2 SPAWN body (the
 // bytes after the archetype word) and the body offset of its [u32 n] count.
 // Three layouts are measured (H-520): Y8S4/Y9S1 put [u32 n][n x hash] at

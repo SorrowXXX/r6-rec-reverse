@@ -205,3 +205,124 @@ func isUnitVec3(b []byte) bool {
 	}
 	return n2 >= 0.98 && n2 <= 1.02
 }
+
+// Pre-Y9S2 SPAWN layouts (H-520, H-535): Y7S4 writes the flag as a u32 and
+// has the [u32 k][k x u64] list, Y8S1-Y8S2 have the list, Y8S4-Y9S1 neither.
+const (
+	spawnPreY10Plain = iota
+	spawnPreY10List
+	spawnPreY10FlagU32
+)
+
+// trySpawnPreY10 reads a pre-Y9S2 SPAWN / 0x62 body exactly or restores c.
+func (s *scanner) trySpawnPreY10(c *cur, ref uint64) bool {
+	if len(s.preY10) == 0 {
+		return false
+	}
+	sp := c.save()
+	s.gSpawnPreY10(c, ref)
+	if c.bad || c.p != c.e {
+		c.restore(sp)
+		return false
+	}
+	return true
+}
+
+// gSpawnPreY10 reads a pre-Y9S2 SPAWN (0x61) or 0x62 body of entity ref
+// (H-535): [ref u64][u32 0][u32][XYZ][quaternion][flag u8 | u32][parent u64]
+// ([u32 k][k x u64]) [u32 n][n x component hash][asset u64][u32 0][u32 m]
+// m x item [8 B][item id u64][slot hash u32][u32 c] (c child items follow
+// each item), then 8 B.
+func (s *scanner) gSpawnPreY10(c *cur, ref uint64) {
+	order := []int{spawnPreY10Plain, spawnPreY10List, spawnPreY10FlagU32}
+	switch {
+	case s.codeVer <= 7338571: // Y7S4
+		order = []int{spawnPreY10FlagU32, spawnPreY10List, spawnPreY10Plain}
+	case s.codeVer < 7958800: // Y8S1, Y8S2
+		order = []int{spawnPreY10List, spawnPreY10Plain, spawnPreY10FlagU32}
+	}
+	fns := make([]func(), len(order))
+	for i, l := range order {
+		l := l
+		fns[i] = func() { gSpawnPreY10Layout(c, ref, l) }
+	}
+	c.try(true, fns...)
+}
+
+func gSpawnPreY10Layout(c *cur, ref uint64, layout int) {
+	if !c.need(8) {
+		return
+	}
+	c.take(8, levelIf(binary.LittleEndian.Uint64(c.b[c.p:]) == ref, levelDecoded)) // echo of the entity ref
+	c.take(4, levelFramed)
+	c.take(4, levelFramed)
+	if !c.need(28) {
+		return
+	}
+	c.take(12, levelIf(finiteF32s(c.b[c.p:c.p+12]), levelProbable))      // position (= first transform, H-535)
+	c.take(16, levelIf(isUnitQuatBytes(c.b[c.p:c.p+16]), levelProbable)) // orientation
+	if layout == spawnPreY10FlagU32 {
+		c.take(4, levelFramed)
+	} else {
+		c.take(1, levelFramed)
+	}
+	c.take(8, levelFramed) // parent ref
+	if layout != spawnPreY10Plain {
+		k := int(c.u32())
+		c.markBack(c.p-4, structLevel) // list length
+		if c.bad || k < 0 || k > 32 {
+			c.bad = true
+			return
+		}
+		c.take(8*k, levelFramed)
+	}
+	n := int(c.u32())
+	c.markBack(c.p-4, structLevel) // component count
+	if c.bad || n < 0 || n > 16 {
+		c.bad = true
+		return
+	}
+	for i := 0; i < n && !c.bad; i++ {
+		h := c.u32()
+		if format.IsKnownComponentPreY10(h) {
+			c.markBack(c.p-4, levelProbable) // component of the update chain (H-520)
+		}
+	}
+	c.take(8, levelFramed) // asset id
+	c.take(4, levelFramed)
+	m := int(c.u32())
+	c.markBack(c.p-4, structLevel) // item count
+	if c.bad || m < 0 || m > 256 {
+		c.bad = true
+		return
+	}
+	gSpawnItemsPreY10(c, m, 0)
+	c.take(8, levelFramed)
+}
+
+// gSpawnItemsPreY10 reads m loadout items of 24 B, each followed by its
+// child items (one level deep in the sample).
+func gSpawnItemsPreY10(c *cur, m, depth int) {
+	for i := 0; i < m && !c.bad; i++ {
+		if !c.need(24) {
+			return
+		}
+		c.take(8, levelFramed)
+		h := binary.LittleEndian.Uint32(c.b[c.p+8:])
+		lv := levelFramed
+		if kh, ok := slotHashes[h]; ok {
+			lv = kh.Confidence
+		}
+		c.take(12, lv) // [item id u64][slot hash]
+		k := int(c.u32())
+		c.markBack(c.p-4, structLevel) // child item count
+		if k == 0 {
+			continue
+		}
+		if depth > 2 || k > 64 {
+			c.bad = true
+			return
+		}
+		gSpawnItemsPreY10(c, k, depth+1)
+	}
+}

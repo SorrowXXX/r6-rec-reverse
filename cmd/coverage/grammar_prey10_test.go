@@ -191,3 +191,75 @@ func TestDroneCameraPreY10(t *testing.T) {
 		}
 	}
 }
+
+// Synthetic pre-Y9S2 SPAWN body (H-535) in one of the three layouts, with a
+// loadout of one item holding two child items.
+func spawnPreY10(layout int, ref uint64) []byte {
+	var b []byte
+	u32 := func(v uint32) { b = binary.LittleEndian.AppendUint32(b, v) }
+	u64 := func(v uint64) { b = binary.LittleEndian.AppendUint64(b, v) }
+	f32 := func(v float32) { u32(math.Float32bits(v)) }
+	u64(ref)
+	u32(0)
+	u32(0x123456)
+	f32(1)
+	f32(2)
+	f32(3)
+	f32(0)
+	f32(0)
+	f32(0)
+	f32(1)
+	if layout == spawnPreY10FlagU32 {
+		u32(1)
+	} else {
+		b = append(b, 1)
+	}
+	u64(0)
+	if layout != spawnPreY10Plain {
+		u32(1)
+		u64(0x2A9CB9B840)
+	}
+	u32(2)
+	u32(format.CompWeaponD)
+	u32(format.CompPacket)
+	u64(0x37802D1E3E) // asset
+	u32(0)
+	u32(1) // one top-level item
+	for i, n := range []uint32{2, 0, 0} {
+		u64(0)
+		u64(0x37802CCD72 + uint64(i))
+		u32(0x49CE4B2E)
+		u32(n)
+	}
+	u64(0)
+	return b
+}
+
+func TestSpawnPreY10Layouts(t *testing.T) {
+	for _, tc := range []struct {
+		code   string
+		layout int
+	}{{"7338571", spawnPreY10FlagU32}, {"7601998", spawnPreY10List}, {"8119619", spawnPreY10Plain}} {
+		for _, ref := range []uint64{0xF001AB2A, 0xF001AB2B} {
+			b := spawnPreY10(tc.layout, 0xF001AB2A)
+			s := newScanner(b)
+			s.setCode(tc.code)
+			o := &out{}
+			c := &cur{b: b, e: len(b), o: o}
+			if !s.trySpawnPreY10(c, ref) {
+				t.Fatalf("code %s: not read exactly", tc.code)
+			}
+			s.commit(o)
+			if (s.lv[0] == levelDecoded) != (ref == 0xF001AB2A) {
+				t.Errorf("code %s ref %x: echo level %v", tc.code, ref, s.lv[0])
+			}
+		}
+		b := spawnPreY10(tc.layout, 1)
+		s := newScanner(b)
+		s.setCode(tc.code)
+		c := &cur{b: b, e: len(b) - 1, o: &out{}}
+		if s.trySpawnPreY10(c, 1) {
+			t.Errorf("code %s: a truncated body must be rejected", tc.code)
+		}
+	}
+}

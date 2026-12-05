@@ -120,11 +120,15 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		case archSpawn:
 			key = fmt.Sprintf("spawn size %d", size)
 			s.classes[ref] = size
-			s.gSpawn(rc, false)
+			if !s.trySpawnPreY10(rc, ref) {
+				s.gSpawn(rc, false)
+			}
 			s.recordSpawnMeta(ref, body, end)
 		case archObj62:
 			key = "archetype 0x62"
-			s.gSpawn(rc, true)
+			if !s.trySpawnPreY10(rc, ref) {
+				s.gSpawn(rc, true)
+			}
 			s.recordSpawnMeta(ref, body, end)
 		case archDestroy:
 			key = "archetype 0x63"
