@@ -549,3 +549,14 @@ Measured on the four Y9S2 rounds (`corpus\issues\i99`), the Y10S3 round (`corpus
 | H-470 | The `0x00` item weight (last f32) is one value per list: all items of a list carry the same weight | 46 720 / 46 720 (Y10S3), 102 813 / 102 813 (Y11S4) lists; 1.0 on every local-frame list; no relation to foot speed found (r = 0.14 / −0.04), so it stays framed | framed |
 
 Effect on EntityChannel decoded + probable: Y9S2 47.5 → 49.2 %, Y10S3 55.1 → 57.2 %, Y11S4 69.8 → 71.9 %; TOTAL Y9S2 70.5 → 71.4 %, Y10S3 63.4 → 65.0 %, Y11S4 71.9 → 73.7 %. Pre-Y9S2 seasons unchanged (their lists keep the bone index framed: not measured there).
+
+## H-471: Y9S2 SPAWN and static-object (0x62) bodies (contributor)
+
+Y9S2 SPAWN (`0x61`) and static map object (`0x62`, single component `0x351CA56E`) bodies did not read with the later layouts (0 % of both). Measured on the four Y9S2 rounds (`corpus\issues\i99`); the reader is `gSpawnLayoutY9S2` and is tried first when the file is detected as Y9S2 (H-451).
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-471 | Body = `[ref u64][u32 0][u32 id][XYZ f32 x 3][unit quaternion][u8][parent u64][n u32][n x class hash][asset u64][u32][m u32][m x 16 B][16 B]`: no pad word around the position (later seasons have one) and a 16-byte tail (later 17); `0x62` bodies carry no transform group after it | read exactly: 1 660 / 1 660 SPAWN and 6 236 / 6 236 `0x62` bodies (were 0); ref echo = record ref and unit quaternion on all of them | probable (layout), decoded (ref echo, SPAWN position and orientation as in later seasons) |
+| H-471 | The u32 after the zero word is distinct per SPAWN of a round and 0 in every `0x62` body; meaning open | 401 / 401, 377 / 377, 404 / 404, 478 / 478 distinct values in the four rounds | framed |
+
+Effect: Y9S2 TOTAL 71.4 → 71.5 %; `archetype 0x62` records 0 → 100 % read, decoded + probable 14.7 → 73.4 %.

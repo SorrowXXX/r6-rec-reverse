@@ -341,3 +341,37 @@ func TestWeaponDShort0AY9S2(t *testing.T) {
 		t.Error("short tag 0x0A with sub 0 not read exactly")
 	}
 }
+
+// y9s2Spawn returns a Y9S2 SPAWN / 0x62 body (H-471) with m slot entries.
+func y9s2Spawn(id uint32, m int) []byte {
+	b := binary.LittleEndian.AppendUint64(nil, 0xF062BD5F)
+	b = binary.LittleEndian.AppendUint32(b, 0)
+	b = binary.LittleEndian.AppendUint32(b, id)
+	for _, v := range []float32{1, 2, 3, 0, 0, 0, 1} { // XYZ, unit quaternion
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+	}
+	b = append(b, 0x01)
+	b = binary.LittleEndian.AppendUint64(b, 0)
+	b = binary.LittleEndian.AppendUint32(b, 1)
+	b = binary.LittleEndian.AppendUint32(b, 0x351CA56E)
+	b = binary.LittleEndian.AppendUint64(b, 0x5420_6C60AC)
+	b = binary.LittleEndian.AppendUint32(b, 0)
+	b = binary.LittleEndian.AppendUint32(b, uint32(m))
+	b = append(b, make([]byte, 16*m)...)
+	return append(b, make([]byte, 16)...)
+}
+
+func TestSpawnLayoutY9S2(t *testing.T) {
+	for _, m := range []int{0, 2} {
+		b := y9s2Spawn(0x2BC689, m)
+		if _, ok := readAll(format.UpdateEraY9S2, b, func(c *cur) { gSpawnLayoutY9S2(c, false) }); !ok {
+			t.Errorf("Y9S2 spawn with %d slots not read exactly", m)
+		}
+		if _, ok := readAll(format.UpdateEraModern, b, func(c *cur) { gSpawnLayout(c, false, false) }); ok {
+			t.Errorf("Y9S2 spawn with %d slots read with the later layout", m)
+		}
+	}
+	if _, ok := readAll(format.UpdateEraY9S2, y9s2Spawn(0, 0)[:92], func(c *cur) { gSpawnLayoutY9S2(c, true) }); ok {
+		t.Error("truncated Y9S2 0x62 body accepted")
+	}
+}

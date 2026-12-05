@@ -1735,10 +1735,66 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 // gSpawn reads a SPAWN body (H-210, validated): supports both modern Y10S4+
 // layout and Y9S4-Y10S3 (extra 4 zero bytes before quat).
 func (s *scanner) gSpawn(c *cur, in62 bool) {
+	if s.updEra == format.UpdateEraY9S2 {
+		c.try(true,
+			func() { gSpawnLayoutY9S2(c, in62) },
+			func() { gSpawnLayout(c, in62, false) },
+			func() { gSpawnLayout(c, in62, true) },
+		)
+		return
+	}
 	c.try(true,
 		func() { gSpawnLayout(c, in62, false) },
 		func() { gSpawnLayout(c, in62, true) },
 	)
+}
+
+// gSpawnLayoutY9S2 reads a Y9S2 SPAWN (0x61) or static object (0x62) body
+// (H-471): [ref u64][u32 0][u32 id][XYZ][quaternion][u8][parent u64]
+// [n u32][n x class hash][asset u64][u32][m u32][m x 16 B][16 B]; the 0x62
+// body has no transform group after it and id 0.
+func gSpawnLayoutY9S2(c *cur, in62 bool) {
+	lv := levelDecoded
+	if in62 {
+		lv = levelProbable
+	}
+	c.take(8, lv)          // echo of the entity ref
+	c.take(4, lv)          // always 0
+	c.take(4, levelFramed) // u32 id: distinct per SPAWN of a round, 0 in 0x62 bodies
+	c.take(12, lv)         // position
+	if !c.need(16) {
+		return
+	}
+	c.take(16, levelIf(isUnitQuatBytes(c.b[c.p:c.p+16]), lv)) // orientation
+	c.take(1, levelFramed)
+	c.take(8, levelProbable) // parent ref (0 or F0)
+	n := int(c.u32())
+	if c.bad || n < 0 || n > 32 {
+		c.bad = true
+		return
+	}
+	c.markBack(c.p-4, structLevel) // class hash count
+	c.take(4*n, levelFramed)       // class hash chain
+	c.take(8, levelProbable)       // asset id
+	c.take(4, levelFramed)
+	m := int(c.u32())
+	if c.bad || m < 0 || m > 256 {
+		c.bad = true
+		return
+	}
+	c.markBack(c.p-4, structLevel) // slot count
+	for i := 0; i < m && !c.bad; i++ {
+		if !c.need(16) {
+			return
+		}
+		key := binary.LittleEndian.Uint32(c.b[c.p+8:])
+		if kh, ok := slotHashes[key]; ok {
+			c.take(16, kh.Confidence) // [item id u64][slot hash][category]
+		} else {
+			c.take(16, levelFramed)
+		}
+	}
+	c.take(16, levelFramed)
 }
 
 func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
