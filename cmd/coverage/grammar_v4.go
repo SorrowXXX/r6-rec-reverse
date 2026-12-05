@@ -202,6 +202,11 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 		// their never-changing bytes are scored from the constant table as
 		// the P-packet blocks are (H-600).
 		scoreFixedConsts(c, v4LayerKey, start+o, 10)
+		// Layer key (H-613): the low bytes of X, Y and Z name the layer,
+		// each key carries one node hash set, as the Lists L key (H-610).
+		put(o, 1)
+		put(o+4, 1)
+		put(o+6, 1)
 		for j, nd := range ly.Nodes {
 			n := o + 11 + j*format.PoseNodeLenV4
 			scoreFixedConsts(c, v4NodeKey, start+n, format.PoseNodeLenV4)

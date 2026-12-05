@@ -193,7 +193,7 @@ func playerPoseUpdateV4() []byte {
 }
 
 // The pose node hashes, entity reference, position and quaternion of a
-// player update are probable; the layer header bytes framed, the node
+// player update are probable, as the layer key (H-613); the node
 // tail constant.
 func TestGEntityV4PlayerPose(t *testing.T) {
 	d := playerPoseUpdateV4()
@@ -215,7 +215,7 @@ func TestGEntityV4PlayerPose(t *testing.T) {
 		want level
 	}{
 		{5, levelProbable},          // layer count
-		{6, 0},                      // layer X
+		{6, levelProbable},          // layer X: layer key (H-613)
 		{16, levelProbable},         // node count
 		{node, levelProbable},       // node hash
 		{node + 15, levelProbable},  // entity uid
