@@ -156,8 +156,13 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 	for _, ly := range u.Layers {
 		o := u.Pose + ly.Off
 		put(o+10, 1) // node count
+		// The 10 B layer header and the 64 B nodes are fixed-size records:
+		// their never-changing bytes are scored from the constant table as
+		// the P-packet blocks are (H-600).
+		scoreFixedConsts(c, v4LayerKey, start+o, 10)
 		for j, nd := range ly.Nodes {
 			n := o + 11 + j*format.PoseNodeLenV4
+			scoreFixedConsts(c, v4NodeKey, start+n, format.PoseNodeLenV4)
 			put(n, 16)    // node hash, second hash, entity reference
 			put(n+20, 32) // position (w = 1) and quaternion
 			// Unused node bytes: +16 u32 0 and +53..+55 FF FF FF on
@@ -172,6 +177,25 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 			}
 		}
 	}
+}
+
+// Keys of the V4 pose records in the constant table (not block hashes: the
+// ASCII tags "V4LY" and "V4ND").
+const (
+	v4LayerKey = 0x56344C59
+	v4NodeKey  = 0x56344E44
+)
+
+// scoreFixedConsts scores a fixed-size record at [a, a+n) against the
+// constant table under key h, and records it for the census.
+func scoreFixedConsts(c *cur, h uint32, a, n int) {
+	if c.bad || a < 0 || a+n > c.e {
+		return
+	}
+	if censusOn {
+		c.o.cen = append(c.o.cen, censusSpan{a, a + n, censusKey{sub: uint64(h)<<32 | uint64(uint32(n))}, c.cls})
+	}
+	scoreBlockConsts(c, h, a, n)
 }
 
 // isWeightV4 reports a pose node weight: a value in [0, 1], or -1 (unset).
