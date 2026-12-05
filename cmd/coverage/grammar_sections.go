@@ -405,9 +405,17 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				}
 				c.take(1, levelDecoded) // u8 type in {0..3} (0/1,398,044 violations)
 				c.take(15, levelFramed) // 15 B uninitialized alignment padding
-				if typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C) {
+				switch {
+				case typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C):
 					c.take(16, levelDecoded) // RGBA team colour (H-328, H-505 Pass B validated)
-				} else {
+				case typ == 2 && op == 0x89ABADD3:
+					c.take(16, levelProbable) // RGBA colour (x intensity) (H-441, PR #6)
+				case typ == 2 && (op == format.VFXWorldPosHash || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA):
+					c.take(12, levelProbable) // world XYZ position (H-441, H-446, PR #6)
+					c.take(4, levelFramed)    // 0.0 / 1.0 homogeneous
+				case typ == 3 && op == 0x5EE5E952:
+					c.take(16, levelProbable) // unit orientation quaternion (H-441, PR #6)
+				default:
 					c.take(16, levelFramed)
 				}
 			}

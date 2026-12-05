@@ -129,6 +129,22 @@ By channel on the 49 `Y11S4_Alpha05` rounds (Pass 5):
 
 > Note on scientific discipline: uninitialized struct/SIMD padding in `SoundChannel` List 0 `+28..+35` (`H-309` falsified across 1.10 M records) and `FXChannel` List 7 `kind=3` `+10..+24` (15 B) was explicitly downgraded from `probable` to `framed` in Pass 5, alongside upper bytes of 1-byte player P-block fields. Normal and `-shuffle` modes share the exact same scoring rules (entry-header ticks remain `probable` in both), and every `decoded` mark meets strict Pass B thresholds (`≥ 20` rounds / `≥ 3` matches, `≥ 99 %` / `r ≥ 0.99`).
 
+PR #6 cross-checks on 11 `Y11S4` rounds (**reported by the contributor, not reproduced by the maintainer**; the PR #6 coverage table is not reproduced here because it predates the Pass 5 levels above):
+- `rec.DecodeContainer` V8: 11/11 rounds (`FrameTimes` exact on all rounds).
+- Channel decoders: `WorldChannel` 36/36, `TimelineY11S3` 80/80 (414 events),
+  `SoundChannel` 52 425/52 425, `FXChannel` 23 190/23 190, `DecalChannel`
+  3 067/3 067, `MarkerChannel` 315/315, `DecodeSpawnHeader` 5 692/5 692.
+- `format.DetectAnimBlob` (fixed): 350 932/350 932 (100.00 %, up from 0.48 %
+  when scanning for `AnimTableMarker` `0x4CB9B20C`).
+- `format.PlayerMovement`: 107/107 player pawns matched (350 293 samples,
+  `mean|aim_pitch - posture_pitch| = 0.000°` over 165 243 paired samples);
+  `format.EntityMovement` tracks all 581 spawned drones (35 348 positions,
+  20 166 camera orientations).
+- `cmd/recexport` on the 11 real Y11S4 rounds (after rebasing on pass 6): 3
+  matches, 11 rounds, 0 files skipped; 217 446 positions read, 73 kills, 73
+  deaths, 16 DBNO, 5 defuser events, 32 phases. Header `matchtype=22` (both
+  Bomb matches) is not in `format.MatchTypes` yet.
+
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
 `SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class,
 socket/bone, FX, P2 tag, and channel ids are IEEE CRC-32 of their names (and
@@ -151,3 +167,8 @@ socket/bone, FX, P2 tag, and channel ids are IEEE CRC-32 of their names (and
 - The 8 V7 (`Y8S1`–`Y8S2`) historical fixtures are decoded by `rec/` and `format/`
   channel decoders, while `cmd/coverage`'s prelude+sections framing currently targets
   V8 (`Y9S1`–`Y11S4`) streams.
+- Roughly 23.4 % of the 722-byte Y11S4 player animation block (`0x1DA01F18`, 41
+  of 175 words) is always zero across the 11 observed rounds and stays `framed`
+  until controlled replays exercise the corresponding states/abilities; another
+  11 words are non-zero constants across all observed rounds, leaving only ~6
+  active dynamic words still unexplained in the player block.
