@@ -529,3 +529,51 @@ func TestWalkUpdatePreY10TransformHighBits(t *testing.T) {
 		t.Error("S = 0x7F must be rejected")
 	}
 }
+
+// H-536: RealBlast (S = 0x3F transform + 0 groups; one group with a hole)
+// and polyline updates.
+func TestWalkUpdatePreY10RealBlastPolyline(t *testing.T) {
+	rb := []uint32{format.CompRealBlast}
+	w := &bw{}
+	w.u8(0xC0)
+	w.u8(0x3F)
+	w.zero(16)
+	w.zero(12)
+	w.f32(1)
+	w.u8(1)
+	w.u16(0x8000)
+	w.u8(0) // no attachments
+	w.u8(0) // S&0x20 byte
+	w.u32(0)
+	if walks(t, format.PreY10EraB, rb, w.b) == nil {
+		t.Error("transform + empty RealBlast not read exactly")
+	}
+	w = &bw{}
+	w.u8(0x40)
+	w.u32(2)
+	w.u8(0xFE)
+	w.u8(1)
+	w.zero(100)
+	w.u32(0xFFFFFFFF)
+	w.u32(1)
+	w.zero(16)
+	w.f32(1) // unit direction x
+	w.zero(20)
+	if walks(t, format.PreY10EraA, rb, w.b) == nil {
+		t.Error("RealBlast group not read exactly")
+	}
+	w.b[1+4+1+1+100] = 0x10 // sentinel 0xFFFFFF10: neither -1 nor <= 1024
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, rb, w.b); ok {
+		t.Error("a bad RealBlast sentinel must be rejected")
+	}
+	w = &bw{}
+	w.u8(0x40)
+	w.u32(2)
+	w.zero(12)
+	w.f32(1)
+	w.zero(12)
+	w.f32(3)
+	if walks(t, format.PreY10EraA, []uint32{format.CompPolyline}, w.b) == nil {
+		t.Error("polyline not read exactly")
+	}
+}

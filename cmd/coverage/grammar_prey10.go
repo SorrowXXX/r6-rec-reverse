@@ -127,6 +127,26 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			c.take(1, structLevel) // tail selector (H-456, H-533)
 		case format.FCamWorldXYZ:
 			c.take(12, levelIf(pos != nil && near3(b, pos, 0.5), levelDecoded)) // world XYZ within 0.5 m of the transform (H-533)
+		case format.FRBGroupCount, format.FRBHoleCount:
+			c.take(4, structLevel) // RealBlast counts (H-402, H-536)
+		case format.FRBOp:
+			c.take(1, levelIf(b[0] == 0xFE, levelDecoded)) // full-destruction collapse op
+		case format.FRBHeader:
+			c.take(48, levelFramed)
+			c.take(8, levelDecoded) // srcUID (H-402)
+			c.take(8, levelFramed)
+			c.take(36, levelDecoded) // 3x3 cut rotation matrix
+			c.take(4, levelFramed)
+		case format.FRBHole:
+			if rbHoleOK(b) {
+				c.take(28, levelDecoded) // XYZ, flag, unit direction (H-402)
+				c.take(4, levelFramed)
+				c.take(8, levelDecoded) // hole type, scale
+			} else {
+				c.take(40, levelFramed)
+			}
+		case format.FPolyVertex:
+			scorePolyVertex(c, b)
 		case format.FWeaponDValue:
 			scoreWeaponDValuePreY10(c, byte(f.Bit), b)
 		case format.FLink:
@@ -135,6 +155,31 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 		default:
 			c.take(f.Len, levelFramed)
 		}
+	}
+}
+
+// rbHoleOK checks a 40 B RealBlast hole record as gRealBlastComp does.
+func rbHoleOK(b []byte) bool {
+	f := func(o int) float32 { return math.Float32frombits(binary.LittleEndian.Uint32(b[o:])) }
+	n2 := float64(f(16))*float64(f(16)) + float64(f(20))*float64(f(20)) + float64(f(24))*float64(f(24))
+	return finiteF32s(b[:12]) && (f(12) == 0 || f(12) == 1) && n2 >= 0.99 && n2 <= 1.01 &&
+		binary.LittleEndian.Uint32(b[28:]) == 0 && isFiniteF32(f(36)) && f(36) >= 0
+}
+
+// scorePolyVertex marks one polyline vertex as gPolyline does (H-404).
+func scorePolyVertex(c *cur, b []byte) {
+	if !finiteF32s(b[:16]) {
+		c.take(16, levelFramed)
+		return
+	}
+	switch w := math.Float32frombits(binary.LittleEndian.Uint32(b[12:])); w {
+	case 3:
+		c.take(16, levelDecoded) // operator harness vertex
+	case 0, 1, 2, 4:
+		c.take(16, levelProbable)
+	default:
+		c.take(12, levelProbable)
+		c.take(4, levelFramed)
 	}
 }
 

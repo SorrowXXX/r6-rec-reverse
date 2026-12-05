@@ -67,6 +67,7 @@ const (
 	CompCamera    uint32 = 0x725A7F58 // camera config (H-230)
 	CompDrone     uint32 = 0x00F6E547 // drone state (H-236)
 	CompRealBlast uint32 = 0x351CA56E // destruction (H-211)
+	CompPolyline  uint32 = 0xEB0B476D // rope / trajectory polyline (H-404)
 )
 
 // knownComponents are the component hashes the modern ECS walker reads; a
@@ -184,6 +185,13 @@ const (
 	FCamSel                                      // camera tail selector [u8 0 | 1]
 	FCamWorldXYZ                                 // camera tail world XYZ
 	FCamOther                                    // other camera bytes
+	FRBGroupCount                                // RealBlast [u32 groups]
+	FRBOp                                        // RealBlast group op u8 (0xFE collapse, 0..3 header)
+	FRBHeader                                    // RealBlast 104 B group header
+	FRBHoleCount                                 // RealBlast [u32 n] hole records
+	FRBHole                                      // RealBlast 40 B hole record
+	FPolyCount                                   // polyline [u32 n]
+	FPolyVertex                                  // polyline vertex (x, y, z, w f32)
 )
 
 // UpdateField is one field of a pre-Y10 update body: [Off, Off+Len) of the
@@ -328,6 +336,10 @@ func (w *preY10Walker) walk(chain []uint32) {
 			w.weaponD()
 		case CompLink:
 			w.field(FLink, 12, 0)
+		case CompRealBlast:
+			w.realBlast()
+		case CompPolyline:
+			w.polyline()
 		case CompDrone:
 			w.drone()
 		case CompCamera:
@@ -382,6 +394,53 @@ func (w *preY10Walker) transform() {
 	}
 	if s&0x20 != 0 {
 		w.field(FTransformU8, 1, 0x20)
+	}
+}
+
+// realBlast reads component 0x351CA56E (H-536), the Y8S1-Y11S3 layout of
+// H-402: [u32 groups] groups x ([op u8] op 0xFE: nothing; op 0..3: a 104 B
+// header whose u32 at +100 is 0xFFFFFFFF or <= 1024, [u32 n] n x 40 B).
+func (w *preY10Walker) realBlast() {
+	g := int(w.u32(FRBGroupCount))
+	if w.bad || g < 0 || g >= 512 {
+		w.bad = true
+		return
+	}
+	for i := 0; i < g && !w.bad; i++ {
+		op := w.u8(FRBOp)
+		if w.bad || op == 0xFE {
+			continue
+		}
+		if op > 3 || !w.need(108) {
+			w.bad = true
+			return
+		}
+		if sent := binary.LittleEndian.Uint32(w.b[w.p+100:]); sent != 0xFFFFFFFF && sent > 1024 {
+			w.bad = true
+			return
+		}
+		w.field(FRBHeader, 104, 0)
+		n := int(w.u32(FRBHoleCount))
+		if w.bad || n < 0 || n > 1024 || n > (len(w.b)-w.p)/40 {
+			w.bad = true
+			return
+		}
+		for k := 0; k < n; k++ {
+			w.field(FRBHole, 40, 0)
+		}
+	}
+}
+
+// polyline reads component 0xEB0B476D (H-404, H-536): [u32 n] (1..128)
+// n x (x, y, z, w f32).
+func (w *preY10Walker) polyline() {
+	n := int(w.u32(FPolyCount))
+	if w.bad || n < 1 || n > 128 {
+		w.bad = true
+		return
+	}
+	for i := 0; i < n; i++ {
+		w.field(FPolyVertex, 16, 0)
 	}
 }
 
