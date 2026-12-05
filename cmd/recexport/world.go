@@ -166,6 +166,7 @@ func (b *builder) world(hz float64) {
 	var all []*entity
 	playerPos := map[string]vec{}
 	posture := map[string]string{}
+	actions := map[string]string{}
 	created := 0
 
 	flush := func(e *entity) {
@@ -261,6 +262,15 @@ func (b *builder) world(hz float64) {
 				if k := fmt.Sprint(row); posture[p.label] != k {
 					posture[p.label] = k
 					add("posture.csv", append([]string{num(t)}, row...)...)
+				}
+			}
+			if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
+				if a, ok := format.DecodePlayerActions(blob); ok {
+					row := actionRow(p.label, a)
+					if k := fmt.Sprint(row); actions[p.label] != k {
+						actions[p.label] = k
+						add("actions.csv", append([]string{num(t)}, row...)...)
+					}
 				}
 			}
 			return
@@ -557,6 +567,7 @@ var worldHeaders = map[string][]string{
 	"panels.csv":        {"panel", "x", "y", "z", "normal_x", "normal_y", "normal_z"},
 	"map_states.csv":    {"t", "x", "y", "z", "yaw", "state", "panel"},
 	"posture.csv":       {"t", "player", "stance", "lean", "ads", "gait", "movement"},
+	"actions.csv":       {"t", "player", "action", "phase", "item_id", "item"},
 	"watching.csv":      {"t", "player", "object", "x", "y", "z"},
 	"effects.csv":       {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z"},
 	"effect_points.csv": {"t", "effect", "x", "y", "z"},
@@ -589,4 +600,22 @@ func (b *builder) worldConfidence() {
 			b.info.Confidence[name[:len(name)-len(".csv")]] = probable
 		}
 	}
+}
+
+// actionRow is one actions.csv row without the time: what the player is doing
+// with an item (H-420, H-422, H-447), named through format.ItemNames (H-448).
+func actionRow(player string, a format.PlayerActions) []string {
+	action := map[uint32]string{0: "none", 1: "throw", 7: "drone", 8: "deploy", 11: "ability"}[a.ItemCategory]
+	if action == "" {
+		action = strconv.Itoa(int(a.ItemCategory))
+	}
+	phase := map[uint32]string{0: "", 1: "take_out", 2: "hold", 3: "release", 12: "placing", 13: "put_away"}[a.ItemPhase]
+	if phase == "" && a.ItemPhase != 0 {
+		phase = strconv.Itoa(int(a.ItemPhase))
+	}
+	id := ""
+	if a.ItemID != 0 {
+		id = strconv.Itoa(int(a.ItemID))
+	}
+	return []string{player, action, phase, id, format.ItemNames[a.ItemID].Name}
 }

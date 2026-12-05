@@ -157,8 +157,9 @@ socket/bone, FX, P2 tag, and channel ids are IEEE CRC-32 of their names (and
 - `DecodeBulletRays` looks for a pattern instead of reading the tags. On 47 Y11S3
   rounds it returns 82 690 traces, against 82 506 found by reading the tags: up to
   0.2 % may be false.
-- `DecodeY11S3PlayerActions` only reads the Y11S3 block. The same words exist at other
-  offsets in other seasons and were not mapped.
+- `DecodeY11S3PlayerActions` reads the Y11S3 block and `DecodeY11S4PlayerActions` the Y11S4 block
+  (H-447, probable, 11 rounds recorded by a player; revive role and action duration are not
+  mapped there). The same words exist at other offsets in other seasons and were not mapped.
 - All Y11S3 rounds measured here were recorded by a spectator. A recording made
   by a player may differ.
 - The names of weapons, gadgets, reinforcements and barricades in
