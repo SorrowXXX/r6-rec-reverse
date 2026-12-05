@@ -519,7 +519,7 @@ func gPawn8FC2(c *cur) {
 		c.take(8, levelDecoded) // account id64
 	}
 	if m&0x20 != 0 {
-		gHistoryList(c, c.u16())
+		gHistoryList(c, 2)
 	}
 }
 
@@ -844,6 +844,7 @@ func gTransform(c *cur, in62 bool) {
 		c.bad = true
 		return
 	}
+	c.markBack(c.p-1, structLevel) // transform sub-mask (H-202)
 	if sb&1 != 0 {
 		c.take(12, lv) // position
 		c.take(4, lv)  // 4th word of the position vector, always 0 (H-201)
@@ -859,6 +860,7 @@ func gTransform(c *cur, in62 bool) {
 	}
 	if sb&0x10 != 0 {
 		cnt := c.u8()
+		c.markBack(c.p-1, structLevel) // attachment count
 		if in62 && cnt != 0 {
 			c.bad = true
 			return
@@ -901,9 +903,11 @@ func gTransform(c *cur, in62 bool) {
 // item = [type u8][hash u32][payload].
 func gLists(c *cur) {
 	nl := c.u8()
+	c.markBack(c.p-1, structLevel) // number of lists (H-203)
 	for i := 0; i < nl && !c.bad; i++ {
 		c.take(c.era.ListHeaderLen(), levelFramed) // [X u16][a u8] (+ [b u8] in Y9S2, H-451)
 		cnt := c.u8()
+		c.markBack(c.p-1, structLevel) // number of items (H-203)
 		for k := 0; k < cnt && !c.bad; k++ {
 			t := byte(c.u8())
 			h := c.u32()
@@ -912,6 +916,7 @@ func gLists(c *cur) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p-5, c.p-4, structLevel) // item type: payload layout (H-204)
 			bone, isBone := boneHashes[h]
 			if isBone {
 				c.markBack(c.p-4, levelDecoded) // verified IEEE CRC-32 bone/socket hash
@@ -993,11 +998,13 @@ func gPacket(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markBack(c.p-1, structLevel) // sub-field mask (H-206, H-233)
 	if sb&1 != 0 {
 		c.take(1, levelFramed)
 	}
 	if sb&2 != 0 {
 		n := c.u8()
+		c.markBack(c.p-1, structLevel) // tag count
 		for i := 0; i < n && !c.bad; i++ {
 			val := c.u32()
 			if p2ValueConfirmed[val] {
@@ -1020,6 +1027,7 @@ func gPacket(c *cur) {
 		if c.bad {
 			return
 		}
+		c.markBack(c.p-2, structLevel) // block length
 		if l != 0 {
 			if l < 4 {
 				c.bad = true
@@ -1033,6 +1041,7 @@ func gPacket(c *cur) {
 	}
 	if sb&0x10 != 0 {
 		n := c.u8()
+		c.markBack(c.p-1, structLevel) // record count
 		c.take(15*n, levelFramed)
 	}
 }
@@ -1050,9 +1059,10 @@ func gPacketY9S2(c *cur) {
 		return
 	}
 	base := c.p
-	c.take(1, levelFramed) // block count
+	c.take(1, structLevel) // block count
 	for _, bl := range pk.Blocks {
-		c.take(3, levelFramed) // slot, len
+		c.take(1, levelFramed) // slot (0xFF in every packet measured)
+		c.take(2, structLevel) // block length
 		if c.p != base+bl.Off {
 			c.bad = true
 			return
@@ -1060,6 +1070,7 @@ func gPacketY9S2(c *cur) {
 		gAnimBlock(c, bl.Len)
 	}
 	k := c.u8()
+	c.markBack(c.p-1, structLevel) // record count
 	c.take(15*k, levelFramed)
 	if !c.bad && c.p != base+pk.Len {
 		c.bad = true
@@ -1210,9 +1221,13 @@ func gAnimBlock(c *cur, l int) {
 // [u8 n] n x [hash u32][typ u32][value: typ 0 = 1 B bool, 1 = 4 B f32, 2 = 4 B u32].
 func gPacketProps(c *cur) {
 	n := c.u8()
+	c.markBack(c.p-1, structLevel) // property count
 	for i := 0; i < n && !c.bad; i++ {
 		h := c.u32()
 		typ := c.u32()
+		if typ <= 2 {
+			c.markBack(c.p-4, structLevel) // value type
+		}
 		switch typ {
 		case 0:
 			v := c.u8()
@@ -1366,6 +1381,7 @@ const (
 // gPlayerD reads component 0xDDA8C5A6 (player D group, H-208, H-235, H-500).
 func gPlayerD(c *cur, mode playerDMode) {
 	mask := c.u32()
+	c.markBack(c.p-4, structLevel) // field mask (H-208)
 	order := playerDOrder
 	szMap := playerDBitSize
 	listBit, speedBit, historyBit := 19, 20, -1
@@ -1402,11 +1418,12 @@ func gPlayerD(c *cur, mode playerDMode) {
 				c.bad = true
 				return
 			}
-			c.take(8*n, levelProbable) // associated entity refs
+			c.markBack(c.p-2, structLevel) // ref count
+			c.take(8*n, levelProbable)     // associated entity refs
 		case 1:
 			c.take(16, levelDecoded) // aim quaternion (H-209)
 		case historyBit:
-			gHistoryList(c, int(c.u32()))
+			gHistoryList(c, 4)
 		case 5:
 			c.take(8, levelProbable) // observed entity ref (389/396 = 98.23% Controller match)
 		case dmgBit:
@@ -1422,6 +1439,7 @@ func gPlayerD(c *cur, mode playerDMode) {
 				c.bad = true
 				return
 			}
+			c.markBack(c.p-4, structLevel) // item count
 			n := int(nU)
 			for j := 0; j < n && !c.bad; j++ {
 				h := c.u32()
@@ -1454,14 +1472,22 @@ func gPlayerD(c *cur, mode playerDMode) {
 		return
 	}
 	n := c.u8()
+	c.markBack(c.p-1, structLevel) // tail length
 	c.take(n, levelFramed)
 }
 
-// gHistoryList reads n history items [type u8][24 or 64 B] (Y9S2 player D bit
+// gHistoryList reads [n u16 or u32 (width)] n history items [type u8][24 or 64 B] (Y9S2 player D bit
 // 7, Y10S3 pawn bit 0x20, H-451; format.HistoryItemLen). Each item starts with
 // a native vtable pointer of the game process: the words are memory, not data.
-func gHistoryList(c *cur, n int) {
-	if c.bad || n > (c.e-c.p)/25 {
+func gHistoryList(c *cur, width int) {
+	var n int
+	if width == 2 {
+		n = c.u16()
+	} else {
+		n = int(c.u32())
+	}
+	c.markBack(c.p-width, structLevel) // item count
+	if c.bad || n < 0 || n > (c.e-c.p)/25 {
 		c.bad = true
 		return
 	}
@@ -1472,6 +1498,7 @@ func gHistoryList(c *cur, n int) {
 			c.bad = true
 			return
 		}
+		c.markBack(c.p-1, structLevel) // item type: payload length
 		c.take(sz, levelFramed)
 	}
 }
@@ -1479,12 +1506,16 @@ func gHistoryList(c *cur, n int) {
 // gD266 reads component 0xF8017953 (weapon D group, H-212, H-229, H-236, H-500).
 func gD266(c *cur, y11s3Plus bool) {
 	n := c.u8()
+	c.markBack(c.p-1, structLevel) // tag count (H-212)
 	tagMap := class266DTag
 	if y11s3Plus {
 		tagMap = class266DTagY11S4
 	}
 	for i := 0; i < n && !c.bad; i++ {
 		tag := byte(c.u8())
+		if _, ok := tagMap[tag]; ok {
+			c.markBack(c.p-1, structLevel) // tag: value layout (H-212)
+		}
 		switch tag {
 		case 0x02:
 			fl := c.u16()

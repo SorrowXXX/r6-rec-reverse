@@ -404,3 +404,14 @@ Measured on 4 Y9S2 rounds (one match, 293 MB of EntityChannel) and 1 Y10S3 round
 | H-451 | History item = `[type u8]` + 24 B (types 1, 2) or 64 B (type 3). The first word is a native pointer of the game process (`0x7FF754CDB4E8`, `…B508`, `…B528` for types 1, 2, 3 in the Y10S3 round, `0x7FF7746E8FA0` in Y9S2): the item is a C++ object copied with its vtable, so the words are memory, not data. Kept `framed` | 367 / 367 Y10S3 pawn lists end exactly with these sizes | probable (framing); meaning open |
 
 Effect (`cmd/coverage`, EntityChannel decoded + probable, every record still read to its last byte): Y9S2 3.5 % → 32.1 % (update records read exactly 25 817 → 483 133 of 530 489), Y10S3 23.8 % → 35.0 % (111 145 → 132 790 of 132 867). The same packet and list layout is detected in Y7S4, Y8S4 and Y9S1 files (Entity 3.1 → 7.2 %, 3.5 → 22.3 %, 3.6 → 34.2 %). `-shuffle`: 0.0 % EntityChannel on every season.
+
+## H-452: structural words of the update groups (contributor)
+
+Counts, lengths, presence masks and type tags of the update groups were read but left `framed`. Their meaning is the framing itself: a wrong count, length, mask or tag makes the record miss its last byte, and every record is read exactly (100.000 % of EntityChannel entries on Y7S4 to Y11S4; 0.000 % under `-shuffle`). They are now `decoded`, as the ECS component mask (H-500) and the sub-block lengths (H-238) already were. Words whose meaning is open stay `framed`: the list header `[X u16][a u8]` (+ `b` in Y9S2), the list trailer `Y`, the Y9S2 packet slot byte (`0xFF` in all 151 607 packets), the constant words below.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-452 | Transform sub-mask and attachment count; Lists L list count, item count and item type; P-packet sub-field mask, tag count, block length, property count, property value type, 15-byte record count (Y9S2: block count, block length, record count); player D field mask, bit 0 ref count, bit 19 item count, tail length; weapon D tag count and tags; history item count and type | each one decides how many bytes follow; 7 604 795 / 7 604 795 Y11S4 records (H-510) and 483 133 Y9S2 / 132 790 Y10S3 update records (H-451) end exactly with them | decoded |
+| H-452 | Words that are constant in every record measured stay `framed` (unused as far as the replay shows): u32 0 after the ref of list items 0x03 / 0x07 / 0x0B (H-239), f32 1.0 after the XYZ of list items 0x00 / 0x04, the 16-byte zero sub-block 2 of the Y11S4 player block (`+0x2C2`) | constant on 100 % of items (H-239, H-204) | documented as unused |
+
+Effect on EntityChannel decoded + probable: Y9S2 32.1 → 34.2 %, Y10S3 35.0 → 37.5 %, Y11S4 65.7 → 68.7 %, Y9S1 34.2 → 36.3 %, Y8S4 22.3 → 23.6 %.

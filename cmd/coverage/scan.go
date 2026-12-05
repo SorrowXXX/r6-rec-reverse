@@ -249,6 +249,18 @@ func (c *cur) markBack(a int, l level) {
 	}
 }
 
+// markAt marks [a, z) at level l (fields already read).
+func (c *cur) markAt(a, z int, l level) {
+	if !c.bad && l > levelFramed {
+		c.o.spans = append(c.o.spans, span{a, z, l})
+	}
+}
+
+// structLevel is the level of the structural words of a record body: counts,
+// lengths, presence masks and type tags whose value is checked by reading the
+// record exactly to its last byte (H-452).
+const structLevel = levelDecoded
+
 type savePoint struct{ p, ns, nt, nr int }
 
 func (c *cur) save() savePoint {

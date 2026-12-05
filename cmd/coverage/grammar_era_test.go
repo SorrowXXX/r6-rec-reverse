@@ -125,3 +125,30 @@ func TestPawnHistoryY10S3(t *testing.T) {
 		t.Error("unknown history item type accepted")
 	}
 }
+
+func TestStructuralWordsMarked(t *testing.T) {
+	l := y9s2Lists()
+	c, ok := readAll(format.UpdateEraY9S2, l, gLists)
+	if !ok {
+		t.Fatal("list not read")
+	}
+	lv := make([]level, len(l))
+	for _, sp := range c.o.spans {
+		for i := sp.a; i < sp.z; i++ {
+			if sp.l > lv[i] {
+				lv[i] = sp.l
+			}
+		}
+	}
+	// nl at 0, header 1..4, cnt at 5, item type at 6.
+	for _, i := range []int{0, 5, 6} {
+		if lv[i] != structLevel {
+			t.Errorf("byte %d level %v, want %v", i, lv[i], structLevel)
+		}
+	}
+	for i := 1; i <= 4; i++ {
+		if lv[i] > levelFramed {
+			t.Errorf("list header byte %d marked %v", i, lv[i])
+		}
+	}
+}
