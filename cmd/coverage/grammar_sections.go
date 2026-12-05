@@ -127,6 +127,7 @@ func (s *scanner) gD354(c *cur, _ string) {
 		func() { s.gD354Era(c, 56, 2, 11, 8) }, // Y9S4-Y11S4
 		func() { s.gD354Era(c, 53, 2, 8, 4) },  // Y8S2-Y9S1
 		func() { s.gD354Era(c, 37, 1, 8, 4) },  // Y8S1
+		func() { s.gD354Era(c, 37, -1, 8, 4) }, // Y6S1 (V4): extension list ends with kn 0 (H-570)
 	)
 }
 
@@ -175,21 +176,34 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(4, levelFramed)
 					c.take(l0Prefix-12, levelProbable)
 				}
-				for j := 0; j < nOpts && !c.bad; j++ {
+				// nOpts < 0 (Y6S1): slots repeat until a kn 0, which is
+				// structure (the list end).
+				for j := 0; (nOpts < 0 || j < nOpts) && !c.bad; j++ {
 					kn := c.u8()
 					if kn > 1 { // Fix B7: kn is strictly binary {0, 1} across 2.85M slots
 						c.bad = true
 						return
 					}
+					if nOpts < 0 {
+						c.markBack(c.p-1, structLevel)
+						if kn == 0 {
+							break
+						}
+					}
 					if kn == 1 && !c.bad {
 						if c.u8() != 0xFF {
 							// 38 B Wwise extension slot (H-408 Pass B validated 99.934%):
 							// +0 wwise_event_id, +4 pad, +8 max_dist_sq, +12 pad, +16 duration_sec, +20 rest.
-							c.take(4, levelDecoded) // Wwise HIRC event ID
-							c.take(4, levelFramed)  // pad
-							c.take(4, levelDecoded) // max_dist_sq
-							c.take(4, levelFramed)  // pad/flags
-							c.take(4, levelDecoded) // authored duration_sec (H-408/H-504)
+							// Y6S1 has the same shape but no validation: probable.
+							lv := levelDecoded
+							if nOpts < 0 {
+								lv = levelProbable
+							}
+							c.take(4, lv)          // Wwise HIRC event ID
+							c.take(4, levelFramed) // pad
+							c.take(4, lv)          // max_dist_sq
+							c.take(4, levelFramed) // pad/flags
+							c.take(4, lv)          // authored duration_sec (H-408/H-504)
 							c.take(18, levelFramed)
 						}
 					}

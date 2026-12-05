@@ -243,3 +243,32 @@ func TestFXList0EntityB(t *testing.T) {
 		wantLevels(t, "L0", spanLevels(len(fx), c.o), 5, map[[2]int]level{{20, 24}: levelUnknown, {24, 36}: tc.want})
 	}
 }
+
+// H-570: Y6S1 List 0 extension slots repeat until a kn 0.
+func TestSoundV4ExtensionList(t *testing.T) {
+	var b bytes.Buffer
+	b.Write([]byte{0x01, 0x00, 0x02, 0x00}) // mask = list 0, n = 2
+	for i := 0; i < 2; i++ {
+		rec := make([]byte, 37)
+		binary.LittleEndian.PutUint64(rec, 0xF0063E5F)
+		b.Write(rec)
+		if i == 0 {
+			b.Write([]byte{1, 0x0F})                // kn 1, kind
+			b.Write(bytes.Repeat([]byte{0x42}, 38)) // event id, distance, duration...
+		}
+		b.WriteByte(0) // list end
+	}
+	s := newScanner(b.Bytes())
+	c := &cur{b: b.Bytes(), e: b.Len(), o: &out{}}
+	s.gD354(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	lv := spanLevels(b.Len(), c.o)
+	if l := lv[4+37]; l != structLevel {
+		t.Errorf("kn level %v", l)
+	}
+	if l := lv[4+37+2]; l != levelProbable {
+		t.Errorf("event id level %v", l)
+	}
+}
