@@ -1507,8 +1507,8 @@ func scorePBlock(c *cur, h uint32, l int) {
 							span{start + 12, start + 16, levelProbable}, // state duration s
 						)
 					}
-				case 0xE43A66D2: // Y9S2 weapon block (H-473)
-					if s1 == 24 {
+				case 0xE43A66D2, 0x65264652, 0x34B5CEA2: // weapon block: Y9S2 (H-473), Y7S4-Y8S2, Y8S4-Y9S1 (H-618)
+					if s1 == 24 || (s1 == 32 && h != 0xE43A66D2) {
 						c.o.spans = append(c.o.spans,
 							span{start + 4, start + 8, levelProbable},  // state duration s
 							span{start + 8, start + 12, levelProbable}, // weapon state (reload 2/3/7, fire 4/5)

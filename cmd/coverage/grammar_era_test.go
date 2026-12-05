@@ -393,6 +393,8 @@ func TestWeaponBlockStateY10S3AndY9S2(t *testing.T) {
 	}{
 		{0xADC7574D, 20, 120, []int{4, 12}, []int{8, 16, 20}},
 		{0xE43A66D2, 24, 136, []int{4, 8}, []int{12, 16, 20, 24}},
+		{0x65264652, 32, 112, []int{4, 8}, []int{12, 16, 20, 24}},
+		{0x34B5CEA2, 32, 128, []int{4, 8}, []int{12, 16, 20, 24}},
 	} {
 		for _, n1 := range []int{tc.n1, tc.n1 + 4} {
 			b := binary.LittleEndian.AppendUint32(nil, uint32(n1))
