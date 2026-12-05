@@ -42,6 +42,12 @@ func TestReadLegacyPacket(t *testing.T) {
 	if b.Slot != 0xFF || b.Hash != 0xE43A66D2 || b.Off != 4 || b.Len != 172 || got.TailOff != 4+172 {
 		t.Fatalf("block = %+v, tail at %d", b, got.TailOff)
 	}
+	// Slot 2: two tag pairs before the block length (H-615).
+	tp := append([]byte{0x01, 0x02}, make([]byte, 16)...)
+	tp = append(append(tp, blk...), 0x00)
+	if got, ok := format.ReadLegacyPacket(tp); !ok || got.Blocks[0].Tags != 2 || got.Blocks[0].Off != 20 || got.Len != len(tp) {
+		t.Fatalf("tagged packet = %+v, %v", got, ok)
+	}
 	// Empty packet: no block, no 15-byte record.
 	if got, ok := format.ReadLegacyPacket([]byte{0, 0}); !ok || got.Len != 2 || len(got.Blocks) != 0 {
 		t.Fatalf("empty packet = %+v, %v", got, ok)

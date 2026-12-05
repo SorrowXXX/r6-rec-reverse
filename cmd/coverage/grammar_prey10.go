@@ -40,7 +40,7 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 	defer func() { c.cenSub = 0 }()
 	base := c.p
 	var itemType byte
-	var itemHash, animHash uint32
+	var itemHash, animHash, tagVal uint32
 	var pos, quat []byte // this record's transform position and orientation
 	for _, f := range fields {
 		if c.bad {
@@ -79,8 +79,12 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			}
 			c.take(4, lv)
 		case format.FPacketTagValue:
+			tagVal = binary.LittleEndian.Uint32(b)
 			c.take(4, p2Level(p2ValueConfirmed[binary.LittleEndian.Uint32(b)])) // CRC-32 tag value (H-233)
 		case format.FPacketTagCat:
+			if binary.LittleEndian.Uint32(b) == opTagCategory {
+				c.setPawnOp(tagVal)
+			}
 			c.take(4, p2Level(p2CategoryConfirmed[binary.LittleEndian.Uint32(b)])) // tag category
 		case format.FAnimHash:
 			animHash = binary.LittleEndian.Uint32(b)

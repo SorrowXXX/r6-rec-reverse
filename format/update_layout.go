@@ -52,9 +52,11 @@ func (e UpdateEra) ListHeaderLen() int {
 
 // LegacyAnimBlock is one block of a Y9S2 P packet. Off is the offset of the
 // block hash in the packet slice, Len the value of the u16 length field (the
-// hash and the block bytes after it).
+// hash and the block bytes after it). Slot 0xFF: no tag; otherwise Slot tag
+// pairs (u32 value, u32 category) start at Tags (H-615).
 type LegacyAnimBlock struct {
 	Slot byte
+	Tags int
 	Hash uint32
 	Off  int
 	Len  int
@@ -62,7 +64,10 @@ type LegacyAnimBlock struct {
 
 // LegacyPacket is a Y9S2 P packet (component 0xB2133B51):
 //
-//	[n u8] n x ([slot u8][len u16][hash u32][len-4 B]) [k u8] k x 15 B
+//	[n u8] n x ([slot u8][tags][len u16][hash u32][len-4 B]) [k u8] k x 15 B
+//
+// slot is 0xFF (no tags) or the number of tag pairs (u32 value, u32
+// category) that follow it, the S&0x02 tags of the older packet (H-615).
 //
 // TailOff is the offset of the k byte, Len the total length read.
 type LegacyPacket struct {
@@ -94,12 +99,21 @@ func ReadLegacyPacket(b []byte) (LegacyPacket, bool) {
 			return pk, false
 		}
 		slot := b[p]
-		l := int(binary.LittleEndian.Uint16(b[p+1:]))
-		p += 3
+		p++
+		tags := -1
+		if slot != 0xFF {
+			tags = p
+			p += 8 * int(slot)
+			if p+2 > len(b) {
+				return pk, false
+			}
+		}
+		l := int(binary.LittleEndian.Uint16(b[p:]))
+		p += 2
 		if l < 4 || p+l > len(b) {
 			return pk, false
 		}
-		pk.Blocks = append(pk.Blocks, LegacyAnimBlock{Slot: slot, Hash: binary.LittleEndian.Uint32(b[p:]), Off: p, Len: l})
+		pk.Blocks = append(pk.Blocks, LegacyAnimBlock{Slot: slot, Tags: tags, Hash: binary.LittleEndian.Uint32(b[p:]), Off: p, Len: l})
 		p += l
 	}
 	if p+1 > len(b) {

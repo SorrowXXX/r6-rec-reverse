@@ -233,6 +233,8 @@ type cur struct {
 	// (H-612); listKey 0 when the list key holds no b byte.
 	listKey  uint64
 	listItem int
+	// ref is the entity ref of the record being read (0 outside records).
+	ref uint64
 }
 
 func (c *cur) need(n int) bool {
@@ -390,6 +392,36 @@ func (c *cur) roundConstAt(k roundKey, a, n int) bool {
 	}
 	c.o.pend = append(c.o.pend, roundVal{k, v})
 	return true
+}
+
+// pawnOpKey tags the operator of a pawn in the round table ("OP"): the
+// Operators tag value (category 0x039758B9) of its P-packet (H-614).
+const pawnOpKey = -0x4F50
+
+// setPawnOp records v as the operator of the pawn being read, unless the round
+// already holds one.
+func (c *cur) setPawnOp(v uint32) {
+	if c.ref == 0 {
+		return
+	}
+	if _, ok := c.pawnOp(); !ok {
+		c.o.pend = append(c.o.pend, roundVal{roundKey{c.ref, pawnOpKey}, uint64(v)})
+	}
+}
+
+// pawnOp returns the operator of the pawn being read, if a P-packet of this
+// round named it.
+func (c *cur) pawnOp() (uint32, bool) {
+	k := roundKey{c.ref, pawnOpKey}
+	if w, ok := c.o.first[k]; ok {
+		return uint32(w), true
+	}
+	for _, pv := range c.o.pend {
+		if pv.k == k {
+			return uint32(pv.v), true
+		}
+	}
+	return 0, false
 }
 
 // markBack marks [a, c.p) at level l (fields already read).

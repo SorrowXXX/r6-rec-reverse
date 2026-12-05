@@ -84,7 +84,7 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		c.o.spans = append(c.o.spans, span{q, body, levelDecoded}) // ref8 + size + archetype (H-001)
 		var key string
 		parsed := false
-		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref)}
+		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref), ref: ref}
 		sp := rc.save()
 		switch arch {
 		case archUpdate:
@@ -1233,22 +1233,7 @@ func gPacket(c *cur) {
 	if sb&2 != 0 {
 		n := c.u8()
 		c.markBack(c.p-1, structLevel) // tag count
-		for i := 0; i < n && !c.bad; i++ {
-			val := c.u32()
-			if p2ValueConfirmed[val] {
-				c.markBack(c.p-4, levelDecoded)
-			} else if _, ok := p2ValueHashes[val]; ok {
-				c.markBack(c.p-4, levelProbable)
-			} else {
-				c.markBack(c.p-4, levelProbable)
-			}
-			cat := c.u32()
-			if p2CategoryConfirmed[cat] {
-				c.markBack(c.p-4, levelDecoded)
-			} else {
-				c.markBack(c.p-4, levelProbable)
-			}
-		}
+		gPacketTags(c, n)
 	}
 	if sb&4 != 0 {
 		l := c.u16()
@@ -1274,6 +1259,29 @@ func gPacket(c *cur) {
 	}
 }
 
+// gPacketTags reads n P-packet tags (u32 value, u32 category): CRC-32 hashes
+// (H-233, H-502). The value of category Operators names the pawn's operator
+// (H-614).
+func gPacketTags(c *cur, n int) {
+	for i := 0; i < n && !c.bad; i++ {
+		val := c.u32()
+		if p2ValueConfirmed[val] {
+			c.markBack(c.p-4, levelDecoded)
+		} else {
+			c.markBack(c.p-4, levelProbable)
+		}
+		cat := c.u32()
+		if cat == opTagCategory && !c.bad {
+			c.setPawnOp(uint32(val))
+		}
+		if p2CategoryConfirmed[cat] {
+			c.markBack(c.p-4, levelDecoded)
+		} else {
+			c.markBack(c.p-4, levelProbable)
+		}
+	}
+}
+
 // gPacketY9S2 reads the Y9S2 P packet (H-451, format.ReadLegacyPacket):
 // [n u8] n x ([slot u8][len u16][block]) [k u8] k x 15 B.
 func gPacketY9S2(c *cur) {
@@ -1289,7 +1297,12 @@ func gPacketY9S2(c *cur) {
 	base := c.p
 	c.take(1, structLevel) // block count
 	for _, bl := range pk.Blocks {
-		c.takeConst(0xFF)      // slot: 0xFF in every packet (H-452, H-475)
+		if bl.Tags < 0 {
+			c.takeConst(0xFF) // slot 0xFF: no tag (H-452, H-475, H-615)
+		} else {
+			c.take(1, structLevel) // tag count (H-615)
+			gPacketTags(c, int(bl.Slot))
+		}
 		c.take(2, structLevel) // block length
 		if c.p != base+bl.Off {
 			c.bad = true
@@ -1492,6 +1505,7 @@ func scorePBlock(c *cur, h uint32, l int) {
 	}
 	if !c.bad {
 		scoreBlockConsts(c, h, start, sz)
+		scoreOpZero(c, h, start, sz)
 	}
 }
 

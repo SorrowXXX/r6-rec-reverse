@@ -56,3 +56,43 @@ func scoreBlockConsts(c *cur, h uint32, start, sz int) {
 		}
 	}
 }
+
+// opTagCategory is the P-packet tag category "Operators": its value names the
+// pawn's operator (H-614).
+const opTagCategory = 0x039758B9
+
+type opZeroRun struct {
+	off, n int
+	ops    map[uint32]bool
+}
+
+func opSetOf(v ...uint32) map[uint32]bool {
+	m := make(map[uint32]bool, len(v))
+	for _, x := range v {
+		m[x] = true
+	}
+	return m
+}
+
+// scoreOpZero marks constant the opZero bytes of a block that are 0 while the
+// pawn's operator is one of the run's set (H-614).
+func scoreOpZero(c *cur, h uint32, start, sz int) {
+	t, ok := opZero[blockKey{h, sz}]
+	if !ok {
+		return
+	}
+	op, ok := c.pawnOp()
+	if !ok {
+		return
+	}
+	for _, r := range t {
+		if !r.ops[op] {
+			continue
+		}
+		for i := start + r.off; i < start+r.off+r.n; i++ {
+			if c.b[i] == 0 {
+				c.o.spans = append(c.o.spans, span{i, i + 1, levelConstant})
+			}
+		}
+	}
+}

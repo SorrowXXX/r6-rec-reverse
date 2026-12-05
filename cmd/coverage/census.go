@@ -273,7 +273,7 @@ func (cs *census) write(w io.Writer) {
 			}
 			kind := censusKind(&st[i])
 			j := i
-			for j < len(st) && st[j].n != 0 && censusKind(&st[j]) == kind && (kind != 'V' || j == i) && j-i < 32 {
+			for j < len(st) && st[j].n != 0 && censusKind(&st[j]) == kind && (kind != 'V' || j == i) && st[j].open == st[i].open && j-i < 32 {
 				j++
 			}
 			fmt.Fprintf(w, "  %c +%d", kind, i)
@@ -286,6 +286,13 @@ func (cs *census) write(w io.Writer) {
 			}
 			switch kind {
 			case 'C':
+				var oo uint32
+				for k := i; k < j; k++ {
+					oo += st[k].open
+				}
+				if oo > 0 {
+					fmt.Fprintf(w, " OPEN=%d", oo)
+				}
 				fmt.Fprintf(w, " =")
 				for k := i; k < j; k++ {
 					fmt.Fprintf(w, " %02x", st[k].first)
