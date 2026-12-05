@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"sort"
 
+	"github.com/SorrowXXX/r6-rec-reverse/format"
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
@@ -13,13 +14,17 @@ import (
 // openings of the registry; sections are the merged timed records of each
 // channel kind. The rebuilt bytes add only framing, so the channel grammars
 // read the same payloads they would read in a modern file.
-func containerView(c *rec.Container) ([]byte, []uint32) {
+//
+// The V4 entity kind (secEntityV4) holds one stream per entity and its update
+// grammar depends on the entity class, so each of its streams gets its own
+// section. classes is aligned with the sections of the view: the class of a
+// V4 entity stream (format.EntityClassV4 of its registry baseline), else 0.
+func containerView(c *rec.Container) (view []byte, kinds, classes []uint32) {
 	if c == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	put32 := func(b []byte, v uint32) []byte { return binary.LittleEndian.AppendUint32(b, v) }
 	var b []byte
-	var kinds []uint32
 	for _, rr := range c.RegistryRows {
 		b = put32(b, uint32(len(rr.Payload)))
 		b = put32(b, 0)
@@ -35,16 +40,7 @@ func containerView(c *rec.Container) ([]byte, []uint32) {
 	b = put32(b, uint32(len(kinds)))
 	b = put32(b, 0)
 
-	merged := c.MergeStreams()
-	hashes := make([]uint32, 0, len(merged))
-	for h, recs := range merged {
-		if len(recs) > 0 {
-			hashes = append(hashes, h)
-		}
-	}
-	sort.Slice(hashes, func(i, j int) bool { return hashes[i] < hashes[j] })
-	for _, h := range hashes {
-		recs := merged[h]
+	section := func(h uint32, recs []rec.Record) {
 		b = put32(b, h)
 		b = append(b, make([]byte, 8)...)
 		b = append(b, 0)
@@ -57,5 +53,32 @@ func containerView(c *rec.Container) ([]byte, []uint32) {
 			b = append(b, r.Data...)
 		}
 	}
-	return b, kinds
+	merged := c.MergeStreams()
+	hashes := make([]uint32, 0, len(merged))
+	for h, recs := range merged {
+		if len(recs) > 0 {
+			hashes = append(hashes, h)
+		}
+	}
+	sort.Slice(hashes, func(i, j int) bool { return hashes[i] < hashes[j] })
+	for _, h := range hashes {
+		if h != secEntityV4 {
+			section(h, merged[h])
+			classes = append(classes, 0)
+			continue
+		}
+		baseline := map[uint64][]byte{}
+		for _, rr := range c.RegistryRows {
+			if rr.Kind == secEntityV4 {
+				baseline[rr.Key] = rr.Payload
+			}
+		}
+		for _, st := range c.Streams() {
+			if st.Kind == secEntityV4 && len(st.Records) > 0 {
+				section(h, st.Records)
+				classes = append(classes, format.EntityClassV4(baseline[st.Key]))
+			}
+		}
+	}
+	return b, kinds, classes
 }

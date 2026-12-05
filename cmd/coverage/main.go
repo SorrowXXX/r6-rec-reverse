@@ -138,10 +138,11 @@ func main() {
 		if !s.framed && repFile.Container != nil {
 			// Dissect V4/V7 files (before Y8S4): read the container streams
 			// in the prelude + sections layout instead.
-			if view, kinds := containerView(repFile.Container); len(view) > 0 {
+			if view, kinds, classes := containerView(repFile.Container); len(view) > 0 {
 				raw = view
 				s = newScanner(raw)
 				s.preludeKinds, s.maxPrelude = kinds, len(kinds)
+				s.secClasses = classes
 				s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
 				s.shuffle = *shuffle
 				s.run()

@@ -1,0 +1,146 @@
+package main
+
+import (
+	"encoding/binary"
+	"fmt"
+	"math"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+)
+
+// ---- V4 entity streams (kind 0x97324344, Y6S1) ------------------------------
+
+// V4 packet archetype words: 0xFE8573xx with the packet type in the low byte
+// (constant on all 12,756,681 timed records of the ten Y6S1 rounds).
+const (
+	archWordUpdateV4  = 0xFE857360
+	archWordDestroyV4 = 0xFE857363
+)
+
+// gEntityV4 reads one V4 entity payload: a registry baseline (SPAWN, read by
+// format.DecodeSpawnV4) or a timed record of a stream whose class is cls
+// (format.EntityClassV4 of the stream's baseline). An update is accepted only
+// when format.FrameUpdateV4 consumes it exactly; the archetype word, group mask
+// and transform position / orientation are then probable (the V4 layout
+// follows the modern readTransform, H-201/H-202, with no V4 ground truth). The
+// group bodies after the transform are framing only.
+func (s *scanner) gEntityV4(c *cur, cls uint32) {
+	d := c.b[c.p:c.e]
+	if len(d) < 4 {
+		c.bad = true
+		return
+	}
+	start := c.p
+	key := ""
+	switch w := binary.LittleEndian.Uint32(d); {
+	case w == archWordUpdateV4:
+		if len(d) < 5 || !format.FrameUpdateV4(cls, d) {
+			c.bad = true
+			return
+		}
+		key = fmt.Sprintf("v4 update M=0x%02X", d[4])
+		c.take(4, levelProbable) // archetype word: packet type 0x60 update
+		m := c.u8()
+		c.markBack(c.p-1, levelProbable) // group mask (H-200)
+		if m&0x80 != 0 {
+			gTransformV4(c, d[5:])
+		}
+		c.p = c.e // remaining groups: framed by format.FrameUpdateV4
+	case w == archWordDestroyV4:
+		if len(d) != 4 {
+			c.bad = true
+			return
+		}
+		key = "v4 destroy"
+		c.take(4, levelProbable) // archetype word: packet type 0x63 destroy
+	case w&0xFFFFFF00 == 0xFE857300 && (d[0] == 0x61 || d[0] == 0x62):
+		key = fmt.Sprintf("v4 spawn 0x%02X", d[0])
+		gSpawnV4(c, d)
+	default:
+		c.bad = true
+		return
+	}
+	if !c.bad {
+		c.o.records = append(c.o.records, recordRef{off: start, end: c.e, key: key, parsed: true})
+	}
+}
+
+// gTransformV4 marks the position and orientation of a V4 transform group
+// whose [S u8] is at the cursor (b starts at S). The layout is the modern one
+// (S&1 vec4 position, S&2 quaternion); a field is probable only if its values
+// fit (finite position with w = 0, unit quaternion), else framed.
+func gTransformV4(c *cur, b []byte) {
+	sb := c.u8()
+	if c.bad {
+		return
+	}
+	q := 1
+	if sb&1 != 0 {
+		if len(b) < q+16 {
+			c.bad = true
+			return
+		}
+		lv := levelFramed
+		if finiteF32s(b[q:q+12]) && binary.LittleEndian.Uint32(b[q+12:]) == 0 {
+			lv = levelProbable
+		}
+		c.take(16, lv) // position XYZ + w (always 0)
+		q += 16
+	}
+	if sb&2 != 0 {
+		if len(b) < q+16 {
+			c.bad = true
+			return
+		}
+		lv := levelFramed
+		if isUnitQuatBytes(b[q : q+16]) {
+			lv = levelProbable
+		}
+		c.take(16, lv) // orientation quaternion
+	}
+}
+
+// gSpawnV4 reads a V4 registry baseline with format.DecodeSpawnV4:
+// [archetype u32][uid u64][u32 0][u32 serial][pos vec4][quat vec4]
+// [u32 flags][u64 parent][u32 n1][n1 x u64][u32 n2][n2 x u32 components]
+// [k x 24-byte loadout entries].
+func gSpawnV4(c *cur, d []byte) {
+	sp, ok := format.DecodeSpawnV4(d)
+	if !ok {
+		c.bad = true
+		return
+	}
+	p := c.p
+	put := func(a, z int, l level) {
+		if l > levelFramed {
+			c.o.spans = append(c.o.spans, span{p + a, p + z, l})
+		}
+	}
+	put(0, 4, levelProbable)  // archetype word: 0x61 spawn / 0x62 spawn-object
+	put(4, 12, levelProbable) // entity UID
+	if finiteF32s(d[20:32]) {
+		put(20, 36, levelProbable) // position (w 0 or 1)
+	}
+	if isUnitQuatBytes(d[36:52]) {
+		put(36, 52, levelProbable) // orientation quaternion
+	}
+	if sp.Parent == 0 || sp.Parent>>32 == 0 && uint32(sp.Parent)>>16 == 0xF001 {
+		put(56, 64, levelProbable) // parent UID (0 or 0xF001xxxx)
+	}
+	off := len(d) - 24*len(sp.Loadout)
+	for i, e := range sp.Loadout {
+		if kh, ok := slotHashes[e.Key]; ok && kh.Confidence >= levelProbable {
+			put(off+24*i, off+24*i+24, levelProbable) // [item u64][slot hash][category][aux]
+		}
+	}
+	c.p = c.e
+}
+
+func finiteF32s(b []byte) bool {
+	for i := 0; i+4 <= len(b); i += 4 {
+		if !isFiniteF32(math.Float32frombits(binary.LittleEndian.Uint32(b[i:]))) {
+			return false
+		}
+	}
+	return true
+}

@@ -687,6 +687,10 @@ const (
 	secC1C2    = 0xC1C2B926 // MarkerChannel: 59-byte located events (H-314)
 	sec6742    = 0x67425EBE // DeferredChannel: always empty
 	sec1C78    = 0x1C78F6E3 // WorldChannel: 3..7 bytes of state
+	// secEntityV4 is the V4 container's entity kind (Y6S1): one stream per
+	// entity, its registry baseline the SPAWN, its timed records bare
+	// packets (format.FrameUpdateV4). Channel name not known.
+	secEntityV4 = 0x97324344
 )
 
 // sectionAlias gives the channel name of each section hash (H-110).

@@ -87,6 +87,9 @@ type scanner struct {
 	framed       bool
 	shuffle      bool // control: shuffle entry payloads before reading them
 	maxPrelude   int  // prelude blocks to try (0 = 40); set for container views
+	// secClasses, when aligned with secs, gives the entity class of each
+	// V4 entity stream section (container views, see containerView).
+	secClasses []uint32
 }
 
 func newScanner(b []byte) *scanner {
@@ -381,6 +384,8 @@ func (s *scanner) grammarFor(h uint32) grammar {
 		return s.g35C4
 	case sec6F97, sec832D, secF43A, secC1C2, sec6742, sec1C78:
 		return func(c *cur, _ string) { s.gSmall(h, c) }
+	case secEntityV4:
+		return func(c *cur, _ string) { s.gEntityV4(c, 0) }
 	}
 	return nil
 }
@@ -469,10 +474,14 @@ func (s *scanner) run() {
 			pst.BytesOK += int64(bl.n)
 		}
 	}
-	for _, sc := range s.secs {
+	for i, sc := range s.secs {
 		g := s.grammarFor(sc.hash)
 		if g == nil {
 			continue
+		}
+		if sc.hash == secEntityV4 && len(s.secClasses) == len(s.secs) {
+			cls := s.secClasses[i]
+			g = func(c *cur, _ string) { s.gEntityV4(c, cls) }
 		}
 		name := secName(sc.hash)
 		st := s.stat(name)

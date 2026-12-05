@@ -19,7 +19,7 @@ func TestContainerViewFramesAsModernFile(t *testing.T) {
 			{Kind: secRecords, Key: 1, Records: []rec.Record{{Frame: 5, Data: []byte{9, 9}}, {Frame: 7, Data: []byte{8}}}},
 		}}},
 	}
-	view, kinds := containerView(c)
+	view, kinds, _ := containerView(c)
 	if len(kinds) != 2 || kinds[0] != secRecords || kinds[1] != sec3D6A {
 		t.Fatalf("kinds = %x", kinds)
 	}
