@@ -381,3 +381,48 @@ func TestSoundKeysFromList7(t *testing.T) {
 		{4, 12}: levelDecoded, {l1, l1 + 8}: levelDecoded, {l1 + 24, l1 + 32}: levelProbable,
 	})
 }
+
+// H-573: FX ids that name a live effect / instance and kind-3 targets that are
+// Sound game objects are decoded.
+func TestFXLiveIDs(t *testing.T) {
+	le := binary.LittleEndian
+	const tgt = 0x25EC44F5600
+	b := []byte{0x89} // lists 0, 3, 7
+	b = le.AppendUint32(b, 1)
+	l0 := make([]byte, 36)
+	le.PutUint32(l0[16:], 5)
+	b = append(b, l0...)
+	b = le.AppendUint32(b, 2)
+	for _, id := range []uint32{5, 6} {
+		b = le.AppendUint32(b, id)
+		b = le.AppendUint32(b, 0x12345678)
+		b = le.AppendUint32(b, 0)
+	}
+	b = le.AppendUint32(b, 2)
+	b = append(b, 1) // kind 1: create instance 9
+	b = le.AppendUint32(b, 9)
+	b = append(b, make([]byte, 29)...)
+	k3 := len(b)
+	b = append(b, 3) // kind 3 on instance 9
+	b = le.AppendUint32(b, 9)
+	b = le.AppendUint32(b, 0x12345678)
+	b = append(b, 0)
+	b = append(b, make([]byte, 7)...)
+	b = le.AppendUint64(b, tgt)
+	b = append(b, make([]byte, 16)...)
+	s := newScanner(b)
+	s.blocks = []preludeBlock{{off: 0, n: len(b)}}
+	s.secs = []section{{hash: sec3D6A}}
+	s.snd = &soundKeys{refs: map[uint64]bool{tgt: true}}
+	s.collectFXLive()
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.g3D6A(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	l3 := 1 + 4 + 36 + 4
+	wantLevels(t, "fx", spanLevels(len(b), c.o), 0, map[[2]int]level{
+		{l3, l3 + 4}: levelDecoded, {l3 + 12, l3 + 16}: levelProbable,
+		{k3 + 1, k3 + 5}: levelDecoded, {k3 + 17, k3 + 25}: levelDecoded,
+	})
+}

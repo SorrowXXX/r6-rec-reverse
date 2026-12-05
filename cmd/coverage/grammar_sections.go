@@ -386,10 +386,10 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.take(4, levelFramed)
 			}
 		case 1: // 7 B: [u32 fx_id][3 x u8 flags] — end of FX instance (H-338)
-			c.take(4, levelProbable)
+			c.take(4, s.fxIDLevel(c.p))
 			c.take(3, levelFramed)
 		case 2, 3: // 12 B: [u32 fx_id][u32 param_hash][u32/f32 value] (H-338, H-505)
-			c.take(4, levelProbable)
+			c.take(4, s.fxIDLevel(c.p))
 			ph := c.u32()
 			if lv, ok := fxParamHashes[ph]; ok {
 				c.markBack(c.p-4, lv)
@@ -398,7 +398,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.take(4, levelFramed)
 			}
 		case 4: // 24 B: [u32 fx_id][u32 param_hash][vec3 XYZ][f32 0] (H-338, H-505)
-			c.take(4, levelProbable)
+			c.take(4, s.fxIDLevel(c.p))
 			ph := c.u32()
 			if lv, ok := fxParamHashes[ph]; ok {
 				c.markBack(c.p-4, lv)
@@ -412,14 +412,14 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			}
 			c.take(4, levelFramed)
 		case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338, H-505: 100% unit + specular law)
-			c.take(4, levelProbable)
+			c.take(4, s.fxIDLevel(c.p))
 			ph := c.u32()
 			if lv, ok := fxParamHashes[ph]; ok {
 				c.markBack(c.p-4, lv)
 			}
 			c.take(16, levelDecoded)
 		case 6: // [u32 fx_id][u32 param_hash][u32 k][k x (XYZ, 1.0)] (H-338)
-			c.take(4, levelProbable)
+			c.take(4, s.fxIDLevel(c.p))
 			c.take(4, levelFramed)
 			kk := int(c.u32())
 			if c.bad || kk < 0 || kk > (c.e-c.p)/16 {
@@ -450,8 +450,8 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.take(16, levelProbable) // carrier refs r1, r2
 				c.take(5, levelFramed)
 			case 2:
-				c.take(1, levelProbable) // kind 2 = destroy (H-327)
-				c.take(4, levelProbable) // instance id
+				c.take(1, levelProbable)      // kind 2 = destroy (H-327)
+				c.take(4, s.fxIDLevel(c.p-1)) // instance id (H-573)
 				c.take(1, levelFramed)
 			case 3:
 				// H-505: +9 is a 1-byte u8 value type in {0..3}; +10..+16 is 7 B of
@@ -467,8 +467,8 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				}
 				knownOp := (typ == 2 && (op == 0x89ABADD3 || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA)) ||
 					(typ == 3 && op == 0x5EE5E952)
-				c.take(1, levelProbable) // kind 3 = set parameter (H-327)
-				c.take(4, levelProbable) // instance id
+				c.take(1, levelProbable)      // kind 3 = set parameter (H-327)
+				c.take(4, s.fxIDLevel(c.p-1)) // instance id (H-573)
 				opLv, opKnown := fxParamHashes[op]
 				switch {
 				case opKnown:
@@ -478,9 +478,9 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				default:
 					c.take(4, levelFramed)
 				}
-				c.take(1, levelDecoded)  // u8 type in {0..3} (0/1,398,044 violations)
-				c.take(7, levelFramed)   // 7 B uninitialized alignment padding
-				c.take(8, levelProbable) // target entity ref (H-562)
+				c.take(1, levelDecoded)                                           // u8 type in {0..3} (0/1,398,044 violations)
+				c.take(7, levelFramed)                                            // 7 B uninitialized alignment padding
+				c.take(8, s.fxTargetLevel(binary.LittleEndian.Uint64(c.b[c.p:]))) // target object (H-562, H-573)
 				switch {
 				case typ <= 1:
 					if opKnown {
