@@ -62,12 +62,12 @@ type Replay struct {
 	Header    Header
 	Data      []byte     // decompressed stream, starting at the prelude
 	Chunked   bool       // true for the Y8S4+ chunked layout
-	Container *Container // exact V7/V8 container metadata, Frame Time Table and stream tables (nil on legacy fallback)
+	Container *Container // exact V4/V7/V8 container metadata, Frame Time Table and stream tables (nil on legacy fallback)
 	// ContainerErr is the error DecodeContainer returned when this file
 	// carried a container magic but did not parse as a container, and the
 	// legacy path below was used instead. It is nil when the container
 	// parsed, and for plain legacy files (ErrNotContainer). A non-nil
-	// ContainerErr on a file that should be a V7/V8 container means the
+	// ContainerErr on a file that should be a V4/V7/V8 container means the
 	// container is corrupt or its layout has drifted: the replay still
 	// reads, but without the Frame Time Table and stream tables.
 	ContainerErr error
