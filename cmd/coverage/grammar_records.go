@@ -1034,7 +1034,18 @@ func gLists(c *cur) {
 	nl := c.u8()
 	c.markBack(c.p-1, structLevel) // number of lists (H-203)
 	for i := 0; i < nl && !c.bad; i++ {
-		c.take(c.era.ListHeaderLen(), levelFramed) // [X u16][a u8] (+ [b u8] in Y9S2, H-451)
+		// List key (H-610): Y10S3+ [X u8][u8 0][a u8], Y9S2 [X u8][b u8][u8 0][a u8].
+		// (X, a), and in Y9S2 (X, b), name the list: each key carries one
+		// bone / socket set. The Y9S2 a does not change the set: open.
+		if c.era == format.UpdateEraY9S2 {
+			c.take(2, levelProbable) // X, b
+			c.takeZero(1)
+			c.take(1, levelFramed) // a
+		} else {
+			c.take(1, levelProbable) // X
+			c.takeZero(1)
+			c.take(1, levelProbable) // a
+		}
 		cnt := c.u8()
 		c.markBack(c.p-1, structLevel) // number of items (H-203)
 		for k := 0; k < cnt && !c.bad; k++ {
@@ -1095,11 +1106,14 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		return
 	}
 	if h == listRootOriginHash && t == 0x04 {
-		// SOCKET_ATT_Gun3rd (H-239, H-502).
+		// SOCKET_ATT_Gun3rd (H-239, H-502). The word after the XYZ is f32
+		// 1.0 and bytes 1..3 of the tail word are FF, as in the other type
+		// 0x04 items (H-610).
 		c.take(12, levelProbable)
-		c.take(4, levelFramed)
+		c.takeConstU32(f32One)
 		c.take(16, levelDecoded)
-		c.take(4, levelFramed)
+		c.take(1, levelFramed)
+		c.takeConst(0xFF, 0xFF, 0xFF)
 		return
 	}
 	if t == 0x00 || t == 0x04 {

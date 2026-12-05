@@ -146,9 +146,15 @@ func TestStructuralWordsMarked(t *testing.T) {
 			t.Errorf("byte %d level %v, want %v", i, lv[i], structLevel)
 		}
 	}
+	// Y9S2 header [X][b][0][a]: X and b are the list key (H-610), the zero
+	// byte is constant when it is 0, a is open.
+	want := []level{1: levelProbable, 2: levelProbable, 3: levelConstant, 4: levelFramed}
+	if l[3] != 0 {
+		want[3] = levelFramed
+	}
 	for i := 1; i <= 4; i++ {
-		if lv[i] > levelFramed {
-			t.Errorf("list header byte %d marked %v", i, lv[i])
+		if lv[i] != want[i] && !(want[i] == levelFramed && lv[i] < levelFramed) {
+			t.Errorf("list header byte %d marked %v, want %v", i, lv[i], want[i])
 		}
 	}
 }
