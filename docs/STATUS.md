@@ -91,6 +91,30 @@ rappel, plant, disable, revive), `ItemIcons` and `OperatorSpawnAssets`. On the 1
 Y11S3 rounds, `Planting()` finds the 116 plant starts of the timeline and nothing
 else, and the 16 revives have the expected roles.
 
+## Accounted bytes per season
+
+A fifth level, `constant`, holds the bytes that carry one fixed value, checked
+when the byte is read: zero padding, fixed words, values fixed for a whole round
+per class (H-600 to H-603, H-617), and bytes fixed per operator (H-614).
+Accounted = decoded + probable + constant. One sample per season
+(`cmd/coverage`, one season per run):
+
+| Season | Rounds | MB | understood | constant | accounted |
+|---|---:|---:|---:|---:|---:|
+| Y6S1 | 10 | 2 521.4 | 84.73 % | 12.75 % | 97.48 % |
+| Y7S4 | 1 | 149.0 | 78.32 % | 16.55 % | 94.87 % |
+| Y8S1 | 3 | 454.1 | 78.45 % | 16.72 % | 95.17 % |
+| Y8S2 | 5 | 552.8 | 78.51 % | 16.72 % | 95.22 % |
+| Y8S4 | 1 | 171.1 | 74.53 % | 22.09 % | 96.62 % |
+| Y9S1 | 2 | 273.2 | 78.24 % | 18.16 % | 96.40 % |
+| Y9S2 | 4 | 551.6 | 76.16 % | 19.87 % | 96.03 % |
+| Y10S3 | 1 | 83.7 | 68.97 % | 25.47 % | 94.44 % |
+| Y11S4 | 11 | 618.4 | 76.05 % | 21.45 % | 97.51 % |
+
+`-shuffle` control (entry payloads shuffled): accounted 0.346 % (Y10S3),
+0.154 % (Y8S2). The rest is `framed`: varying words of the player blocks with
+no measured meaning yet, stale padding, and hashes with no known name.
+
 ## Where the gaps are
 
 The biggest open area is `EntityChannel`, mostly the player and weapon updates.

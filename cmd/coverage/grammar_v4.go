@@ -130,8 +130,9 @@ func gTransformV4(c *cur, b []byte) {
 // entity uids and list-item positions / quaternions of the 0x40 head, the uid of the 0x10 group, and in the 0x08
 // pose group the layer / node counts and per node the two node hashes, the
 // entity reference, the position, the quaternion and the two weights A / B;
-// the event list is read by gEventListV4. The other head fields, the layer
-// X/Y/Z/F1/F2 bytes and the node slot stay framed.
+// the event list is read by gEventListV4. The layer key bytes of X, Y, Z are
+// probable (H-613), F1 / F2 and the node slot constant when they hold their
+// expected value (H-603); the other head fields stay framed.
 func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 	put := func(a, n int) {
 		c.o.spans = append(c.o.spans, span{start + a, start + a + n, levelProbable})
