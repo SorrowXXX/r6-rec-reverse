@@ -190,7 +190,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					// +12 asset id A (no A', no padding), +20 AkPlayingID,
 					// +24 carrier ref, +32 category, +36 u8 flag. No List 7
 					// in this era to check the id against.
-					c.take(8, levelProbable)
+					c.take(8, s.soundEmitterLevel(c, -1))
 					c.take(4, levelFramed)
 					c.take(l0Prefix-12, levelProbable)
 				}

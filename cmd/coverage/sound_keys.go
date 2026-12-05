@@ -8,8 +8,9 @@ import "encoding/binary"
 // sound that a List 7 record closes, and the object id of a List 1-4 record
 // whose object has a closed sound in the file.
 type soundKeys struct {
-	pairs map[soundKey]bool
-	refs  map[uint64]bool
+	pairs   map[soundKey]bool
+	refs    map[uint64]bool
+	spawned map[uint64]bool // EntityChannel SPAWN refs (H-575)
 }
 
 type soundKey struct {
@@ -126,27 +127,67 @@ func (s *scanner) collectSoundKeys() {
 			add(bl.off, bl.off+bl.n)
 		}
 	}
+	k.spawned = s.spawnedRefs()
 	s.snd = k
 }
 
 // soundEmitterLevel is the level of the List 0 emitter ref at c.p: decoded
-// when a List 7 record closes this sound (ref and the AkPlayingID at +idOff).
+// when a List 7 record closes this sound (ref and the AkPlayingID at +idOff,
+// idOff < 0 when the era has no List 7), or when the ref is an entity spawned
+// in the EntityChannel (H-575).
 func (s *scanner) soundEmitterLevel(c *cur, idOff int) level {
-	if s.snd == nil || c.p+idOff+4 > c.e {
+	if s.snd == nil || c.p+8 > c.e {
 		return levelProbable
 	}
-	k := soundKey{binary.LittleEndian.Uint64(c.b[c.p:]), binary.LittleEndian.Uint32(c.b[c.p+idOff:])}
-	if s.snd.pairs[k] {
+	ref := binary.LittleEndian.Uint64(c.b[c.p:])
+	if s.snd.spawned[ref] {
+		return levelDecoded
+	}
+	if idOff >= 0 && c.p+idOff+4 <= c.e && s.snd.pairs[soundKey{ref, binary.LittleEndian.Uint32(c.b[c.p+idOff:])}] {
 		return levelDecoded
 	}
 	return levelProbable
 }
 
 // soundObjectLevel is the level of a List 1-4 object id: decoded when the
-// object has a sound closed by List 7 in the file.
+// object has a sound closed by List 7 in the file, or is a spawned entity.
 func (s *scanner) soundObjectLevel(id uint64) level {
-	if s.snd != nil && s.snd.refs[id] {
+	if s.snd != nil && (s.snd.refs[id] || s.snd.spawned[id]) {
 		return levelDecoded
 	}
 	return levelProbable
+}
+
+// spawnedRefs collects the refs of the SPAWN records (archetypes 0x61 and
+// 0x62) of the EntityChannel entries and of the prelude blocks that frame as
+// entity records.
+func (s *scanner) spawnedRefs() map[uint64]bool {
+	m := map[uint64]bool{}
+	visit := func(p, e int) {
+		offs, hdrLen, ok := s.recordsFrameSized(p, e)
+		if !ok {
+			return
+		}
+		for _, q := range offs {
+			if a := s.b[q+hdrLen]; a == 0x61 || a == 0x62 {
+				m[binary.LittleEndian.Uint64(s.b[q:])] = true
+			}
+		}
+	}
+	for _, bl := range s.blocks {
+		if bl.n > 0 {
+			visit(bl.off, bl.off+bl.n)
+		}
+	}
+	for _, sc := range s.secs {
+		if sc.hash != secRecords {
+			continue
+		}
+		for _, en := range sc.entries {
+			if en[2] > 0 {
+				visit(en[0]+12, en[0]+12+en[2])
+			}
+		}
+	}
+	return m
 }

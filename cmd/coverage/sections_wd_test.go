@@ -426,3 +426,23 @@ func TestFXLiveIDs(t *testing.T) {
 		{k3 + 1, k3 + 5}: levelDecoded, {k3 + 17, k3 + 25}: levelDecoded,
 	})
 }
+
+// H-575: in the 37 B era (no List 7) an emitter that is a spawned entity is decoded.
+func TestSoundSpawnedEmitter(t *testing.T) {
+	le := binary.LittleEndian
+	const r = 0xF062BE9A
+	b := le.AppendUint16(nil, 0x01)
+	b = le.AppendUint16(b, 1)
+	rec := make([]byte, 37)
+	le.PutUint64(rec, r)
+	b = append(b, rec...)
+	b = append(b, 0)
+	s := newScanner(b)
+	s.snd = &soundKeys{spawned: map[uint64]bool{r: true}}
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.gD354(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	wantLevels(t, "37 B", spanLevels(len(b), c.o), 0, map[[2]int]level{{4, 12}: levelDecoded, {16, 20}: levelProbable})
+}
