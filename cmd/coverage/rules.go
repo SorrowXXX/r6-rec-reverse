@@ -1336,6 +1336,13 @@ var fxParamHashes = map[uint32]level{
 	0x87174651: levelProbable, // list 3: normalized [0,1] scalar (1:1 lockstep 0xD096B6C7)
 	0x3B94D8AE: levelProbable, // list 3: normalized [0,1] scalar (1:1 lockstep 0xD096B6C7)
 	0xF790E0F5: levelProbable, // list 3: normalized [0,1] blend/decay scalar
+	// H-563 IEEE CRC-32 names (probable: one search hit each, values fit).
+	0x3318D90A: levelProbable, // FX_TEAM (lists 2/3, values 3/4/5)
+	0x62991771: levelProbable, // FX_RADIUS (list 3, 0..4.3)
+	0x57D02982: levelProbable, // FX_DAMAGE_TYPE (list 2, int)
+	0xCDA3B1E6: levelProbable, // FX_BULLET_TRACER_START (list 4, world XYZ)
+	0x912725D4: levelProbable, // FX_BULLET_TRACER_DISTANCE (list 3, 0..200 m)
+	0xD4CD6F49: levelProbable, // FX_WEAPON_ADS_RATIO (list 3, 0..1)
 }
 
 // listRootOriginHash: Lists L item 0x02325860 = SOCKET_ATT_Gun3rd (H-239, H-502).

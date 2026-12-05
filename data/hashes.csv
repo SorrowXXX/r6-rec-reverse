@@ -1003,6 +1003,12 @@ hash,name,value,context,status
 0x18A9B2C5,FX_RADIUS_RATIO,fx param,"pass 5: FXChannel parameter (85953 occ., 49r/7m); FXChannel List 3=85953. Scalar ratio. The name alone does not calibrate a radius in meters. (H-505, H-509)",decoded
 0x300BCC9A,FX_PARTICLE_VELOCITY,fx param,"pass 5: FXChannel parameter (19462 occ., 49r/7m); FXChannel List 4=19462. Variable-magnitude vector; only 88/19,462 List 4 vectors have unit XYZ. (H-505, H-509)",decoded
 0x1EA8E1BF,FX_BULLET_TRACER_DIRECTION,fx param,"pass 5: FXChannel parameter (162 occ., 11r/6m); FXChannel List 4=162. All 162 List 4 samples have unit XYZ and zero W. (H-505, H-509)",probable
+0x3318D90A,FX_TEAM,fx param,"FXChannel List 3 f32 / List 2 u32 (65765 occ., Y8S1-Y11S4); values 3, 4 or 5; single-word CRC-32 hit (H-563)",probable
+0x62991771,FX_RADIUS,fx param,"FXChannel List 3 f32 (236 occ.); values 0 to 4.3; single-word CRC-32 hit, next to FX_RADIUS_RATIO (H-563)",probable
+0x57D02982,FX_DAMAGE_TYPE,fx param,"FXChannel List 2 u32 (719 occ.); value 0; two-word CRC-32 hit in the integer list (H-563)",probable
+0xCDA3B1E6,FX_BULLET_TRACER_START,fx param,"FXChannel List 4 vec3 (18336 occ.); world coordinates -72..113; same family as FX_BULLET_TRACER_DIRECTION (H-563)",probable
+0x912725D4,FX_BULLET_TRACER_DISTANCE,fx param,"FXChannel List 3 f32 (18308 occ.); 0 to 200 (weapon range cap); same family as FX_BULLET_TRACER_DIRECTION (H-563)",probable
+0xD4CD6F49,FX_WEAPON_ADS_RATIO,fx param,"FXChannel List 3 f32 (65978 occ.); 0 to 1, mostly 0 or 1 with blends; found by two separate searches (H-563)",probable
 0x14C6C425,Result,ref,"pass 5: HUD property (133948 occ., 7r/5m); HUD legacy ban entry ref to class C3B1F42D; intact HUD chunks only. Same link can repeat every snapshot. (H-506, H-509)",probable
 0x91A3D0E9,MinimapFloorPlan,8,"HUDChannel resource id (Y11S4); same type descriptor as MinimapBackgroundImage; game UI identifier search (H-450)",probable
 0x10145FEA,ActiveReticleTypeChangedEvent,1,"pass 5: HUD property (13372 occ., 49r/7m Y11S4); Byte 01 on PlayerLoadoutViewModel, paired with reticle-type writes (H-506); HUDChannel event, 2297 occ. (Y11S4); weapon view model with ActiveReticleType (H-450)",decoded
