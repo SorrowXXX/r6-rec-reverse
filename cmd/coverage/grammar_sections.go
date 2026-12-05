@@ -406,13 +406,13 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			}
 			switch kind {
 			case 1:
-				c.take(1, levelFramed)
+				c.take(1, levelProbable)  // kind 1 = create (H-327)
 				c.take(4, levelProbable)  // instance id
 				c.take(8, levelProbable)  // asset id
 				c.take(16, levelProbable) // carrier refs r1, r2
 				c.take(5, levelFramed)
 			case 2:
-				c.take(1, levelFramed)
+				c.take(1, levelProbable) // kind 2 = destroy (H-327)
 				c.take(4, levelProbable) // instance id
 				c.take(1, levelFramed)
 			case 3:
@@ -429,7 +429,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				}
 				knownOp := (typ == 2 && (op == 0x89ABADD3 || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA)) ||
 					(typ == 3 && op == 0x5EE5E952)
-				c.take(1, levelFramed)
+				c.take(1, levelProbable) // kind 3 = set parameter (H-327)
 				c.take(4, levelProbable) // instance id
 				opLv, opKnown := fxParamHashes[op]
 				switch {
