@@ -104,6 +104,8 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 			default:
 				c.take(f.Len, levelFramed)
 			}
+		case format.FPlayerDHistCount, format.FPlayerDHistType:
+			c.take(f.Len, structLevel) // history item count / type: payload length (H-451, H-532)
 		case format.FWeaponDValue:
 			scoreWeaponDValuePreY10(c, byte(f.Bit), b)
 		case format.FLink:

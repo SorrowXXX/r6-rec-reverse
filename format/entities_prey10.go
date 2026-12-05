@@ -126,43 +126,48 @@ func SpawnChainPreY10(body []byte) (chain []uint32, countOff int, ok bool) {
 type UpdateFieldKind uint8
 
 const (
-	FMask            UpdateFieldKind = iota + 1 // [M u8] group mask
-	FTransformFlags                             // transform [S u8]
-	FPosition                                   // transform XYZ f32 x3
-	FPositionW                                  // 4th word of the position vector (0)
-	FQuat                                       // transform orientation quaternion
-	FTransformU8                                // transform S&4 u8
-	FTransformU16                               // transform S&8 u16
-	FAttachCount                                // transform S&0x10 [u8 n]
-	FAttachKind                                 // attachment [u8 kind] (0xFF socket, 0xFE detach)
-	FAttachRefs                                 // attachment parent + child refs (2 x u64)
-	FAttachHash                                 // attachment bone / socket hash (u32)
-	FAttachFlag                                 // attachment trailing u8
-	FPacketFlag                                 // packet [u8 1]
-	FPacketTagCount                             // packet [u8 n] (0xFF: no list)
-	FPacketTagValue                             // packet tag u32 value (CRC-32)
-	FPacketTagCat                               // packet tag u32 category
-	FAnimLen                                    // packet [u16 len]
-	FAnimHash                                   // packet block schema hash
-	FAnimBody                                   // packet block body (len-4 B)
-	FPacketTailCount                            // packet [u8 n] trailing items
-	FPacketTailItem                             // packet trailing item (15 B)
-	FListCount                                  // lists [u8 nL]
-	FListHeader                                 // list header (5 B: X, ?, ?, a, cnt)
-	FItemType                                   // list item type
-	FItemHash                                   // list item bone / socket hash
-	FItemPayload                                // list item payload
-	FListTrailer                                // list [Y u16]
-	FPlayerDMask                                // player D mask (u16 era A, u32 era B)
-	FPlayerDRefCount                            // player D bit 0 [u16 n]
-	FPlayerDRef                                 // player D bit 0 entity ref (u64)
-	FPlayerDField                               // player D fixed field (Bit says which)
-	FPlayerDTailLen                             // player D era B tail [u8 n]
-	FPlayerDTail                                // player D era B tail bytes
-	FWeaponDCount                               // weapon D [u8 n]
-	FWeaponDTag                                 // weapon D tag u8
-	FWeaponDValue                               // weapon D tag value
-	FLink                                       // F7D56BD9 12 B link
+	FMask             UpdateFieldKind = iota + 1 // [M u8] group mask
+	FTransformFlags                              // transform [S u8]
+	FPosition                                    // transform XYZ f32 x3
+	FPositionW                                   // 4th word of the position vector (0)
+	FQuat                                        // transform orientation quaternion
+	FTransformU8                                 // transform S&4 u8
+	FTransformU16                                // transform S&8 u16
+	FAttachCount                                 // transform S&0x10 [u8 n]
+	FAttachKind                                  // attachment [u8 kind] (0xFF socket, 0xFE detach)
+	FAttachRefs                                  // attachment parent + child refs (2 x u64)
+	FAttachHash                                  // attachment bone / socket hash (u32)
+	FAttachFlag                                  // attachment trailing u8
+	FPacketFlag                                  // packet [u8 1]
+	FPacketTagCount                              // packet [u8 n] (0xFF: no list)
+	FPacketTagValue                              // packet tag u32 value (CRC-32)
+	FPacketTagCat                                // packet tag u32 category
+	FAnimLen                                     // packet [u16 len]
+	FAnimHash                                    // packet block schema hash
+	FAnimBody                                    // packet block body (len-4 B)
+	FPacketTailCount                             // packet [u8 n] trailing items
+	FPacketTailItem                              // packet trailing item (15 B)
+	FListCount                                   // lists [u8 nL]
+	FListHeader                                  // list header (5 B: X, ?, ?, a, cnt)
+	FItemType                                    // list item type
+	FItemHash                                    // list item bone / socket hash
+	FItemPayload                                 // list item payload
+	FListTrailer                                 // list [Y u16]
+	FPlayerDMask                                 // player D mask (u16 era A, u32 era B)
+	FPlayerDRefCount                             // player D bit 0 [u16 n]
+	FPlayerDRef                                  // player D bit 0 entity ref (u64)
+	FPlayerDField                                // player D fixed field (Bit says which)
+	FPlayerDTailLen                              // player D era B tail [u8 n]
+	FPlayerDTail                                 // player D era B tail bytes
+	FWeaponDCount                                // weapon D [u8 n]
+	FWeaponDTag                                  // weapon D tag u8
+	FWeaponDValue                                // weapon D tag value
+	FLink                                        // F7D56BD9 12 B link
+	FPlayerDHistCount                            // player D era B bit 7 [u32 n]
+	FPlayerDHistType                             // history item type (1, 2: 24 B; 3: 64 B)
+	FPlayerDHistItem                             // history item payload (Bit = type)
+	FListBlock                                   // list header flag 1: 195 B block
+	FListBlockCount                              // list after the block: [a u8][cnt u8]
 )
 
 // UpdateField is one field of a pre-Y10 update body: [Off, Off+Len) of the
@@ -370,19 +375,29 @@ func (w *preY10Walker) packet() {
 
 // lists (H-525): [u8 nL] nL x ([X u8][u8][u8 0][a u8][cnt u8] cnt x item
 // [Y u16]), item = [type u8][hash u32][payload] as in Y11 (H-204). A header
-// whose third byte is not 0 announces a block this walker does not read.
+// whose third byte is 1 has cnt 0 and is followed by a 195-byte block and
+// [a u8][cnt u8], then the items (H-532).
 func (w *preY10Walker) lists() {
 	nl := w.u8(FListCount)
 	for i := 0; i < nl && !w.bad; i++ {
 		if !w.need(5) {
 			return
 		}
-		if w.b[w.p+2] != 0 {
+		flag := w.b[w.p+2]
+		if flag > 1 || flag == 1 && w.b[w.p+4] != 0 {
 			w.bad = true
 			return
 		}
 		cnt := int(w.b[w.p+4])
 		w.field(FListHeader, 5, 0)
+		if flag == 1 {
+			w.field(FListBlock, 195, 0)
+			if !w.need(2) {
+				return
+			}
+			cnt = int(w.b[w.p+1])
+			w.field(FListBlockCount, 2, 0)
+		}
 		for k := 0; k < cnt && !w.bad; k++ {
 			t := byte(w.u8(FItemType))
 			n, ok := listItemSizePreY10[t]
@@ -425,6 +440,8 @@ func (w *preY10Walker) playerD() {
 			}
 		case bit == 6 && w.era == PreY10EraA:
 			w.playerDBit6()
+		case bit == 7 && w.era == PreY10EraB:
+			w.playerDHistory()
 		default:
 			sz, ok := sizes[bit]
 			if !ok {
@@ -439,6 +456,26 @@ func (w *preY10Walker) playerD() {
 		if n > 0 {
 			w.field(FPlayerDTail, n, 0)
 		}
+	}
+}
+
+// playerDHistory reads the era B player D bit 7: the Y9S2 history list
+// (H-451) [u32 n] n x ([type u8][HistoryItemLen(type) B]); empty, it is the
+// 4-byte field H-522 measured.
+func (w *preY10Walker) playerDHistory() {
+	n := int(w.u32(FPlayerDHistCount))
+	if w.bad || n < 0 || n > (len(w.b)-w.p)/25 {
+		w.bad = true
+		return
+	}
+	for i := 0; i < n && !w.bad; i++ {
+		t := w.u8(FPlayerDHistType)
+		sz, ok := HistoryItemLen(byte(t))
+		if w.bad || !ok {
+			w.bad = true
+			return
+		}
+		w.field(FPlayerDHistItem, sz, t)
 	}
 }
 

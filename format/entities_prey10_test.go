@@ -318,3 +318,92 @@ func TestWalkUpdatePreY10RejectsBitsOutsideChain(t *testing.T) {
 		t.Error("a mask bit outside the chain must be rejected")
 	}
 }
+
+// Era B player D bit 7 is a history list (H-532): [u32 n] n x ([type][24 | 64 B]).
+func TestWalkUpdatePreY10PlayerDHistory(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		items func(w *bw)
+		n     int
+	}{
+		{"empty", func(w *bw) { w.u32(0) }, 0},
+		{"types 1 and 3", func(w *bw) {
+			w.u32(2)
+			w.u8(1)
+			w.u64(0x7FF71724D918)
+			w.zero(16)
+			w.u8(3)
+			w.u64(0x7FF71724D938)
+			w.zero(56)
+		}, 2},
+	} {
+		w := &bw{}
+		w.u8(0x40)
+		w.u32(0x80) // bit 7
+		tc.items(w)
+		w.u8(0) // tail
+		fs := walks(t, format.PreY10EraB, playerChainPreY10, w.b)
+		if fs == nil {
+			t.Errorf("%s: not read exactly", tc.name)
+			continue
+		}
+		items := 0
+		for _, f := range fs {
+			if f.Kind == format.FPlayerDHistItem {
+				items++
+			}
+		}
+		if items != tc.n {
+			t.Errorf("%s: %d history items, want %d", tc.name, items, tc.n)
+		}
+	}
+	w := &bw{}
+	w.u8(0x40)
+	w.u32(0x80)
+	w.u32(1)
+	w.u8(4) // unknown item type
+	w.zero(24)
+	w.u8(0)
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraB, playerChainPreY10, w.b); ok {
+		t.Error("history item type 4 must be rejected")
+	}
+}
+
+// A list header with third byte 1 is followed by a 195-byte block and
+// [a][cnt] before its items (H-532).
+func TestWalkUpdatePreY10ListBlock(t *testing.T) {
+	build := func(flag, hdrCnt byte) []byte {
+		w := &bw{}
+		w.u8(0x04) // lists only
+		w.u8(1)
+		w.u8(4, 5, flag, 0, hdrCnt)
+		w.zero(195)
+		w.u8(1, 1) // a, cnt
+		w.u8(0x07)
+		w.u32(0x02325860)
+		w.u16(0x87)
+		w.u64(0xF001ACFE)
+		w.u32(0)
+		w.u32(0xFFFFFF0B)
+		w.u16(0)
+		return w.b
+	}
+	fs := walks(t, format.PreY10EraA, playerChainPreY10, build(1, 0))
+	if fs == nil {
+		t.Fatal("flagged list not read exactly")
+	}
+	blocks := 0
+	for _, f := range fs {
+		if f.Kind == format.FListBlock && f.Len == 195 {
+			blocks++
+		}
+	}
+	if blocks != 1 {
+		t.Errorf("%d blocks", blocks)
+	}
+	for _, b := range [][]byte{build(2, 0), build(1, 1)} {
+		if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, playerChainPreY10, b); ok {
+			t.Errorf("header % x must be rejected", b[2:7])
+		}
+	}
+}
