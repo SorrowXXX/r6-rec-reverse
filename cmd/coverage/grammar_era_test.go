@@ -414,3 +414,19 @@ func TestWeaponBlockStateY10S3AndY9S2(t *testing.T) {
 		}
 	}
 }
+
+// TestTransformBit20Y9S2: transform sub-mask bit 0x20 adds one byte in Y9S2
+// only (H-474).
+func TestTransformBit20Y9S2(t *testing.T) {
+	b := []byte{0x3F}
+	for _, v := range []float32{1, 2, 3, 0, 0, 0, 0, 1} { // XYZ, w, unit quaternion
+		b = binary.LittleEndian.AppendUint32(b, math.Float32bits(v))
+	}
+	b = append(b, 0x01, 0x00, 0x80, 0x00, 0x00) // u8, u16, attachment count 0, bit 0x20 byte
+	if _, ok := readAll(format.UpdateEraY9S2, b, func(c *cur) { gTransform(c, false) }); !ok {
+		t.Error("Y9S2 transform with bit 0x20 not read exactly")
+	}
+	if _, ok := readAll(format.UpdateEraModern, b, func(c *cur) { gTransform(c, false) }); ok {
+		t.Error("transform bit 0x20 accepted outside Y9S2")
+	}
+}

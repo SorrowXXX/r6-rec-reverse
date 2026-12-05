@@ -589,3 +589,11 @@ The weapon P-packet blocks `0xADC7574D` (Y10S3, sub-block 1 of 20 B) and `0xE43A
 | H-473 | Y10S3 `+20` / Y9S2 `+12` sparse parameter (0.5, 0.85, 0.65 / 1.77, 0.8, 0.4), Y9S2 `+20` flag {0, 1}; Y10S3 `+8`, `+16` and Y9S2 `+16`, `+24` are always 0 | no relation measured; constant on 41 001 / 203 120 blocks | framed |
 
 Effect on decoded + probable: Y10S3 EntityChannel 59.8 → 60.4 %, TOTAL 66.8 → 67.2 %; Y9S2 EntityChannel 55.2 → 55.8 %, TOTAL 74.7 → 75.0 %.
+
+## H-474: Y9S2 transform sub-mask bit 0x20 (contributor)
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-474 | In Y9S2 the transform sub-mask (H-202) can carry bit 0x20 (seen as `S = 0x3F`), which adds one byte; it is 0 whenever the attachment list is empty, and its place relative to that list is open (the two orders read the same records) | 7 798 Y9S2 updates with the bit, 7 338 with an empty list and the byte 0; with it, updates `M=0xC0` read exactly 43.1 → 92.5 % (the single-component `0x351CA56E` updates `M=0xC0` 96 → 6 268 / 6 268), no other season has the bit | probable (framing) |
+
+Effect: Y9S2 EntityChannel decoded + probable 55.8 → 55.9 %.

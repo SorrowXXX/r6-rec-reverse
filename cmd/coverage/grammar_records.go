@@ -918,6 +918,10 @@ func gTransform(c *cur, in62 bool) {
 		lv = levelProbable // H-211 is probable
 	}
 	sb := c.u8()
+	y9s2Bit := c.era == format.UpdateEraY9S2 && sb&0x20 != 0 // Y9S2 one-byte field (H-474)
+	if y9s2Bit {
+		sb &^= 0x20
+	}
 	if c.bad || sb&0xE0 != 0 {
 		c.bad = true
 		return
@@ -973,6 +977,11 @@ func gTransform(c *cur, in62 bool) {
 				c.bad = true
 			}
 		}
+	}
+	if y9s2Bit {
+		// S&0x20 (Y9S2): one byte, 0 in every record measured; its place relative
+		// to the attachment list is open (the list is empty in every such record).
+		c.take(1, levelFramed)
 	}
 }
 
