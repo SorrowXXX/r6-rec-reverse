@@ -375,3 +375,42 @@ func TestSpawnLayoutY9S2(t *testing.T) {
 		t.Error("truncated Y9S2 0x62 body accepted")
 	}
 }
+
+// TestWeaponBlockStateY10S3AndY9S2: the state and duration words of the
+// Y10S3 / Y9S2 weapon blocks are probable only with the measured sub-block size
+// (H-473).
+func TestWeaponBlockStateY10S3AndY9S2(t *testing.T) {
+	for _, tc := range []struct {
+		hash      uint32
+		n1, n2    int
+		want, not []int
+	}{
+		{0xADC7574D, 20, 120, []int{4, 12}, []int{8, 16, 20}},
+		{0xE43A66D2, 24, 136, []int{4, 8}, []int{12, 16, 20, 24}},
+	} {
+		for _, n1 := range []int{tc.n1, tc.n1 + 4} {
+			b := binary.LittleEndian.AppendUint32(nil, uint32(n1))
+			b = append(b, make([]byte, n1)...)
+			b = binary.LittleEndian.AppendUint32(b, uint32(tc.n2))
+			b = append(b, make([]byte, tc.n2)...)
+			c := &cur{b: b, e: len(b), o: &out{}}
+			scorePBlock(c, tc.hash, len(b)+4)
+			lv := make([]level, len(b))
+			for _, sp := range c.o.spans {
+				for i := sp.a; i < sp.z; i++ {
+					lv[i] = max(lv[i], sp.l)
+				}
+			}
+			for _, o := range tc.want {
+				if got := lv[o] == levelProbable; got != (n1 == tc.n1) {
+					t.Errorf("%08X n1 %d: +%d marked %v", tc.hash, n1, o, lv[o])
+				}
+			}
+			for _, o := range tc.not {
+				if o < 4+n1 && lv[o] > levelFramed {
+					t.Errorf("%08X n1 %d: +%d marked %v", tc.hash, n1, o, lv[o])
+				}
+			}
+		}
+	}
+}

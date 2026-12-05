@@ -1328,6 +1328,20 @@ func scorePBlock(c *cur, h uint32, l int) {
 					if s1 >= 4 {
 						c.o.spans = append(c.o.spans, span{start + 4, start + 8, levelProbable}) // state enum (1=idle, 3=triggered, 4=rearm)
 					}
+				case 0xADC7574D: // Y10S3 weapon block (H-473)
+					if s1 == 20 {
+						c.o.spans = append(c.o.spans,
+							span{start + 4, start + 8, levelProbable},   // weapon state (reload 2/3/7/9, fire 4/5)
+							span{start + 12, start + 16, levelProbable}, // state duration s
+						)
+					}
+				case 0xE43A66D2: // Y9S2 weapon block (H-473)
+					if s1 == 24 {
+						c.o.spans = append(c.o.spans,
+							span{start + 4, start + 8, levelProbable},  // state duration s
+							span{start + 8, start + 12, levelProbable}, // weapon state (reload 2/3/7, fire 4/5)
+						)
+					}
 				case 0x758D6336: // deployable/gadget timer block
 					if s1 >= 8 {
 						c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // 60 Hz step timer + state/progress

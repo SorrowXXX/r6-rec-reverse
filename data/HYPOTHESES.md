@@ -577,3 +577,15 @@ Words of the Y9S2 block `0x8B294F62` (H-454) and the Y10S3 block `0x37D9254C` (H
 | H-472 | Still unexplained and varying: Y9S2 87 bytes (`+76 108 112 116 128 148 156 160 164 216 220 232 288 304 328 340 348 376 380 400 416 420 432 440 512 520 560 564 616 620 624 628 632 644 776 816 820 824 884 896 904 912 928`, some with partial relations: `+824` = `+912` on every block, `+340` follows lean with r = 0.634); Y10S3 38 bytes (`+80 180 224 228 240 244 284 288 292 348 360 368 384 388 392 412 424 484 548 568 608 636`); Y11S4 7 single-byte flags | no relation above the thresholds used here | framed |
 
 Effect on decoded + probable: Y9S2 EntityChannel 49.2 → 55.2 %, TOTAL 71.5 → 74.7 %; Y10S3 EntityChannel 57.2 → 59.8 %, TOTAL 65.0 → 66.8 %. Other seasons unchanged (the block hashes only occur in these two).
+
+## H-473: Y10S3 and Y9S2 weapon block state and duration (contributor)
+
+The weapon P-packet blocks `0xADC7574D` (Y10S3, sub-block 1 of 20 B) and `0xE43A66D2` (Y9S2, 24 B) carry the same two words as the Y11S4 weapon block `0x3D215B63` (`+4` state, `+12` duration). Each weapon entity was joined to its owner pawn as the pawn whose player-block fire or reload phase (H-453 `+592` / `+632`, H-454 `+840` / `+848`) changes at the most of the weapon's state-change ticks. Offsets after the block hash.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-473 | Weapon state: Y10S3 `+4`, Y9S2 `+8`; 0 idle, 2 / 3 / 7 / 9 reload, 4 / 5 fire | state changes at the same tick as the owner's fire / reload phase change: 831 / 1 086 (Y10S3), 2 060 / 2 842 (Y9S2); with the ticks shifted by 37: 23 and 7. On the joined blocks (40 594 / 183 340): reload states with the reload phase ≠ 0 on 3 643 / 3 643 (Y10S3) and 9 333 / 9 495 (Y9S2); fire states with the fire phase ≠ 0 on 1 342 / 1 342 and 4 995 / 5 352. Y9S2 state 13 occurs with every hands state (weapon not in hand, open) | probable |
+| H-473 | State duration s: Y10S3 `+12`, Y9S2 `+4` (values 2.4, 2.2, 0.65 … as Y11S4 `+12`) | changes together with the state on 904 / 973 (Y10S3) and 2 004 / 2 692 (Y9S2) of its changes; r = 0.770 / 0.650 vs the length of the non-idle state segment (775 / 2 135 segments) | probable |
+| H-473 | Y10S3 `+20` / Y9S2 `+12` sparse parameter (0.5, 0.85, 0.65 / 1.77, 0.8, 0.4), Y9S2 `+20` flag {0, 1}; Y10S3 `+8`, `+16` and Y9S2 `+16`, `+24` are always 0 | no relation measured; constant on 41 001 / 203 120 blocks | framed |
+
+Effect on decoded + probable: Y10S3 EntityChannel 59.8 → 60.4 %, TOTAL 66.8 → 67.2 %; Y9S2 EntityChannel 55.2 → 55.8 %, TOTAL 74.7 → 75.0 %.
