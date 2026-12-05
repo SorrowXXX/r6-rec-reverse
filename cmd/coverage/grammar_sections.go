@@ -169,7 +169,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					// (H-309 falsified, strictly levelFramed), +36 u32 AkPlayingID
 					// (a, seq closed by List 7, H-330), +40 carrier ref, +48 category,
 					// +52 flag, then 2 optional 38 B Wwise extension slots (kn <= 1).
-					c.take(8, levelProbable)
+					c.take(8, s.soundEmitterLevel(c, 36))
 					c.take(4, levelFramed)
 					c.take(16, levelProbable)
 					c.take(8, levelFramed)  // H-309 falsified: u8 0x00 + 7 B uninit padding
@@ -179,7 +179,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					// Sound start (Y8S2-Y9S3, H-560): the Y9S4 layout with a
 					// 1-byte flag at +52. AkPlayingID +36 closed by List 7
 					// (99.99 % vs 12 % for seq+1).
-					c.take(8, levelProbable)
+					c.take(8, s.soundEmitterLevel(c, 36))
 					c.take(4, levelFramed)
 					c.take(16, levelProbable)
 					c.take(8, levelFramed)  // stale padding, as in Y9S4+ (H-309)
@@ -221,7 +221,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					return
 				}
 				id := binary.LittleEndian.Uint64(c.b[c.p:])
-				c.take(8, levelProbable)
+				c.take(8, s.soundObjectLevel(id))
 				if s.isPlayerRef(id) {
 					c.take(12, levelDecoded)
 				} else {
@@ -233,7 +233,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					return
 				}
 				id := binary.LittleEndian.Uint64(c.b[c.p:])
-				c.take(8, levelProbable)
+				c.take(8, s.soundObjectLevel(id))
 				if s.isPlayerRef(id) {
 					c.take(12, levelDecoded)
 				} else {
@@ -241,7 +241,10 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				}
 				c.take(4, levelFramed)
 			case 3: // [id8][group u32][val u32]: Wwise SetSwitch (H-341, H-444, H-504, H-509)
-				c.take(8, levelProbable)
+				if !c.need(16) {
+					return
+				}
+				c.take(8, s.soundObjectLevel(binary.LittleEndian.Uint64(c.b[c.p:])))
 				grp := c.u32()
 				glv, gok := soundSwitchGroups[grp]
 				if gok {
@@ -258,7 +261,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					return
 				}
 				id := binary.LittleEndian.Uint64(c.b[c.p:])
-				c.take(8, levelProbable)
+				c.take(8, s.soundObjectLevel(id))
 				h := c.u32()
 				if lv, ok := soundRTPCs[h]; ok {
 					// gp_f_mobility (0xDB16A235) is 100% Pass-B validated on direct player pawns.

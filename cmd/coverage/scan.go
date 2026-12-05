@@ -82,6 +82,7 @@ type scanner struct {
 	blocks       []preludeBlock
 	preludeKinds []uint32                // deterministic channel hash per prelude block from V7/V8 Track Directory
 	hud          *hudGraph               // HUDChannel object graph (H-569), nil before the pre-pass
+	snd          *soundKeys              // SoundChannel List 7 keys (H-572), nil before the pre-pass
 	hasTimeTable bool                    // true when entry ticks are calibrated by the V7/V8 Frame Time Table
 	ctrlLayout   format.ControllerLayout // file-wide ControllerChannel layout (Y11S1, Y11S3, or Y11S4)
 	updEra       format.UpdateEra        // file-wide FC-UPDATE group layout (H-451)
@@ -438,6 +439,7 @@ func (s *scanner) run() {
 	s.detectUpdateEra()
 	s.detectTimelineLayout()
 	s.collectHUDGraph()
+	s.collectSoundKeys()
 	present := map[uint32]bool{}
 	for _, sc := range s.secs {
 		present[sc.hash] = true

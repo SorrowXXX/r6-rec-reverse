@@ -344,3 +344,40 @@ func TestStructWordsDecoded(t *testing.T) {
 	}
 	wantLevels(t, "world", spanLevels(len(w), c.o), 0, map[[2]int]level{{0, 2}: levelDecoded})
 }
+
+// H-572: List 0 emitter refs closed by List 7 and List 1-4 ids of objects with
+// a closed sound are decoded; other ids stay probable.
+func TestSoundKeysFromList7(t *testing.T) {
+	le := binary.LittleEndian
+	const r, other = 0x25EC44F5600, 0x25EC44F5700
+	b := le.AppendUint16(nil, 0x83) // lists 0, 1, 7
+	b = le.AppendUint16(b, 1)
+	l0 := make([]byte, 56)
+	le.PutUint64(l0, r)
+	le.PutUint32(l0[36:], 0x06EE02A3)
+	b = append(b, l0...)
+	b = append(b, 0, 0) // two empty slots
+	b = le.AppendUint16(b, 2)
+	for _, id := range []uint64{r, other} {
+		b = le.AppendUint64(b, id)
+		b = append(b, make([]byte, 16)...)
+	}
+	b = le.AppendUint16(b, 1)
+	b = le.AppendUint64(b, r)
+	b = le.AppendUint32(b, 0x06EE02A3)
+	keys, ok := soundList7(b, 0, len(b))
+	if !ok || len(keys) != 1 {
+		t.Fatalf("pre-pass: ok %v, %d keys", ok, len(keys))
+	}
+	s := newScanner(b)
+	s.snd = &soundKeys{pairs: map[soundKey]bool{keys[0]: true}, refs: map[uint64]bool{r: true}}
+	c := &cur{b: b, e: len(b), o: &out{}}
+	s.gD354(c, "test")
+	if c.bad || c.p != c.e {
+		t.Fatal("not read exactly")
+	}
+	l1 := 4 + 56 + 2 + 2
+	wantLevels(t, "keys", spanLevels(len(b), c.o), 0, map[[2]int]level{
+		{4, 12}: levelDecoded, {l1, l1 + 8}: levelDecoded, {l1 + 24, l1 + 32}: levelProbable,
+	})
+}
