@@ -70,12 +70,14 @@ validated independently.
 | Sounds | start, position and category |
 | Visual effects | when, and often where |
 | Defuser disabled | who disables it, and when |
+| Hits & damage | incoming hit side (front/back/left/right/blast), weapon damage class, and hit region (head, torso, pelvis, arms, legs) |
+| Reinforcing | when a player is reinforcing a wall or hatch (`IsReinforcing`) |
 
 ### Not yet
 
-- Most of what is stored about players and weapons besides the list above.
-- What operator abilities do, in detail.
-- Where exactly a player was hit.
+- Most of what is stored about players besides the list above (weapon block fields are mapped on Y11S4, but several D-group fields remain framed-only).
+- What most operator abilities do, in detail (a first set of operator-specific words in the player block has been isolated on Y11S4).
+- Exact bone-level hit zones beyond head vs torso vs arms/legs.
 
 ### Which seasons?
 
@@ -93,9 +95,12 @@ validated independently.
   functions, or described in the documentation.
 - What a player is doing (item, reload, rope, revive…) is read by
   `format.DecodeY11S3PlayerActions`, for Y11S3 only. It is not in the export.
-- Player positions and aim are read by `format.PlayerSamples`.
+- Player positions and aim are read by `format.PlayerSamples`. Full trajectories
+  of players and drones (position, orientation, aim, posture, death, last hit)
+  are read by `format.PlayerMovement` and `format.EntityMovement`.
 - The names of weapons and gadgets come from contributed tables that have not
-  been checked independently yet.
+  been checked independently yet (spot-checked on 11 Y11S4 rounds: 47/47
+  operators and 35/35 timeline weapons).
 
 ## Export your replays
 
@@ -326,6 +331,7 @@ rec/                 open a .rec: V7/V8 container, frame time table, zstd decomp
                      (header and fallback adapted from r6-dissect, MIT)
 format/              exact parsers: prelude + channels, HUDChannel operations & operator bans,
                      ControllerChannel player table (Y11S1, Y11S3, Y11S4), player life timeline,
+                     EntityChannel player/drone movement, posture and last hit,
                      TimelineChannel typed events, WorldChannel round phases,
                      player positions and aim
 internal/rectest/    synthetic data for the tests only

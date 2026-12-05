@@ -933,10 +933,31 @@ func gLists(c *cur) {
 				c.take(4, levelFramed)
 				continue
 			}
-			// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227).
+			// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227,
+			// validated 6 619 228/6 619 228), u32 0 (100 %, H-239), then blend
+			// weight f32 in [0,1] (0x03) / pair of f32 weights in [0,1] (0x0B) / u32 (0x07).
 			c.take(2, levelFramed)
 			c.take(8, levelDecoded)
-			c.take(n-10, levelFramed)
+			if t == 0x03 && c.need(8) {
+				c.take(4, levelFramed) // u32 0
+				w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+				if !math.IsNaN(float64(w)) && w >= 0 && w <= 1 {
+					c.take(4, levelProbable) // attachment blend weight (1.0 in 100%, H-441)
+				} else {
+					c.take(4, levelFramed)
+				}
+			} else if t == 0x0B && c.need(12) {
+				c.take(4, levelFramed) // u32 0
+				w1 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+				w2 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+4:]))
+				if !math.IsNaN(float64(w1)) && w1 >= 0 && w1 <= 1 && !math.IsNaN(float64(w2)) && w2 >= 0 && w2 <= 1 {
+					c.take(8, levelProbable) // holster/socket blend weight pair (H-441)
+				} else {
+					c.take(8, levelFramed)
+				}
+			} else {
+				c.take(n-10, levelFramed)
+			}
 		}
 		c.take(2, levelFramed) // Y (distinguishes local vs world feet frame at X=0,a=0)
 	}
@@ -1078,6 +1099,50 @@ func gPacket(c *cur) {
 					span{start + 16, start + 24, levelDecoded}, // prop animation clip UID (62/62 catalog hits)
 				)
 			}
+			if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 && h != weaponBlockHash && h != weaponBlockHashY11S4 && sz >= 8 {
+				// Universal AnvilNext two-subblock anim-graph framing (H-238, H-442):
+				// [u32 sub1_len][sub1 vars][u32 sub2_len][sub2 = (sub2_len/8) x u64 asset slots].
+				bodyLen := l - 4
+				s1 := int(binary.LittleEndian.Uint32(c.b[start:]))
+				if s1 >= 0 && 4+s1+4 <= bodyLen {
+					s2 := int(binary.LittleEndian.Uint32(c.b[start+4+s1:]))
+					if 4+s1+4+s2 == bodyLen && s2%8 == 0 {
+						c.o.spans = append(c.o.spans,
+							span{start, start + 4, levelProbable},               // sub-block 1 length
+							span{start + 4 + s1, start + 8 + s1, levelProbable}, // sub-block 2 length
+						)
+						if s2 > 0 {
+							c.o.spans = append(c.o.spans, span{start + 8 + s1, start + 8 + s1 + s2, levelProbable}) // u64 asset slots
+						}
+						// Known non-player anim-graph sub1 scalar fields (H-445, probable).
+						switch h {
+						case 0xF288B395:
+							if s1 == 8 {
+								c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // weight (1.0 in 90.2%) + monotonic elapsed timer
+							}
+						case 0x1BBEADBD: // wall reinforcement animation block
+							if s1 == 28 {
+								c.o.spans = append(c.o.spans, span{start + 20, start + 32, levelProbable}) // state (12) + progress (0..1) + duration (4.5s)
+							}
+						case 0x8E2318E6: // gadget/prop deployment animation block
+							if s1 == 20 {
+								c.o.spans = append(c.o.spans,
+									span{start + 4, start + 8, levelProbable},   // state enum
+									span{start + 12, start + 24, levelProbable}, // timer + progress (0..1) + elapsed
+								)
+							}
+						case 0xECBB4B55: // gadget state block (Jager ADS / unique gadgets)
+							if s1 >= 4 {
+								c.o.spans = append(c.o.spans, span{start + 4, start + 8, levelProbable}) // state enum (1=idle, 3=triggered, 4=rearm)
+							}
+						case 0x758D6336: // deployable/gadget timer block
+							if s1 >= 8 {
+								c.o.spans = append(c.o.spans, span{start + 4, start + 12, levelProbable}) // 60 Hz step timer + state/progress
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 	if sb&8 != 0 {
@@ -1184,14 +1249,21 @@ func markRealBlast(c *cur, archOff, end int) bool {
 					span{hb, hb + 28, levelDecoded},
 					span{hb + 32, hb + 40, levelDecoded},
 				)
+				for k := 0; k < n; k++ {
+					hb := archOff + base + k*40
+					spans = append(spans,
+						span{hb, hb + 28, levelProbable},
+						span{hb + 32, hb + 40, levelProbable},
+					)
+				}
+				at = base + n*40
 			}
-			at = base + n*40
-		}
-		if ok && at == len(pay) {
-			c.o.spans = append(c.o.spans, spans...)
-			c.p = end
-			c.bad = false
-			return true
+			if ok && at == len(pay) {
+				c.o.spans = append(c.o.spans, spans...)
+				c.p = end
+				c.bad = false
+				return true
+			}
 		}
 	}
 	return false
@@ -1364,10 +1436,26 @@ func gD266(c *cur, y11s3Plus bool) {
 				c.take(32, levelFramed)
 			}
 			sub := c.u32()
-			c.take(8, levelFramed)
+			c.take(4, levelFramed)
+			c.take(4, levelProbable) // shot cycle interval f32 (matches WeaponBlock +0x0C, H-441)
 			if !c.bad && sub == 8 {
 				c.take(8, levelFramed)
 			}
+		case 0x04:
+			if c.need(6) && c.b[c.p] == 0 && c.b[c.p+1] <= 1 {
+				fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+2:]))
+				if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
+					c.take(1, levelFramed)
+					c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
+					continue
+				}
+			}
+			c.take(6, levelFramed)
+		case 0x09:
+			sz := tagMap[tag]
+			c.take(2, levelFramed)
+			c.take(8, levelProbable) // target/carrier entity ref8 (H-441)
+			c.take(sz-10, levelFramed)
 		default:
 			sz, ok := tagMap[tag]
 			if !ok {

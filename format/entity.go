@@ -195,7 +195,127 @@ func DetectAnimBlob(pay []byte) (blob []byte, schema AnimSchema, ok bool) {
 	return nil, AnimSchema{}, false
 }
 
-// DeathReaction holds the Y11S3 (0x2405010A) death-graph inputs captured at the death tick.
+// HitInfo holds the last-hit telemetry latched in a player animation blob on
+// both non-lethal hits and fatal hits (Y11S1 0x42D554AB, Y11S3 0x2405010A,
+// Y11S4 0x1DA01F18).
+//
+// DamageType: 0=ar, 1=smg, 2=lmg, 3=dmr, 4=pistol, 5=shotgun, 6=machine_pistol, 9=explosive.
+// HitSide: 1=front, 2=back, 3=left, 4=right, 6=gadget_blast (verified against incoming bullet rays).
+// HitZone: 1/17=head, 8=upper_torso, 9=lower_torso, 10=pelvis, 11/12=thighs, 13/14=lower_legs, 2..7=arms.
+type HitInfo struct {
+	DamageType uint32
+	HitSide    uint32
+	HitZone    uint32
+}
+
+// DamageTypeName returns the weapon-class label for DamageType.
+func (h HitInfo) DamageTypeName() string {
+	switch h.DamageType {
+	case 0:
+		return "ar"
+	case 1:
+		return "smg"
+	case 2:
+		return "lmg"
+	case 3:
+		return "dmr"
+	case 4:
+		return "pistol"
+	case 5:
+		return "shotgun"
+	case 6:
+		return "machine_pistol"
+	case 9:
+		return "explosive"
+	default:
+		return "other"
+	}
+}
+
+// HitSideName returns the incoming-direction label for HitSide.
+func (h HitInfo) HitSideName() string {
+	switch h.HitSide {
+	case 1:
+		return "front"
+	case 2:
+		return "back"
+	case 3:
+		return "left"
+	case 4:
+		return "right"
+	case 6:
+		return "gadget_blast"
+	default:
+		return "unknown"
+	}
+}
+
+// HitZoneRegion returns the coarse anatomical region of HitZone (probable;
+// head {1, 17} matches TimelineChannel Headshot, body/limb regions come from
+// 3D blood-VFX placement relative to standing victims).
+func (h HitInfo) HitZoneRegion() string {
+	switch h.HitZone {
+	case 1, 17:
+		return "head"
+	case 2, 4, 7:
+		return "left_arm"
+	case 3, 5, 6:
+		return "right_arm"
+	case 8:
+		return "upper_torso"
+	case 9:
+		return "lower_torso"
+	case 10:
+		return "pelvis"
+	case 11:
+		return "left_thigh"
+	case 12:
+		return "right_thigh"
+	case 13:
+		return "left_lower_leg"
+	case 14:
+		return "right_lower_leg"
+	case 15:
+		return "left_foot"
+	case 16:
+		return "right_foot"
+	default:
+		return "unknown"
+	}
+}
+
+// IsHead reports whether HitZone is one of the headshot zones ({1, 17}).
+func (h HitInfo) IsHead() bool { return h.HitZone == 1 || h.HitZone == 17 }
+
+// DecodeLastHit extracts the latched last-hit words (DamageType, HitSide, HitZone)
+// from a player animation blob starting at schemaHash. Supports Y11S1 (0x42D554AB),
+// Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18). Returns ok=false when no hit has
+// been recorded yet (HitZone == 0 && HitSide == 0).
+func DecodeLastHit(blob []byte) (HitInfo, bool) {
+	if len(blob) < 68 {
+		return HitInfo{}, false
+	}
+	var offDmg, offSide, offZone int
+	switch binary.LittleEndian.Uint32(blob[:4]) {
+	case 0x42D554AB, 0x1DA01F18:
+		offDmg, offSide, offZone = 48, 60, 64
+	case 0x2405010A:
+		offDmg, offSide, offZone = 44, 56, 60
+	default:
+		return HitInfo{}, false
+	}
+	hi := HitInfo{
+		DamageType: binary.LittleEndian.Uint32(blob[offDmg:]),
+		HitSide:    binary.LittleEndian.Uint32(blob[offSide:]),
+		HitZone:    binary.LittleEndian.Uint32(blob[offZone:]),
+	}
+	if hi.HitZone == 0 && hi.HitSide == 0 {
+		return HitInfo{}, false
+	}
+	return hi, true
+}
+
+// DeathReaction holds the death-graph inputs captured at the death tick.
 // DamageType: 0=AR, 1=SMG, 2=LMG, 3=DMR, 4=pistol, 5=shotgun, 6=machine_pistol, 9=explosive.
 // HitSide: 1=front, 2=back, 3=left, 4=right, 6=gadget_blast (probable: 251/275
 // kills on 47 Y11S3 rounds, 218/275 with 2 and 3 swapped). HitZone: 1 or 17 = head
@@ -204,7 +324,7 @@ type DeathReaction struct {
 	DamageType uint32
 	HitSide    uint32
 	HitZone    uint32
-	Posture    uint32 // 4=DBNO, 11=rappel
+	Posture    uint32 // stance/posture word at death (in Y11S3: 4=DBNO, 11=rappel)
 }
 
 // DecodeY11S3DeathReaction extracts death-graph hit inputs from a 0x2405010A blob
@@ -224,6 +344,30 @@ func DecodeY11S3DeathReaction(blob []byte) (DeathReaction, bool) {
 	}, true
 }
 
+// DecodeDeathReaction extracts death-graph hit inputs across Y11S1 (0x42D554AB),
+// Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18) when the death marker is set.
+func DecodeDeathReaction(blob []byte) (DeathReaction, bool) {
+	if len(blob) < 68 {
+		return DeathReaction{}, false
+	}
+	switch binary.LittleEndian.Uint32(blob[:4]) {
+	case 0x2405010A:
+		return DecodeY11S3DeathReaction(blob)
+	case 0x42D554AB, 0x1DA01F18:
+		if binary.LittleEndian.Uint32(blob[8:]) == 0 {
+			return DeathReaction{}, false
+		}
+		return DeathReaction{
+			Posture:    binary.LittleEndian.Uint32(blob[32:]),
+			DamageType: binary.LittleEndian.Uint32(blob[48:]),
+			HitSide:    binary.LittleEndian.Uint32(blob[60:]),
+			HitZone:    binary.LittleEndian.Uint32(blob[64:]),
+		}, true
+	default:
+		return DeathReaction{}, false
+	}
+}
+
 // IsY11S3Reinforcing reports whether a 0x2405010A player animation blob carries
 // the active wall-reinforcement deployment action (triple 8/12/207 at +68/+72/+76
 // and action duration f32 at +376).
@@ -237,6 +381,29 @@ func IsY11S3Reinforcing(blob []byte) (durSec float32, ok bool) {
 		d := f32(blob, 376)
 		if d >= 0.2 && d <= 8.0 {
 			return d, true
+		}
+	}
+	return 0, false
+}
+
+// IsReinforcing reports whether a player animation blob carries an active
+// wall/hatch reinforcement deployment action across Y11S3 (0x2405010A) and
+// Y11S4 (0x1DA01F18: triple 207/8/12 at +72/+76/+88, duration f32 at +220).
+func IsReinforcing(blob []byte) (durSec float32, ok bool) {
+	if len(blob) < 224 {
+		return 0, false
+	}
+	switch binary.LittleEndian.Uint32(blob[:4]) {
+	case 0x2405010A:
+		return IsY11S3Reinforcing(blob)
+	case 0x1DA01F18:
+		if binary.LittleEndian.Uint32(blob[72:]) == 207 &&
+			binary.LittleEndian.Uint32(blob[76:]) == 8 &&
+			binary.LittleEndian.Uint32(blob[88:]) == 12 {
+			d := f32(blob, 220)
+			if !math.IsNaN(float64(d)) && d >= 0.2 && d <= 8.0 {
+				return d, true
+			}
 		}
 	}
 	return 0, false
@@ -391,6 +558,8 @@ func DecodeRealBlast(pay []byte) (RealBlastUpdate, bool) {
 
 // DecodeRealBlastHoles parses all multi-group RealBlast destruction holes from
 // an EntityChannel 0xFE857360 payload (including the 4-byte 0xFE857360 archetype).
+// Supports both the Y11S1-Y11S3 4-byte header gap (n at s+4, holes at s+8) and
+// the Y11S4 5-byte gap (extra 0x00 byte at s+4, n at s+5, holes at s+9).
 func DecodeRealBlastHoles(pay []byte) ([]RealBlastHole, bool) {
 	u, ok := DecodeRealBlast(pay)
 	if !ok || len(u.Holes) == 0 {
@@ -760,21 +929,7 @@ func DecodeAimQuat(pay []byte, codeVer, xformEnd, animEnd int) (AimOrientation, 
 	if !ok {
 		return AimOrientation{}, false
 	}
-	qx, qy, qz, qw := float64(q[0]), float64(q[1]), float64(q[2]), float64(q[3])
-	fx := 2.0 * (qx*qy - qw*qz)
-	fy := 1.0 - 2.0*(qx*qx+qz*qz)
-	fz := 2.0 * (qy*qz + qw*qx)
-	if fz < -1 {
-		fz = -1
-	} else if fz > 1 {
-		fz = 1
-	}
-	pitch := math.Asin(fz) * 180.0 / math.Pi
-	yaw := 0.0
-	if math.Abs(fx)+math.Abs(fy) > 1e-4 {
-		yaw = math.Atan2(fy, fx) * 180.0 / math.Pi
-	}
-	return AimOrientation{Quat: q, YawDeg: yaw, PitchDeg: pitch}, true
+	return QuatAim(q)
 }
 
 // SpawnHeader holds the cross-season header fields decoded from an EntityChannel
