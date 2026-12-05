@@ -40,7 +40,7 @@ func TestSoundOldEraList0Fields(t *testing.T) {
 	}{
 		{"Y8S2-Y9S3 53 B", 53, map[[2]int]level{
 			{0, 8}: levelProbable, {8, 12}: levelUnknown, {12, 28}: levelProbable,
-			{28, 36}: levelUnknown, {36, 40}: levelDecoded, {40, 53}: levelProbable,
+			{28, 29}: levelConstant, {29, 36}: levelUnknown, {36, 40}: levelDecoded, {40, 53}: levelProbable,
 		}},
 		{"Y7S4-Y8S1 37 B", 37, map[[2]int]level{
 			{0, 8}: levelProbable, {8, 12}: levelUnknown, {12, 37}: levelProbable,
@@ -100,7 +100,7 @@ func TestHUDLotRootRef(t *testing.T) {
 		t.Fatal("not read exactly")
 	}
 	wantLevels(t, "lot", spanLevels(b.Len(), c.o), 5, map[[2]int]level{
-		{0, 1}: levelUnknown, {1, 9}: levelProbable, {9, 13}: levelUnknown, {13, 17}: levelDecoded,
+		{0, 1}: levelConstant, {1, 9}: levelProbable, {9, 13}: levelUnknown, {13, 17}: levelDecoded,
 	})
 }
 
@@ -156,8 +156,8 @@ func TestHUDObjectGraph(t *testing.T) {
 	}
 	lv := spanLevels(len(b), c.o)
 	wantLevels(t, "graph", lv, 0, map[[2]int]level{
-		{0, 1}: levelUnknown, {1, 5}: levelDecoded, // K (constant), channel length
-		{5, 6}: levelUnknown, {6, 18}: levelDecoded, {18, 22}: levelDecoded, // lot
+		{0, 1}: levelUnknown, {1, 5}: levelDecoded, // K (1 here: not the constant 4), channel length
+		{5, 6}: levelConstant, {6, 18}: levelDecoded, {18, 22}: levelDecoded, // lot
 		{22, 23}: levelDecoded, {23, 31}: levelDecoded, {31, 35}: levelUnknown, {35, 47}: levelDecoded, // 1B
 		{47, 48}: levelDecoded, {48, 56}: levelDecoded, {56, 60}: levelUnknown, {60, 61}: levelDecoded, {61, 62}: levelUnknown, // 23
 		{62, 63}: levelDecoded, {63, 79}: levelUnknown, // 1A with a two-class target
@@ -216,7 +216,7 @@ func TestTimelineOldLayouts(t *testing.T) {
 		t.Fatal("Y9S2 timeline not read exactly")
 	}
 	wantLevels(t, "Y9S2", spanLevels(len(y9), c.o), 0, map[[2]int]level{
-		{0, 4}: levelUnknown, {4, 8}: levelDecoded, {8, 29}: levelProbable, {29, 33}: levelDecoded, {33, 41}: levelProbable,
+		{0, 4}: levelConstant, {4, 8}: levelDecoded, {8, 29}: levelProbable, {29, 33}: levelDecoded, {33, 41}: levelProbable,
 	})
 	y9[12] = 2 // kind other than 1
 	c = &cur{b: y9, e: len(y9), o: &out{}}
@@ -258,7 +258,7 @@ func TestDecalZeroTangentAndMarkerFlag(t *testing.T) {
 	if c.bad || c.p != c.e {
 		t.Fatal("marker not read exactly")
 	}
-	wantLevels(t, "marker", spanLevels(len(m), c.o), 2, map[[2]int]level{{12, 16}: levelProbable, {40, 44}: levelUnknown})
+	wantLevels(t, "marker", spanLevels(len(m), c.o), 2, map[[2]int]level{{12, 16}: levelProbable, {40, 41}: levelUnknown, {41, 44}: levelConstant})
 }
 
 // H-567: the fourth lane of a List 4 colour is its alpha; other vectors keep it framed.

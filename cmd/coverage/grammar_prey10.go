@@ -63,7 +63,7 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			c.take(16, levelIf(isUnitQuatBytes(b), levelProbable)) // orientation (H-202)
 		case format.FAttachRefs:
 			if f.Len == 8 {
-				c.take(8, levelFramed) // zero parent ref (H-537)
+				c.takeZero(8) // zero parent ref on 1 565 / 1 565 (H-537, H-600)
 			} else {
 				c.take(16, levelProbable) // parent, child refs (H-232, H-523)
 			}
@@ -205,21 +205,22 @@ func near3(a, b []byte, d float64) bool {
 func scoreWeaponDValuePreY10(c *cur, tag byte, b []byte) {
 	switch {
 	case tag == 0x06 && len(b) == 46 && isUnitVec3(b[18:30]) && finiteF32s(b[2:14]):
-		c.take(2, levelFramed)
+		c.takeZero(2)             // u16 0 on 40 683 / 40 683 values (H-600)
 		c.take(12, levelProbable) // shot origin XYZ (H-229)
-		c.take(4, levelFramed)    // f32 1.0
+		c.takeConstU32(f32One)    // w of the origin: f32 1.0 on every value (H-600)
 		c.take(12, levelProbable) // unit shot direction
-		c.take(4, levelFramed)    // f32 0.0
+		c.takeZero(4)             // w of the direction: f32 0.0 on every value (H-600)
 		c.take(4, levelProbable)  // range (m)
 		c.take(4, levelProbable)  // impact distance (m)
-		c.take(4, levelFramed)
+		c.take(1, levelFramed)    // one byte, open
+		c.takeZero(3)             // zero on every value (H-600)
 	case tag == 0x09 && len(b) == 10:
-		c.take(2, levelFramed)
+		c.takeZero(2)            // u16 0 on every value (H-600)
 		c.take(8, levelProbable) // target / carrier entity ref (H-441)
 	case tag == 0x04 && len(b) == 6 && b[0] == 0 && b[1] <= 1:
 		fv := math.Float32frombits(binary.LittleEndian.Uint32(b[2:]))
 		if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
-			c.take(1, levelFramed)
+			c.takeZero(1)            // u8 0: required above (H-441)
 			c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
 			return
 		}

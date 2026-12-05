@@ -301,7 +301,7 @@ func TestDroneY9S2(t *testing.T) {
 		if !ok {
 			t.Fatalf("725A f2=%d not read exactly", f2)
 		}
-		if lv := spanLevels(len(b), c.o); lv[8] != levelDecoded || lv[41] != levelDecoded || lv[20] > levelFramed {
+		if lv := spanLevels(len(b), c.o); lv[8] != levelDecoded || lv[41] != levelDecoded || lv[20] != levelConstant {
 			t.Errorf("725A f2=%d levels: XYZ %v, FOV %v, pad %v", f2, lv[8], lv[41], lv[20])
 		}
 		if _, ok := readAll(format.UpdateEraModern, b, gCamera725A); ok {

@@ -414,9 +414,7 @@ func gCamera725A(c *cur) {
 		if !c.need(104) {
 			return
 		}
-		c.take(79, levelFramed)
-		c.take(12, levelDecoded) // world XYZ (within 0.5 m of transform, H-230)
-		c.take(13, levelFramed)
+		gCameraTail(c)
 	default:
 		c.bad = true
 	}
@@ -438,23 +436,41 @@ func gCamera725AY9S2(c *cur) {
 	}
 	c.take(8, levelDecoded)  // own entity ref (23 625 / 23 625)
 	c.take(12, levelDecoded) // = transform XYZ (22 686 / 22 686)
-	c.take(4, levelFramed)   // u32 0
+	c.takeZero(4)            // u32 0: required above (H-456)
 	c.take(16, levelDecoded) // = transform quaternion (14 792 / 14 792)
-	c.take(1, levelFramed)   // u8 0
+	c.takeZero(1)            // u8 0: required above (H-456)
 	c.take(4, levelDecoded)  // camera FOV deg (60)
 	c.take(2, levelProbable)
 	f2 := c.u8()
 	c.markBack(c.p-1, structLevel) // tail selector
 	if f2 == 0 {
-		c.take(8, levelFramed)
+		c.takeZero(8) // 8 zero bytes on 1 310 / 1 310 (H-600)
 		return
 	}
 	if !c.need(104) {
 		return
 	}
-	c.take(79, levelFramed)
-	c.take(12, levelDecoded) // world XYZ (within 0.5 m of the transform, 22 361 / 22 374)
-	c.take(13, levelFramed)
+	gCameraTail(c)
+}
+
+// gCameraTail reads the 104 B camera tail (f2 = 1): 79 B, world XYZ, 13 B.
+// The 79 B are nine u64 slots and 7 B: the top three bytes of every slot and
+// bytes 75, 77, 78 are 0 on every tail of the sample (60 007 tails, H-475);
+// the low five bytes of the slots hold one value per camera class (H-475,
+// scored by gCameraSlots). Of the last 13 B, bytes 0..4 and 9..12 are 0.
+func gCameraTail(c *cur) {
+	for i := 0; i < 9; i++ {
+		c.take(5, levelFramed)
+		c.takeZero(3)
+	}
+	c.take(3, levelFramed)
+	c.takeZero(1)
+	c.take(1, levelFramed)
+	c.takeZero(2)
+	c.take(12, levelDecoded) // world XYZ (within 0.5 m of the transform, H-230, H-456)
+	c.takeZero(5)
+	c.take(4, levelFramed)
+	c.takeZero(4)
 }
 
 // gDrone00F6Y9S2 reads the Y9S2 component 0x00F6E547 (H-456): no mask byte,
@@ -469,7 +485,8 @@ func gDrone00F6Y9S2(c *cur) {
 		return
 	}
 	c.take(16, levelProbable) // drone camera orientation (unit quaternion, not the body's)
-	c.take(6, levelFramed)
+	c.takeZero(5)             // 5 x u8 0: required above (H-456)
+	c.take(1, levelFramed)    // flag <= 1
 }
 
 // gDrone00F6 reads component 0x00F6E547 (Y10S4-Y11S4 masked drone state, H-236, H-500).
@@ -726,10 +743,10 @@ func gComp23A2(c *cur) {
 		c.bad = true
 		return
 	}
-	c.take(1, levelFramed)
+	c.takeConst(1)           // u8 1: required above
 	c.take(1, levelProbable) // shattered flag
 	c.take(8, levelProbable) // impact (u, v)
-	c.take(8, levelFramed)
+	c.takeZero(8)            // u64 0: required above
 }
 
 // gComp4C34 reads component 0x4C3413CE (Vigil ERC-7 charge/visual state, 6 B).
@@ -809,7 +826,9 @@ func gComp2959(c *cur) {
 	}
 	if tail := c.u8(); c.bad || tail != 0 {
 		c.bad = true
+		return
 	}
+	c.constAt(c.p-1, 0) // tail byte 0: required (H-508)
 }
 
 // gCompC76B reads component 0xC76B6FA3 (Maverick Breaching Torch).
@@ -855,6 +874,7 @@ func gRealBlastComp(c *cur, hdrExtra int) {
 		c.bad = true
 		return
 	}
+	c.markBack(c.p-4, structLevel) // group count (H-452, as the pre-Y9S2 form H-536)
 	for g := 0; g < groups && !c.bad; g++ {
 		op := c.u8()
 		if c.bad {
@@ -878,12 +898,16 @@ func gRealBlastComp(c *cur, hdrExtra int) {
 			span{hdrStart + 48, hdrStart + 56, levelDecoded},  // srcUID (100% in Forge 149 catalog)
 			span{hdrStart + 64, hdrStart + 100, levelDecoded}, // 3x3 cut rotation matrix
 		)
+		if hdrExtra == 1 {
+			c.constAt(hdrStart+104, 0) // Y11S4 extra header byte 0: required above (H-441)
+		}
 		c.p += 104 + hdrExtra
 		nU := c.u32()
 		if c.bad || nU > 1024 || int(nU) > (c.e-c.p)/40 {
 			c.bad = true
 			return
 		}
+		c.markBack(c.p-4, structLevel) // hole count (H-452, as the pre-Y9S2 form H-536)
 		n := int(nU)
 		for k := 0; k < n; k++ {
 			hb := c.p + k*40
@@ -953,6 +977,9 @@ func gTransform(c *cur, in62 bool) {
 		}
 		for i := 0; i < cnt && !c.bad; i++ {
 			kind := c.u32()
+			if kind <= 3 {
+				c.markBack(c.p-4, structLevel) // attachment kind: payload layout (H-452)
+			}
 			switch kind {
 			case 0: // socket attachment: [ref8 parent][ref8 child][4 x u32 socket hash][u8 a][u8 b] (+ 64 B SE(3) matrix iff a == 1)
 				c.take(16, levelProbable) // parent, child refs
@@ -970,6 +997,7 @@ func gTransform(c *cur, in62 bool) {
 					c.bad = true
 					return
 				}
+				c.markAt(c.p-2, c.p-1, structLevel) // a: 1 adds the 64 B matrix (H-452, H-503)
 				if a == 1 {
 					c.take(64, levelDecoded) // 4x4 SE(3) rigid attachment matrix (613/613 verified, H-503)
 				}
@@ -983,9 +1011,10 @@ func gTransform(c *cur, in62 bool) {
 		}
 	}
 	if y9s2Bit {
-		// S&0x20 (Y9S2): one byte, 0 in every record measured; its place relative
-		// to the attachment list is open (the list is empty in every such record).
-		c.take(1, levelFramed)
+		// S&0x20 (Y9S2): one byte, 0 in every record measured (H-474, H-600);
+		// its place relative to the attachment list is open (the list is
+		// empty in every such record).
+		c.takeZero(1)
 	}
 }
 
@@ -1031,14 +1060,27 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 	} else if _, isHolster := holsterHashes[h]; isHolster {
 		c.markBack(c.p-4, levelProbable)
 	}
+	if t == 0x08 && n == 40 {
+		// Rotation-only 40 B Bone_Turret item (Brava Kludge Drone, H-502):
+		// [XYZ 0][f32 1.0][quaternion (0, +-0, z, w)][u32 0][f32 1.0]. The
+		// words around the two varying quaternion lanes never change
+		// (14 077 / 14 077 items, H-600).
+		c.takeZero(12)
+		c.takeConstU32(f32One)
+		c.takeZero(7)          // quaternion x, and y without its sign byte
+		c.take(1, levelFramed) // sign byte of y = +-0.0
+		c.take(8, levelFramed) // quaternion z, w
+		c.takeZero(4)
+		c.takeConstU32(f32One)
+		return
+	}
 	if t == 0x08 {
-		// Rotation-only 40 B Bone_Turret item (Brava Kludge Drone, H-502).
 		c.take(n, levelFramed)
 		return
 	}
 	if isBone && t == 0x00 && (bone == "LeftFoot" || bone == "RightFoot" || bone == "LeftToeBase" || bone == "RightToeBase") {
 		c.take(12, levelDecoded) // foot / toe position (H-205, H-115)
-		c.take(4, levelFramed)   // f32 1.0
+		c.takeConstU32(f32One)   // f32 1.0 on every item (H-204, H-475)
 		c.take(16, levelDecoded) // foot orientation
 		c.take(4, levelFramed)   // weight in [0, 1]
 		return
@@ -1053,9 +1095,16 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 	}
 	if t == 0x00 || t == 0x04 {
 		c.take(12, levelProbable)
-		c.take(4, levelFramed)
+		c.takeConstU32(f32One) // f32 1.0 on every item (H-204, H-475)
 		c.take(16, levelProbable)
-		c.take(4, levelFramed)
+		if t == 0x04 {
+			// Tail word 0xFFFFFFxx: bytes 1..3 are FF on every item, the
+			// low byte is open (H-470, H-475).
+			c.take(1, levelFramed)
+			c.takeConst(0xFF, 0xFF, 0xFF)
+		} else {
+			c.take(4, levelFramed)
+		}
 		return
 	}
 	// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227,
@@ -1064,7 +1113,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 	c.take(2, idxLevel) // bone index in the target's skeleton (H-470)
 	c.take(8, levelDecoded)
 	if t == 0x03 && c.need(8) {
-		c.take(4, levelFramed) // u32 0
+		c.takeZero(4) // u32 0 on every item (H-239, H-475)
 		w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
 		if !math.IsNaN(float64(w)) && w >= 0 && w <= 1 {
 			c.take(4, levelProbable) // attachment blend weight (1.0 in 100%, H-441)
@@ -1072,7 +1121,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 			c.take(4, levelFramed)
 		}
 	} else if t == 0x0B && c.need(12) {
-		c.take(4, levelFramed) // u32 0
+		c.takeZero(4) // u32 0 on every item (H-239, H-475)
 		w1 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
 		w2 := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+4:]))
 		if !math.IsNaN(float64(w1)) && w1 >= 0 && w1 <= 1 && !math.IsNaN(float64(w2)) && w2 >= 0 && w2 <= 1 {
@@ -1080,10 +1129,17 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		} else {
 			c.take(8, levelFramed)
 		}
+	} else if t == 0x07 && n == 18 {
+		c.takeZero(4)          // u32 0 on every item (H-239, H-475)
+		c.take(1, levelFramed) // low byte of the tail word 0xFFFFFFxx, open (H-470)
+		c.takeConst(0xFF, 0xFF, 0xFF)
 	} else {
 		c.take(n-10, levelFramed)
 	}
 }
+
+// f32One is the bit pattern of f32 1.0.
+const f32One = 0x3F800000
 
 // gPacket reads component 0xB2133B51 (P packet, H-206, H-231, H-233, H-501):
 //
@@ -1166,7 +1222,7 @@ func gPacketY9S2(c *cur) {
 	base := c.p
 	c.take(1, structLevel) // block count
 	for _, bl := range pk.Blocks {
-		c.take(1, levelFramed) // slot (0xFF in every packet measured)
+		c.takeConst(0xFF)      // slot: 0xFF in every packet (H-452, H-475)
 		c.take(2, structLevel) // block length
 		if c.p != base+bl.Off {
 			c.bad = true
@@ -1498,6 +1554,7 @@ func gPolyline(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markBack(c.p-4, structLevel) // vertex count (H-452)
 	for i := 0; i < n && !c.bad; i++ {
 		if !c.need(16) {
 			return
@@ -1688,16 +1745,21 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 			}
 		case 0x06:
 			sz := tagMap[tag]
-			c.take(2, levelFramed)
+			c.takeZero(2)            // u16 0 on 102 540 / 102 540 values (H-600)
 			c.take(12, levelDecoded) // shot origin XYZ (H-337, H-236 Pass B)
-			c.take(4, levelFramed)   // f32 1.0
+			c.takeConstU32(f32One)   // w of the origin: f32 1.0 on every value (H-600)
 			c.take(12, levelDecoded) // unit direction (98.76% unit norm, 96.64% FX match)
-			c.take(4, levelFramed)   // f32 0.0
+			c.takeZero(4)            // w of the direction: f32 0.0 on every value (H-600)
 			c.take(4, levelDecoded)  // +34 range (m)
 			c.take(4, levelDecoded)  // +38 impact distance (m, 0.253 m vs Decal)
-			c.take(sz-42, levelFramed)
+			if sz >= 43 {
+				c.take(1, levelFramed) // +42 one byte, open
+				c.takeZero(sz - 43)    // zero on every value (H-600)
+			} else {
+				c.take(sz-42, levelFramed)
+			}
 		case 0x08:
-			c.take(2, levelFramed)
+			c.takeConst(0x00, 0x02) // u16 0x0200 on 29 098 / 29 098 values (H-600)
 			if !c.need(4) {
 				return
 			}
@@ -1726,16 +1788,18 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 				c.take(32, levelFramed)
 			}
 			sub := c.u32()
+			c.markBack(c.p-4, structLevel) // sub-type: 8 adds 8 bytes (H-452, as the Y9S2 form)
 			c.take(4, levelFramed)
 			c.take(4, levelProbable) // shot cycle interval f32 (matches WeaponBlock +0x0C, H-441)
 			if !c.bad && sub == 8 {
-				c.take(8, levelFramed)
+				c.takeConstU32(f32One) // f32 1.0 on 444 / 444 (H-600)
+				c.take(4, levelFramed)
 			}
 		case 0x04:
 			if c.need(6) && c.b[c.p] == 0 && c.b[c.p+1] <= 1 {
 				fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+2:]))
 				if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
-					c.take(1, levelFramed)
+					c.takeZero(1)            // u8 0: required above (H-441)
 					c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
 					continue
 				}
@@ -1743,16 +1807,23 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 			c.take(6, levelFramed)
 		case 0x09:
 			sz := tagMap[tag]
-			c.take(2, levelFramed)
+			c.takeZero(2)            // u16 0 on every value (H-600)
 			c.take(8, levelProbable) // target/carrier entity ref8 (H-441)
-			c.take(sz-10, levelFramed)
+			c.takeZero(sz - 10)      // zero on every value (H-600)
 		default:
 			sz, ok := tagMap[tag]
 			if !ok {
 				c.bad = true
 				return
 			}
-			c.take(sz, levelFramed)
+			if sz == 2 {
+				// [u16]: the high byte is 0 on 1 375 978 / 1 375 978 values
+				// (H-600); the low byte (0x10 or 0) is open.
+				c.take(1, levelFramed)
+				c.takeZero(1)
+			} else {
+				c.take(sz, levelFramed)
+			}
 		}
 	}
 }

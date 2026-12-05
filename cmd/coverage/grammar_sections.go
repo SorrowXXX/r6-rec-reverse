@@ -23,6 +23,7 @@ import (
 // the file's object graph (hud_graph.go, H-569).
 func (s *scanner) gOps(c *cur, region string) {
 	k := c.u8()
+	c.constAt(c.p-1, 4) // K = 4 channels in every payload (H-301, H-569)
 	for i := 0; i < k && !c.bad; i++ {
 		c.take(4, structLevel)
 		if c.bad {
@@ -49,6 +50,7 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	hdr := byte(c.u8())
 	switch hdr {
 	case 0x18:
+		c.constAt(c.p-1, 0x18) // lot header byte: required (H-569)
 	case 0x19:
 		c.take(8, levelProbable) // explicit header receiver ref (H-406, H-561)
 	default:
@@ -183,7 +185,8 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(8, s.soundEmitterLevel(c, 36))
 					c.take(4, levelFramed)
 					c.take(16, levelProbable)
-					c.take(8, levelFramed)  // stale padding, as in Y9S4+ (H-309)
+					c.takeZero(1)           // u8 0 on 238 904 / 238 904 (H-309, H-600)
+					c.take(7, levelFramed)  // stale padding, as in Y9S4+ (H-309)
 					c.take(4, levelDecoded) // AkPlayingID (a, seq)
 					c.take(13, levelProbable)
 				} else {
@@ -219,11 +222,13 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 								lv = levelProbable
 							}
 							c.take(4, lv)          // Wwise HIRC event ID
-							c.take(4, levelFramed) // pad
+							c.takeZero(4)          // pad: 0 on 5 725 / 5 725 slots (H-600)
 							c.take(4, lv)          // max_dist_sq
-							c.take(4, levelFramed) // pad/flags
+							c.take(2, levelFramed) // pad/flags
+							c.takeZero(2)          // high half: 0 on every slot (H-600)
 							c.take(4, lv)          // authored duration_sec (H-408/H-504)
-							c.take(18, levelFramed)
+							c.take(7, levelFramed)
+							c.takeZero(11) // 0 on every slot (H-600)
 						}
 					}
 				}
@@ -250,7 +255,13 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				} else {
 					c.take(12, levelProbable)
 				}
-				c.take(4, levelFramed)
+				// w of the forward vector: 0.0 on every record, with the sign
+				// bit set on 22 of 5 964 432 (a computed zero, H-567, H-600).
+				if binary.LittleEndian.Uint32(c.b[c.p:])&0x7FFFFFFF == 0 {
+					c.take(4, levelConstant)
+				} else {
+					c.take(4, levelFramed)
+				}
 			case 3: // [id8][group u32][val u32]: Wwise SetSwitch (H-341, H-504, H-509)
 				if !c.need(16) {
 					return
@@ -285,7 +296,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				if l5Size == 11 {
 					c.take(4, levelFramed)
 					c.take(4, levelDecoded)
-					c.take(3, levelFramed)
+					c.takeZero(3) // +8..+10: 0 on 1 880 / 1 880 (H-577)
 				} else {
 					// Pre-Y9S4: [f32 fade_time][u32 AkPlayingID] (H-560): the
 					// id names an active List 0 sound on 98.8 % (Y8S2-Y9S3),
@@ -295,6 +306,9 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 			case 6: // localized-string id ...65 (8 B Y9S4+, 4 B pre-Y9S4)
 				if l6Size == 8 {
 					c.take(8, levelProbable)
+				} else if l6Size == 4 {
+					c.take(2, levelFramed)
+					c.takeZero(2) // +2..+3: 0 on every record (H-577)
 				} else {
 					c.take(l6Size, levelFramed)
 				}
@@ -439,7 +453,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			c.markAt(c.p-4, c.p, structLevel) // point count (H-571)
 			for j := 0; j < kk && !c.bad; j++ {
 				c.take(12, levelProbable)
-				c.take(4, levelFramed)
+				c.takeConstU32(f32One) // w of a point: 1.0 on 2 819 / 2 819 (H-567)
 			}
 		case 7:
 			if !c.need(1) {
@@ -459,7 +473,9 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				c.take(8, levelProbable)                                          // asset id
 				c.take(8, s.fxTargetLevel(binary.LittleEndian.Uint64(c.b[c.p:]))) // carrier r1 (H-576)
 				c.take(8, s.fxTargetLevel(binary.LittleEndian.Uint64(c.b[c.p:]))) // carrier r2 (H-576)
-				c.take(5, levelFramed)
+				c.take(1, levelFramed)
+				c.takeZero(3) // high bytes of the u32: 0 on 724 / 724 (H-600)
+				c.take(1, levelFramed)
 			case 2:
 				c.take(1, levelProbable)      // kind 2 = destroy (H-327)
 				c.take(4, s.fxIDLevel(c.p-1)) // instance id (H-573)
@@ -789,7 +805,9 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		for i := 0; i < n && !c.bad; i++ {
 			rec := c.p
 			c.take(16, levelProbable)                  // target/surface id + decal asset id
-			c.take(16, levelFramed)                    // 4 x f32 (stretch / mostly 1.0)
+			c.takeConstU32(f32One)                     // +16: f32 1.0 on 15 441 / 15 441 (H-567)
+			c.takeConstU32(f32One)                     // +20: f32 1.0 on every record (H-567)
+			c.take(8, levelFramed)                     // 2 x f32 (stretch / mostly 1.0)
 			c.take(12, s.decalLevel(rec, decalXYZ))    // impact XYZ (H-337; seen by FX, H-578)
 			c.take(12, s.decalLevel(rec, decalNormal)) // unit surface normal (FX normal, H-578)
 			// +56..+67 grazing tangent (H-412 Pass B validated: 1,118/1,118 unit norm, 99.19% perp to normal)
@@ -899,7 +917,8 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 				c.take(8, levelProbable)                  // target object id
 				c.take(4, levelProbable)                  // flag (0=player, 1=red_scan, 2=live_track)
 				c.take(4, levelDecoded)                   // alliance channel (3/4; 721/721)
-				c.take(4, levelFramed)                    // source tag
+				c.take(1, levelFramed)                    // source tag (one byte wide)
+				c.takeZero(3)                             // +41..+43: 0 on 637 / 637 (H-577)
 				c.take(4, levelDecoded)                   // ping number (1..5)
 				c.take(4, levelDecoded)                   // kind code (1/2/3/6)
 				c.take(1, levelDecoded)                   // cleared (== (XYZ==0), 1430/1430)
@@ -951,7 +970,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		}
 	case sec6742: // DeferredChannel: empty (or 4-byte zero count in V8 Y9S1)
 		if l == 4 && binary.LittleEndian.Uint32(c.b[c.p:]) == 0 {
-			c.take(4, levelFramed)
+			c.takeZero(4) // u32 0: the only payload of this channel (required)
 		} else if l != 0 {
 			c.bad = true
 		}
@@ -1129,6 +1148,7 @@ func gTimelineY9S2(c *cur) {
 		c.bad = true
 		return
 	}
+	c.markBack(c.p-4, levelConstant) // leading word 0: required (H-564, H-571)
 	n := c.u32()
 	if c.bad || n > 4096 || int(n) > (c.e-c.p)/21 {
 		c.bad = true
