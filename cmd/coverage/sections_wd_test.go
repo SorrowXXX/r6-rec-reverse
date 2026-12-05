@@ -244,7 +244,7 @@ func TestFXList0EntityB(t *testing.T) {
 	}
 }
 
-// H-570: Y6S1 List 0 extension slots repeat until a kn 0.
+// H-491: Y6S1 List 0 extension slots repeat until a kn 0.
 func TestSoundV4ExtensionList(t *testing.T) {
 	var b bytes.Buffer
 	b.Write([]byte{0x01, 0x00, 0x02, 0x00}) // mask = list 0, n = 2

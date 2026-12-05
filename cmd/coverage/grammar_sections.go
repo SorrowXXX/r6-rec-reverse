@@ -127,7 +127,7 @@ func (s *scanner) gD354(c *cur, _ string) {
 		func() { s.gD354Era(c, 56, 2, 11, 8) }, // Y9S4-Y11S4
 		func() { s.gD354Era(c, 53, 2, 8, 4) },  // Y8S2-Y9S1
 		func() { s.gD354Era(c, 37, 1, 8, 4) },  // Y8S1
-		func() { s.gD354Era(c, 37, -1, 8, 4) }, // Y6S1 (V4): extension list ends with kn 0 (H-570)
+		func() { s.gD354Era(c, 37, -1, 8, 4) }, // Y6S1 (V4): extension list ends with kn 0 (H-491)
 	)
 }
 

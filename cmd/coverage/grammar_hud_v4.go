@@ -4,7 +4,7 @@ import "github.com/SorrowXXX/r6-rec-reverse/format"
 
 // gHud reads a HUDChannel payload: the operation lists of Y7S1 onward
 // (gOps), else the object tree of Dissect V4 (format.ParseHudSnapshotV4 for
-// the registry row, HudStateV4.Apply for the timed records, H-569). The tree
+// the registry row, HudStateV4.Apply for the timed records, H-490). The tree
 // is stateful: a record reads only against the tree left by the records
 // before it, so under -shuffle the snapshot fails and nothing after it reads.
 func (s *scanner) gHud(c *cur, region string) {

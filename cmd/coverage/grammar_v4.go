@@ -80,7 +80,7 @@ func gTransformV4(c *cur, b []byte) {
 		return
 	}
 	// Sub-mask S: which transform fields follow; checked by the exact read
-	// of the record (structLevel, H-452 rule, H-571).
+	// of the record (structLevel, H-452 rule, H-492).
 	c.markBack(c.p-1, structLevel)
 	q := 1
 	if sb&1 != 0 {
@@ -122,7 +122,7 @@ func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
 	if u.Head >= 0 {
 		h := u.HeadInfo
 		// Presence flags [a][b] of the A form and the item count of the list
-		// form: structure checked by the exact read (H-452 rule, H-571).
+		// form: structure checked by the exact read (H-452 rule, H-492).
 		switch h.Form {
 		case format.PlayerHeadA:
 			c.o.spans = append(c.o.spans, span{start + u.Head, start + u.Head + 2, structLevel})

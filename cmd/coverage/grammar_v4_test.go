@@ -104,7 +104,7 @@ func TestContainerViewV4EntityStreams(t *testing.T) {
 		}
 	}
 	if s.lv[p+5] != structLevel {
-		t.Fatalf("S byte level %v, want structure (H-571)", s.lv[p+5])
+		t.Fatalf("S byte level %v, want structure (H-492)", s.lv[p+5])
 	}
 	for i := p + 6; i < p+38; i++ {
 		if s.lv[i] != levelProbable {
@@ -299,7 +299,7 @@ func TestGEntityV4PlayerWeightGate(t *testing.T) {
 	}
 }
 
-// H-571: the [a][b] presence flags of a player head (A form) are structure;
+// H-492: the [a][b] presence flags of a player head (A form) are structure;
 // the facing quaternion stays probable.
 func TestPlayerHeadFlagsV4(t *testing.T) {
 	d := binary.LittleEndian.AppendUint32(nil, archWordUpdateV4)
