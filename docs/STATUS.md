@@ -115,6 +115,33 @@ Accounted = decoded + probable + constant. One sample per season
 0.154 % (Y8S2). The rest is `framed`: varying words of the player blocks with
 no measured meaning yet, stale padding, and hashes with no known name.
 
+### How these numbers were reached
+
+Before this work the coverage tool scored only Y11S4 and seasons back to Y8S4; files before Y8S4 (Dissect V4 and V7 containers) did not fit its prelude + sections model and read as 0 %. The work went in four steps:
+
+1. **Read every container.** `cmd/coverage/container_view.go` rebuilds the prelude + sections layout from the container streams, so V4 (Y6S1) and V7 (Y7S4-Y8S3) files go through the same channel grammars as modern files.
+2. **Season layouts.** The EntityChannel layouts of each era (pre-Y10 u16 groups, Y9S2, Y10S3, Y6S1 per-entity streams), the Y6S1 pose and HUD trees, and the other channels were mapped by measuring each field against an independent signal in the same file (positions, clock, HUD values, List 7 keys, live FX ids). Each claim is an H-row in `data/HYPOTHESES.md` with its counts.
+3. **Constant level.** Bytes that hold one fixed value are scored `constant` only when the grammar checks that value on the record it reads; accounted = decoded + probable + constant.
+4. **Checks on every step.** Each new reading reads its entries exactly to the last byte; `-shuffle` (entry payloads shuffled) stays near 0 %; no season's number dropped when the branches were merged.
+
+### Replays used to verify
+
+Old public replays, one sample per season, read only, kept outside the repo. No replay file is committed.
+
+| Season | Rounds | Source |
+|---|---|---|
+| Y6S1 | 10 | Ubisoft's Six Invitational 2021 pro replays, group stage day 4 (`R6_Esports_SI2021_GS_Day4.zip`), from the Wayback Machine copy: https://web.archive.org/web/20211028201412id_/https://ubistatic-a.akamaihd.net/0106/gamesites/rainbow6/esports/replays/R6_Esports_SI2021_GS_Day4.zip (the archived zip is truncated; the 10 rounds whose entries are complete were used) |
+| Y7S4 | 1 | r6-dissect issue #11: https://github.com/redraskal/r6-dissect/files/10480336/Match-2023-01-20_23-35-25-242-R01.zip |
+| Y8S1 | 3 | r6-dissect test corpus: https://github.com/redraskal/r6-dissect/tree/main/dissect/test/data/replays/valid/Y8S1 (`quick_1`, `ranked_1`, `ranked_2`) |
+| Y8S2 | 5 | r6-dissect test corpus: https://github.com/redraskal/r6-dissect/tree/main/dissect/test/data/replays/valid/Y8S2 (attacker, defender ×2, spectator ×2 site tests) |
+| Y8S4 | 1 | r6-dissect issue #70: https://github.com/redraskal/r6-dissect/files/13622787/Match-2023-12-07_20-35-16-59-R01.zip |
+| Y9S1 | 2 | r6-dissect test corpus `Y9S1/custom_1.rec`: https://github.com/redraskal/r6-dissect/tree/main/dissect/test/data/replays/valid/Y9S1, and r6-dissect issue #89: https://github.com/redraskal/r6-dissect/files/14670247/Match-2024-03-13_22-26-58-200-R01.zip |
+| Y9S2 | 4 | r6-dissect issue #99: https://github.com/user-attachments/files/16328787/Match-2024-07-21_02-51-36-190-R01.zip (and R02 16328792, R03 16328793, R04 16328797) |
+| Y10S3 | 1 | r6-dissect issue #123: https://github.com/user-attachments/files/23219645/Match-2025-10-29_20-08-15-22388-R07.zip |
+| Y11S4 | 11 | `Y11S4_Alpha05` rounds recorded by a contributor in their own game |
+
+Seasons with no public replay found, so not measured: Y6S2-Y7S3, Y8S3, Y9S3, Y9S4, Y10S1, Y10S2, Y10S4, Y11S1-Y11S3 (Y11S1 and Y11S3 are covered by the maintainer's own corpus).
+
 ## Where the gaps are
 
 The biggest open area is `EntityChannel`, mostly the player and weapon updates.
