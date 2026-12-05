@@ -93,6 +93,7 @@ type scanner struct {
 	secClasses []uint32
 	codeVer    int                // header code (0 if unknown)
 	preY10     []format.PreY10Era // pre-Y9S2 update layouts to try (nil from Y9S2 on)
+	hudV4      *format.HudStateV4 // V4 HUD tree after the records read so far (gHud)
 }
 
 func newScanner(b []byte) *scanner {
@@ -391,7 +392,7 @@ func (s *scanner) grammarFor(h uint32) grammar {
 	case secRecords:
 		return s.gRecords
 	case secProps:
-		return s.gOps
+		return s.gHud
 	case secD354:
 		return s.gD354
 	case sec3D6A:
