@@ -133,3 +133,23 @@ func TestPreY10PlayerBlockFields(t *testing.T) {
 		}
 	}
 }
+
+// Era A player D group with the stance (bit 14) and lean (bit 15) bytes.
+func TestPlayerDStanceLeanPreY10(t *testing.T) {
+	b := []byte{0x40}                                          // M: player D only
+	b = binary.LittleEndian.AppendUint16(b, 1<<12|1<<14|1<<15) // mask
+	b = append(b, 1, 2, 1)                                     // bit 12 = 1, stance 2, lean 1
+	chain := []uint32{format.CompPlayerD, format.CompPawn, format.CompPacket, format.CompLink, format.CompLists}
+	s := newScanner(b)
+	s.setCode("7601998")
+	o := &out{}
+	c := &cur{b: b, e: len(b), o: o}
+	s.gUpdatePreY10(c, chain)
+	if c.bad || c.p != c.e {
+		t.Fatalf("not read exactly: bad %v, %d of %d", c.bad, c.p, c.e)
+	}
+	s.commit(o)
+	if s.lv[3] == levelProbable || s.lv[4] != levelProbable || s.lv[5] != levelProbable {
+		t.Errorf("bit 12 / stance / lean levels %v %v %v", s.lv[3], s.lv[4], s.lv[5])
+	}
+}

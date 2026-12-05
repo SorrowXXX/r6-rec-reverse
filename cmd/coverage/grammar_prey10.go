@@ -93,9 +93,15 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 		case format.FPlayerDRef:
 			c.take(8, levelProbable) // associated entity ref (bit 0, H-208)
 		case format.FPlayerDField:
-			if f.Bit == 1 {
+			switch {
+			case f.Bit == 1:
 				c.take(16, levelIf(isUnitQuatBytes(b), levelProbable)) // aim quaternion (H-521)
-			} else {
+			case f.Len == 1 && f.Bit >= 14 && f.Bit <= 16 && b[0] <= 2:
+				// Era A bits 14 / 15, era B bits 15 / 16: stance {0, 1, 2}
+				// and lean {0, 1 left, 2 right}, equal to the player
+				// block stance and lean target in the same record (H-529).
+				c.take(1, levelProbable)
+			default:
 				c.take(f.Len, levelFramed)
 			}
 		case format.FWeaponDValue:
