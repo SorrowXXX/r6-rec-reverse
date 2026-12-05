@@ -2865,6 +2865,9 @@ func FrameUpdateV4(class uint32, d []byte) bool {
 	}
 	m := d[4]
 	if class == ClassPlayerV4 {
+		if _, ok := DecodePlayerUpdateV4(d); ok {
+			return true
+		}
 		return framePlayerUpdateV4(m, d)
 	}
 	if frameUpdateV4Generic(class, m, d) {

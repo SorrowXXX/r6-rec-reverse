@@ -389,3 +389,18 @@ Fourth round: the game's UI data stores most unknown hashes as 4-byte values ins
 | H-450 | `0x63236075` `IsCloseToSurface` | Maverick reticle view model (`PlayerLoadoutVM.OperatorAbilityVM.PrimaryAmmoVM.Reticle`), with `CanDisplayReticle` and `IsAiming`; the reticle widget `Y3S3_RETICLE_Maveric` plays `SurfaceIn` and `SurfaceOut` animations; bool, 0 in the replays (one Maverick, never the recording player); same search as `IsInPartyChat` | probable |
 | H-450 | `0x13DFA51A` `PlayerSortingViewModel` | class; item class of ScoreboardPlayerSortingVM lists (Y11S4); owner of SortedPlayers; X + ViewModel search (0.6 random hits expected, the only readable hit) | probable |
 | H-450 | `0x6CA528DE` `HudEGSDisruptorViewModel` | class; owner class of the Thatcher EG Scanner HUD properties (Y11S4); the UI widget is HudEGSDisruptor | probable |
+
+## H-460: Y6S1 (V4) player updates: group order and the pose group (contributor)
+
+Ten Y6S1 rounds (Dissect V4, code 6185636, two matches). `format.DecodePlayerUpdateV4`. A player update is `[archetype][mask]` then one group per mask bit in the order 0x80, 0x40, 0x20, 0x10, 0x08. The earlier framing read the 0x08 group as a 78-byte "state block" and the long 0x40 bodies as "pose sections"; both are the same pose group.
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-460 | Group order: 0x80 transform, 0x40 head, 0x20 event list (`eventLenAnyV4`), 0x10 `[u32 0][u64 uid]`, 0x08 pose | with the forms below, records end exactly at the record end: mask 0xE8 863,912 / 876,145, 0x68 463,175 / 464,144, 0x88 1,253,599 / 1,253,699, 0xA8 534,055 / 534,155, 0x28 21,955 / 21,955, 0x08 1,295 / 1,295 | probable |
+| H-460 | Pose group: `[u8 L][L x ([u32 X][u16 Y][u32 Z][u8 n][n x 64-byte node][u8 F1][u8 F2])]`; L counts the layers (1 to 15) | the first byte equals the number of layers in every decoded record; the 78-byte state block is `L = 1, n = 1` | probable |
+| H-460 | Node: `[u32 node hash][u32 second hash][u64 entity][u32 0][vec4 position, w = 1][quaternion][u8 slot][FF FF FF][f32 A][f32 B]` | 2,569,547 nodes (2 rounds): 13 node hashes, 27 second hashes (`0xFFFFFFFF`, the node hash again or a fixed partner per node hash); u32 always 0; w always 1; quaternion unit; slot 0xFF or 1..0x0C | probable |
+| H-460 | The node position and quaternion are a moving pose (hand targets on the F1 = F2 = 1 layers, X = Y = Z = 0, hashes `0x58988870` / `0x9B14362C`); other nodes carry zero position and identity rotation | consecutive records of one stream: median position change 2.0 cm, p90 8.4 cm; median rotation change 1.6°, p90 10° (320,603 pairs, one round) | probable |
+| H-460 | The node u64 is an entity reference | 3 rounds: every non-zero value is the spawn parent of the stream's own player spawn (38 %) or another entity of the registry (32 %); the rest are 0 | probable |
+| H-460 | 0x40 head, A form: `[a][b][a&0x08: u8 n + n uids][quaternion][f32][f32][u16][a&0x40: uid][a&0x80: 19 B][b&0x02: 12 B][f32][u32][u8][b&0x40: 8 B]`; the quaternion is the character's facing (mostly a pure yaw) | unit in every record; the uid fields hold 0xF0xxxxxx entity uids | probable (facing) |
+| H-460 | 0x40 head, list form: `[u8 n][n x item]`, items `02`/`03` 3 B, `04` 7 B (`f32`), `06` 51 B (`vec4 w = 1`, unit quaternion, 2 x f32, 2 x u32) | records of this form end exactly; item meaning unknown | framed |
+| H-460 | Not covered: mask 0xA0 / 0x20 (a 0x20 bit without 0x40 or 0x08 carries a pose, not an event), the other head forms (`[FFFFFFFF][uid]`, the E0 long template, mask 0xB8 / 0x98 / 0xC0 / 0xD0 / 0xF0 bodies) | framed by the older heuristics | open |
