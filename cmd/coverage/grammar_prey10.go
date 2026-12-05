@@ -75,12 +75,16 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 			c.take(4, p2Level(p2CategoryConfirmed[binary.LittleEndian.Uint32(b)])) // tag category
 		case format.FAnimHash:
 			animHash = binary.LittleEndian.Uint32(b)
-			c.take(4, levelFramed)
+			lv := levelFramed
+			if _, ok := format.AnimSchemaVars(animHash); ok {
+				lv = levelDecoded // schema hash = CRC-32 of 16 x N zero bytes (H-455)
+			}
+			c.take(4, lv)
 		case format.FAnimBody:
 			scorePBlock(c, animHash, f.Len+4)
 		case format.FItemType:
 			itemType = b[0]
-			c.take(1, levelFramed)
+			c.take(1, structLevel) // item type: payload layout (H-204, H-452)
 		case format.FItemHash:
 			itemHash = binary.LittleEndian.Uint32(b)
 			c.take(4, levelFramed)

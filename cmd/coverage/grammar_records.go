@@ -84,7 +84,7 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		c.o.spans = append(c.o.spans, span{q, body, levelDecoded}) // ref8 + size + archetype (H-001)
 		var key string
 		parsed := false
-		rc := &cur{b: s.b, p: body, e: end, o: c.o}
+		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra}
 		sp := rc.save()
 		switch arch {
 		case archUpdate:
@@ -213,13 +213,18 @@ func (s *scanner) gUpdateECS(c *cur, ref uint64, chain []uint32) {
 		case 0xDDA8C5A6:
 			// Order player D modes by file-wide seasonal layout so Y11S1 bit 15
 			// (stance) is never misread as Y11S4 bit 15 (lean) (Finding #1).
-			if s.ctrlLayout == format.ControllerLayoutY11S1 {
+			switch {
+			case s.updEra == format.UpdateEraY9S2:
+				gPlayerD(c, playerModeY9S2)
+			case s.updEra == format.UpdateEraY10S3:
+				gPlayerD(c, playerModeY10S3)
+			case s.ctrlLayout == format.ControllerLayoutY11S1:
 				c.try(exactLast,
 					func() { gPlayerD(c, playerModeY11S1) },
 					func() { gPlayerD(c, playerModeY11S4) },
 					func() { gPlayerD(c, playerModeY11S2) },
 				)
-			} else {
+			default:
 				c.try(exactLast,
 					func() { gPlayerD(c, playerModeY11S4) },
 					func() { gPlayerD(c, playerModeY11S2) },
@@ -230,11 +235,20 @@ func (s *scanner) gUpdateECS(c *cur, ref uint64, chain []uint32) {
 			c.try(exactLast,
 				func() { gD266(c, true) },
 				func() { gD266(c, false) },
+				func() { gD266Tags(c, false, s.updEra == format.UpdateEraY9S2) },
 			)
 		case 0x725A7F58:
-			gCamera725A(c)
+			if s.updEra == format.UpdateEraY9S2 {
+				c.try(exactLast, func() { gCamera725AY9S2(c) }, func() { gCamera725A(c) })
+			} else {
+				gCamera725A(c)
+			}
 		case 0x00F6E547:
-			gDrone00F6(c)
+			if s.updEra == format.UpdateEraY9S2 {
+				c.try(exactLast, func() { gDrone00F6Y9S2(c) }, func() { gDrone00F6(c) })
+			} else {
+				gDrone00F6(c)
+			}
 		case 0xEB0B476D:
 			gPolyline(c)
 		case 0xF7D56BD9:
@@ -404,6 +418,56 @@ func gCamera725A(c *cur) {
 	}
 }
 
+// gCamera725AY9S2 reads the Y9S2 component 0x725A7F58 (H-456):
+// [ref u64][XYZ f32 x 3][u32 0][unit quaternion][u8 0][FOV f32][u16 <= 1]
+// [f2 u8] + 8 B (f2 = 0) or 79 B, world XYZ, 13 B (f2 = 1, as gCamera725A).
+func gCamera725AY9S2(c *cur) {
+	if !c.need(48) {
+		return
+	}
+	b := c.b[c.p:]
+	fov := math.Float32frombits(binary.LittleEndian.Uint32(b[41:]))
+	if binary.LittleEndian.Uint32(b[20:]) != 0 || !isUnitQuatBytes(b[24:40]) || b[40] != 0 ||
+		!isFiniteF32(fov) || fov < 10 || fov > 150 || binary.LittleEndian.Uint16(b[45:]) > 1 || b[47] > 1 {
+		c.bad = true
+		return
+	}
+	c.take(8, levelDecoded)  // own entity ref (23 625 / 23 625)
+	c.take(12, levelDecoded) // = transform XYZ (22 686 / 22 686)
+	c.take(4, levelFramed)   // u32 0
+	c.take(16, levelDecoded) // = transform quaternion (14 792 / 14 792)
+	c.take(1, levelFramed)   // u8 0
+	c.take(4, levelDecoded)  // camera FOV deg (60)
+	c.take(2, levelProbable)
+	f2 := c.u8()
+	c.markBack(c.p-1, structLevel) // tail selector
+	if f2 == 0 {
+		c.take(8, levelFramed)
+		return
+	}
+	if !c.need(104) {
+		return
+	}
+	c.take(79, levelFramed)
+	c.take(12, levelDecoded) // world XYZ (within 0.5 m of the transform, 22 361 / 22 374)
+	c.take(13, levelFramed)
+}
+
+// gDrone00F6Y9S2 reads the Y9S2 component 0x00F6E547 (H-456): no mask byte,
+// [unit quaternion][5 x u8 0][u8 flag <= 1].
+func gDrone00F6Y9S2(c *cur) {
+	if !c.need(22) {
+		return
+	}
+	b := c.b[c.p:]
+	if !isUnitQuatBytes(b[:16]) || b[16]|b[17]|b[18]|b[19]|b[20] != 0 || b[21] > 1 {
+		c.bad = true
+		return
+	}
+	c.take(16, levelProbable) // drone camera orientation (unit quaternion, not the body's)
+	c.take(6, levelFramed)
+}
+
 // gDrone00F6 reads component 0x00F6E547 (Y10S4-Y11S4 masked drone state, H-236, H-500).
 func gDrone00F6(c *cur) {
 	m := c.u8()
@@ -499,7 +563,11 @@ func gPawn8FC2(c *cur) {
 		c.take(8, levelDecoded) // player account id64
 		return
 	}
-	if m == 0 || m&^0x1F != 0 {
+	valid := 0x1F
+	if c.era == format.UpdateEraY10S3 {
+		valid = 0x3F // bit 0x20: history list (H-451)
+	}
+	if m == 0 || m&^valid != 0 {
 		c.bad = true
 		return
 	}
@@ -527,6 +595,9 @@ func gPawn8FC2(c *cur) {
 	}
 	if m&0x02 != 0 {
 		c.take(8, levelDecoded) // account id64
+	}
+	if m&0x20 != 0 {
+		gHistoryList(c, 2)
 	}
 }
 
@@ -851,6 +922,7 @@ func gTransform(c *cur, in62 bool) {
 		c.bad = true
 		return
 	}
+	c.markBack(c.p-1, structLevel) // transform sub-mask (H-202)
 	if sb&1 != 0 {
 		c.take(12, lv) // position
 		c.take(4, lv)  // 4th word of the position vector, always 0 (H-201)
@@ -866,6 +938,7 @@ func gTransform(c *cur, in62 bool) {
 	}
 	if sb&0x10 != 0 {
 		cnt := c.u8()
+		c.markBack(c.p-1, structLevel) // attachment count
 		if in62 && cnt != 0 {
 			c.bad = true
 			return
@@ -908,9 +981,11 @@ func gTransform(c *cur, in62 bool) {
 // item = [type u8][hash u32][payload].
 func gLists(c *cur) {
 	nl := c.u8()
+	c.markBack(c.p-1, structLevel) // number of lists (H-203)
 	for i := 0; i < nl && !c.bad; i++ {
-		c.take(3, levelFramed)
+		c.take(c.era.ListHeaderLen(), levelFramed) // [X u16][a u8] (+ [b u8] in Y9S2, H-451)
 		cnt := c.u8()
+		c.markBack(c.p-1, structLevel) // number of items (H-203)
 		for k := 0; k < cnt && !c.bad; k++ {
 			t := byte(c.u8())
 			h := c.u32()
@@ -919,6 +994,7 @@ func gLists(c *cur) {
 				c.bad = true
 				return
 			}
+			c.markAt(c.p-5, c.p-4, structLevel) // item type: payload layout (H-204)
 			scoreListItem(c, t, h, n)
 		}
 		c.take(2, levelFramed) // Y (distinguishes local vs world feet frame at X=0,a=0)
@@ -998,16 +1074,22 @@ func scoreListItem(c *cur, t byte, h uint32, n int) {
 //	S&0x08: [u8 n] n x [hash u32][typ u32][value: typ 0=1 B bool, 1=4 B f32, 2=4 B u32]
 //	S&0x10: [u8 n] n x [u16][u64][f32][u8] (15 B each)
 func gPacket(c *cur) {
+	if c.era == format.UpdateEraY9S2 {
+		gPacketY9S2(c)
+		return
+	}
 	sb := c.u8()
 	if c.bad || (sb != 0xFF && sb&^0x1F != 0) {
 		c.bad = true
 		return
 	}
+	c.markBack(c.p-1, structLevel) // sub-field mask (H-206, H-233)
 	if sb&1 != 0 {
 		c.take(1, levelFramed)
 	}
 	if sb&2 != 0 {
 		n := c.u8()
+		c.markBack(c.p-1, structLevel) // tag count
 		for i := 0; i < n && !c.bad; i++ {
 			val := c.u32()
 			if p2ValueConfirmed[val] {
@@ -1030,60 +1112,64 @@ func gPacket(c *cur) {
 		if c.bad {
 			return
 		}
+		c.markBack(c.p-2, structLevel) // block length
 		if l != 0 {
 			if l < 4 {
 				c.bad = true
 				return
 			}
-			h := c.u32()
-			scorePBlock(c, h, l)
+			gAnimBlock(c, l)
 		}
 	}
 	if sb&8 != 0 {
-		n := c.u8()
-		for i := 0; i < n && !c.bad; i++ {
-			h := c.u32()
-			typ := c.u32()
-			switch typ {
-			case 0:
-				v := c.u8()
-				if c.bad || v > 1 {
-					c.bad = true
-					return
-				}
-				if h == pPacketS8BoolHash {
-					c.markBack(c.p-1, levelProbable)
-				}
-			case 1:
-				if !c.need(4) {
-					return
-				}
-				fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
-				if !isFiniteF32(fv) {
-					c.bad = true
-					return
-				}
-				if h == cameraItemHash {
-					c.take(4, levelProbable) // aim pitch angular velocity (-d(pitch)/dt, Pass B r=-0.8113)
-				} else {
-					c.take(4, levelFramed)
-				}
-			case 2:
-				if h == pPacketS8EnumHash {
-					c.take(4, levelProbable)
-				} else {
-					c.take(4, levelFramed)
-				}
-			default:
-				c.bad = true
-				return
-			}
-		}
+		gPacketProps(c)
 	}
 	if sb&0x10 != 0 {
 		n := c.u8()
+		c.markBack(c.p-1, structLevel) // record count
 		c.take(15*n, levelFramed)
 	}
+}
+
+// gPacketY9S2 reads the Y9S2 P packet (H-451, format.ReadLegacyPacket):
+// [n u8] n x ([slot u8][len u16][block]) [k u8] k x 15 B.
+func gPacketY9S2(c *cur) {
+	if c.bad || c.p > c.e {
+		c.bad = true
+		return
+	}
+	pk, ok := format.ReadLegacyPacket(c.b[c.p:c.e])
+	if !ok {
+		c.bad = true
+		return
+	}
+	base := c.p
+	c.take(1, structLevel) // block count
+	for _, bl := range pk.Blocks {
+		c.take(1, levelFramed) // slot (0xFF in every packet measured)
+		c.take(2, structLevel) // block length
+		if c.p != base+bl.Off {
+			c.bad = true
+			return
+		}
+		gAnimBlock(c, bl.Len)
+	}
+	k := c.u8()
+	c.markBack(c.p-1, structLevel) // record count
+	c.take(15*k, levelFramed)
+	if !c.bad && c.p != base+pk.Len {
+		c.bad = true
+	}
+}
+
+// gAnimBlock reads one P-packet anim-state block of l bytes: [hash u32][l-4 B]
+// (H-206, H-238, H-442) and marks the schema hash (H-455).
+func gAnimBlock(c *cur, l int) {
+	h := c.u32()
+	if _, ok := format.AnimSchemaVars(h); ok && !c.bad {
+		c.markBack(c.p-4, levelDecoded) // schema hash = CRC-32 of 16 x N zero bytes (H-455)
+	}
+	scorePBlock(c, h, l)
 }
 
 // scorePBlock marks the body of a P-packet anim block (len l, block hash h
@@ -1139,6 +1225,20 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 532, start + 533, levelProbable}) // same
 		if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
 			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
+		}
+	} else if !c.bad && h == format.PlayerBlockHashY10S3 && sz == 701 && hasTwoSub && n1 == 677 && n2 == 16 {
+		for _, f := range playerBlockFieldsY10S3 {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-453
+		}
+		if binary.LittleEndian.Uint32(c.b[start+92:]) == 0 {
+			c.o.spans = append(c.o.spans, span{start + 212, start + 216, levelDecoded}) // aim pitch, only when loco = 0 (H-453)
+		}
+	} else if !c.bad && h == format.PlayerBlockHashY9S2 && sz == 1001 && hasTwoSub && n1 == 953 && n2 == 40 {
+		for _, f := range playerBlockFieldsY9S2 {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-454
+		}
+		if binary.LittleEndian.Uint32(c.b[start+680:]) == 0 {
+			c.o.spans = append(c.o.spans, span{start + 588, start + 592, levelDecoded}) // aim pitch, only when loco = 0 (H-454)
 		}
 	} else if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 {
 		if sc, ok := format.AnimSchemas[h]; ok && l == int(sc.Len1) && binary.LittleEndian.Uint32(c.b[start:]) == uint32(sc.Len2) {
@@ -1227,6 +1327,54 @@ func scorePBlock(c *cur, h uint32, l int) {
 					}
 				}
 			}
+		}
+	}
+}
+
+// gPacketProps reads the P-packet S&0x08 property list:
+// [u8 n] n x [hash u32][typ u32][value: typ 0 = 1 B bool, 1 = 4 B f32, 2 = 4 B u32].
+func gPacketProps(c *cur) {
+	n := c.u8()
+	c.markBack(c.p-1, structLevel) // property count
+	for i := 0; i < n && !c.bad; i++ {
+		h := c.u32()
+		typ := c.u32()
+		if typ <= 2 {
+			c.markBack(c.p-4, structLevel) // value type
+		}
+		switch typ {
+		case 0:
+			v := c.u8()
+			if c.bad || v > 1 {
+				c.bad = true
+				return
+			}
+			if h == pPacketS8BoolHash {
+				c.markBack(c.p-1, levelProbable)
+			}
+		case 1:
+			if !c.need(4) {
+				return
+			}
+			fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+			if !isFiniteF32(fv) {
+				c.bad = true
+				return
+			}
+			if h == cameraItemHash {
+				c.take(4, levelProbable) // aim pitch angular velocity (-d(pitch)/dt, Pass B r=-0.8113)
+			} else {
+				c.take(4, levelFramed)
+			}
+		case 2:
+			if h == pPacketS8EnumHash {
+				c.take(4, levelProbable)
+			} else {
+				c.take(4, levelFramed)
+			}
+		default:
+			c.bad = true
+			return
 		}
 	}
 }
@@ -1340,16 +1488,29 @@ const (
 	playerModeY11S1 playerDMode = iota
 	playerModeY11S2
 	playerModeY11S4
+	playerModeY10S3 // format.PlayerDY10S3 (H-451)
+	playerModeY9S2  // format.PlayerDY9S2 (H-451)
 )
 
 // gPlayerD reads component 0xDDA8C5A6 (player D group, H-208, H-235, H-500).
 func gPlayerD(c *cur, mode playerDMode) {
 	mask := c.u32()
+	c.markBack(c.p-4, structLevel) // field mask (H-208)
 	order := playerDOrder
 	szMap := playerDBitSize
-	listBit, speedBit := 19, 20
+	listBit, speedBit, historyBit := 19, 20, -1
 	stanceBit, leanBit, dmgBit := 15, 16, 10
+	aimCopyBit := -1
 	switch mode {
+	case playerModeY10S3, playerModeY9S2:
+		ly := format.PlayerDY10S3
+		if mode == playerModeY9S2 {
+			ly = format.PlayerDY9S2
+			dmgBit = -1 // health <= 0 not seen on dead Y9S2 blocks
+		}
+		order, szMap = ly.Order, ly.Size
+		listBit, speedBit, historyBit = ly.ListBit, ly.SpeedBit, ly.HistoryBit
+		aimCopyBit = 2 // stance, lean (and Y10S3 health): checked on the player block (H-453, H-454)
 	case playerModeY11S4:
 		order = playerDOrderY11S4
 		szMap = playerDBitSizeY11S4
@@ -1373,9 +1534,14 @@ func gPlayerD(c *cur, mode playerDMode) {
 				c.bad = true
 				return
 			}
-			c.take(8*n, levelProbable) // associated entity refs
+			c.markBack(c.p-2, structLevel) // ref count
+			c.take(8*n, levelProbable)     // associated entity refs
 		case 1:
 			c.take(16, levelDecoded) // aim quaternion (H-209)
+		case aimCopyBit:
+			c.take(16, levelProbable) // same rotation as the bit 1 aim quaternion (H-454)
+		case historyBit:
+			gHistoryList(c, 4)
 		case 5:
 			c.take(8, levelProbable) // observed entity ref (389/396 = 98.23% Controller match)
 		case dmgBit:
@@ -1391,6 +1557,7 @@ func gPlayerD(c *cur, mode playerDMode) {
 				c.bad = true
 				return
 			}
+			c.markBack(c.p-4, structLevel) // item count
 			n := int(nU)
 			for j := 0; j < n && !c.bad; j++ {
 				h := c.u32()
@@ -1423,18 +1590,55 @@ func gPlayerD(c *cur, mode playerDMode) {
 		return
 	}
 	n := c.u8()
+	c.markBack(c.p-1, structLevel) // tail length
 	c.take(n, levelFramed)
 }
 
+// gHistoryList reads [n u16 or u32 (width)] n history items [type u8][24 or 64 B] (Y9S2 player D bit
+// 7, Y10S3 pawn bit 0x20, H-451; format.HistoryItemLen). Each item starts with
+// a native vtable pointer of the game process: the words are memory, not data.
+func gHistoryList(c *cur, width int) {
+	var n int
+	if width == 2 {
+		n = c.u16()
+	} else {
+		n = int(c.u32())
+	}
+	c.markBack(c.p-width, structLevel) // item count
+	if c.bad || n < 0 || n > (c.e-c.p)/25 {
+		c.bad = true
+		return
+	}
+	for i := 0; i < n && !c.bad; i++ {
+		t := c.u8()
+		sz, ok := format.HistoryItemLen(byte(t))
+		if c.bad || !ok {
+			c.bad = true
+			return
+		}
+		c.markBack(c.p-1, structLevel) // item type: payload length
+		c.take(sz, levelFramed)
+	}
+}
+
 // gD266 reads component 0xF8017953 (weapon D group, H-212, H-229, H-236, H-500).
-func gD266(c *cur, y11s3Plus bool) {
+func gD266(c *cur, y11s3Plus bool) { gD266Tags(c, y11s3Plus, false) }
+
+// gD266Tags reads the weapon D tag list; short0A selects the Y9S2 tag 0x0A
+// value [fl u16][sub u32][f32] (+ 8 B when sub = 8), 4 bytes shorter than
+// later seasons (H-456).
+func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 	n := c.u8()
+	c.markBack(c.p-1, structLevel) // tag count (H-212)
 	tagMap := class266DTag
 	if y11s3Plus {
 		tagMap = class266DTagY11S4
 	}
 	for i := 0; i < n && !c.bad; i++ {
 		tag := byte(c.u8())
+		if _, ok := tagMap[tag]; ok {
+			c.markBack(c.p-1, structLevel) // tag: value layout (H-212)
+		}
 		switch tag {
 		case 0x02:
 			fl := c.u16()
@@ -1483,6 +1687,19 @@ func gD266(c *cur, y11s3Plus bool) {
 			c.take(sz-10, levelFramed)
 		case 0x0A:
 			fl := c.u16()
+			if short0A {
+				if c.bad || fl&0x1000 != 0 {
+					c.bad = true
+					return
+				}
+				sub := c.u32()
+				c.markBack(c.p-4, structLevel) // sub-type: 8 adds 8 bytes
+				c.take(4, levelFramed)
+				if !c.bad && sub == 8 {
+					c.take(8, levelFramed)
+				}
+				continue
+			}
 			ext := !c.bad && fl&0x1000 != 0
 			if ext {
 				c.take(32, levelFramed)
