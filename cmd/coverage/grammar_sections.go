@@ -16,13 +16,13 @@ import (
 //	        | 1A hash ref8 hash2 | 1B ref8 hash ref8 hash2 (hash2 = class of the target, H-305)
 //	        | 26 hash u32idx u8len val | 1E hash u32idx ref8 hash2 (arrays, H-304)
 //
-// The structural words (K, channel lengths, lot header byte and count, opcodes,
-// value lengths) decide how many bytes follow and are structLevel (H-569, as
-// H-452). Receivers, targets, classes and lot roots are decoded when they agree
-// with the file's object graph (hud_graph.go, H-569).
+// The structural words (channel lengths, lot counts, opcodes, value lengths)
+// decide how many bytes follow and are structLevel (H-569, as H-452); K (always
+// 4) and the lot header byte (always 0x18) are constant and stay framed.
+// Receivers, targets, classes and lot roots are decoded when they agree with
+// the file's object graph (hud_graph.go, H-569).
 func (s *scanner) gOps(c *cur, region string) {
-	c.take(1, structLevel)
-	k := int(c.b[c.p-1])
+	k := c.u8()
 	for i := 0; i < k && !c.bad; i++ {
 		c.take(4, structLevel)
 		if c.bad {
@@ -46,7 +46,6 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	save := c.e
 	c.e = end
 	defer func() { c.e = save }()
-	hdrAt := c.p
 	hdr := byte(c.u8())
 	switch hdr {
 	case 0x18:
@@ -56,7 +55,6 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 		c.bad = true
 		return
 	}
-	c.markAt(hdrAt, hdrAt+1, structLevel)
 	// root ref8 (H-561: the view-model object the lot addresses, one per
 	// channel, also the receiver of its 0x23/0x1B ops), class, n.
 	c.take(8, levelProbable)

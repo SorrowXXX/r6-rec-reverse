@@ -99,7 +99,7 @@ func TestHUDLotRootRef(t *testing.T) {
 		t.Fatal("not read exactly")
 	}
 	wantLevels(t, "lot", spanLevels(b.Len(), c.o), 5, map[[2]int]level{
-		{0, 1}: levelDecoded, {1, 9}: levelProbable, {9, 13}: levelUnknown, {13, 17}: levelDecoded,
+		{0, 1}: levelUnknown, {1, 9}: levelProbable, {9, 13}: levelUnknown, {13, 17}: levelDecoded,
 	})
 }
 
@@ -155,8 +155,8 @@ func TestHUDObjectGraph(t *testing.T) {
 	}
 	lv := spanLevels(len(b), c.o)
 	wantLevels(t, "graph", lv, 0, map[[2]int]level{
-		{0, 5}: levelDecoded, // K, channel length
-		{5, 6}: levelDecoded, {6, 18}: levelDecoded, {18, 22}: levelDecoded, // lot
+		{0, 1}: levelUnknown, {1, 5}: levelDecoded, // K (constant), channel length
+		{5, 6}: levelUnknown, {6, 18}: levelDecoded, {18, 22}: levelDecoded, // lot
 		{22, 23}: levelDecoded, {23, 31}: levelDecoded, {31, 35}: levelUnknown, {35, 47}: levelDecoded, // 1B
 		{47, 48}: levelDecoded, {48, 56}: levelDecoded, {56, 60}: levelUnknown, {60, 61}: levelDecoded, {61, 62}: levelUnknown, // 23
 		{62, 63}: levelDecoded, {63, 79}: levelUnknown, // 1A with a two-class target
