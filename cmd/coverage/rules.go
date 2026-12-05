@@ -1197,6 +1197,7 @@ var playerBlockFieldsY9S2 = []struct {
 	{224, "f32 1.0 only with hands = 3 (4 226 / 4 226)", levelProbable},
 	{244, "stance blend (1 - stance on 97.5 %)", levelProbable},
 	{268, "observation tool phase (2 on 12 080 / 12 143 loco-5 blocks)", levelProbable},
+	{280, "weapon class constant f32 {0, 22, 29, 45} (one value per weapon class +836 on 156 625 / 156 693)", levelProbable},
 	{292, "ADS state {1 ADS, 2 hip}", levelProbable},
 	{308, "object id while loco = 1 (202, 300, 532; non-zero exactly with loco 1: 1 166 / 1 166)", levelProbable},
 	{316, "loco 1 sub-state {1, 2, 3} (non-zero only with loco 1: 773 / 773)", levelProbable},
