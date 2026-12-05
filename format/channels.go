@@ -771,126 +771,32 @@ func decodeFXFlagged(b []byte, twoByte bool, stride int) ([]FXSpawn, bool) {
 
 // DecodeFXSpawnsVersioned decodes an FXChannel payload of the given
 // code version. Before Y8S2 (measured on Y8S1, codes 7422506 and
-// 7441957) the payload has no mask byte: lists 0, 2, 3, 4, 5, 1 and
-// 6 are always present in that order, each as [u32 count][count
-// records], list 0 has the 24 B stride and there is no list 7. From
-// Y8S2 on, and for an unknown version (codeVer == 0), it behaves
-// exactly like DecodeFXSpawns.
+// 7441957) it accepts only the headerless 7-list layout
+// (decodeFXHeaderless24: no mask byte, lists 0, 2, 3, 4, 5, 1 and 6
+// always present in that order, list 0 with the 24 B stride, no
+// list 7). From Y8S2 on, and for an unknown version (codeVer == 0),
+// it is DecodeFXSpawns, which also recognises the headerless layout
+// by its shape.
+//
+// Two contributors found this layout independently. The second
+// measurement, on the public r6-dissect test corpus: 9 747/9 747
+// Y8S1 entries and 3/3 prelude blocks read exactly; the list-5
+// records are unit quaternions (55 930/55 930) and the list-0 word
+// at +16 is the channel-wide event counter, increasing by exactly 1
+// per record across the stream (3 783/3 783 steps). List 6's count
+// was 0 in every measured Y8S1 payload, so its record shape is not
+// verified there.
 func DecodeFXSpawnsVersioned(b []byte, codeVer int) ([]FXSpawn, error) {
 	if len(b) == 0 {
 		return nil, nil
 	}
 	if codeVer != 0 && codeVer < CodeY8S2 {
-		if res, ok := decodeFXSpawnsY8S1(b); ok {
+		if res, ok := decodeFXHeaderless24(b); ok {
 			return res, nil
 		}
 		return nil, errShort
 	}
 	return DecodeFXSpawns(b)
-}
-
-// decodeFXSpawnsY8S1 reads the pre-Y8S2 FXChannel layout (see
-// DecodeFXSpawnsVersioned): fixed list order 0, 2, 3, 4, 5, 1, 6
-// with every count present. List sizes: 0: 24 B, 2: 12 B, 3: 12 B,
-// 4: 24 B, 5: 24 B, 1: 7 B, 6: [u32][u32][u32 k][k x 16 B]. The
-// payload must read to its last byte. List 6's record shape is
-// carried over from the current grammar: its count was 0 in every
-// measured Y8S1 payload (9 747 entries and 3 prelude blocks of the
-// public r6-dissect test corpus), so that shape is not verified
-// there. The list-5 records are unit quaternions (55 930/55 930
-// measured) and the list-0 word at +16 is the channel-wide event
-// counter, increasing by exactly 1 per record across the stream
-// (3 783/3 783 steps measured), which together pin the framing.
-func decodeFXSpawnsY8S1(b []byte) ([]FXSpawn, bool) {
-	p := 0
-	count := func() (int, bool) {
-		if p+4 > len(b) {
-			return 0, false
-		}
-		n := int(binary.LittleEndian.Uint32(b[p:]))
-		p += 4
-		return n, true
-	}
-	skip := func(n, stride int) bool {
-		if n < 0 || n*stride > len(b)-p {
-			return false
-		}
-		p += n * stride
-		return true
-	}
-	// List 0: spawns, at the field offsets of the current 24 B
-	// stride (the word at +16 is the event counter, see above).
-	cnt, ok := count()
-	if !ok || cnt < 0 || cnt*24 > len(b)-p {
-		return nil, false
-	}
-	spawns := make([]FXSpawn, 0, cnt)
-	instIdx := map[uint32]int{}
-	for i := 0; i < cnt; i++ {
-		sp := FXSpawn{
-			Hash:       binary.LittleEndian.Uint32(b[p:]),
-			SubHash:    binary.LittleEndian.Uint32(b[p+4:]),
-			EntityA:    binary.LittleEndian.Uint64(b[p+8:]),
-			InstanceID: binary.LittleEndian.Uint32(b[p+16:]),
-		}
-		instIdx[sp.InstanceID] = len(spawns)
-		spawns = append(spawns, sp)
-		p += 24
-	}
-	// Lists 2 and 3: 12 B parameter records.
-	for i := 0; i < 2; i++ {
-		n, ok := count()
-		if !ok || !skip(n, 12) {
-			return nil, false
-		}
-	}
-	// List 4: 24 B records; the 0x31B59556 ones carry world
-	// positions, paired with list 0 by instance id as in
-	// decodeFXFlagged.
-	n, ok := count()
-	if !ok || n < 0 || n*24 > len(b)-p {
-		return nil, false
-	}
-	for i := 0; i < n; i++ {
-		inst := binary.LittleEndian.Uint32(b[p:])
-		par := binary.LittleEndian.Uint32(b[p+4:])
-		x, y, z := f32(b, p+8), f32(b, p+12), f32(b, p+16)
-		if par == VFXWorldPosHash && validWorldPos(x, y, z) {
-			if idx, ok := instIdx[inst]; ok {
-				spawns[idx].HasPos = true
-				spawns[idx].Pos = [3]float32{x, y, z}
-			}
-		}
-		p += 24
-	}
-	// List 5: 24 B unit-quaternion records.
-	if n, ok := count(); !ok || !skip(n, 24) {
-		return nil, false
-	}
-	// List 1: 7 B end-of-instance records.
-	if n, ok := count(); !ok || !skip(n, 7) {
-		return nil, false
-	}
-	// List 6: point arrays, [u32][u32][u32 k][k x 16 B] per record.
-	n, ok = count()
-	if !ok || n < 0 {
-		return nil, false
-	}
-	for i := 0; i < n; i++ {
-		if p+12 > len(b) {
-			return nil, false
-		}
-		k := int(binary.LittleEndian.Uint32(b[p+8:]))
-		p += 12
-		if k < 0 || k*16 > len(b)-p {
-			return nil, false
-		}
-		p += k * 16
-	}
-	if p != len(b) {
-		return nil, false
-	}
-	return spawns, true
 }
 
 // ============================================================================

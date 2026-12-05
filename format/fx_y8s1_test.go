@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"math"
+	"reflect"
 	"testing"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
@@ -112,15 +113,16 @@ func TestDecodeFXSpawnsVersionedY8S1Exactness(t *testing.T) {
 	if _, err := format.DecodeFXSpawnsVersioned(cur, format.CodeY8S2-1); err == nil {
 		t.Fatal("masked-layout payload decoded on the Y8S1 path")
 	}
-	// And the Y8S1 layout must not be picked up without an explicit
-	// pre-Y8S2 version: selection is by codeVer, never by shape.
-	if _, err := format.DecodeFXSpawnsVersioned(payload, format.CodeY8S2); err == nil {
-		t.Fatal("Y8S1 payload decoded at CodeY8S2")
+	// DecodeFXSpawns also recognises the headerless layout by its
+	// shape (H-505), and must agree with the versioned Y8S1 path.
+	want, err := format.DecodeFXSpawnsVersioned(payload, format.CodeY8S2-1)
+	if err != nil {
+		t.Fatalf("Y8S1 path: %v", err)
 	}
-	if _, err := format.DecodeFXSpawnsVersioned(payload, 0); err == nil {
-		t.Fatal("Y8S1 payload decoded at codeVer 0")
-	}
-	if _, err := format.DecodeFXSpawns(payload); err == nil {
-		t.Fatal("Y8S1 payload decoded by DecodeFXSpawns")
+	for _, code := range []int{0, format.CodeY8S2} {
+		got, err := format.DecodeFXSpawnsVersioned(payload, code)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("codeVer %d: got %+v, %v; want %+v", code, got, err, want)
+		}
 	}
 }
