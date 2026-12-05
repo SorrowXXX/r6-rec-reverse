@@ -129,3 +129,68 @@ func TestFXKind3ScalarValue(t *testing.T) {
 		{10, 17}: levelUnknown, {17, 25}: levelProbable, {25, 29}: levelProbable, {29, 41}: levelUnknown,
 	})
 }
+
+// H-564: the Y9S2 3-table timeline and the 41 B kill list.
+func TestTimelineOldLayouts(t *testing.T) {
+	le := binary.LittleEndian
+	var y9 []byte
+	y9 = le.AppendUint32(y9, 0)
+	y9 = le.AppendUint32(y9, 1)
+	y9 = le.AppendUint32(y9, 17139)      // tick
+	y9 = le.AppendUint32(y9, 1)          // kind
+	y9 = le.AppendUint64(y9, 0xF062E8FA) // killer pawn
+	y9 = le.AppendUint32(y9, 3)          // team
+	y9 = append(y9, 1)                   // kill count
+	y9 = le.AppendUint32(y9, 1)
+	y9 = le.AppendUint32(y9, 2257)
+	y9 = le.AppendUint32(y9, 4)
+	c := &cur{b: y9, e: len(y9), o: &out{}}
+	gTimelineY9S2(c)
+	if c.bad || c.p != c.e {
+		t.Fatal("Y9S2 timeline not read exactly")
+	}
+	wantLevels(t, "Y9S2", spanLevels(len(y9), c.o), 0, map[[2]int]level{
+		{0, 8}: levelUnknown, {8, 29}: levelProbable, {29, 33}: levelUnknown, {33, 41}: levelProbable,
+	})
+	y9[12] = 2 // kind other than 1
+	c = &cur{b: y9, e: len(y9), o: &out{}}
+	gTimelineY9S2(c)
+	if !c.bad {
+		t.Fatal("Y9S2 timeline accepted kind 2")
+	}
+
+	k41 := le.AppendUint32(nil, 1)
+	k41 = append(k41, make([]byte, 41)...)
+	k41[4+40] = 1 // headshot
+	c = &cur{b: k41, e: len(k41), o: &out{}}
+	gTimelineY11S1(c)
+	if c.bad || c.p != c.e {
+		t.Fatal("41 B timeline not read exactly")
+	}
+	wantLevels(t, "41 B", spanLevels(len(k41), c.o), 0, map[[2]int]level{{0, 4}: levelUnknown, {4, 45}: levelProbable})
+}
+
+// H-565 / H-566: a zero decal tangent and the marker ping float.
+func TestDecalZeroTangentAndMarkerFlag(t *testing.T) {
+	le := binary.LittleEndian
+	d := le.AppendUint32(nil, 1)
+	d = append(d, make([]byte, 82)...)
+	s := newScanner(d)
+	c := &cur{b: d, e: len(d), o: &out{}}
+	s.gSmall(sec6F97, c)
+	if c.bad || c.p != c.e {
+		t.Fatal("decal not read exactly")
+	}
+	wantLevels(t, "decal", spanLevels(len(d), c.o), 4, map[[2]int]level{{56, 68}: levelProbable, {80, 82}: levelUnknown})
+
+	m := le.AppendUint16(nil, 1)
+	m = append(m, make([]byte, 55)...)
+	le.PutUint32(m[2+12:], 0x3F800000)
+	m = le.AppendUint16(m, 0)
+	c = &cur{b: m, e: len(m), o: &out{}}
+	s.gSmall(secC1C2, c)
+	if c.bad || c.p != c.e {
+		t.Fatal("marker not read exactly")
+	}
+	wantLevels(t, "marker", spanLevels(len(m), c.o), 2, map[[2]int]level{{12, 16}: levelProbable, {40, 44}: levelUnknown})
+}

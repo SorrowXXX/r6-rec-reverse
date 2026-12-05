@@ -436,8 +436,8 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				default:
 					c.take(4, levelFramed)
 				}
-				c.take(1, levelDecoded) // u8 type in {0..3} (0/1,398,044 violations)
-				c.take(7, levelFramed)  // 7 B uninitialized alignment padding
+				c.take(1, levelDecoded)  // u8 type in {0..3} (0/1,398,044 violations)
+				c.take(7, levelFramed)   // 7 B uninitialized alignment padding
 				c.take(8, levelProbable) // target entity ref (H-562)
 				switch {
 				case typ <= 1:
@@ -699,6 +699,9 @@ func (s *scanner) detectTimelineLayout() {
 			}
 		}
 	}
+	if checkAll(gTimelineY9S2) {
+		s.tlLayout = 4 // Y9S2 3-table layout
+	}
 }
 
 // ---- Small sections (H-314, H-334, H-335, H-337, H-339, H-340, H-412..414) --
@@ -723,6 +726,8 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			tn := float64(tx)*float64(tx) + float64(ty)*float64(ty) + float64(tz)*float64(tz)
 			if !math.IsNaN(tn) && !math.IsInf(tn, 0) && math.Abs(tn-1.0) < 0.01 {
 				c.take(12, levelDecoded)
+			} else if tn == 0 {
+				c.take(12, levelProbable) // no tangent: the axis is unit or exactly zero (H-565)
 			} else {
 				c.take(12, levelFramed)
 			}
@@ -761,6 +766,8 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			gTimelineY11S2(c)
 		case 3:
 			gTimelineY11S1(c)
+		case 4:
+			gTimelineY9S2(c)
 		default:
 			c.try(true,
 				func() { gTimelineTyped(c) },
@@ -809,7 +816,7 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		for i := 0; i < n && !c.bad; i++ {
 			if stride == 55 {
 				c.take(12, levelDecoded) // XYZ (H-413)
-				c.take(4, levelFramed)   // f32 (0 / 1.0)
+				c.take(4, levelProbable) // f32 1.0 on player pings (flag 0), else 0 (H-566)
 				c.take(8, levelDecoded)  // owner account id64 or pawn ref (721+709 / 1430)
 				c.take(8, levelProbable) // target object id
 				c.take(4, levelProbable) // flag (0=player, 1=red_scan, 2=live_track)
@@ -820,11 +827,18 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 				c.take(1, levelDecoded)  // cleared (== (XYZ==0), 1430/1430)
 				c.take(2, levelFramed)   // trailing flags
 			} else {
-				c.take(48, levelFramed)   // Y8S1 extended prefix
+				// Y7S4-Y8S1 (H-566): 48 B prefix of x64 pointers and stale
+				// bytes, then the 55 B fields with 11 B of tail.
+				c.take(48, levelFramed)
 				c.take(12, levelProbable) // XYZ
-				c.take(4, levelFramed)
-				c.take(8, levelProbable) // owner id
-				c.take(40, levelFramed)
+				c.take(4, levelProbable)  // f32 1.0 on player pings
+				c.take(8, levelProbable)  // owner id
+				c.take(12, levelProbable) // target object id, flag
+				c.take(4, levelProbable)  // alliance channel (3/4: 111/111)
+				c.take(4, levelFramed)    // source tag
+				c.take(8, levelProbable)  // ping number, kind code (1/2/3/6: 111/111)
+				c.take(1, levelProbable)  // cleared (== (XYZ==0), 111/111)
+				c.take(11, levelFramed)
 			}
 		}
 		m := c.u16()
@@ -979,5 +993,60 @@ func gTimelineY11S1(c *cur) {
 		c.bad = true
 		return
 	}
-	c.p = c.e
+	if l != 4+41*n || n == 0 {
+		c.p = c.e
+		return
+	}
+	// 41 B kill (Y10S3, H-564): [u32 tick][u32 kind][u64 killer pawn]
+	// [u64 killer id][u64 victim id][u64 weapon][u8 headshot].
+	for i := 0; i < n && !c.bad; i++ {
+		c.take(40, levelProbable)
+		if c.b[c.p] > 1 {
+			c.bad = true
+			return
+		}
+		c.take(1, levelProbable)
+	}
+}
+
+// gTimelineY9S2 parses the Y9S2 3-table TimelineChannel layout (H-564):
+// [u32 0] (an always-empty table), [u32 n] n x 21 B kills
+// [u32 tick][u32 kind 1][u64 killer pawn][u32 team][u8 killer's kill count],
+// [u32 m] m x 8 B phases [u32 tick][u32 phase].
+func gTimelineY9S2(c *cur) {
+	if c.u32() != 0 || c.bad {
+		c.bad = true
+		return
+	}
+	n := c.u32()
+	if c.bad || n > 4096 || int(n) > (c.e-c.p)/21 {
+		c.bad = true
+		return
+	}
+	for i := 0; i < int(n) && !c.bad; i++ {
+		if !c.need(21) {
+			return
+		}
+		if binary.LittleEndian.Uint32(c.b[c.p+4:]) != 1 {
+			c.bad = true
+			return
+		}
+		if tm := binary.LittleEndian.Uint32(c.b[c.p+16:]); tm > 16 {
+			c.bad = true
+			return
+		}
+		c.take(21, levelProbable)
+	}
+	m := c.u32()
+	if c.bad || m > 64 || int(m)*8 != c.e-c.p {
+		c.bad = true
+		return
+	}
+	for i := 0; i < int(m) && !c.bad; i++ {
+		if binary.LittleEndian.Uint32(c.b[c.p+4:]) > 64 {
+			c.bad = true
+			return
+		}
+		c.take(8, levelProbable)
+	}
 }
