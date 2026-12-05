@@ -40,12 +40,15 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	switch hdr {
 	case 0x18:
 	case 0x19:
-		c.take(8, levelFramed) // explicit header receiver (H-406)
+		c.take(8, levelProbable) // explicit header receiver ref (H-406, H-561)
 	default:
 		c.bad = true
 		return
 	}
-	c.take(16, levelFramed) // root ref8, class, n
+	// root ref8 (H-561: the view-model object the lot addresses, one per
+	// channel, also the receiver of its 0x23/0x1B ops), class, n.
+	c.take(8, levelProbable)
+	c.take(8, levelFramed)
 	if c.bad {
 		return
 	}
@@ -153,9 +156,24 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(8, levelFramed)  // H-309 falsified: u8 0x00 + 7 B uninit padding
 					c.take(4, levelDecoded) // AkPlayingID (a, seq; validated by List 7)
 					c.take(16, levelProbable)
-				} else {
+				} else if l0Prefix == 53 {
+					// Sound start (Y8S2-Y9S3, H-560): the Y9S4 layout with a
+					// 1-byte flag at +52. AkPlayingID +36 closed by List 7
+					// (99.99 % vs 12 % for seq+1).
 					c.take(8, levelProbable)
-					c.take(l0Prefix-8, levelFramed)
+					c.take(4, levelFramed)
+					c.take(16, levelProbable)
+					c.take(8, levelFramed)  // stale padding, as in Y9S4+ (H-309)
+					c.take(4, levelDecoded) // AkPlayingID (a, seq)
+					c.take(13, levelProbable)
+				} else {
+					// Sound start (Y7S4-Y8S1, H-560): +0 emitter ref, +8 u32,
+					// +12 asset id A (no A', no padding), +20 AkPlayingID,
+					// +24 carrier ref, +32 category, +36 u8 flag. No List 7
+					// in this era to check the id against.
+					c.take(8, levelProbable)
+					c.take(4, levelFramed)
+					c.take(l0Prefix-12, levelProbable)
 				}
 				for j := 0; j < nOpts && !c.bad; j++ {
 					kn := c.u8()
@@ -236,7 +254,10 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(4, levelDecoded)
 					c.take(3, levelFramed)
 				} else {
-					c.take(l5Size, levelFramed)
+					// Pre-Y9S4: [f32 fade_time][u32 AkPlayingID] (H-560): the
+					// id names an active List 0 sound on 98.8 % (Y8S2-Y9S3),
+					// 69 % in Y7S4-Y8S1 (no List 7 era).
+					c.take(8, levelProbable)
 				}
 			case 6: // localized-string id ...65 (8 B Y9S4+, 4 B pre-Y9S4, H-108)
 				if l6Size == 8 {
@@ -323,7 +344,15 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 					c.take(8, levelDecoded)  // victim pawn EntityB (H-505)
 					c.take(4, levelProbable) // role/tag
 				} else {
-					c.take(12, levelFramed)
+					// H-568: entity B with its tag: none (0, 0) or a ref
+					// with tag 1/2 (20 193 + 396 / 20 589 Y11S4 records).
+					eb := binary.LittleEndian.Uint64(c.b[c.p:])
+					tag := binary.LittleEndian.Uint32(c.b[c.p+8:])
+					if (eb == 0 && tag == 0) || (eb != 0 && (tag == 1 || tag == 2)) {
+						c.take(12, levelProbable)
+					} else {
+						c.take(12, levelFramed)
+					}
 				}
 			} else {
 				c.take(4, levelFramed)
@@ -346,6 +375,10 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			if lv, ok := fxParamHashes[ph]; ok {
 				c.markBack(c.p-4, lv)
 				c.take(12, lv)
+				if ph == 0x66B0F313 || ph == 0x4AB8E3F1 || ph == 0x301274B5 {
+					c.take(4, lv) // alpha of an RGBA colour (H-567: 0, 1 or n/255)
+					continue
+				}
 			} else {
 				c.take(12, levelProbable)
 			}
@@ -381,18 +414,21 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 			}
 			switch kind {
 			case 1:
-				c.take(1, levelFramed)
+				c.take(1, levelProbable)  // kind 1 = create (H-327)
 				c.take(4, levelProbable)  // instance id
 				c.take(8, levelProbable)  // asset id
 				c.take(16, levelProbable) // carrier refs r1, r2
 				c.take(5, levelFramed)
 			case 2:
-				c.take(1, levelFramed)
+				c.take(1, levelProbable) // kind 2 = destroy (H-327)
 				c.take(4, levelProbable) // instance id
 				c.take(1, levelFramed)
 			case 3:
-				// H-505: +9 is a 1-byte u8 value type in {0..3}; +10..+24 is 15 B of
-				// uninitialized SIMD alignment padding (strictly levelFramed!).
+				// H-505: +9 is a 1-byte u8 value type in {0..3}; +10..+16 is 7 B of
+				// uninitialized alignment padding (strictly levelFramed!). H-562:
+				// +17 is the target entity ref (H-327) and the type selects the
+				// value: 0 u32 (as list 2), 1 f32 (list 3), 2 vec4 (list 4),
+				// 3 quaternion (list 5); a scalar leaves 12 B of stale bytes.
 				op := binary.LittleEndian.Uint32(c.b[c.p+5:])
 				typ := c.b[c.p+9]
 				if typ > 3 {
@@ -401,18 +437,28 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				}
 				knownOp := (typ == 2 && (op == 0x89ABADD3 || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA)) ||
 					(typ == 3 && op == 0x5EE5E952)
-				c.take(1, levelFramed)
+				c.take(1, levelProbable) // kind 3 = set parameter (H-327)
 				c.take(4, levelProbable) // instance id
-				if lv, ok := fxParamHashes[op]; ok {
-					c.take(4, lv)
-				} else if knownOp {
+				opLv, opKnown := fxParamHashes[op]
+				switch {
+				case opKnown:
+					c.take(4, opLv)
+				case knownOp:
 					c.take(4, levelProbable) // known parameter hash (H-328, H-441, H-446)
-				} else {
+				default:
 					c.take(4, levelFramed)
 				}
-				c.take(1, levelDecoded) // u8 type in {0..3} (0/1,398,044 violations)
-				c.take(15, levelFramed) // 15 B uninitialized alignment padding
+				c.take(1, levelDecoded)  // u8 type in {0..3} (0/1,398,044 violations)
+				c.take(7, levelFramed)   // 7 B uninitialized alignment padding
+				c.take(8, levelProbable) // target entity ref (H-562)
 				switch {
+				case typ <= 1:
+					if opKnown {
+						c.take(4, opLv) // u32 / f32 value of a named parameter
+					} else {
+						c.take(4, levelFramed)
+					}
+					c.take(12, levelFramed) // stale bytes after a scalar
 				case typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C):
 					c.take(16, levelDecoded) // RGBA team colour (H-328, H-505 Pass B validated)
 				case typ == 2 && op == 0x89ABADD3:
@@ -665,6 +711,9 @@ func (s *scanner) detectTimelineLayout() {
 			}
 		}
 	}
+	if checkAll(gTimelineY9S2) {
+		s.tlLayout = 4 // Y9S2 3-table layout
+	}
 }
 
 // ---- Small sections (H-314, H-334, H-335, H-337, H-339, H-340, H-412..414) --
@@ -689,6 +738,8 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			tn := float64(tx)*float64(tx) + float64(ty)*float64(ty) + float64(tz)*float64(tz)
 			if !math.IsNaN(tn) && !math.IsInf(tn, 0) && math.Abs(tn-1.0) < 0.01 {
 				c.take(12, levelDecoded)
+			} else if tn == 0 {
+				c.take(12, levelProbable) // no tangent: the axis is unit or exactly zero (H-565)
 			} else {
 				c.take(12, levelFramed)
 			}
@@ -727,6 +778,8 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 			gTimelineY11S2(c)
 		case 3:
 			gTimelineY11S1(c)
+		case 4:
+			gTimelineY9S2(c)
 		default:
 			c.try(true,
 				func() { gTimelineTyped(c) },
@@ -774,23 +827,43 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		}
 		for i := 0; i < n && !c.bad; i++ {
 			if stride == 55 {
-				c.take(12, levelDecoded) // XYZ (H-413)
-				c.take(4, levelFramed)   // f32 (0 / 1.0)
-				c.take(8, levelDecoded)  // owner account id64 or pawn ref (721+709 / 1430)
-				c.take(8, levelProbable) // target object id
-				c.take(4, levelProbable) // flag (0=player, 1=red_scan, 2=live_track)
-				c.take(4, levelDecoded)  // alliance channel (3/4; 721/721)
-				c.take(4, levelFramed)   // source tag
-				c.take(4, levelDecoded)  // ping number (1..5)
-				c.take(4, levelDecoded)  // kind code (1/2/3/6)
-				c.take(1, levelDecoded)  // cleared (== (XYZ==0), 1430/1430)
-				c.take(2, levelFramed)   // trailing flags
+				c.take(12, levelDecoded)                  // XYZ (H-413)
+				c.take(4, markerPingLevel(c.b[c.p:], 20)) // f32 1.0 on player pings (flag 0), else 0 (H-566)
+				c.take(8, levelDecoded)                   // owner account id64 or pawn ref (721+709 / 1430)
+				c.take(8, levelProbable)                  // target object id
+				c.take(4, levelProbable)                  // flag (0=player, 1=red_scan, 2=live_track)
+				c.take(4, levelDecoded)                   // alliance channel (3/4; 721/721)
+				c.take(4, levelFramed)                    // source tag
+				c.take(4, levelDecoded)                   // ping number (1..5)
+				c.take(4, levelDecoded)                   // kind code (1/2/3/6)
+				c.take(1, levelDecoded)                   // cleared (== (XYZ==0), 1430/1430)
+				c.take(2, levelFramed)                    // trailing flags
 			} else {
-				c.take(48, levelFramed)   // Y8S1 extended prefix
-				c.take(12, levelProbable) // XYZ
-				c.take(4, levelFramed)
-				c.take(8, levelProbable) // owner id
-				c.take(40, levelFramed)
+				// Y7S4-Y8S1 (H-566): 48 B prefix of x64 pointers and stale
+				// bytes, then the 55 B fields with 11 B of tail. The fields
+				// count only when alliance, kind and cleared take their values.
+				r := c.b[c.p : c.p+112]
+				all := binary.LittleEndian.Uint32(r[84:])
+				kind := binary.LittleEndian.Uint32(r[96:])
+				xyz0 := binary.LittleEndian.Uint32(r[48:])|binary.LittleEndian.Uint32(r[52:])|binary.LittleEndian.Uint32(r[56:]) == 0
+				lv := levelFramed
+				if (all == 3 || all == 4) && (kind == 1 || kind == 2 || kind == 3 || kind == 6) && (r[100] == 1) == xyz0 && r[100] <= 1 {
+					lv = levelProbable
+				}
+				c.take(48, levelFramed)
+				c.take(12, lv) // XYZ
+				if lv == levelProbable {
+					c.take(4, markerPingLevel(r[60:], 20)) // f32 1.0 on player pings
+				} else {
+					c.take(4, levelFramed)
+				}
+				c.take(8, lv)          // owner id
+				c.take(12, lv)         // target object id, flag
+				c.take(4, lv)          // alliance channel (3/4: 111/111)
+				c.take(4, levelFramed) // source tag
+				c.take(8, lv)          // ping number, kind code (1/2/3/6: 111/111)
+				c.take(1, lv)          // cleared (== (XYZ==0), 111/111)
+				c.take(11, levelFramed)
 			}
 		}
 		m := c.u16()
@@ -836,6 +909,20 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 	default:
 		c.bad = true
 	}
+}
+
+// markerPingLevel scores the marker f32 at b[0:4] against the flag at
+// b[flagOff:]: 1.0 with flag 0 or 0.0 with flag 1 or 2 is probable (H-566).
+func markerPingLevel(b []byte, flagOff int) level {
+	if len(b) < flagOff+4 {
+		return levelFramed
+	}
+	w := binary.LittleEndian.Uint32(b)
+	flag := binary.LittleEndian.Uint32(b[flagOff:])
+	if (w == 0x3F800000 && flag == 0) || (w == 0 && (flag == 1 || flag == 2)) {
+		return levelProbable
+	}
+	return levelFramed
 }
 
 func gTimelineTyped(c *cur) {
@@ -945,5 +1032,60 @@ func gTimelineY11S1(c *cur) {
 		c.bad = true
 		return
 	}
-	c.p = c.e
+	if l != 4+41*n || n == 0 {
+		c.p = c.e
+		return
+	}
+	// 41 B kill (Y10S3, H-564): [u32 tick][u32 kind][u64 killer pawn]
+	// [u64 killer id][u64 victim id][u64 weapon][u8 headshot].
+	for i := 0; i < n && !c.bad; i++ {
+		c.take(40, levelProbable)
+		if c.b[c.p] > 1 {
+			c.bad = true
+			return
+		}
+		c.take(1, levelProbable)
+	}
+}
+
+// gTimelineY9S2 parses the Y9S2 3-table TimelineChannel layout (H-564):
+// [u32 0] (an always-empty table), [u32 n] n x 21 B kills
+// [u32 tick][u32 kind 1][u64 killer pawn][u32 team][u8 killer's kill count],
+// [u32 m] m x 8 B phases [u32 tick][u32 phase].
+func gTimelineY9S2(c *cur) {
+	if c.u32() != 0 || c.bad {
+		c.bad = true
+		return
+	}
+	n := c.u32()
+	if c.bad || n > 4096 || int(n) > (c.e-c.p)/21 {
+		c.bad = true
+		return
+	}
+	for i := 0; i < int(n) && !c.bad; i++ {
+		if !c.need(21) {
+			return
+		}
+		if binary.LittleEndian.Uint32(c.b[c.p+4:]) != 1 {
+			c.bad = true
+			return
+		}
+		if tm := binary.LittleEndian.Uint32(c.b[c.p+16:]); tm > 16 {
+			c.bad = true
+			return
+		}
+		c.take(21, levelProbable)
+	}
+	m := c.u32()
+	if c.bad || m > 64 || int(m)*8 != c.e-c.p {
+		c.bad = true
+		return
+	}
+	for i := 0; i < int(m) && !c.bad; i++ {
+		if binary.LittleEndian.Uint32(c.b[c.p+4:]) > 64 {
+			c.bad = true
+			return
+		}
+		c.take(8, levelProbable)
+	}
 }
