@@ -45,6 +45,11 @@ func (s *scanner) gEntityV4(c *cur, cls uint32) {
 		if m&0x80 != 0 {
 			gTransformV4(c, d[5:])
 		}
+		if cls == format.ClassPlayerV4 {
+			if u, ok := format.DecodePlayerUpdateV4(d); ok {
+				gPlayerV4(c, start, d, u)
+			}
+		}
 		c.p = c.e // remaining groups: framed by format.FrameUpdateV4
 	case w == archWordDestroyV4:
 		if len(d) != 4 {
@@ -97,6 +102,90 @@ func gTransformV4(c *cur, b []byte) {
 			lv = levelProbable
 		}
 		c.take(16, lv) // orientation quaternion
+	}
+}
+
+// gPlayerV4 marks the groups of a V4 player update decoded by
+// format.DecodePlayerUpdateV4 (H-460). Probable: the facing quaternion,
+// entity uids and list-item positions / quaternions of the 0x40 head, the uid of the 0x10 group, and in the 0x08
+// pose group the layer / node counts and per node the two node hashes, the
+// entity reference, the position, the quaternion and the two weights A / B;
+// the event list is read by gEventListV4. The other head fields, the layer
+// X/Y/Z/F1/F2 bytes and the node slot stay framed.
+func gPlayerV4(c *cur, start int, d []byte, u format.PlayerUpdateV4) {
+	put := func(a, n int) {
+		c.o.spans = append(c.o.spans, span{start + a, start + a + n, levelProbable})
+	}
+	if u.Head >= 0 {
+		h := u.HeadInfo
+		if h.UIDList >= 0 {
+			n := int(d[u.Head+h.UIDList])
+			put(u.Head+h.UIDList, 1+8*n) // [u8 cnt][cnt x entity uid]
+		}
+		if h.Quat >= 0 {
+			put(u.Head+h.Quat, 16) // facing quaternion
+		}
+		if h.UID >= 0 {
+			put(u.Head+h.UID, 8) // entity uid
+		}
+		for _, it := range h.Poses {
+			put(u.Head+it+3, 32) // list item: world position (w = 1) and quaternion
+		}
+	}
+	if u.Event >= 0 {
+		gEventListV4(c, start+u.Event, d[u.Event:])
+	}
+	if u.Group10 >= 0 {
+		put(u.Group10+4, 8) // entity uid
+	}
+	if u.Pose < 0 {
+		return
+	}
+	put(u.Pose, 1) // layer count
+	for _, ly := range u.Layers {
+		o := u.Pose + ly.Off
+		put(o+10, 1) // node count
+		for j, nd := range ly.Nodes {
+			n := o + 11 + j*format.PoseNodeLenV4
+			put(n, 16)    // node hash, second hash, entity reference
+			put(n+20, 32) // position (w = 1) and quaternion
+			if isWeightV4(nd.A) {
+				put(n+56, 4) // weight A
+			}
+			if isWeightV4(nd.B) {
+				put(n+60, 4) // weight B
+			}
+		}
+	}
+}
+
+// isWeightV4 reports a pose node weight: a value in [0, 1], or -1 (unset).
+func isWeightV4(v float32) bool { return v == -1 || v >= 0 && v <= 1 }
+
+// gEventListV4 marks a V4 event list at record offset at (H-461): the entry
+// count and each entry's byte count probable, dt decoded (it equals the
+// container time since the stream's previous event entry), the (index,
+// value) byte patches probable; markers and terminators stay framed, and so
+// does the payload of the non-patch form.
+func gEventListV4(c *cur, at int, b []byte) {
+	es, _, ok := format.DecodeEventListV4(b)
+	if !ok {
+		return
+	}
+	put := func(a, n int, l level) {
+		if n > 0 {
+			c.o.spans = append(c.o.spans, span{at + a, at + a + n, l})
+		}
+	}
+	put(0, 1, levelProbable) // entry count
+	for _, e := range es {
+		put(e.Off, 4, levelDecoded) // dt (s)
+		if e.Patch {
+			put(e.Off+7, 1, levelProbable)         // pair count
+			put(e.Off+9, 2*e.Count, levelProbable) // (index, value) patches
+		} else {
+			put(e.Off+5, 2, levelProbable) // byte count
+		}
 	}
 }
 

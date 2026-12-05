@@ -174,3 +174,127 @@ func TestContainerViewV4ShuffleControl(t *testing.T) {
 		t.Fatalf("shuffled entity records read: %d of %d", st.EntriesOK, st.Entries)
 	}
 }
+
+// playerPoseUpdateV4 is a player update of mask 0x08: a one-layer pose with
+// one node [hash][hash][entity uid][u32 0][pos w=1][quat][FF slot][A][B].
+func playerPoseUpdateV4() []byte {
+	b := binary.LittleEndian.AppendUint32(nil, archWordUpdateV4)
+	b = append(b, 0x08)
+	b = append(b, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1)
+	b = binary.LittleEndian.AppendUint32(b, 0x092BA12D)
+	b = binary.LittleEndian.AppendUint32(b, 0x092BA12D)
+	b = binary.LittleEndian.AppendUint64(b, 0xF001B8EF)
+	b = binary.LittleEndian.AppendUint32(b, 0)
+	b = putF32s(b, 0.2, -0.3, 0.1, 1)
+	b = putF32s(b, 0, 0.6, 0, 0.8)
+	b = append(b, 0xFF, 0xFF, 0xFF, 0xFF)
+	b = putF32s(b, 1, -1)
+	return append(b, 0, 0)
+}
+
+// The pose node hashes, entity reference, position and quaternion of a
+// player update are probable; the layer header bytes and node tail framed.
+func TestGEntityV4PlayerPose(t *testing.T) {
+	d := playerPoseUpdateV4()
+	var o out
+	c := &cur{b: d, e: len(d), o: &o}
+	(&scanner{}).gEntityV4(c, format.ClassPlayerV4)
+	if c.bad || c.p != c.e {
+		t.Fatal("player pose record not read")
+	}
+	lv := make([]level, len(d))
+	for _, sp := range o.spans {
+		for i := sp.a; i < sp.z; i++ {
+			lv[i] = sp.l
+		}
+	}
+	node := 5 + 12
+	for _, tc := range []struct {
+		off  int
+		want level
+	}{
+		{5, levelProbable},         // layer count
+		{6, 0},                     // layer X
+		{16, levelProbable},        // node count
+		{node, levelProbable},      // node hash
+		{node + 15, levelProbable}, // entity uid
+		{node + 16, 0},             // u32 0
+		{node + 20, levelProbable}, // position
+		{node + 51, levelProbable}, // quaternion
+		{node + 52, 0},             // slot
+		{node + 56, levelProbable}, // weight A (1)
+		{len(d) - 1, 0},            // F2
+	} {
+		if lv[tc.off] != tc.want {
+			t.Fatalf("byte %d level %v, want %v", tc.off, lv[tc.off], tc.want)
+		}
+	}
+}
+
+// Shuffled player pose records are not read.
+func TestContainerViewV4PlayerShuffle(t *testing.T) {
+	c := &rec.Container{
+		RegistryRows: []rec.RegistryRow{{Key: 1, Kind: secEntityV4, Payload: spawnV4(format.ClassPlayerV4)}},
+		Blocks:       []rec.Block{{Streams: []rec.Stream{{Kind: secEntityV4, Key: 1}}}},
+	}
+	for i := 0; i < 20; i++ {
+		c.Blocks[0].Streams[0].Records = append(c.Blocks[0].Streams[0].Records, rec.Record{Frame: uint32(i), Data: playerPoseUpdateV4()})
+	}
+	if st := scanV4(t, c, false).stats[secName(secEntityV4)]; st.EntriesOK != 20 {
+		t.Fatalf("player records read: %d of %d", st.EntriesOK, st.Entries)
+	}
+	if st := scanV4(t, c, true).stats[secName(secEntityV4)]; st.EntriesOK > 1 {
+		t.Fatalf("shuffled player records read: %d of %d", st.EntriesOK, st.Entries)
+	}
+}
+
+// The event list of a player update: count probable, dt decoded, patches
+// probable, the FF FF FF marker framed.
+func TestGEntityV4PlayerEvent(t *testing.T) {
+	d := binary.LittleEndian.AppendUint32(nil, archWordUpdateV4)
+	d = append(d, 0x28, 1)
+	d = putF32s(d, 0.0186)
+	d = append(d, 0xFF, 0xFF, 0xFF, 2, 0, 0x50, 0x58, 0xFF, 0x00, 0)
+	d = append(d, playerPoseUpdateV4()[5:]...)
+	var o out
+	c := &cur{b: d, e: len(d), o: &o}
+	(&scanner{}).gEntityV4(c, format.ClassPlayerV4)
+	if c.bad || c.p != c.e {
+		t.Fatal("player 0x28 record not read")
+	}
+	lv := make([]level, len(d))
+	for _, sp := range o.spans {
+		for i := sp.a; i < sp.z; i++ {
+			lv[i] = sp.l
+		}
+	}
+	for _, tc := range []struct {
+		off  int
+		want level
+	}{{5, levelProbable}, {6, levelDecoded}, {10, 0}, {13, levelProbable}, {14, 0}, {15, levelProbable}, {18, levelProbable}, {19, 0}} {
+		if lv[tc.off] != tc.want {
+			t.Fatalf("byte %d level %v, want %v", tc.off, lv[tc.off], tc.want)
+		}
+	}
+}
+
+// A node weight outside [0, 1] and other than -1 stays framed.
+func TestGEntityV4PlayerWeightGate(t *testing.T) {
+	d := playerPoseUpdateV4()
+	a := 5 + 12 + 56
+	binary.LittleEndian.PutUint32(d[a:], math.Float32bits(2))
+	var o out
+	c := &cur{b: d, e: len(d), o: &o}
+	(&scanner{}).gEntityV4(c, format.ClassPlayerV4)
+	if c.bad || c.p != c.e {
+		t.Fatal("record not read")
+	}
+	for _, sp := range o.spans {
+		if sp.a <= a && a < sp.z {
+			t.Fatalf("weight 2 marked %v", sp.l)
+		}
+		if sp.a <= a+4 && a+4 < sp.z && sp.l != levelProbable {
+			t.Fatalf("weight B marked %v", sp.l)
+		}
+	}
+}
