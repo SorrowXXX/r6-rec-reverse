@@ -345,7 +345,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 					c.take(4, levelProbable) // role/tag
 				} else {
 					// H-568: entity B with its tag: none (0, 0) or a ref
-					// with tag 1/2 (20 193 + 392 / 20 585 Y11S4 records).
+					// with tag 1/2 (20 193 + 396 / 20 589 Y11S4 records).
 					eb := binary.LittleEndian.Uint64(c.b[c.p:])
 					tag := binary.LittleEndian.Uint32(c.b[c.p+8:])
 					if (eb == 0 && tag == 0) || (eb != 0 && (tag == 1 || tag == 2)) {
