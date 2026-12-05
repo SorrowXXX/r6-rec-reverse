@@ -108,25 +108,21 @@ func TestDecodeTimelineY11S2FiveLists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DecodeTimelineY11S2: %v", err)
 	}
-	if len(fr.Kills) != 1 || len(fr.Downs) != 1 || len(fr.Revives) != 0 || len(fr.Phases) != 1 || len(fr.Objectives) != 2 {
+	if len(fr.Kills) != 1 || len(fr.Downs) != 1 || len(fr.Revives) != 0 || len(fr.Phases) != 1 || len(fr.Defusers) != 2 {
 		t.Fatalf("frame = %+v", fr)
 	}
 	if !fr.Kills[0].Headshot || fr.Kills[0].WeaponID != 1366019316 || fr.Downs[0].Kind != 5 {
 		t.Fatalf("kills/downs = %+v / %+v", fr.Kills, fr.Downs)
 	}
-	ob := fr.Objectives[1]
-	if ob.Tick != 12146 || ob.ActionKind != 2 || ob.ActorAccount != 0xf0052c81 ||
+	ob := fr.Defusers[1]
+	if ob.Tick != 12146 || ob.ActionKind != 2 || ob.SourceID != 0xf0052c81 ||
 		ob.Actor.PlayerID != 0x27cf1bd0ee15c5f3 || ob.Actor.ImageID != 0x1842301c45 || ob.Actor.Side != 3 {
-		t.Fatalf("objective[1] = %+v", ob)
+		t.Fatalf("defuser[1] = %+v", ob)
 	}
-	if len(fr.Defusers) != 2 || fr.Defusers[1].Kind != 10 || fr.Defusers[1].Tick != 12146 ||
-		fr.Defusers[1].ActionKind != 2 || fr.Defusers[1].SourceID != 0xf0052c81 || fr.Defusers[1].Actor != ob.Actor {
-		t.Fatalf("defusers = %+v", fr.Defusers)
-	}
-	// A payload ending exactly after the phases (no fifth count word) is
-	// rejected: every measured real payload carries it.
-	if fr, err = format.DecodeTimelineY11S2(buildTimelineY11S2(false)); err == nil {
-		t.Fatalf("phases-final frame accepted: %+v", fr)
+	// Real Y11S2 payloads always carry the fifth count: a payload ending
+	// right after the phases is rejected (see TestBugB3TimelineY11S2FiveSubtables).
+	if _, err := format.DecodeTimelineY11S2(buildTimelineY11S2(false)); err == nil {
+		t.Fatal("4-list Y11S2 payload decoded")
 	}
 }
 

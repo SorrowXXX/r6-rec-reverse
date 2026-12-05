@@ -56,7 +56,7 @@ var GameModes = map[uint64]string{
 	209215315989: "SecureArea",
 	400168582901: "QuickMatchBomb",
 	400321939999: "Hostage",
-	400321940654: "QuickMatchSecureArea",
+	400321940654: "SecureArea",
 	418172027444: "Bomb",
 	425619794687: "Bomb",
 	434939246757: "Bomb",

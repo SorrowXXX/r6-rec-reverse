@@ -9,8 +9,8 @@ import (
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
-// rayValue builds one tag 0x06 value of total size sz (46 pre-Y11S4,
-// 62 in Y11S4): u16, origin, 1.0, unit direction, 0, longer distance,
+// rayValue builds one tag 0x06 value of total size sz (46 before Y11S3,
+// 62 from Y11S3): u16, origin, 1.0, unit direction, 0, longer distance,
 // impact distance, u32, padding.
 func rayValue(sz int, origin, dir [3]float32, da, db float32) []byte {
 	v := make([]byte, sz)
@@ -83,5 +83,31 @@ func TestDecodeBulletRaysInDGroup(t *testing.T) {
 	// second trace (the walk desyncs and stops instead of guessing).
 	if rays := format.DecodeBulletRaysInDGroup(dGroup(ray62, ray62), 0); len(rays) > 1 {
 		t.Fatalf("y11s4 bytes with old sizes = %+v", rays)
+	}
+}
+
+// The wide sizes start in Y11S3, tags 0x07 and 0x08 are walked over, tag
+// 0x0A has the same 0x1000 long form as tag 0x02, and the two distances
+// are returned as RangeM and ImpactM.
+func TestDecodeBulletRaysInDGroupY11S3AndTags(t *testing.T) {
+	ray62 := tagVal(0x06, rayValue(62, [3]float32{5, 6, 1.5}, [3]float32{0, 1, 0}, 30, 12))
+	t07 := tagVal(0x07, make([]byte, 18))
+	t08 := tagVal(0x08, make([]byte, 6))
+	long0A := make([]byte, 14+32+8)
+	binary.LittleEndian.PutUint16(long0A, 0x1000)
+	binary.LittleEndian.PutUint32(long0A[34:], 8)
+	g := dGroup(t07, t08, tagVal(0x0A, long0A), ray62)
+	rays := format.DecodeBulletRaysInDGroup(g, format.CodeY11S3)
+	if len(rays) != 1 || !rays[0].Wide66 || rays[0].RangeM != 30 || rays[0].ImpactM != 12 || rays[0].DistM != 12 {
+		t.Fatalf("Y11S3 group = %+v", rays)
+	}
+	// With the older sizes the walk loses its place after the first wide
+	// trace, so the second one is not read.
+	two := dGroup(ray62, ray62)
+	if rays := format.DecodeBulletRaysInDGroup(two, format.CodeY11S3); len(rays) != 2 {
+		t.Fatalf("Y11S3 sizes = %+v", rays)
+	}
+	if rays := format.DecodeBulletRaysInDGroup(two, format.CodeY11S3-1); len(rays) != 1 {
+		t.Fatalf("pre-Y11S3 sizes = %+v", rays)
 	}
 }

@@ -439,9 +439,9 @@ func TestPass5NewDecodersAndCatalogs(t *testing.T) {
 	w32(0)
 	w32(0)
 	w32(0) // quats, stops, clouds
-	spawns, err := DecodeFXSpawnsVersioned(fx.Bytes(), CodeY8S2-1)
+	spawns, err := DecodeFXSpawns(fx.Bytes())
 	if err != nil || len(spawns) != 1 || !spawns[0].HasPos || spawns[0].Pos[0] != 5.0 {
-		t.Fatalf("DecodeFXSpawnsVersioned Y8S1 headerless: err=%v spawns=%+v", err, spawns)
+		t.Fatalf("DecodeFXSpawns Y8S1 headerless: err=%v spawns=%+v", err, spawns)
 	}
 
 	// 6. CameraEffectChannel.
@@ -612,8 +612,8 @@ func TestPass5AdversarialRegressions(t *testing.T) {
 		hdrless := make([]byte, 12)
 		binary.LittleEndian.PutUint32(hdrless[0:], 0) // 0 spawns
 		binary.LittleEndian.PutUint32(hdrless[4:], badCount)
-		if _, err := DecodeFXSpawnsVersioned(hdrless, CodeY8S2-1); err == nil {
-			t.Fatalf("DecodeFXSpawnsVersioned(headerless) accepted overflowing count 0x%08X", badCount)
+		if _, err := DecodeFXSpawns(hdrless); err == nil {
+			t.Fatalf("DecodeFXSpawns(headerless) accepted overflowing count 0x%08X", badCount)
 		}
 	}
 }

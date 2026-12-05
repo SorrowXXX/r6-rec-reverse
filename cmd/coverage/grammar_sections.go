@@ -251,23 +251,20 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(12, levelProbable)
 				}
 				c.take(4, levelFramed)
-			case 3: // [id8][group u32][val u32]: Wwise SetSwitch (H-341, H-444, H-504, H-509)
+			case 3: // [id8][group u32][val u32]: Wwise SetSwitch (H-341, H-504, H-509)
 				if !c.need(16) {
 					return
 				}
 				c.take(8, s.soundObjectLevel(binary.LittleEndian.Uint64(c.b[c.p:])))
 				grp := c.u32()
-				glv, gok := soundSwitchGroups[grp]
-				if gok {
-					c.markBack(c.p-4, glv)
+				if lv, ok := soundSwitchGroups[grp]; ok {
+					c.markBack(c.p-4, lv)
 				}
 				val := c.u32()
 				if lv, ok := soundSwitchEnums[val]; ok {
 					c.markBack(c.p-4, lv)
-				} else if gok {
-					c.markBack(c.p-4, levelProbable) // value of a known switch group (H-444, 2m-voxel purity)
 				}
-			case 4: // [id8][param_hash u32][f32 val]: Wwise SetRTPCValue (H-341, H-444, H-446, H-504, H-509)
+			case 4: // [id8][param_hash u32][f32 val]: Wwise SetRTPCValue (H-341, H-504, H-509)
 				if !c.need(16) {
 					return
 				}
@@ -284,9 +281,9 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				} else {
 					c.take(4, levelFramed)
 				}
-			case 5: // [f32 fade_time][u32 AkPlayingID][3B flags] (11 B Y9S4+, 8 B pre-Y9S4); links to the active List 0 sound (H-336 validated 18 339/18 339; fade time 0..0.30s H-446)
+			case 5: // [f32 param][u32 AkPlayingID][3B flags] (11 B Y9S4+, 8 B pre-Y9S4)
 				if l5Size == 11 {
-					c.take(4, levelProbable)
+					c.take(4, levelFramed)
 					c.take(4, levelDecoded)
 					c.take(3, levelFramed)
 				} else {
@@ -295,13 +292,13 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					// 69 % in Y7S4-Y8S1 (no List 7 era).
 					c.take(8, levelProbable)
 				}
-			case 6: // localized-string id ...65 (8 B Y9S4+, 4 B pre-Y9S4, H-108)
+			case 6: // localized-string id ...65 (8 B Y9S4+, 4 B pre-Y9S4)
 				if l6Size == 8 {
 					c.take(8, levelProbable)
 				} else {
 					c.take(l6Size, levelFramed)
 				}
-			case 7: // [ref8][u32 AkPlayingID]: end of List 0 sound with the same key (H-330, 99.9996%)
+			case 7: // [ref8][u32 AkPlayingID]: end of List 0 sound (H-330, 99.9996%)
 				c.take(12, levelDecoded)
 			default:
 				c.take(d354Size[i], levelFramed)
@@ -479,17 +476,12 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 					c.bad = true
 					return
 				}
-				knownOp := (typ == 2 && (op == 0x89ABADD3 || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA)) ||
-					(typ == 3 && op == 0x5EE5E952)
 				c.take(1, levelProbable)      // kind 3 = set parameter (H-327)
 				c.take(4, s.fxIDLevel(c.p-1)) // instance id (H-573)
 				opLv, opKnown := fxParamHashes[op]
-				switch {
-				case opKnown:
+				if opKnown {
 					c.take(4, opLv)
-				case knownOp:
-					c.take(4, levelProbable) // known parameter hash (H-328, H-441, H-446)
-				default:
+				} else {
 					c.take(4, levelFramed)
 				}
 				c.take(1, levelDecoded)                                           // u8 type in {0..3} (0/1,398,044 violations)
@@ -506,12 +498,12 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				case typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C):
 					c.take(16, levelDecoded) // RGBA team colour (H-328, H-505 Pass B validated)
 				case typ == 2 && op == 0x89ABADD3:
-					c.take(16, levelProbable) // RGBA colour (H-441)
+					c.take(16, levelProbable) // RGBA colour (x intensity) (H-441, PR #6)
 				case typ == 2 && (op == format.VFXWorldPosHash || op == 0x60C808E6 || op == 0x17CF3870 || op == 0x06886AFA):
-					c.take(12, levelProbable) // world XYZ position (H-441, H-446)
+					c.take(12, levelProbable) // world XYZ position (H-441, H-446, PR #6)
 					c.take(4, levelFramed)    // 0.0 / 1.0 homogeneous
 				case typ == 3 && op == 0x5EE5E952:
-					c.take(16, levelProbable) // unit orientation quaternion (H-441)
+					c.take(16, levelProbable) // unit orientation quaternion (H-441, PR #6)
 				default:
 					c.take(16, levelFramed)
 				}

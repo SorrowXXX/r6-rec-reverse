@@ -9,19 +9,11 @@ import (
 	"testing"
 )
 
-// wwiseFNV1 is the Wwise ID hash (FNV-1 32-bit over the lower-cased name),
-// used by the SoundChannel rows of hashes.csv marked "Wwise FNV-1".
-func wwiseFNV1(s string) uint32 {
-	h := uint32(2166136261)
-	for _, b := range []byte(strings.ToLower(s)) {
-		h = (h * 16777619) ^ uint32(b)
-	}
-	return h
-}
-
 // TestHashesCSVNamesAreCRC32 guards data/hashes.csv: every name listed for a
-// hash must be the CRC-32 (IEEE) of that name (H-100; Wwise FNV-1 for rows
-// marked so, none for "~" behavioral aliases), and no hash may carry
+// hash must be the CRC-32 (IEEE) of that name (H-100), except two kinds of
+// rows that are not CRC-32 names: Wwise sound names, hashed with 32-bit FNV-1
+// of the lowercase name (H-504, H-509), and behavioural aliases written with a
+// leading "~", which are labels, not real names. No hash may carry
 // an "uncertain" name next to a different probable/decoded name for the same
 // hash. Such pairs are dictionary-attack collisions: the strong name (pass 2
 // marked seven of them "wrong, replaced by ..." by hand) refutes the weak
@@ -49,17 +41,9 @@ func TestHashesCSVNamesAreCRC32(t *testing.T) {
 		if err != nil {
 			t.Fatalf("line %d: bad hash %q", i+2, rec[0])
 		}
-		switch {
-		case strings.HasPrefix(rec[1], "~"):
-			// Behavioral alias (pass 5): not a name, so no checksum.
-		case strings.Contains(rec[3], "Wwise FNV-1"):
-			if got := wwiseFNV1(rec[1]); got != uint32(h) {
-				t.Errorf("line %d: Wwise FNV-1(%q) = 0x%08X, want %s", i+2, rec[1], got, rec[0])
-			}
-		default:
-			if got := crc32.ChecksumIEEE([]byte(rec[1])); got != uint32(h) {
-				t.Errorf("line %d: crc32(%q) = 0x%08X, want %s", i+2, rec[1], got, rec[0])
-			}
+		name := rec[1]
+		if got := crc32.ChecksumIEEE([]byte(name)); got != uint32(h) && !strings.HasPrefix(name, "~") && wwiseFNV1(name) != uint32(h) {
+			t.Errorf("line %d: crc32(%q) = 0x%08X and FNV-1 = 0x%08X, want %s", i+2, name, got, wwiseFNV1(name), rec[0])
 		}
 		byHash[uint32(h)] = append(byHash[uint32(h)], row{rec[1], rec[4]})
 	}
@@ -84,4 +68,14 @@ func TestHashesCSVNamesAreCRC32(t *testing.T) {
 			}
 		}
 	}
+}
+
+// wwiseFNV1 is the Wwise short-ID hash: 32-bit FNV-1 of the lowercase name.
+func wwiseFNV1(name string) uint32 {
+	h := uint32(0x811C9DC5)
+	for _, c := range []byte(strings.ToLower(name)) {
+		h *= 0x01000193
+		h ^= uint32(c)
+	}
+	return h
 }

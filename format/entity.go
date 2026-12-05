@@ -8,7 +8,6 @@ import (
 
 // AnimTableMarker is CRC32("Faction"), which precedes [len1 u16][schemaHash u32][len2 u16]
 // only in full-state player P-packets carrying an S&0x02 tag vector (~0.5 % of blocks).
-// It is a P-packet S&0x02 animation-tag category hash, kept exported for compatibility;
 // DetectAnimBlob locates the schema signature directly and no longer requires this marker.
 var AnimTableMarker = []byte{0x0C, 0xB2, 0xB9, 0x4C} // 0x4CB9B20C
 
@@ -563,8 +562,7 @@ func DecodeRealBlast(pay []byte) (RealBlastUpdate, bool) {
 // DecodeRealBlastHoles parses all multi-group RealBlast destruction holes from
 // an EntityChannel 0xFE857360 payload (including the 4-byte 0xFE857360 archetype).
 // Supports both the Y11S1-Y11S3 4-byte header gap (n at s+4, holes at s+8) and
-// the Y11S4 5-byte gap (extra 0x00 byte at s+4, n at s+5, holes at s+9), through
-// DecodeRealBlast; a collapse-only update (no holes) returns ok=false.
+// the Y11S4 5-byte gap (extra 0x00 byte at s+4, n at s+5, holes at s+9).
 func DecodeRealBlastHoles(pay []byte) ([]RealBlastHole, bool) {
 	u, ok := DecodeRealBlast(pay)
 	if !ok || len(u.Holes) == 0 {
@@ -590,7 +588,7 @@ type BulletRay struct {
 	DistM   float32 // distance to the impact: ImpactM when valid (Origin + DistM*Dir is < 0.3 m from a decal in 80 % of the traces), else RangeM
 	RangeM  float32 // +35 ray/penetration range (m)
 	ImpactM float32 // +39 primary impact distance (m)
-	Wide66  bool    // true for the wide variant (62-byte tag 0x06 value); exact from DecodeBulletRaysInDGroup, from the pattern scan only known when the trace is followed by tag 0x03
+	Wide66  bool    // true for the wide variant (62-byte tag 0x06 value, Y11S3+); exact from DecodeBulletRaysInDGroup, from the pattern scan only known when the trace is followed by tag 0x03
 }
 
 // rayLen is the length of the part common to both variants: tag, u16, origin,
@@ -598,31 +596,33 @@ type BulletRay struct {
 const rayLen = 47
 
 // weaponDTagSizes is the value size per tag of the weapon D group
-// (H-212, H-229; Y11S4 sizes H-236). It mirrors class266DTag in the
-// coverage grammar (cmd/coverage/rules.go), which reads 98.7 % of the
-// weapon D records exactly.
-var weaponDTagSizes = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 46, 0x09: 10, 0x0A: 14}
+// (H-212, H-229; wide sizes H-236). It mirrors class266DTag and
+// class266DTagY11S4 in the coverage grammar (cmd/coverage/rules.go,
+// gD266). Tags 0x02 and 0x0A have longer forms, see
+// DecodeBulletRaysInDGroup.
+var weaponDTagSizes = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 46, 0x07: 18, 0x08: 6, 0x09: 10, 0x0A: 14}
 
-var weaponDTagSizesY11S4 = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 62, 0x09: 18, 0x0A: 14}
+// weaponDTagSizesWide holds the sizes used from Y11S3 on: tag 0x06 grows
+// to 62 bytes and tag 0x09 to 18.
+var weaponDTagSizesWide = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 62, 0x07: 18, 0x08: 6, 0x09: 18, 0x0A: 14}
 
 // DecodeBulletRaysInDGroup reads the shot traces of a weapon D group by
 // walking its tags in order: [u8 n] n x [u8 tag][value]. Unlike
 // DecodeBulletRays it never pattern-matches, so ray-like bytes inside
-// another tag's value are not reported, and the 62-byte Y11S4 form of
+// another tag's value are not reported, and the wide (62-byte) form of
 // tag 0x06 is recognised from the tag size itself instead of from the
 // tag that happens to follow the trace (the failure behind the up to
 // 0.2 % false traces of the pattern scan, docs/STATUS.md). The walk
 // stops at the first unknown tag or overrun and returns the traces read
-// so far. codeVer is the header code version; values >= CodeY11S4 (and
-// only those) select the Y11S4 tag sizes. A codeVer of 0 means the
-// pre-Y11S4 sizes.
+// so far. codeVer is the header code version: values >= CodeY11S3 select
+// the wide sizes, anything lower (including 0) the older ones.
 func DecodeBulletRaysInDGroup(d []byte, codeVer int) []BulletRay {
 	if len(d) < 1 {
 		return nil
 	}
 	sizes := weaponDTagSizes
-	if codeVer >= CodeY11S4 {
-		sizes = weaponDTagSizesY11S4
+	if codeVer >= CodeY11S3 {
+		sizes = weaponDTagSizesWide
 	}
 	n := int(d[0])
 	p := 1
@@ -637,11 +637,17 @@ func DecodeBulletRaysInDGroup(d []byte, codeVer int) []BulletRay {
 			break
 		}
 		v := p + 1 // value start
-		// Longer forms of tags 0x02 and 0x0A (H-229, probable).
-		if tag == 0x02 && v+2 <= len(d) && d[v+1] == 0x10 {
-			sz += 32 // 4 x id64
-		} else if tag == 0x0A && v+6 <= len(d) && binary.LittleEndian.Uint32(d[v+2:]) == 8 {
-			sz += 8
+		// Longer forms (H-229, probable): bit 0x1000 of the leading u16
+		// adds 4 x id64 to tags 0x02 and 0x0A, and a tag 0x0A whose u32
+		// after that is 8 carries 8 more bytes.
+		if (tag == 0x02 || tag == 0x0A) && v+2 <= len(d) && binary.LittleEndian.Uint16(d[v:])&0x1000 != 0 {
+			sz += 32
+		}
+		if tag == 0x0A {
+			sub := v + sz - 12 // the u32 follows the u16 and the optional id64s
+			if sub+4 <= len(d) && binary.LittleEndian.Uint32(d[sub:]) == 8 {
+				sz += 8
+			}
 		}
 		if v+sz > len(d) {
 			break
@@ -658,8 +664,8 @@ func DecodeBulletRaysInDGroup(d []byte, codeVer int) []BulletRay {
 }
 
 // parseBulletRayValue decodes one tag 0x06 value: u16, origin XYZ, f32 1.0,
-// unit direction, f32 0, f32 RangeM (longer distance), f32 ImpactM
-// (distance to the impact), u32, then any season padding (H-229).
+// unit direction, f32 0, f32 (longer distance, meaning unknown), f32
+// distance to the impact, u32, then any season padding (H-229).
 func parseBulletRayValue(v []byte) (BulletRay, bool) {
 	if len(v) < 46 || binary.LittleEndian.Uint32(v[14:]) != 0x3F800000 || binary.LittleEndian.Uint32(v[30:]) != 0 {
 		return BulletRay{}, false

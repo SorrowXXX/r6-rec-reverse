@@ -417,6 +417,27 @@ var knownHashes = map[uint32]knownHash{
 	0xF436CA5F: {"IsOverdriveActivated", Probable},
 	0xF799693C: {"HasSignalBeenLost", Confirmed},
 	0xFE3CED6F: {"MasteryStage", Confirmed},
+	// Pass 5 (H-506): net-new literal IEEE CRC-32 HUD properties (49 Y11S4 rounds).
+	0x10145FEA: {"ActiveReticleTypeChangedEvent", Confirmed},
+	0x27B31851: {"EquippedWeaponTypeChangedEvent", Confirmed},
+	0x595E515D: {"PlatformFamilyIcons", Confirmed},
+	0x80AE7750: {"TeamSharedLoadoutItemList", Confirmed},
+	0x462DCD4A: {"IsReverseFriendlyFireActive", Confirmed},
+	0x744ABA96: {"ChatConsentType", Confirmed},
+	0xBF36DF7F: {"Team0VM", Confirmed},
+	0xBEF4B548: {"Team1VM", Confirmed},
+	0xBF29B310: {"Team0Role", Confirmed},
+	0x82499AA0: {"Team1Role", Confirmed},
+	0xA0ADB131: {"Team0RoundState", Confirmed},
+	0x61236EF1: {"Team1RoundState", Confirmed},
+	0xD4396D75: {"ShortPlayerNameLoc", Confirmed},
+	0x443FC874: {"FearMineItems", Probable},
+	0x95082C6E: {"TriggeredFearMines", Probable},
+	0x857FB6C0: {"DeployedIcon", Probable},
+	0xA849510B: {"ActivationCodeIcon", Probable},
+	0x03C74BCE: {"ActivationCodeCount", Probable},
+	0x84ECB690: {"UpdateDisplayedHealth", Probable},
+	0x14C6C425: {"Result", Probable},
 
 	// Behavioral aliases from format.HUDPropertyCatalog (H-400, probable).
 	0x1227E7A1: {"~DefuserTimerRatio", Probable},
@@ -429,6 +450,7 @@ var knownHashes = map[uint32]knownHash{
 	0xD2D4A331: {"~MatchPlants", Probable},
 	0xDB2E1510: {"~ViewedDeviceVM", Probable},
 	0xE5E8CAB8: {"~CountdownBeepPulse", Probable},
+
 	// H-449 (Y11S4, 11 rounds): names from game strings, and behaviour aliases
 	// ("~", no literal name) checked against the round timeline.
 	0x2A16C374: {"IsPassiveReloading", Probable},
@@ -443,31 +465,19 @@ var knownHashes = map[uint32]knownHash{
 	// vocabulary; the class comes from the executable functions that use the
 	// hash next to known property hashes. Team0/Team1 pairs differ only in
 	// that digit (checked through CRC-32 linearity).
-	0xA0ADB131: {"Team0RoundState (2 lost, 3 won, 4 won with the defuser planted)", Confirmed},
-	0x61236EF1: {"Team1RoundState (2 lost, 3 won, 4 won with the defuser planted)", Confirmed},
-	0xBF36DF7F: {"Team0VM", Confirmed},
-	0xBEF4B548: {"Team1VM", Confirmed},
-	0xBF29B310: {"Team0Role (1 or 2, opposite to Team1Role)", Confirmed},
-	0x82499AA0: {"Team1Role (1 or 2, opposite to Team0Role)", Confirmed},
 	0x5E3A5273: {"HasUnlimitedAmmo", Probable},
 	// H-450, second round: game UI identifiers (from the game data) that share a
 	// word with the hash's view model, alone or joined with one common word.
 	0x6B830155: {"IsLosingSignal", Probable},
-	0x462DCD4A: {"IsReverseFriendlyFireActive", Confirmed},
 	0xBCACE5ED: {"TeamSpecificGadgetVM", Probable},
 	0xBF0A4D3D: {"IsInventoryWheelEnabled", Probable},
 	0x8D86C8DC: {"GameModePlayerModuleVM", Probable},
-	0x595E515D: {"PlatformFamilyIcons", Confirmed},
 	0xB508FDAD: {"AlternatePlatformFamilyIcon", Probable},
-	0xD4396D75: {"ShortPlayerNameLoc", Confirmed},
 	0x9729D5B1: {"ForceResetMultiKill", Probable},
 	0x8335321A: {"LegendaryCollectionIcon", Probable},
 	0x0FBF04B5: {"OperatorEffectsShort", Probable},
 	0x588EB1AB: {"MasteryDedicationLevel", Probable},
-	0x80AE7750: {"TeamSharedLoadoutItemList", Confirmed},
 	0x91A3D0E9: {"MinimapFloorPlan", Probable},
-	0x10145FEA: {"ActiveReticleTypeChangedEvent", Confirmed},
-	0x27B31851: {"EquippedWeaponTypeChangedEvent", Confirmed},
 	0x94A7418D: {"PreTrackablePlayers", Probable},
 	// H-450 round 5: one-word edits of known names, game phrases, CRC-linearity pairs.
 	0xBCD91DD5: {"DeathmarkProgressRatio", Probable},
@@ -518,15 +528,6 @@ var knownHashes = map[uint32]knownHash{
 	0x63236075: {"IsCloseToSurface", Probable},
 	0xE1B8AF1F: {"IsSecondaryWeaponAWeapon", Probable},
 	0xC59B724D: {"IsOperatorAbilityAWeapon", Probable},
-	// Pass 5 (H-506): net-new literal IEEE CRC-32 HUD properties (49 Y11S4 rounds).
-	0x744ABA96: {"ChatConsentType", Confirmed},
-	0x443FC874: {"FearMineItems", Probable},
-	0x95082C6E: {"TriggeredFearMines", Probable},
-	0x857FB6C0: {"DeployedIcon", Probable},
-	0xA849510B: {"ActivationCodeIcon", Probable},
-	0x03C74BCE: {"ActivationCodeCount", Probable},
-	0x84ECB690: {"UpdateDisplayedHealth", Probable},
-	0x14C6C425: {"Result", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
@@ -778,15 +779,11 @@ var boneHashes = map[uint32]string{
 	0xF270290A: "Bone033", 0x6C14BCA9: "Bone034", 0x1B138C3F: "Bone035", 0x821ADD85: "Bone036",
 }
 
-// holsterHashes: unresolved behavioral holster / mount socket hashes seen in
-// Lists L (H-401, H-441, probable). The literal socket names of 0x6FA387E3,
-// 0xFB24C4BB and 0x8E904DC4 are in boneHashes (H-502). Wire hashes 0x6FA387E3 /
-// 0xFB24C4BB / 0x83D81C2B (players) and 0x092BA12D (weapon holder attach,
-// type 0x03) account for >1.1M Lists L items in Y11S4.
+// holsterHashes: unresolved behavioral holster / mount socket hashes (probable).
 var holsterHashes = map[uint32]string{
 	0x88BE4F87: "~SecondaryHolsterB",
-	0x83D81C2B: "~PlayerHolsterC",
-	0x092BA12D: "~WeaponHolderAttach",
+	0x83D81C2B: "~PlayerHolsterC",     // player Lists L socket (PR #6, H-441)
+	0x092BA12D: "~WeaponHolderAttach", // weapon holder attach, type 0x03 (PR #6, H-441)
 }
 
 // playerDBitSize: fixed field sizes of the Y11S1 player D group (group 0x08, H-208).
@@ -915,8 +912,6 @@ var playerBlockFields = []struct {
 // or r >= 0.99 independent validation to levelDecoded; stained 1-byte slots are
 // omitted so uninitialized padding bytes remain strictly levelFramed.
 // Sub-block 1 = [u32 0x02BA][698 B], sub-block 2 = [u32 0x10][16 B all-zero].
-// +0x018, +0x058 and +0x29C (H-440/H-441 operator words) are stained lanes and
-// stay framed (H-501 Pass B).
 var playerBlockFieldsY11S4 = []struct {
 	Off   int
 	Width int
@@ -925,118 +920,118 @@ var playerBlockFieldsY11S4 = []struct {
 }{
 	{0x000, 4, "sub-block 1 length header (0x02BA = 698 B)", levelDecoded},
 	{0x004, 4, "death marker (100% == (Loco==6), 344/344 kills)", levelDecoded},
-	{0x010, 4, "operator ability word (Skopos shell swap)", levelProbable},
+	{0x010, 4, "operator ability word (Skopos shell swap)", levelProbable}, // PR #6
 	{0x01C, 4, "stance u32 (0=stand, 1=crouch, 2=prone)", levelDecoded},
-	{0x020, 4, "posture / death state word (r=+0.53 vs prone)", levelProbable},
-	{0x024, 4, "stance / rappel transition state (78% triggered on stance change)", levelProbable},
-	{0x028, 4, "hit reaction / flinch state (80% triggered on damage hit)", levelProbable},
-	{0x02C, 4, "last hit damage type (0=AR, 1=SMG, 3=DMR, 5=shotgun, 6=MP, 9=explosive)", levelProbable},
-	{0x030, 4, "target speed (r=+0.749 vs vxy)", levelProbable},
-	{0x034, 4, "movement direction deg (r=-0.880)", levelProbable},
-	{0x038, 4, "last hit side (1=front, 2=back, 3=left, 4=right, 6=blast)", levelProbable},
+	{0x020, 4, "posture / death state word", levelProbable},
+	{0x024, 4, "stance / rappel transition state (78% triggered on stance change)", levelProbable}, // PR #6
+	{0x028, 4, "hit reaction / flinch state (80% triggered on damage hit)", levelProbable},         // PR #6
+	{0x02C, 4, "last hit damage type", levelProbable},
+	{0x030, 4, "target speed", levelProbable},
+	{0x034, 4, "movement direction deg (sin r=-0.924)", levelProbable},
+	{0x038, 4, "last hit side (1=front, 2=back, 3=left, 4=right)", levelProbable},
 	{0x03C, 4, "last hit zone ({1, 17} = head, 341/344)", levelDecoded},
-	{0x040, 4, "gadget id picked up or retrieved (Y11S3 +96 pickup, PR #18)", levelProbable},
-	{0x044, 4, "item id: gadget, ability, drone, 207 reinforcement, 213 defuser (Y11S3 +72, PR #18); action id (0x0CF = wall reinforce)", levelProbable},
-	{0x048, 4, "item category: 1 throw, 7 drone, 8 deploy, 11 ability (Y11S3 +64, PR #18)", levelProbable},
-	{0x04C, 4, "equipped weapon/gadget grip state A (91% on +0x070 swap, lockstep +0x07C)", levelProbable},
-	{0x054, 4, "item phase: 1 take out, 2 hold, 3 release, 12 placing, 13 put away (Y11S3 +68, PR #18)", levelProbable},
+	{0x040, 4, "gadget id picked up or retrieved (Y11S3 +96 pickup, PR #18)", levelProbable}, // PR #6
+	{0x044, 4, "action id (0x0CF = wall reinforce)", levelProbable},
+	{0x048, 4, "item category: 1 throw, 7 drone, 8 deploy, 11 ability (Y11S3 +64, PR #18)", levelProbable},              // PR #6
+	{0x04C, 4, "equipped weapon/gadget grip state A (91% on +0x070 swap, lockstep +0x07C)", levelProbable},              // PR #6
+	{0x054, 4, "item phase: 1 take out, 2 hold, 3 release, 12 placing, 13 put away (Y11S3 +68, PR #18)", levelProbable}, // PR #6
 	{0x060, 4, "locomotion state (0=ground, 5=obs, 6=dead, 7=dbno, 12=rappel)", levelDecoded},
-	{0x064, 4, "phone / observation-tool state (r=+0.798 vs Loco==5)", levelProbable},
+	{0x064, 4, "phone / observation-tool state (r=+0.798 vs Loco==5)", levelProbable}, // PR #6
 	{0x068, 4, "weapon ready blend (1.0 -> 0.0 on death/reload)", levelProbable},
-	{0x06C, 4, "shield bearer flag A (Blackbeard/Blitz); shield equipped flag", levelProbable},
-	{0x070, 4, "hands: 2 reloading (93.7 % / 99.9 % vs HUD IsReloading), 11 non-firearm in hand (PR #18); weapon action enum (2=reload, 3=fire)", levelProbable},
-	{0x074, 4, "equipped weapon blend 0..1 (r=+0.67 vs EquippedWeaponType)", levelProbable},
-	{0x07C, 4, "equipped weapon/gadget grip state B (80% on +0x070 swap)", levelProbable},
-	{0x080, 4, "vault state / type (r=+0.915 vs Loco==4)", levelProbable},
-	{0x084, 4, "operator ability word (Doc Stim Pistol state {1..7}, 273/273 Doc-only)", levelProbable},
-	{0x088, 4, "rappel latched wall param A (zero before rappel)", levelProbable},
-	{0x08C, 4, "weapon swap phase: 2 putting away, 1 drawing (43/43 swaps, PR #18; 2 at death)", levelProbable},
-	{0x090, 4, "rappel latched wall param B (zero before rappel)", levelProbable},
+	{0x06C, 4, "shield equipped flag", levelProbable},
+	{0x070, 4, "weapon action enum (2=reload, 3=fire)", levelProbable},
+	{0x074, 4, "equipment blend 0..1", levelProbable},
+	{0x07C, 4, "equipped weapon/gadget grip state B (80% on +0x070 swap)", levelProbable},               // PR #6
+	{0x080, 4, "vault state / type (r=+0.915 vs Loco==4)", levelProbable},                               // PR #6
+	{0x084, 4, "operator ability word (Doc Stim Pistol state {1..7}, 273/273 Doc-only)", levelProbable}, // PR #6
+	{0x088, 4, "rappel latched wall param A (zero before rappel)", levelProbable},                       // PR #6
+	{0x08C, 4, "0 -> 2 at death", levelProbable},
+	{0x090, 4, "rappel latched wall param B (zero before rappel)", levelProbable}, // PR #6
 	{0x094, 4, "lean target angle {-90, 0, +90}", levelDecoded},
-	{0x098, 4, "gait (0=idle..4=sprint, 5=airborne/dead)", levelProbable},
-	{0x09C, 4, "shield bearer flag B (Blackbeard/Blitz)", levelProbable},
-	{0x0A0, 4, "ladder climb latched state A", levelProbable},
-	{0x0A4, 4, "operator ability word (Ash)", levelProbable},
-	{0x0A8, 4, "DBNO / bleedout state A (r=+0.455 vs DBNO)", levelProbable},
-	{0x0B0, 4, "locomotion / rappel graph sub-state (r=-0.874 vs rappel)", levelProbable},
-	{0x0B4, 4, "movement gait phase (r=-0.686 vs idle)", levelProbable},
+	{0x098, 4, "gait (0..5)", levelProbable},
+	{0x09C, 4, "shield bearer flag B (Blackbeard/Blitz)", levelProbable},                  // PR #6
+	{0x0A0, 4, "ladder climb latched state A", levelProbable},                             // PR #6
+	{0x0A4, 4, "operator ability word (Ash)", levelProbable},                              // PR #6
+	{0x0A8, 4, "DBNO / bleedout state A (r=+0.455 vs DBNO)", levelProbable},               // PR #6
+	{0x0B0, 4, "locomotion / rappel graph sub-state (r=-0.874 vs rappel)", levelProbable}, // PR #6
+	{0x0B4, 4, "movement gait phase (r=-0.686 vs idle)", levelProbable},                   // PR #6
 	{0x0B8, 4, "state-name CRC (Undefined/Started)", levelProbable},
 	{0x0BC, 4, "state-name CRC (Undefined/Started/Finished)", levelProbable},
-	{0x0C4, 4, "DBNO / bleedout state B (r=+0.455 vs DBNO)", levelProbable},
-	{0x0C8, 4, "timed gadget fuse/arming f32 (0.5/0.6/2.8s: Ash/Solid Snake/Thorn/Wamai)", levelProbable},
+	{0x0C4, 4, "DBNO / bleedout state B (r=+0.455 vs DBNO)", levelProbable},                               // PR #6
+	{0x0C8, 4, "timed gadget fuse/arming f32 (0.5/0.6/2.8s: Ash/Solid Snake/Thorn/Wamai)", levelProbable}, // PR #6
 	{0x0D4, 4, "state-name CRC (Intro/Cancel/Perform/Outro)", levelProbable},
-	{0x0D8, 4, "reinforcing action duration f32 (4.5s wall / 2.9..3.5s hatch)", levelProbable},
+	{0x0D8, 4, "reinforcing action duration f32 (4.5s wall / 2.9..3.5s hatch)", levelProbable}, // PR #6
 	{0x0E4, 4, "ground aim pitch deg (r=0.999907 vs D bit 1)", levelDecoded},
-	{0x0E8, 4, "timed gadget state (=3: Ash/Solid Snake/Thorn/Wamai)", levelProbable},
-	{0x0F0, 4, "operator ability word (Lion)", levelProbable},
-	{0x0F4, 4, "rappel blend/timing f32 (r=+0.391 vs rappel)", levelProbable},
-	{0x100, 4, "torso aim-to-body yaw twist deg (meanAbsErr=2.21 deg vs bodyYaw-aimYaw)", levelProbable},
+	{0x0E8, 4, "timed gadget state (=3: Ash/Solid Snake/Thorn/Wamai)", levelProbable}, // PR #6
+	{0x0F0, 4, "operator ability word (Lion)", levelProbable},                         // PR #6
+	{0x0F4, 4, "rappel blend/timing f32 (r=+0.391 vs rappel)", levelProbable},         // PR #6
+	{0x100, 4, "aim-body yaw difference deg", levelProbable},
 	{0x104, 4, "stance blend (1 - u32(+01C), 99.998%)", levelDecoded},
 	{0x108, 4, "leaning flag (100% == (+094 != 0))", levelDecoded},
-	{0x10C, 4, "operator ability word (Blitz flash trigger)", levelProbable},
-	{0x114, 4, "ADS transition timer 0..0.80s (r=+0.558 vs ADS)", levelProbable},
+	{0x10C, 4, "operator ability word (Blitz flash trigger)", levelProbable}, // PR #6
+	{0x114, 4, "ADS transition duration s", levelProbable},
 	{0x118, 4, "ADS f32 mirror (r=0.9926 vs HUD IsAiming)", levelDecoded},
-	{0x120, 4, "melee / strike action state ({5, 6, 7}, lockstep +0x200/+0x204, ads=0/92)", levelProbable},
-	{0x124, 4, "shield pitch/angle (Blackbeard/Blitz)", levelProbable},
-	{0x128, 4, "launcher / ability angle (Doc/Hibana/Solid Snake)", levelProbable},
-	{0x134, 4, "posture / death state word (r=+0.72 vs prone)", levelProbable},
-	{0x140, 4, "ladder climb latched state B", levelProbable},
-	{0x144, 4, "ladder climb latched height", levelProbable},
-	{0x148, 4, "horizontal speed m/s (r=+0.897 vs vxy)", levelProbable},
-	{0x14C, 4, "movement direction copy (r=-0.879)", levelProbable},
-	{0x150, 4, "toggled underbarrel/breach/shield ability progress (Buck/Maverick/Blackbeard)", levelProbable},
-	{0x154, 4, "toggled underbarrel/breach/shield ability flag (100% lockstep +0x150)", levelProbable},
+	{0x120, 4, "melee / strike action state ({5, 6, 7}, lockstep +0x200/+0x204, ads=0/92)", levelProbable}, // PR #6
+	{0x124, 4, "shield pitch/angle (Blackbeard/Blitz)", levelProbable},                                     // PR #6
+	{0x128, 4, "launcher / ability angle (Doc/Hibana/Solid Snake)", levelProbable},                         // PR #6
+	{0x134, 4, "posture / death state word", levelProbable},
+	{0x140, 4, "ladder climb latched state B", levelProbable}, // PR #6
+	{0x144, 4, "ladder climb latched height", levelProbable},  // PR #6
+	{0x148, 4, "horizontal speed m/s (r=0.861 vs transform)", levelProbable},
+	{0x14C, 4, "movement direction copy (cos r=0.957)", levelProbable},
+	{0x150, 4, "toggled underbarrel/breach/shield ability progress (Buck/Maverick/Blackbeard)", levelProbable}, // PR #6
+	{0x154, 4, "toggled underbarrel/breach/shield ability flag (100% lockstep +0x150)", levelProbable},         // PR #6
 	{0x158, 4, "ADS state {1=ADS, 2=hip}", levelDecoded},
 	{0x15C, 4, "ADS flag {0, 1} (r=0.9926 vs HUD IsAiming)", levelDecoded},
-	{0x16C, 4, "action / interaction progress clock (0..1 at +1.0/s)", levelProbable},
-	{0x170, 4, "operator ability word (Kapkan EDD)", levelProbable},
-	{0x174, 4, "interaction progress state (100% lockstep with +0x16C/+0x180)", levelProbable},
-	{0x178, 4, "weapon swap transition word (100% triggered on +0x070 swap); direction-name CRC (0/Front/Back)", levelProbable},
-	{0x17C, 4, "interaction progress duration (100% lockstep with +0x16C/+0x180)", levelProbable},
-	{0x180, 4, "action progress damping decay (100% lockstep with +0x16C)", levelProbable},
-	{0x188, 4, "vertical velocity / fall speed (r=+0.633 vs vz); ground slope / elevation angle", levelProbable},
-	{0x18C, 4, "latched movement/landing flag (99.6% lockstep with +0x190 ramp)", levelProbable},
-	{0x190, 4, "latched movement/landing ramp timer f32 (99.6% lockstep with +0x18C)", levelProbable},
+	{0x16C, 4, "action / interaction progress clock (0..1 at +1.0/s)", levelProbable},          // PR #6
+	{0x170, 4, "operator ability word (Kapkan EDD)", levelProbable},                            // PR #6
+	{0x174, 4, "interaction progress state (100% lockstep with +0x16C/+0x180)", levelProbable}, // PR #6
+	{0x178, 4, "direction-name CRC (0/Front/Back)", levelProbable},
+	{0x17C, 4, "interaction progress duration (100% lockstep with +0x16C/+0x180)", levelProbable}, // PR #6
+	{0x180, 4, "action progress damping decay (100% lockstep with +0x16C)", levelProbable},        // PR #6
+	{0x188, 4, "ground slope / elevation angle", levelProbable},
+	{0x18C, 4, "latched movement/landing flag (99.6% lockstep with +0x190 ramp)", levelProbable},      // PR #6
+	{0x190, 4, "latched movement/landing ramp timer f32 (99.6% lockstep with +0x18C)", levelProbable}, // PR #6
 	{0x198, 4, "request-state CRC (NotRequested/Requested)", levelProbable},
-	{0x19C, 4, "launcher / underbarrel mode {2, 3} (Ash/Buck/Kaid/Nomad/Solid Snake)", levelProbable},
-	{0x1A0, 4, "yaw angular speed opposite sign (r=-0.849)", levelProbable},
-	{0x1A4, 4, "left/right foot stride phase {1, 2} (1=right lifted 65%, 2=left lifted 66%)", levelProbable},
-	{0x1AC, 4, "weapon class of the held weapon (fixed per weapon; 4 pistols, 7 shotguns, 8 DMRs, PR #18)", levelProbable},
-	{0x1B4, 4, "deploying / interacting flag (r=+0.466 vs reinforcing)", levelProbable},
-	{0x1C8, 4, "attacker gadget action flag (Gridlock/Nomad/Osa/Thatcher)", levelProbable},
+	{0x19C, 4, "launcher / underbarrel mode {2, 3} (Ash/Buck/Kaid/Nomad/Solid Snake)", levelProbable}, // PR #6
+	{0x1A0, 4, "yaw angular speed opposite sign", levelProbable},
+	{0x1A4, 4, "left/right foot stride phase {1, 2} (1=right lifted 65%, 2=left lifted 66%)", levelProbable},               // PR #6
+	{0x1AC, 4, "weapon class of the held weapon (fixed per weapon; 4 pistols, 7 shotguns, 8 DMRs, PR #18)", levelProbable}, // PR #6
+	{0x1B4, 4, "deploying / interacting flag (r=+0.466 vs reinforcing)", levelProbable},                                    // PR #6
+	{0x1C8, 4, "attacker gadget action flag (Gridlock/Nomad/Osa/Thatcher)", levelProbable},                                 // PR #6
 	{0x1D0, 4, "ADS blend [0, 1]", levelDecoded},
-	{0x1D4, 4, "timed interaction block flag (=1, lockstep +0x1D8/+0x1DC)", levelProbable},
-	{0x1D8, 4, "timed interaction block id ({24, 28}, lockstep +0x1D4/+0x1DC)", levelProbable},
-	{0x1DC, 4, "timed interaction block duration f32 (3.8..9.0s, lockstep +0x1D4/+0x1D8)", levelProbable},
-	{0x1E0, 4, "operator-exclusive packed flag (Jager/Thunderbird/Warden, 15,053/15,053)", levelProbable},
-	{0x1E4, 4, "rappel mode / inverted state (r=+0.878 vs rappel)", levelProbable},
-	{0x1E8, 4, "prone crawl transition flag (r=+0.448 vs prone)", levelProbable},
-	{0x1F0, 4, "ever-rappelled latched flag A (100% 0 before / 1 after rappel)", levelProbable},
-	{0x1FC, 4, "ladder climb entry flag (100% triggered on Loco 0->2)", levelProbable},
-	{0x200, 4, "melee / strike sub-state ({1, 2, 7}, 100% lockstep +0x120/+0x204)", levelProbable},
-	{0x204, 4, "melee / strike target id ({3..10} active, latches -1; lockstep +0x120/+0x200)", levelProbable},
-	{0x208, 4, "health/mobility scalar 0.5..1.0 (r=+0.777 vs Health)", levelProbable},
-	{0x210, 4, "operator ability word (Lion)", levelProbable},
-	{0x218, 4, "attacker-only float param (Ash/Lion/Ram/Solid Snake/Thatcher/Thermite)", levelProbable},
-	{0x224, 4, "rappel duration split f32 (3.830s -> 2.365s + 1.465s; 100% atk, 24/24 trans in rappel)", levelProbable},
-	{0x228, 4, "rappel latched param C (zero before rappel)", levelProbable},
-	{0x22C, 4, "weapon equip sub-state (100% lockstep with +0x018)", levelProbable},
-	{0x230, 4, "rappel latched param D (zero before rappel)", levelProbable},
-	{0x234, 4, "ever-rappelled latched flag B (lockstep with +0x1F0)", levelProbable},
-	{0x238, 4, "airborne vault-over flag (308/308 in loco==4 && gait==5)", levelProbable},
-	{0x24C, 4, "equipped weapon active state duration s (shot/equip/reload)", levelProbable},
+	{0x1D4, 4, "timed interaction block flag (=1, lockstep +0x1D8/+0x1DC)", levelProbable},                     // PR #6
+	{0x1D8, 4, "timed interaction block id ({24, 28}, lockstep +0x1D4/+0x1DC)", levelProbable},                 // PR #6
+	{0x1DC, 4, "timed interaction block duration f32 (3.8..9.0s, lockstep +0x1D4/+0x1D8)", levelProbable},      // PR #6
+	{0x1E0, 4, "operator-exclusive packed flag (Jager/Thunderbird/Warden, 15,053/15,053)", levelProbable},      // PR #6
+	{0x1E4, 4, "rappel mode / inverted state (r=+0.878 vs rappel)", levelProbable},                             // PR #6
+	{0x1E8, 4, "prone crawl transition flag (r=+0.448 vs prone)", levelProbable},                               // PR #6
+	{0x1F0, 4, "ever-rappelled latched flag A (100% 0 before / 1 after rappel)", levelProbable},                // PR #6
+	{0x1FC, 4, "ladder climb entry flag (100% triggered on Loco 0->2)", levelProbable},                         // PR #6
+	{0x200, 4, "melee / strike sub-state ({1, 2, 7}, 100% lockstep +0x120/+0x204)", levelProbable},             // PR #6
+	{0x204, 4, "melee / strike target id ({3..10} active, latches -1; lockstep +0x120/+0x200)", levelProbable}, // PR #6
+	{0x208, 4, "health-associated scalar", levelProbable},
+	{0x210, 4, "operator ability word (Lion)", levelProbable},                                                           // PR #6
+	{0x218, 4, "attacker-only float param (Ash/Lion/Ram/Solid Snake/Thatcher/Thermite)", levelProbable},                 // PR #6
+	{0x224, 4, "rappel duration split f32 (3.830s -> 2.365s + 1.465s; 100% atk, 24/24 trans in rappel)", levelProbable}, // PR #6
+	{0x228, 4, "rappel latched param C (zero before rappel)", levelProbable},                                            // PR #6
+	{0x22C, 4, "weapon equip sub-state (100% lockstep with +0x018)", levelProbable},                                     // PR #6
+	{0x230, 4, "rappel latched param D (zero before rappel)", levelProbable},                                            // PR #6
+	{0x234, 4, "ever-rappelled latched flag B (lockstep with +0x1F0)", levelProbable},                                   // PR #6
+	{0x238, 4, "airborne vault-over flag (308/308 in loco==4 && gait==5)", levelProbable},                               // PR #6
+	{0x24C, 4, "equipped weapon active state duration s (shot/equip/reload)", levelProbable},                            // PR #6
 	{0x25C, 4, "f32 1.0 -> 0.0 at death", levelProbable},
-	{0x260, 4, "firing / recoil cycle phase ({1, 2} per shot, 3 burst-end; 97.9% with WeaponBlock 4/5)", levelProbable},
-	{0x264, 4, "fire mode of the held weapon: 0 automatic, 3 semi-automatic or pump (fixed per class, PR #18)", levelProbable},
-	{0x268, 4, "paired 0.833s transition timing A (0.133 / 0.233s, complement +0x26C)", levelProbable},
-	{0x26C, 4, "paired 0.833s transition timing B (0.700 / 0.600s, complement +0x268)", levelProbable},
-	{0x270, 4, "DBNO / prone flag (r=+0.411 vs DBNO)", levelProbable},
-	{0x278, 4, "DBNO state C (r=+0.618 vs DBNO)", levelProbable},
+	{0x260, 4, "firing / recoil cycle phase ({1, 2} per shot, 3 burst-end; 97.9% with WeaponBlock 4/5)", levelProbable},        // PR #6
+	{0x264, 4, "fire mode of the held weapon: 0 automatic, 3 semi-automatic or pump (fixed per class, PR #18)", levelProbable}, // PR #6
+	{0x268, 4, "paired 0.833s transition timing A (0.133 / 0.233s, complement +0x26C)", levelProbable},                         // PR #6
+	{0x26C, 4, "paired 0.833s transition timing B (0.700 / 0.600s, complement +0x268)", levelProbable},                         // PR #6
+	{0x270, 4, "DBNO / prone flag (r=+0.411 vs DBNO)", levelProbable},                                                          // PR #6
+	{0x278, 4, "DBNO state C (r=+0.618 vs DBNO)", levelProbable},                                                               // PR #6
 	{0x280, 4, "held weapon phase (99.98% bit-exact with Weapon +018)", levelDecoded},
 	{0x28C, 4, "reload substate 0..5 (r=0.9983 vs HUD IsReloading)", levelDecoded},
 	{0x290, 4, "held weapon +01C mirror", levelProbable},
-	{0x2A0, 4, "one-handed gadget stance blend A (Blackbeard/Blitz/IQ/Nomad)", levelProbable},
-	{0x2A4, 4, "one-handed gadget stance blend B (Blackbeard/Blitz/IQ/Nomad)", levelProbable},
+	{0x2A0, 4, "one-handed gadget stance blend A (Blackbeard/Blitz/IQ/Nomad)", levelProbable}, // PR #6
+	{0x2A4, 4, "one-handed gadget stance blend B (Blackbeard/Blitz/IQ/Nomad)", levelProbable}, // PR #6
 	{0x2BE, 4, "sub-block 2 length header (0x10 = 16 B)", levelDecoded},
 }
 
@@ -1453,13 +1448,12 @@ var soundSwitchEnums = map[uint32]level{
 	0x3EA956EF: levelProbable, 0xAC7BD0FE: levelProbable,
 }
 
-// SoundChannel List 4 float parameter hashes, some shared with Player D
-// (H-341, H-441, H-504, H-509).
+// SoundChannel List 4 float parameter hashes (H-341, H-504, H-509).
 const (
-	rtpcPawnSpeed  uint32 = 0xA644FE30 // gp_f_characterspeed (also Player D bit 20 (Y11S1) / 19 (Y11S4)); r=0.615 vs speed in Y11S1
+	rtpcPawnSpeed  uint32 = 0xA644FE30 // gp_f_characterspeed (also Player D bit 19/20)
 	rtpcSpeed2     uint32 = 0x407A86F5 // pawn movement speed m/s (r=0.816 vs P+148)
-	rtpcPawnList18 uint32 = 0xDB16A235 // gp_f_mobility = OperatorArmorRTPC: armor rating {0,50,100} = 1/2/3-armor (65/65 ops pure; Player D bit 18/19 & Sound List 4)
-	rtpcPawnShield uint32 = 0x72803565 // gp_f_shield (125/125 shield-capable ops); the second Player D bit 18/19 RTPC (H-441 "rtpcPawnList18B")
+	rtpcPawnList18 uint32 = 0xDB16A235 // gp_f_mobility / armor rating {0,50,100} (65/65 ops pure)
+	rtpcPawnShield uint32 = 0x72803565 // gp_f_shield (125/125 shield-capable ops)
 )
 
 var soundRTPCs = map[uint32]level{
@@ -1478,12 +1472,12 @@ var soundRTPCs = map[uint32]level{
 	0xFB13007A: levelProbable, // portal indicator magnitude
 	0xF634093A: levelProbable, // auto-fire burst shot count
 	0x3A68E666: levelProbable, // quantized drone motor speed (r=0.694)
-	// H-444/H-446 spatial acoustic RTPCs (2m-voxel purity, probable).
-	0x51E1C244: levelProbable, // spatial acoustic zone RTPC (92.9% 2m-voxel pure)
-	0x15EBD459: levelProbable, // spatial acoustic zone binary flag (92.2% 2m-voxel pure, [0,1])
-	0x0FAD1811: levelProbable, // spatial acoustic zone binary flag (85.8% 2m-voxel pure, [0,1])
-	0xB6D72E81: levelProbable, // spatial acoustic height/clearance RTPC (75.5% 2m-voxel pure, 0.10..2.46)
-	0x1F68B577: levelProbable, // transient emitter propagation distance (0.07..42.05m, 100% 0x1D9/0x1DA)
+	// PR #6 (H-441, probable, behavioral; not name-verified):
+	0x51E1C244: levelProbable, // spatial acoustic zone (92.9% 2 m voxel pure)
+	0x15EBD459: levelProbable, // spatial acoustic zone flag {0, 1} (92.2% 2 m voxel pure)
+	0x0FAD1811: levelProbable, // spatial acoustic zone flag {0, 1} (85.8% 2 m voxel pure)
+	0xB6D72E81: levelProbable, // spatial acoustic height / clearance (75.5% 2 m voxel pure)
+	0x1F68B577: levelProbable, // transient emitter propagation distance (0.07..42.05 m)
 }
 
 // FXChannel verified IEEE CRC-32 parameter hashes (H-505, H-509).
@@ -1498,14 +1492,18 @@ var fxParamHashes = map[uint32]level{
 	0x1EA8E1BF: levelProbable, // FX_BULLET_TRACER_DIRECTION (11r/6m < 20r)
 	0x5EE5E952: levelDecoded,  // surface normal quaternion (100% specular reflection law)
 	0xD096B6C7: levelDecoded,  // reflected ray quaternion (100% specular reflection law)
-	// H-441/H-446 parameter hashes (probable).
-	0x586975EF: levelProbable, // list 2: 1:1 lockstep boolean enable flag (100% == 1, 10,224x)
-	0x4AE6B21F: levelProbable, // list 2: 1:1 lockstep boolean enable flag (100% == 1, 10,224x)
-	0x3E3DC88F: levelProbable, // list 2: discrete mode enum ({3, 4, 6}, 3,520x)
-	0x77EC438C: levelProbable, // list 3: FX intensity/colour scalar (H-328, 76% of list 3)
-	0x87174651: levelProbable, // list 3: normalized [0,1] scalar (1:1 lockstep 0xD096B6C7)
-	0x3B94D8AE: levelProbable, // list 3: normalized [0,1] scalar (1:1 lockstep 0xD096B6C7)
-	0xF790E0F5: levelProbable, // list 3: normalized [0,1] blend/decay scalar
+	// PR #6 (H-441, H-446, probable, behavioral; not name-verified):
+	0x586975EF: levelProbable, // list 2 boolean enable flag (100% == 1, lockstep 0x4AE6B21F)
+	0x4AE6B21F: levelProbable, // list 2 boolean enable flag (100% == 1, lockstep 0x586975EF)
+	0x3E3DC88F: levelProbable, // list 2 discrete mode enum {3, 4, 6}
+	0x77EC438C: levelProbable, // FX intensity / colour scalar (H-328)
+	0x87174651: levelProbable, // normalized [0, 1] scalar (lockstep 0xD096B6C7)
+	0x3B94D8AE: levelProbable, // normalized [0, 1] scalar (lockstep 0xD096B6C7)
+	0xF790E0F5: levelProbable, // normalized [0, 1] blend / decay scalar
+	0x89ABADD3: levelProbable, // list 7 kind 3 RGBA colour op
+	0x60C808E6: levelProbable, // list 7 kind 3 world position op
+	0x17CF3870: levelProbable, // list 7 kind 3 world position op
+	0x06886AFA: levelProbable, // list 7 kind 3 world position op
 	// H-563 IEEE CRC-32 names (probable: one search hit each, values fit).
 	0x3318D90A: levelProbable, // FX_TEAM (lists 2/3, values 3/4/5)
 	0x62991771: levelProbable, // FX_RADIUS (list 3, 0..4.3)

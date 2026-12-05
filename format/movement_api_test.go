@@ -17,8 +17,7 @@ func buildTestAnimBlob(schemaHash uint32, stance, loco, gait uint32, lean, ads, 
 	binary.LittleEndian.PutUint32(blob[0:4], sc.Hash)
 	binary.LittleEndian.PutUint16(blob[4:6], sc.Len2)
 	if sc.Len1-sc.Len2 == 28 {
-		// Second sub-block header [u32 n2 = 16] after the first sub-block,
-		// checked by DetectAnimBlob for two-sub-block schemas.
+		// Sub-block 2 header: [u32 16][16 B], as in real player blobs.
 		binary.LittleEndian.PutUint32(blob[8+int(sc.Len2):], 16)
 	}
 	binary.LittleEndian.PutUint32(blob[sc.Loco:], loco)

@@ -1304,8 +1304,7 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 16, start + 24, levelDecoded}, // prop animation clip UID (62/62 catalog hits)
 		)
 	}
-	if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 &&
-		h != weaponBlockHash && !(h == weaponBlockHashY11S4 && sz == 88) && sz >= 8 {
+	if !c.bad && h != playerBlockHash && h != playerBlockHashY11S3 && h != playerBlockHashY11S4 && h != weaponBlockHash && h != weaponBlockHashY11S4 && sz >= 8 {
 		// Universal AnvilNext two-subblock anim-graph framing (H-238, H-442):
 		// [u32 sub1_len][sub1 vars][u32 sub2_len][sub2 = (sub2_len/8) x u64 asset slots].
 		bodyLen := sz
@@ -1700,25 +1699,6 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 				return
 			}
 			c.take(4, levelFramed)
-		case 0x04:
-			if sz := tagMap[tag]; sz == 6 && c.need(6) && c.b[c.p] == 0 && c.b[c.p+1] <= 1 {
-				fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+2:]))
-				if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
-					c.take(1, levelFramed)
-					c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
-					continue
-				}
-			}
-			c.take(tagMap[tag], levelFramed)
-		case 0x09:
-			sz := tagMap[tag]
-			if sz < 10 {
-				c.take(sz, levelFramed)
-				continue
-			}
-			c.take(2, levelFramed)
-			c.take(8, levelProbable) // target/carrier entity ref8 (H-441)
-			c.take(sz-10, levelFramed)
 		case 0x0A:
 			fl := c.u16()
 			if short0A {
@@ -1734,20 +1714,30 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 				}
 				continue
 			}
-			ext := !c.bad && fl&0x1000 != 0
-			if ext {
+			if !c.bad && fl&0x1000 != 0 {
 				c.take(32, levelFramed)
 			}
 			sub := c.u32()
-			if ext {
-				c.take(8, levelFramed)
-			} else {
-				c.take(4, levelFramed)
-				c.take(4, levelProbable) // +10 shot cycle interval f32 (matches WeaponBlock +0x0C, H-441)
-			}
+			c.take(4, levelFramed)
+			c.take(4, levelProbable) // shot cycle interval f32 (matches WeaponBlock +0x0C, H-441)
 			if !c.bad && sub == 8 {
 				c.take(8, levelFramed)
 			}
+		case 0x04:
+			if c.need(6) && c.b[c.p] == 0 && c.b[c.p+1] <= 1 {
+				fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+2:]))
+				if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
+					c.take(1, levelFramed)
+					c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
+					continue
+				}
+			}
+			c.take(6, levelFramed)
+		case 0x09:
+			sz := tagMap[tag]
+			c.take(2, levelFramed)
+			c.take(8, levelProbable) // target/carrier entity ref8 (H-441)
+			c.take(sz-10, levelFramed)
 		default:
 			sz, ok := tagMap[tag]
 			if !ok {

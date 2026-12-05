@@ -96,7 +96,8 @@ validated independently.
   functions, or described in the documentation.
 - What a player is doing (item, reload, rope, revive…) is read by
   `format.DecodeY11S3PlayerActions` (Y11S3) and `format.DecodeY11S4PlayerActions`
-  (Y11S4, probable). It is not in the export.
+  (Y11S4, probable). The item in hand and its phase are in the export
+  (`actions.csv`).
 - Player positions and aim are read by `format.PlayerSamples`. Full trajectories
   of players and drones (position, orientation, aim, posture, death, last hit)
   are read by `format.PlayerMovement` and `format.EntityMovement`.
@@ -330,7 +331,7 @@ the match. Share it only with their agreement.
 ## Layout
 
 ```
-rec/                 open a .rec: V7/V8 container, frame time table, zstd decompression
+rec/                 open a .rec: V4/V7/V8 container, frame time table, zstd decompression
                      (header and fallback adapted from r6-dissect, MIT)
 format/              exact parsers: prelude + channels, HUDChannel operations & operator bans,
                      ControllerChannel player table (Y11S1, Y11S3, Y11S4), player life timeline,

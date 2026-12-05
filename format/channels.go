@@ -504,10 +504,9 @@ type FXSpawn struct {
 }
 
 // DecodeFXSpawns decodes bit-0 VFX spawns and bit-4 0x31B59556 world positions
-// from a masked FXChannel payload: 1-byte mask (36 B Y11S1+ and 24 B
-// Y9S1-Y10S4) or 2-byte mask (24 B Y8S2). The headerless 7-list Y8S1 era is
-// selected by code version only, through DecodeFXSpawnsVersioned, never by
-// payload shape.
+// from an FXChannel payload across all four seasonal wire eras: 1-byte mask
+// (36 B Y11S1+ and 24 B Y9S1-Y10S4), 2-byte mask (24 B Y8S2), and headerless
+// 7-list (24 B Y8S1).
 func DecodeFXSpawns(b []byte) ([]FXSpawn, error) {
 	if len(b) == 0 {
 		return nil, nil
@@ -519,7 +518,106 @@ func DecodeFXSpawns(b []byte) ([]FXSpawn, error) {
 			}
 		}
 	}
+	if res, ok := decodeFXHeaderless24(b); ok {
+		return res, nil
+	}
 	return nil, errShort
+}
+
+// decodeFXHeaderless24 decodes the Y8S1 headerless 7-list FXChannel era:
+// 7 unconditional u32-counted lists in order: spawns (24 B), ints (12 B),
+// floats (12 B), vec4s (24 B), quats (24 B), stops (7 B), cloud lists.
+func decodeFXHeaderless24(b []byte) ([]FXSpawn, bool) {
+	p := 0
+	if p+4 > len(b) {
+		return nil, false
+	}
+	cntU := binary.LittleEndian.Uint32(b[p:])
+	p += 4
+	if cntU > maxAuxItems || int(cntU) > (len(b)-p)/24 {
+		return nil, false
+	}
+	cnt := int(cntU)
+	spawns := make([]FXSpawn, 0, cnt)
+	instIdx := make(map[uint32]int, cnt)
+	for i := 0; i < cnt; i++ {
+		sp := FXSpawn{
+			Hash:       binary.LittleEndian.Uint32(b[p:]),
+			SubHash:    binary.LittleEndian.Uint32(b[p+4:]),
+			EntityA:    binary.LittleEndian.Uint64(b[p+8:]),
+			InstanceID: binary.LittleEndian.Uint32(b[p+16:]),
+		}
+		instIdx[sp.InstanceID] = len(spawns)
+		spawns = append(spawns, sp)
+		p += 24
+	}
+	for _, sz := range [2]int{12, 12} {
+		if p+4 > len(b) {
+			return nil, false
+		}
+		nU := binary.LittleEndian.Uint32(b[p:])
+		p += 4
+		if nU > uint32((len(b)-p)/sz) {
+			return nil, false
+		}
+		p += int(nU) * sz
+	}
+	if p+4 > len(b) {
+		return nil, false
+	}
+	nv4U := binary.LittleEndian.Uint32(b[p:])
+	p += 4
+	if nv4U > maxAuxItems || int(nv4U) > (len(b)-p)/24 {
+		return nil, false
+	}
+	nv4 := int(nv4U)
+	for i := 0; i < nv4; i++ {
+		inst := binary.LittleEndian.Uint32(b[p:])
+		par := binary.LittleEndian.Uint32(b[p+4:])
+		x, y, z := f32(b, p+8), f32(b, p+12), f32(b, p+16)
+		if par == VFXWorldPosHash && validWorldPos(x, y, z) {
+			if idx, ok := instIdx[inst]; ok {
+				spawns[idx].HasPos = true
+				spawns[idx].Pos = [3]float32{x, y, z}
+			}
+		}
+		p += 24
+	}
+	for _, sz := range [2]int{24, 7} {
+		if p+4 > len(b) {
+			return nil, false
+		}
+		nU := binary.LittleEndian.Uint32(b[p:])
+		p += 4
+		if nU > uint32((len(b)-p)/sz) {
+			return nil, false
+		}
+		p += int(nU) * sz
+	}
+	if p+4 > len(b) {
+		return nil, false
+	}
+	ncU := binary.LittleEndian.Uint32(b[p:])
+	p += 4
+	if ncU > maxAuxItems {
+		return nil, false
+	}
+	nc := int(ncU)
+	for i := 0; i < nc; i++ {
+		if p+12 > len(b) {
+			return nil, false
+		}
+		vcU := binary.LittleEndian.Uint32(b[p+8:])
+		p += 12
+		if vcU > uint32((len(b)-p)/16) {
+			return nil, false
+		}
+		p += int(vcU) * 16
+	}
+	if p != len(b) {
+		return nil, false
+	}
+	return spawns, true
 }
 
 func decodeFXFlagged(b []byte, twoByte bool, stride int) ([]FXSpawn, bool) {
@@ -673,126 +771,32 @@ func decodeFXFlagged(b []byte, twoByte bool, stride int) ([]FXSpawn, bool) {
 
 // DecodeFXSpawnsVersioned decodes an FXChannel payload of the given
 // code version. Before Y8S2 (measured on Y8S1, codes 7422506 and
-// 7441957) the payload has no mask byte: lists 0, 2, 3, 4, 5, 1 and
-// 6 are always present in that order, each as [u32 count][count
-// records], list 0 has the 24 B stride and there is no list 7. From
-// Y8S2 on, and for an unknown version (codeVer == 0), it behaves
-// exactly like DecodeFXSpawns.
+// 7441957) it accepts only the headerless 7-list layout
+// (decodeFXHeaderless24: no mask byte, lists 0, 2, 3, 4, 5, 1 and 6
+// always present in that order, list 0 with the 24 B stride, no
+// list 7). From Y8S2 on, and for an unknown version (codeVer == 0),
+// it is DecodeFXSpawns, which also recognises the headerless layout
+// by its shape.
+//
+// Two contributors found this layout independently. The second
+// measurement, on the public r6-dissect test corpus: 9 747/9 747
+// Y8S1 entries and 3/3 prelude blocks read exactly; the list-5
+// records are unit quaternions (55 930/55 930) and the list-0 word
+// at +16 is the channel-wide event counter, increasing by exactly 1
+// per record across the stream (3 783/3 783 steps). List 6's count
+// was 0 in every measured Y8S1 payload, so its record shape is not
+// verified there.
 func DecodeFXSpawnsVersioned(b []byte, codeVer int) ([]FXSpawn, error) {
 	if len(b) == 0 {
 		return nil, nil
 	}
 	if codeVer != 0 && codeVer < CodeY8S2 {
-		if res, ok := decodeFXSpawnsY8S1(b); ok {
+		if res, ok := decodeFXHeaderless24(b); ok {
 			return res, nil
 		}
 		return nil, errShort
 	}
 	return DecodeFXSpawns(b)
-}
-
-// decodeFXSpawnsY8S1 reads the pre-Y8S2 FXChannel layout (see
-// DecodeFXSpawnsVersioned): fixed list order 0, 2, 3, 4, 5, 1, 6
-// with every count present. List sizes: 0: 24 B, 2: 12 B, 3: 12 B,
-// 4: 24 B, 5: 24 B, 1: 7 B, 6: [u32][u32][u32 k][k x 16 B]. The
-// payload must read to its last byte. List 6's record shape is
-// carried over from the current grammar: its count was 0 in every
-// measured Y8S1 payload (9 747 entries and 3 prelude blocks of the
-// public r6-dissect test corpus), so that shape is not verified
-// there. The list-5 records are unit quaternions (55 930/55 930
-// measured) and the list-0 word at +16 is the channel-wide event
-// counter, increasing by exactly 1 per record across the stream
-// (3 783/3 783 steps measured), which together pin the framing.
-func decodeFXSpawnsY8S1(b []byte) ([]FXSpawn, bool) {
-	p := 0
-	count := func() (int, bool) {
-		if p+4 > len(b) {
-			return 0, false
-		}
-		n := int(binary.LittleEndian.Uint32(b[p:]))
-		p += 4
-		return n, true
-	}
-	skip := func(n, stride int) bool {
-		if n < 0 || n*stride > len(b)-p {
-			return false
-		}
-		p += n * stride
-		return true
-	}
-	// List 0: spawns, at the field offsets of the current 24 B
-	// stride (the word at +16 is the event counter, see above).
-	cnt, ok := count()
-	if !ok || cnt < 0 || cnt*24 > len(b)-p {
-		return nil, false
-	}
-	spawns := make([]FXSpawn, 0, cnt)
-	instIdx := map[uint32]int{}
-	for i := 0; i < cnt; i++ {
-		sp := FXSpawn{
-			Hash:       binary.LittleEndian.Uint32(b[p:]),
-			SubHash:    binary.LittleEndian.Uint32(b[p+4:]),
-			EntityA:    binary.LittleEndian.Uint64(b[p+8:]),
-			InstanceID: binary.LittleEndian.Uint32(b[p+16:]),
-		}
-		instIdx[sp.InstanceID] = len(spawns)
-		spawns = append(spawns, sp)
-		p += 24
-	}
-	// Lists 2 and 3: 12 B parameter records.
-	for i := 0; i < 2; i++ {
-		n, ok := count()
-		if !ok || !skip(n, 12) {
-			return nil, false
-		}
-	}
-	// List 4: 24 B records; the 0x31B59556 ones carry world
-	// positions, paired with list 0 by instance id as in
-	// decodeFXFlagged.
-	n, ok := count()
-	if !ok || n < 0 || n*24 > len(b)-p {
-		return nil, false
-	}
-	for i := 0; i < n; i++ {
-		inst := binary.LittleEndian.Uint32(b[p:])
-		par := binary.LittleEndian.Uint32(b[p+4:])
-		x, y, z := f32(b, p+8), f32(b, p+12), f32(b, p+16)
-		if par == VFXWorldPosHash && validWorldPos(x, y, z) {
-			if idx, ok := instIdx[inst]; ok {
-				spawns[idx].HasPos = true
-				spawns[idx].Pos = [3]float32{x, y, z}
-			}
-		}
-		p += 24
-	}
-	// List 5: 24 B unit-quaternion records.
-	if n, ok := count(); !ok || !skip(n, 24) {
-		return nil, false
-	}
-	// List 1: 7 B end-of-instance records.
-	if n, ok := count(); !ok || !skip(n, 7) {
-		return nil, false
-	}
-	// List 6: point arrays, [u32][u32][u32 k][k x 16 B] per record.
-	n, ok = count()
-	if !ok || n < 0 {
-		return nil, false
-	}
-	for i := 0; i < n; i++ {
-		if p+12 > len(b) {
-			return nil, false
-		}
-		k := int(binary.LittleEndian.Uint32(b[p+8:]))
-		p += 12
-		if k < 0 || k*16 > len(b)-p {
-			return nil, false
-		}
-		p += k * 16
-	}
-	if p != len(b) {
-		return nil, false
-	}
-	return spawns, true
 }
 
 // ============================================================================
@@ -1054,44 +1058,25 @@ func DecodeTimelineY9S2(b []byte) (TimelineY9S2Frame, error) {
 	return out, nil
 }
 
-// TimelineObjectiveY11S2 is one 36-byte objective record from a Y11S2
-// TimelineChannel payload: [u32 tick][u32 action kind][u64 actor account]
-// [actor seat (20 B)]. Action kind 1 = defuser plant start, 2 = planted
-// (probable, the H-414 plant flags): in both measured files the list holds
-// exactly one start and, 841-842 ticks later (~7 s, the defuser plant time),
-// one completion by the same actor.
-type TimelineObjectiveY11S2 struct {
-	Tick         uint32
-	ActionKind   uint32
-	ActorAccount uint64
-	Actor        TimelineSeat
-}
-
 // TimelineY11S2Frame holds the five sequential lists of the Y11S2 TimelineChannel format.
 type TimelineY11S2Frame struct {
-	Kills      []TimelineEventY11S3
-	Downs      []TimelineEventY11S3
-	Revives    []TimelineEventY11S3
-	Phases     []TimelineEventY11S3
-	Objectives []TimelineObjectiveY11S2
-	// Defusers is the same fifth list as Objectives, as TimelineEventY11S3
-	// events (Kind 10, Tick, SourceID = actor account, Actor seat,
-	// ActionKind = low byte of the action kind), for code that handles every
-	// timeline season through TimelineEventY11S3.
+	Kills    []TimelineEventY11S3
+	Downs    []TimelineEventY11S3
+	Revives  []TimelineEventY11S3
+	Phases   []TimelineEventY11S3
 	Defusers []TimelineEventY11S3
 }
 
-// DecodeTimelineY11S2 decodes the Y11S2 multi-list TimelineChannel payload:
-// kills (65 B each), downs (52 B each), revives (52 B each), phases (8 B
-// each), objectives (36 B each). Measured on Y11S2_Alpha04 (code 9838928):
-// all 19 payloads of the two reference rounds frame exactly, kills match the
-// rounds' PlayerLifeState -> 4 transitions 17/17 and downs the -> 3
+// DecodeTimelineY11S2 decodes the Y11S2 5-list TimelineChannel payload:
+// kills (65 B each), downs (52 B each), revives (52 B each), phases (8 B each),
+// and defusers (36 B each: tick u32, kind u32, source u64, seat 20 B).
+// A second, independent measurement on Y11S2_Alpha04 (code 9838928): all 19
+// payloads of two public rounds frame exactly with the fifth list, kills match
+// the rounds' PlayerLifeState -> 4 transitions 17/17 and downs the -> 3
 // transitions 3/3 (timeline tick 0..6 ticks before the transition). The
-// revive list is empty in the measured corpus; its 52 B shape is the
-// pre-existing assumption, kept. The objective list was missing from the
-// earlier four-list reading, which is why real Y11S2 payloads never framed.
-// The fifth count word is required: a payload that ends after the phases is
-// rejected (every measured real payload carries it).
+// defuser list holds exactly one kind 1 and, 841-842 ticks later (~7 s, the
+// plant time), one kind 2 by the same actor (probable: plant start, planted).
+// The revive list is empty there; its 52 B shape is kept unverified.
 func DecodeTimelineY11S2(b []byte) (TimelineY11S2Frame, error) {
 	c := &cursor{b: b, p: 0, e: len(b)}
 	readSeat := func() TimelineSeat {
@@ -1147,25 +1132,18 @@ func DecodeTimelineY11S2(b []byte) (TimelineY11S2Frame, error) {
 		ph := c.u32()
 		out.Phases = append(out.Phases, TimelineEventY11S3{Kind: 9, Tick: tk, PhaseRaw: ph})
 	}
-	// Fifth list: objective (defuser) events, 36 B each. Real Y11S2 payloads
-	// always carry the count word.
-	no := int(c.u32())
-	if c.bad || no < 0 || no > maxAuxItems {
+	nd := int(c.u32())
+	if c.bad || nd < 0 || nd > maxAuxItems {
 		return TimelineY11S2Frame{}, errShort
 	}
-	for i := 0; i < no && !c.bad; i++ {
-		ob := TimelineObjectiveY11S2{
-			Tick:         c.u32(),
-			ActionKind:   c.u32(),
-			ActorAccount: c.u64(),
-			Actor:        readSeat(),
-		}
-		if !c.bad {
-			out.Objectives = append(out.Objectives, ob)
-			out.Defusers = append(out.Defusers, TimelineEventY11S3{
-				Kind: 10, Tick: ob.Tick, SourceID: ob.ActorAccount, Actor: ob.Actor, ActionKind: byte(ob.ActionKind),
-			})
-		}
+	for i := 0; i < nd && !c.bad; i++ {
+		tk := c.u32()
+		kind := c.u32()
+		src := c.u64()
+		seat := readSeat()
+		out.Defusers = append(out.Defusers, TimelineEventY11S3{
+			Kind: 10, Tick: tk, SourceID: src, Actor: seat, ActionKind: byte(kind),
+		})
 	}
 	if c.bad || c.p != c.e {
 		return TimelineY11S2Frame{}, errShort

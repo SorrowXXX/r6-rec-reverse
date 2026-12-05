@@ -183,9 +183,6 @@ hash,name,value,context,status
 0xA684E3FC,IsPrimaryAmmo,1,"pass 2: property of WeaponAmmoViewModel, WeaponViewModel, 434 occ.; bool (WeaponAmmoViewModel); expected false positives: 0.194; confirms the uncertain pass-1 name",probable
 0x4F60D849,ObjectInnerMove,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38; wrong, replaced by IsObservingPlayer",wrong
 0x4F60D849,ShotsObservedScanned,1,"unknown in pass 0, 3188 occ.; bool; expected false positives: 38; wrong, replaced by IsObservingPlayer",wrong
-0x4F60D849,IsObservingPlayer,1,"bool, 3188 occ. in older replays; observation tool view model after IsOwner, with ObservedOperatorIcon/ObservationalToolType; replaces the uncertain ObjectInnerMove and ShotsObservedScanned (H-450)",probable
-0xF3944B39,ShotSuppressedLoadout,1,"unknown in pass 0, 1916 occ.; bool; expected false positives: 38; wrong, replaced by HideAmmoLeft",wrong
-0x5F906197,ProneToastArray,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19; wrong, replaced by UsedDrone",wrong
 0x5F906197,UsedDrone,u64 id,"pass 2: property of PlayerViewModel, 187 occ.; u64, mostly zero (PlayerViewModel); expected false positives: 0.45; confirms the uncertain pass-1 name; pass 3: property of PlayerViewModel, 223 occ. (Y11S4); u64; confirms uncertain pass-1/2 name",uncertain
 0xEA971725,IsInventoryReady,1,"pass 2: property of DroneInventoryItemViewModel, 162 occ.; bool (DroneInventoryItemViewModel); expected false positives: 0.194; confirms the uncertain pass-1 name",probable
 0x4A6A6FB3,CrossplayHasPos,1,"unknown in pass 0, 1550 occ.; bool; expected false positives: 19; wrong, replaced by IsAttacker",wrong
@@ -197,12 +194,9 @@ hash,name,value,context,status
 0x5B13EF5E,EdgeServerDefused,1,"unknown in pass 0, 842 occ.; bool; expected false positives: 38",uncertain
 0x18FCD47D,DroppedSelectionFade,4,"unknown in pass 0, 798 occ.; small u32 (max 0); expected false positives: 38; wrong, replaced by PlayerPlatform",wrong
 0x6C4335CA,CanceledAreaMovement,1,"unknown in pass 0, 796 occ.; bool; expected false positives: 38; wrong, replaced by HasLeft",wrong
-0x744ABA96,CarryTimelineClutch,4,"unknown in pass 0, 796 occ.; small u32 (max 3); expected false positives: 3.4; pass 5: wrong, replaced by ChatConsentType",wrong
-0x87B26BAF,ElectricSafetyHatches,4,"unknown in pass 0, 796 occ.; small u32 (max 2); expected false positives: 38; wrong, replaced by SquadStatus",wrong
 0x99528BAE,IsRespawnPending,1,"unknown in pass 0, 796 occ.; bool; expected false positives: 19; pass 3: property of PlayerViewModel, 113 occ. (Y11S4); bool; confirms uncertain pass-1 name",uncertain
 0x9181A950,GadgetStateList,ref,"pass 2: property of 0x8BBEF1A7, 236 occ.; list → GadgetLoadoutStateViewModel; expected false positives: 0.846; confirms the uncertain pass-1 name",probable
 0xFF1B67B0,CooldownProgressRatio,4,"pass 2: property of 0xC3C71579, 254 occ.; f32 0..1 next to CooldownStatus; expected false positives: 0.194; confirms the uncertain pass-1 name",probable
-0xFF1B67B0,FamilyChargesPos,4,"unknown in pass 0, 597 occ.; expected false positives: 19; pass 2: wrong, replaced by CooldownProgressRatio",wrong
 0x31C825EC,ConnectingPlacementImpact,4,"unknown in pass 0, 383 occ.; small u32 (max 5); expected false positives: 3.4",uncertain
 0xB53D3EFA,HintHeardMin,4,"unknown in pass 0, 333 occ.; small u32 (max 5); expected false positives: 19",uncertain
 0x76A5F09A,ReloadCooldownRatio,u32/f32,"pass 2: HUDChannel property, absent from the 8 dumps (corpus: 215 occ., 11 rounds); expected false positives: 1.25; confirms the uncertain pass-1 name; pass 3: property of 0x6CA528DE, 143 occ. (Y11S4); f32 0..1; confirms uncertain pass-1/2 name",probable
@@ -212,8 +206,6 @@ hash,name,value,context,status
 0xA24D3709,BarrelSkinsLook,1,"unknown in pass 0, 180 occ.; bool; expected false positives: 38; wrong, replaced by IsCooking",wrong
 0x10C1AD60,WinningVoteCount,4,"pass 4/5: literal CRC32 HUD property (small u32 max 5, H-406); Pass B validated (>= 20r/3m, H-406)",decoded
 0xE3BA4741,HostageTopHud,4,"unknown in pass 0, 146 occ.; small u32 (max 0); expected false positives: 38; wrong, replaced by CookingTime",wrong
-0xE6A14C0A,FloresSoftHealth,4,"unknown in pass 0, 145 occ.; small u32 (max 2); expected false positives: 19; wrong: carrier class and value type match RadarThreatIndicator",wrong
-0x4C7ECCFE,ArchetypeDownOpacity,1,"unknown in pass 0, 114 occ.; bool; expected false positives: 38; wrong: carrier class and value type match StartFadeOut",wrong
 0x22747CC0,Messages,ref,"pass 2: property of HudTickerViewModel, 343 occ.; list → HudTickerItemViewModel; expected false positives: 0.032; confirms the uncertain pass-1 name",probable
 0x9CE0E389,ValidMuteLoadout,4,"unknown in pass 0, 90 occ.; small u32 (max 1); expected false positives: 38; wrong, replaced by GameModeType",wrong
 0xD1A5E2C2,GyroscopeAmount,4,"unknown in pass 0, 89 occ.; small u32 (max 0); expected false positives: 3.2",uncertain
@@ -227,13 +219,12 @@ hash,name,value,context,status
 0xF436CA5F,IsOverdriveActivated,1,"pass 4 draft: literal CRC32 HUD property (bool, H-406)",probable
 0xCF972138,GasDestructionValue,4,"unknown in pass 0, 32 occ.; expected false positives: 19; wrong, replaced by CookingStep",wrong
 0xF1E2874C,BurstNumChat,1,"unknown in pass 0, 32 occ.; expected false positives: 38; wrong, replaced by IsExtended",wrong
+0xCF972138,CookingStep,u32/f32,"pass 2: HUDChannel property, absent from the 8 dumps (corpus: 32 occ., 5 rounds); expected false positives: 0.45",uncertain
 0x5E5679CF,GrimReticleType,4,"pass 2: property of GrimReticleViewModel, 3 occ.; u32 (GrimReticleViewModel); expected false positives: 0.194; confirms the uncertain pass-1 name",probable
-0x5E5679CF,WasTimeClubhouse,4,"unknown in pass 0, 30 occ.; small u32 (max 1); expected false positives: 19; pass 2: wrong, replaced by GrimReticleType",wrong
 0xC6EEF0DD,HibanaReticleType,4,"pass 2: property of HibanaReticleViewModel, 1 occ.; u32 (HibanaReticleViewModel); expected false positives: 0.194; confirms the uncertain pass-1 name",probable
 0x33DF4ED9,OwnerSpawnedReticle,1,"unknown in pass 0, 26 occ.; expected false positives: 19; wrong, replaced by IsRappeling",wrong
 0x58DF9C63,SoundMirrorMultiplier,4,"unknown in pass 0, 25 occ.; expected false positives: 19",uncertain
 0x0A874E5A,MinimapBackgroundImage,8,"unknown in pass 0, 23 occ.; u64 0/FF; expected false positives: 38; pass 3: property of HudRadarMinimapViewModel, 3 occ. (Y11S4); u64 id; confirms uncertain pass-1 name",uncertain
-0xC4283015,StunnedDisruptOptic,4,"unknown in pass 0, 20 occ.; expected false positives: 38; pass 2: wrong, replaced by MaxHackedItemCount",wrong
 0x329DDC53,IsValidTarget,1,"unknown in pass 0, 13 occ.; expected false positives: 19",uncertain
 0xF81C1A0B,ForfeitResultSkins,1,"unknown in pass 0, 9 occ.; expected false positives: 38; wrong, replaced by IsPierceable",wrong
 0x2872C859,ClosedIcon,8,"unknown in pass 0, 4 occ.; expected false positives: 19",uncertain
@@ -251,19 +242,10 @@ hash,name,value,context,status
 0x3E6D5B6D,ShowTegulated,4,"pass-0 label: ammo: loaded (mag + chambered); small u32 (max 200); expected false positives: 3.2; wrong, replaced by AmmoLeft",wrong
 0x49CE4B2E,Parameters,SPAWN key,"pass 2: SPAWN pair key (category 0x0), 1487 occ.; key (1 487 occ.); confirms the uncertain pass-1 name; expected false positives: 0.032",probable
 0x56B4E07A,FirstTeamFeedback,4,pass-0 label: kill: DBNO knocker team; small u32 (max 2); expected false positives: 38,uncertain
-0x5BC4BC84,Eohippuser,4,"pass-0 label: kill: Y11 metadata 1/2 (semantics unknown); small u32 (max 2); expected false positives: 3.2; pass 2: wrong, replaced by TickerItemState",wrong
-0x6252FDFF,CosmeticScopedThrown,4,"pass-0 label: state enum 0..2; small u32 (max 4); expected false positives: 38; wrong, replaced by State",wrong
 0x653E26DD,IsAmmoCritical,1,"pass 2: property of WeaponAmmoViewModel, 715 occ.; bool (WeaponAmmoViewModel); expected false positives: 0.194; confirms the uncertain pass-1 name; pass 3: property of WeaponAmmoViewModel; bool; confirms uncertain pass-1 name",probable
 0x65DD6CF8,WeaponIcon,u64 id,"pass 2: property of HudTickerItemViewModel, 138 occ.; u64 (HudTickerItemViewModel); expected false positives: 0.003; confirms the uncertain pass-1 name; pass 3: property of HudTickerItemViewModel (canonical weapon hash); u64 id; confirms uncertain pass-1 name",probable
 0x694D0B82,EntitiesSpectateOutcome,4,pass-0 label: kill: extra enum B; small u32 (max 5); expected false positives: 38,uncertain
 0x70DAB934,ForfeitLightingShooter,?,pass-0 label (garbled doc row): / 1893246388 / 0x70DAB934 / SecondaryWeapon (canon; expected false positives: 38,uncertain
-0x85CC855F,TargetPingedDid,?,"pass-0 label: weapon init block; expected false positives: 19; pass 2: wrong, replaced by InventoryItemDetailViewModel (class)",wrong
-0x1227E7A1,~DefuserTimerRatio,4,pass 5: behavioral HUD alias (defuser plant/disable progress ratio),probable
-0xD09B508A,~ProfileUUID,string,pass 5: behavioral HUD alias (player profile UUID string),probable
-0xD2D4A331,~MatchPlants,4,pass 5: behavioral HUD alias (match defuser plant counter),probable
-0xD958C8A9,~InteractionTimeLeftText,string,pass 5: behavioral HUD alias (interaction timer text),probable
-0xDAD23F01,~OverhealCap,4,"pass 5: behavioral HUD alias (PlayerLifeViewModel overheal cap = MaxHealth + 20, H-325)",probable
-0x57606B10,~GadgetSkinSlot,SPAWN key,pass 5: behavioral SPAWN cosmetic slot alias (gadget skin),probable
 0x88BE9E0E,WoundsPistolTotal,8,pass-0 label: session item id; u64 id/ref; expected false positives: 19,uncertain
 0x8BE53459,BackgroundColor,4,"pass 2: property of HudTickerItemViewModel, 138 occ.; u32 0..2 (HudTickerItemViewModel); expected false positives: 0.45; confirms the uncertain pass-1 name; pass 3: property of HudTickerItemViewModel; u32; confirms uncertain pass-1 name",probable
 0xA5F688E7,TopBannedWeights,4,"pass-0 label: kill: hit zone; small u32 (max 4); expected false positives: 38; wrong, replaced by PlayerLifeState",wrong
@@ -427,7 +409,6 @@ hash,name,value,context,status
 0x5A5DB083,ContainerSize,u64 id,"pass 2: property of 0x22C0EE4D, 2 occ.; u64 (2 occ.); expected false positives: 0.45",uncertain
 0xCC19AAE0,ShellLife,ref,"pass 2: HUDChannel property, absent from the 8 dumps (corpus: 22 occ., 5 rounds); ref; expected false positives: 0.45; pass 3: property of ControllableShellViewModel, 4 occ. (Y11S4); -> ShellLifeViewModel; confirms uncertain pass-2 name",probable
 0x1CE8C3FC,ShellLifeState,u32/f32,"pass 2: HUDChannel property, absent from the 8 dumps (corpus: 29 occ., 5 rounds); twin of ShellLife; expected false positives: 1.25; pass 3: property of ShellLifeViewModel, 5 occ. (Y11S4); u32 enum; confirms uncertain pass-2 name",uncertain
-0xCF972138,CookingStep,u32/f32,"pass 2: HUDChannel property, absent from the 8 dumps (corpus: 32 occ., 5 rounds); expected false positives: 0.45",uncertain
 0xD09F2378,TeamObjectiveHealth,ref,"pass 2: property of TeamViewModel, 16 occ.; ref (TeamViewModel): a ""Health"" name for a ref; expected false positives: 0.194",uncertain
 0xD9C086E3,ResourceRefills,1,"pass 2: property of GadgetViewModel, 516 occ.; bool although the name suggests a count; expected false positives: 0.194",uncertain
 0x57626ED2,CanShootProjectile,1,"pass 2: property of 0xECF588A0, 2 occ.; bool in a reticle class; expected false positives: 0.878",uncertain
@@ -538,35 +519,180 @@ hash,name,value,context,status
 0x626B4FB9,GamerProfileViewModel,class,pass 4/5: exact CRC32 for unnamed profile class 0x626B4FB9 (H-407); Pass B validated 49r/7m (H-407),decoded
 0x8BBEF1A7,TeamSharedLoadoutItemViewModel,class,pass 4/5: exact CRC32 for GadgetStateList owner 0x8BBEF1A7 (H-407); Pass B validated 49r/7m (H-407),decoded
 0x72E235D1,ObservationalToolsViewModel,class,pass 4/5: exact CRC32 targeted by ObservationalToolsVM (H-407); Pass B validated 49r/7m (H-407),decoded
-0x3FAFE46C,AdditonalWeapon,slot,"weapon slot key next to PrimaryWeapon/SecondaryWeapon (docs/FORMAT.md); literal string in RainbowSix.exe, game's own spelling; expected false positives: 0.04",probable
-0x5F39C96A,Finished,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
-0xD39CCF1A,Outro,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
-0x2A16C374,IsPassiveReloading,1,"HUDChannel bool, 245 occ. (Y11S4); token combination of RainbowSix.exe words; twin of PassiveReloadProgress; expected false positives: 3.5 over the whole search",probable
-0x9322B31F,IsMasteryHidden,1,"HUDChannel bool, 121 occ. (Y11S4); token combination of RainbowSix.exe words; twin of MasteryStage; expected false positives: 3.5 over the whole search",probable
-0x61A7FDC8,IsActivating,1,"HUDChannel bool, 4 occ. (Y11S4); token combination of RainbowSix.exe words; expected false positives: 3.5 over the whole search",uncertain
-0xA5B2F3A5,PawnRotation_Aim_Pitch_Speed,4,"P-packet S&8 item hash (cameraItemHash, H-206/H-234); literal string in the game data; the name matches H-234 (f32 = aim pitch angular velocity); expected false positives: 0.006",probable
-0x38DD50E8,IsDSEG,1,"HUDChannel bool, 113 occ. (Y11S4), always 0; literal string in the game data; meaning of DSEG unknown; expected false positives: 0.006",uncertain
-0x57606B10,OperatorVideoCard,8,"u64 read as GadgetSkinUID in format/entity.go; literal string in the game data; the two labels disagree; expected false positives: 0.006; wrong, replaced by ~GadgetSkinSlot",wrong
-0xA0ADB131,Team0RoundState,4,"pass 5: HUD property (490 occ., 49r/7m); HUD property on RoundsHistoryItemViewModel; payload length(s) 4. (H-506, H-509); HUDChannel u32 (Y11S4), round result 2/3/4 (H-449); CRC search over its view model's words; digit pair with Team1RoundState (H-450)",decoded
-0x61236EF1,Team1RoundState,4,"pass 5: HUD property (490 occ., 49r/7m); HUD property on RoundsHistoryItemViewModel; payload length(s) 4. (H-506, H-509); HUDChannel u32 (Y11S4), round result 2/3/4 (H-449); CRC search over its view model's words; digit pair with Team0RoundState (H-450)",decoded
-0xBF36DF7F,Team0VM,ref,pass 5: property of MatchViewModel -> TeamViewModel; 49r/7m Pass B validated (H-506); HUDChannel view-model reference (Y11S4); same type descriptor as EnemyTeamVM in RainbowSix.exe; digit pair with Team1VM (H-450),decoded
-0xBEF4B548,Team1VM,ref,pass 5: property of MatchViewModel -> TeamViewModel; 49r/7m Pass B validated (H-506); HUDChannel view-model reference (Y11S4); same type descriptor as EnemyTeamVM in RainbowSix.exe; digit pair with Team0VM (H-450),decoded
-0xBF29B310,Team0Role,4,"pass 5: property of RoundsHistoryItemViewModel (1=Atk, 2=Def); 49r/7m Pass B validated (H-506); HUDChannel u32 (Y11S4), 1 or 2, opposite to Team1Role; digit pair with Team1Role (H-450)",decoded
-0x82499AA0,Team1Role,4,"pass 5: property of RoundsHistoryItemViewModel (1=Atk, 2=Def); 49r/7m Pass B validated (H-506); HUDChannel u32 (Y11S4), 1 or 2, opposite to Team0Role; digit pair with Team0Role (H-450)",decoded
+0x744ABA96,CarryTimelineClutch,4,"unknown in pass 0, 796 occ.; small u32 (max 3); expected false positives: 3.4; pass 5: wrong, replaced by ChatConsentType",wrong
+0x87B26BAF,ElectricSafetyHatches,4,"unknown in pass 0, 796 occ.; small u32 (max 2); expected false positives: 38; wrong, replaced by SquadStatus",wrong
+0xFF1B67B0,FamilyChargesPos,4,"unknown in pass 0, 597 occ.; expected false positives: 19; pass 2: wrong, replaced by CooldownProgressRatio",wrong
+0xE6A14C0A,FloresSoftHealth,4,"unknown in pass 0, 145 occ.; small u32 (max 2); expected false positives: 19; wrong: carrier class and value type match RadarThreatIndicator",wrong
+0x4C7ECCFE,ArchetypeDownOpacity,1,"unknown in pass 0, 114 occ.; bool; expected false positives: 38; wrong: carrier class and value type match StartFadeOut",wrong
+0x5E5679CF,WasTimeClubhouse,4,"unknown in pass 0, 30 occ.; small u32 (max 1); expected false positives: 19; pass 2: wrong, replaced by GrimReticleType",wrong
+0xC4283015,StunnedDisruptOptic,4,"unknown in pass 0, 20 occ.; expected false positives: 38; pass 2: wrong, replaced by MaxHackedItemCount",wrong
+0x5BC4BC84,Eohippuser,4,"pass-0 label: kill: Y11 metadata 1/2 (semantics unknown); small u32 (max 2); expected false positives: 3.2; pass 2: wrong, replaced by TickerItemState",wrong
+0x6252FDFF,CosmeticScopedThrown,4,"pass-0 label: state enum 0..2; small u32 (max 4); expected false positives: 38; wrong, replaced by State",wrong
+0x85CC855F,TargetPingedDid,?,"pass-0 label: weapon init block; expected false positives: 19; pass 2: wrong, replaced by InventoryItemDetailViewModel (class)",wrong
+0x1227E7A1,~DefuserTimerRatio,4,pass 5: behavioral HUD alias (defuser plant/disable progress ratio),probable
+0xD09B508A,~ProfileUUID,string,pass 5: behavioral HUD alias (player profile UUID string),probable
+0xD2D4A331,~MatchPlants,4,pass 5: behavioral HUD alias (match defuser plant counter),probable
+0xD958C8A9,~InteractionTimeLeftText,string,pass 5: behavioral HUD alias (interaction timer text),probable
+0xDAD23F01,~OverhealCap,4,"pass 5: behavioral HUD alias (PlayerLifeViewModel overheal cap = MaxHealth + 20, H-325)",probable
+0x57606B10,~GadgetSkinSlot,SPAWN key,pass 5: behavioral SPAWN cosmetic slot alias (gadget skin),probable
+0xBF36DF7F,Team0VM,ref,pass 5: property of MatchViewModel -> TeamViewModel; 49r/7m Pass B validated (H-506),decoded
+0xBEF4B548,Team1VM,ref,pass 5: property of MatchViewModel -> TeamViewModel; 49r/7m Pass B validated (H-506),decoded
+0xBF29B310,Team0Role,4,"pass 5: property of RoundsHistoryItemViewModel (1=Atk, 2=Def); 49r/7m Pass B validated (H-506)",decoded
+0x82499AA0,Team1Role,4,"pass 5: property of RoundsHistoryItemViewModel (1=Atk, 2=Def); 49r/7m Pass B validated (H-506)",decoded
 0x03C74BCE,ActivationCodeCount,4,"pass 5: HUD property (4 occ., 4r/2m Y11S4); u32 2 on four Fenrir gadget objects (H-506)",probable
-0x5E3A5273,HasUnlimitedAmmo,1,"HUDChannel bool, 241 occ. (Y11S4); same type descriptor as HideAmmoLeft/IsAmmoCritical in RainbowSix.exe (H-450)",probable
-0xF13733D8,AdditionalNicknameLoc,8,"HUDChannel (Y11S4); single CRC hit, type neighbour PlayerNameLoc (H-450); about one random hit expected over the search",uncertain
-0xF0CDFA1C,ScreenDistortionEnabled,1,"HUDChannel bool (Y11S4); single CRC hit, type neighbour IsScreenActive (H-450); about one random hit expected over the search",uncertain
-0x6F9A07B3,VsText,8,"HUDChannel string id (Y11S4); single CRC hit, type neighbour KillerName (H-450); about one random hit expected over the search",uncertain
-0x8335321A,LegendaryCollectionIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as GadgetIcon in RainbowSix.exe; the game data has OutLegendaryCollectionIcon (H-450)",probable
-0x6B830155,IsLosingSignal,1,"HUDChannel bool, 1326 occ. (Y11S4); drone view model next to IsConnecting/HasSignalBeenLost in RainbowSix.exe (H-450)",probable
-0x462DCD4A,IsReverseFriendlyFireActive,ref,"pass 5: HUD property (538 occ., 49r/7m Y11S4); One-byte boolean, zero on every FriendlyFireFeedbackViewModel write (H-506); HUDChannel bool (Y11S4); FriendlyFireFeedbackViewModel; game data has HUD_ReverseFriendlyFireReminder (H-450)",decoded
-0xBCACE5ED,TeamSpecificGadgetVM,ref,"HUDChannel view-model reference (Y11S4); registered with PrimaryWeaponVM/SecondaryGadgetVM; game data has TeamSpecificGadget (H-450)",probable
-0xBF0A4D3D,IsInventoryWheelEnabled,1,"HUDChannel bool (Y11S4); next to CurrentlySelectedGadget/SelectedIndex; game data has InventoryWheel (H-450)",probable
-0x8D86C8DC,GameModePlayerModuleVM,ref,"HUDChannel (Y11S4); PlayerViewModel view-model property; game data has GameModePlayerModule (H-450)",probable
-0x595E515D,PlatformFamilyIcons,ref,"pass 5: HUD property (982 occ., 49r/7m Y11S4); 491 TextureViewModel indexed references and 491 byte 01 writes on GamerProfileViewModel (H-506); HUDChannel (Y11S4); player profile view model; game data has PlatformFamilyIcon (H-450)",decoded
-0xB508FDAD,AlternatePlatformFamilyIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as PlatformFamilyIcon (H-450)",probable
-0xD4396D75,ShortPlayerNameLoc,string,"pass 5: HUD property (1464 occ., 49r/7m); HUD property on GamerProfileViewModel; payload length(s) 1,4,5,6,7,8,9,10,11,12,13,14,15. Variable-length ASCI (H-506, H-509); HUDChannel (Y11S4); same type descriptor as PlayerNameLoc; holds a shortened player name (H-450)",decoded
+0x10145FEA,ActiveReticleTypeChangedEvent,1,"pass 5: HUD property (13372 occ., 49r/7m Y11S4); Byte 01 on PlayerLoadoutViewModel, paired with reticle-type writes (H-506)",decoded
+0x13DFA51A,PlayerSortingViewModel,class,"pass 5: HUD class (98 occ., 49r/7m Y11S4); TeamViewModel child with SortedPlayers (H-506)",decoded
+0x1A2BABC1,HudVersusFeedbackViewModel,class,"pass 5: HUD class (497 occ., 49r/7m Y11S4); Lane 3 root with multikill text, count and animation (H-506)",decoded
+0x27B31851,EquippedWeaponTypeChangedEvent,1,"pass 5: HUD property (9531 occ., 49r/7m Y11S4); Byte 01 on PlayerLoadoutViewModel, all timed notifications coincide with an equipped-type write (H-506)",decoded
+0x2B4438E2,FearMineViewModel,class,"pass 5: HUD class (19 occ., 4r/2m Y11S4); 16 Fenrir-owned objects with CanInteract, IsAimed, Location and State (H-506)",probable
+0x3823400D,DeathmarkTrackablePlayerViewModel,class,"pass 5: HUD class (36 occ., 3r/2m Y11S4); Deimos tracker child with player selection and operator identity (H-506)",probable
+0x443FC874,FearMineItems,ref,"pass 5: HUD property (20 occ., 4r/2m Y11S4); 16 indexed references to distinct FearMineViewModel objects and four byte 01 writes (H-506)",probable
+0x462DCD4A,IsReverseFriendlyFireActive,ref,"pass 5: HUD property (538 occ., 49r/7m Y11S4); One-byte boolean, zero on every FriendlyFireFeedbackViewModel write (H-506)",decoded
+0x595E515D,PlatformFamilyIcons,ref,"pass 5: HUD property (982 occ., 49r/7m Y11S4); 491 TextureViewModel indexed references and 491 byte 01 writes on GamerProfileViewModel (H-506)",decoded
+0x6CA528DE,HudEGSDisruptorViewModel,class,"pass 5: HUD class (4 occ., 4r/3m Y11S4); Weapon detail, four Thatcher-owned objects with reload/can-shoot fields (H-506)",probable
+0x744ABA96,ChatConsentType,1,"pass 5: HUD property (491 occ., 49r/7m Y11S4); Four-byte enum 3 on GamerProfileViewModel, alongside IsChatConsentForDisplayValid (H-506)",decoded
+0x80AE7750,TeamSharedLoadoutItemList,ref,"pass 5: HUD property (830 occ., 49r/7m Y11S4); 542 indexed references to TeamSharedLoadoutItemViewModel and 288 byte 01 writes (H-506)",decoded
+0x900B6108,DeathmarkTrackerViewModel,class,"pass 5: HUD class (3 occ., 3r/2m Y11S4); Deimos gadget detail with tracked and selected players (H-506)",probable
+0x95082C6E,TriggeredFearMines,ref,"pass 5: HUD property (17 occ., 4r/2m Y11S4); Fourteen byte 01 writes and three indexed references to two FearMineViewModel objects (H-506)",probable
+0xA849510B,ActivationCodeIcon,8,"pass 5: HUD property (4 occ., 4r/2m Y11S4); u64 0x5C50DC302D on the four Fenrir gadget objects (H-506)",probable
+0xB21BEC1A,ExplosiveDroneViewModel,class,"pass 5: HUD class (483 occ., 11r/4m Y11S4); Spawned drone and observation-tool target, typed 8 (H-506)",probable
+0xBCB4DE80,DefendersSharedLoadoutViewModel,class,"pass 5: HUD class (49 occ., 49r/7m Y11S4); Team loadout with wall/reinforcement counts (H-506)",decoded
+0xC099710F,HudHackingGadgetPlayerViewModel,class,"pass 5: HUD class (393 occ., 15r/7m Y11S4); Hacking gadget’s tracked player and selected enemy (H-506)",probable
+0xC3F57132,AttackersSharedLoadoutViewModel,class,"pass 5: HUD class (49 occ., 49r/7m Y11S4); Team loadout with drone counts (H-506)",decoded
+0xC46BAFC3,FireworksReticleViewModel,class,"pass 5: HUD class (6 occ., 6r/4m Y11S4); WeaponAmmo reticle, six Noor-owned objects (H-506)",probable
+0xCA3CFD03,MontagneInteractionsViewModel,class,"pass 5: HUD class (8 occ., 8r/6m Y11S4); Gadget detail, eight Montagne-owned objects with shield extension state (H-506)",probable
+0xD970E252,HudHackingGadgetTabletViewModel,class,"pass 5: HUD class (18 occ., 15r/7m Y11S4); Hacking gadget’s Tablet with enemy player selection (H-506)",probable
+0x37531BE5,Bone001,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xAE5A4A5F,Bone002,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xD95D7AC9,Bone003,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x4739EF6A,Bone004,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x303EDFFC,Bone005,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xA9378E46,Bone006,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xDE30BED0,Bone007,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x4E8FA341,Bone008,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x398893D7,Bone009,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x594F1A32,Bone010,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x2E482AA4,Bone011,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xB7417B1E,Bone012,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xC0464B88,Bone013,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x5E22DE2B,Bone014,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x2925EEBD,Bone015,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xB02CBF07,Bone016,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xC72B8F91,Bone017,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x57949200,Bone018,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x2093A296,Bone019,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x726249F1,Bone020,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x05657967,Bone021,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x9C6C28DD,Bone022,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xEB6B184B,Bone023,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x750F8DE8,Bone024,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x0208BD7E,Bone025,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x9B01ECC4,Bone026,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xEC06DC52,Bone027,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x7CB9C1C3,Bone028,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x0BBEF155,Bone029,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x6B7978B0,Bone030,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x1C7E4826,Bone031,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x8577199C,Bone032,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0xF270290A,Bone033,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x6C14BCA9,Bone034,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x1B138C3F,Bone035,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x821ADD85,Bone036,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
+0x6FA387E3,SOCKET_ATT_MGHolster,bone/socket,"pass 5: Lists L / Transform socket (1544235 occ., 49r/7m); Lists L type 0B on player terminal 8FC28A7A; primary holster role; index + target + two unit floats. Also 3081 separate  (H-502, H-509)",decoded
+0xFB24C4BB,SOCKET_ATT_MGHolsterSide,bone/socket,"pass 5: Lists L / Transform socket (1544235 occ., 49r/7m); Lists L type 0B on player terminal 8FC28A7A; primary holster role; index + target + two unit floats. Also 482 separate m (H-502, H-509)",decoded
+0x63F4F838,Bone_Turret,bone/socket,"pass 5: Lists L / Transform socket (2234 occ., 3r/3m); Lists L type 08; rotation-only transform; every item belongs to the Kludge Drone asset 0x5B52EFCB10. (H-502, H-509)",probable
+0x8E904DC4,SOCKET_ATT_PistolHolster,bone/socket,"pass 5: Lists L / Transform socket (2019 occ., 49r/7m); Transform S&10 kind 0, four equal socket words per record; pawn to secondary weapon; Lists L sample count 0. (H-502, H-509)",decoded
+0x1C73C779,sw_physic_mat,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 914261 occ., 49r/7m); Sound List 3 Wwise switch group; 53 observed enum IDs. Held-out position cells and destructible-panel overlap  (H-504, H-509)",decoded
+0xE23C7634,sw_physic_matdebris,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 786381 occ., 49r/7m); Sound List 3 Wwise switch group; 7 observed enum IDs. (H-504, H-509)",probable
+0x5AE9D507,sw_physic_impact_velocity,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 146580 occ., 49r/7m); Sound List 3 Wwise switch group; 2 observed enum IDs. (H-504, H-509)",probable
+0xC856C2C9,sw_f_nav_weapontype,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 783318 occ., 49r/7m); Sound List 3 Wwise switch group; 5 observed enum IDs. Five enum suffixes map to weapon families in the indepen (H-504, H-509)",probable
+0xAB5DF464,sw_w_caliber,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 104279 occ., 49r/7m); Sound List 3 Wwise switch group; 5 observed enum IDs. (H-504, H-509)",decoded
+0x95C53048,sw_physic_mat_concrete_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 325005 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x50F01389,sw_physic_mat_hardwoodfloor_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 118108 occ., 34r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. Panel overlap 51,191/51,766 versus 34,386 shifted. (H-504, H-509)",probable
+0x8AE21EF3,sw_physic_mat_wood_gen_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 111545 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. Panel overlap 30,642/32,700 versus 23,702 shifted. (H-504, H-509)",probable
+0x9D85AEA1,sw_physic_mat_metalhard_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 58138 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x4D2FF233,sw_physic_mat_metalthin_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 45478 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xBF31F2CE,sw_physic_mat_tiles_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 43943 occ., 41r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x0E0F4646,sw_physic_mat_stone_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 38393 occ., 45r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xBF312EC0,sw_physic_mat_carpet_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 23809 occ., 39r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xA19D2AA6,sw_physic_mat_snowlight_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 23707 occ., 13r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x1560533B,sw_physic_mat_woodhard_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 20088 occ., 46r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x16C327D5,sw_physic_mat_rubber_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 17850 occ., 37r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x1F5C1CFC,sw_physic_mat_gravel_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 17198 occ., 42r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xE7593CBE,sw_physic_mat_brick_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 16255 occ., 26r/4m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x31E007A8,sw_physic_mat_plasticthin_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 12437 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xC54C13BC,sw_physic_mat_gypsum_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 7928 occ., 40r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x928B69DD,sw_physic_mat_grass_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4695 occ., 18r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x82347AE1,sw_physic_mat_bodyflesh_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 2981 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x2A8D7F6A,sw_physic_mat_fabric_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 2446 occ., 45r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x356C1CDB,sw_physic_mat_leaves_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1840 occ., 21r/4m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xBA949505,sw_physic_mat_paper_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1786 occ., 45r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x544DBA3B,sw_physic_mat_glass_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1776 occ., 38r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x86C0EA49,sw_physic_mat_mud_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1691 occ., 19r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x5F5F1945,sw_physic_mat_glassproof_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1667 occ., 36r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xC3C85132,sw_physic_mat_metalgrill_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1338 occ., 16r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x0293630E,sw_physic_mat_snowdeep_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 565 occ., 6r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x293FCF16,sw_physic_mat_metalpipe_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 414 occ., 26r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xD9EE66DE,sw_physic_mat_piano_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 400 occ., 4r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x2BA153ED,sw_physic_mat_metalroofing,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 399 occ., 7r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xC611981B,sw_physic_mat_cartonbox_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 341 occ., 17r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x5FDEE2FE,sw_physic_mat_ceramics_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 320 occ., 9r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xAF3A1798,sw_physic_mat_metalshelf_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 314 occ., 23r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x6504BDCC,sw_physic_mat_metalgrid_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 209 occ., 11r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xAD720C10,sw_physic_mat_woodtree_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 204 occ., 15r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x7E8840D9,sw_physic_mat_car_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 195 occ., 11r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x0D0C0C7F,sw_physic_mat_glassbottle_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 170 occ., 8r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x547F6C66,sw_physic_mat_plasticthick_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 169 occ., 21r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x10770712,sw_physic_mat_dirt_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 134 occ., 12r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xAC774877,sw_physic_mat_metalfence_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 134 occ., 17r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xD9FD4E39,sw_physic_mat_metalsheet_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 118 occ., 7r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xDC56AF71,sw_physic_mat_metalcan,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 111 occ., 6r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x7447783C,sw_physic_mat_plasticbin_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 110 occ., 6r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xF0323801,sw_physic_mat_metalshield_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 100 occ., 11r/4m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x2F796D8B,sw_physic_mat_metalobject_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 62 occ., 11r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xE1A25145,sw_physic_mat_woodthin_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 26 occ., 2r/1m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xAB34A9F1,sw_physic_mat_glasstv_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 7 occ., 3r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0x6E948338,sw_physic_matdebris_metal,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1276 occ., 22r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
+0xA5EE7034,sw_physic_matdebris_mixed,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 9766 occ., 49r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
+0xB478AF0F,sw_physic_matdebris_paper,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 12793 occ., 48r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
+0xBD8F5ECD,sw_physic_matdebris_glass,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1122 occ., 18r/3m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
+0xBFB2DC40,sw_physic_matdebris_tarp,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4312 occ., 19r/6m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
+0xF3AFA43B,sw_physic_matdebris_nodebris,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 757044 occ., 49r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
+0x3EA956EF,sw_physic_impact_heavy,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 45025 occ., 49r/7m); Sound List 3 enum of 5AE9D507; sw_physic_impact_velocity. (H-504, H-509)",probable
+0xAC7BD0FE,sw_physic_impact_light,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 101555 occ., 49r/7m); Sound List 3 enum of 5AE9D507; sw_physic_impact_velocity. (H-504, H-509)",probable
+0x80CA888C,sw_f_nav_weapon_mg,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 295799 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
+0x60F7A92F,sw_f_nav_weapon_smg,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 269402 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
+0xB948BEA7,sw_f_nav_weapon_handgun,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 104878 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
+0x4F7B686A,sw_f_nav_weapon_shotgun,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 95279 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
+0x60D2D808,sw_f_nav_weapon_lmg,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 17960 occ., 17r/6m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
+0xA4B410A7,sw_w_caliber_12gauge,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4249 occ., 6r/3m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",probable
+0x98BEBD61,sw_w_caliber_light,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 16622 occ., 23r/7m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",decoded
+0x4ABC5AE4,sw_w_caliber_heavy,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 18890 occ., 18r/7m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",probable
+0x5ED8670F,sw_w_caliber_med,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 60002 occ., 46r/7m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",decoded
+0xC053DCD0,sw_w_caliber_noshell,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4516 occ., 7r/2m); Sound List 3 enum of AB5DF464; sw_w_caliber. Bailiff 410 has 1,372 matched active-shotgun writes; other HUD lo (H-504, H-509)",probable
+0xA644FE30,gp_f_characterspeed,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 671011 occ., 49r/7m); Sound List 4 f32. Independent horizontal speed r=0.6252 vs shifted 0.0624 on 163,387 timed pawn samples. (H-504, H-509)",probable
+0xDB16A235,gp_f_mobility,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 130028 occ., 49r/7m); Sound List 4 f32. Observed f32 levels 0,50,100; same hash in Player D bit 18. (H-504, H-509)",decoded
+0x475BB68B,gp_s_w_triggerrate,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 11052 occ., 49r/7m); Sound List 4 f32. 38 values from 0.0472441 to 1, including 0.12, 0.08 and 0.133333. (H-504, H-509)",probable
+0x122FA52C,gp_s_zotocanister,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 334 occ., 1r/1m); Sound List 4 f32. 334 values on one emitter in round 28 with a Tubarao pawn; the direct emitter-to-asset link  (H-504, H-509)",probable
+0x72803565,gp_f_shield,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 2967 occ., 20r/6m); Sound List 4 f32. 125/125 direct pawn writes on shield-capable operators. (H-504, H-509)",probable
+0x22564766,gp_s_w_silencer,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 7362 occ., 49r/7m); Sound List 4 f32. Independent Wwise bank export identifies the suppressor parameter. (H-504, H-509)",probable
+0x301274B5,FX_COLOR,fx param,"pass 5: FXChannel parameter (5146 occ., 22r/7m); FXChannel List 4=5016, List 7 type 2=130. List 4 vectors lie on the RGBA8 lattice. (H-505, H-509)",decoded
+0x66B0F313,FX_TEAMCOLOR,fx param,"pass 5: FXChannel parameter (314930 occ., 49r/7m); FXChannel List 4=2156, List 7 type 2=312774. Color-vector union associated with team coloring; literal and mod (H-505, H-509)",decoded
+0x4AB8E3F1,FX_PARTICLE_COLOR,fx param,"pass 5: FXChannel parameter (86505 occ., 49r/7m); FXChannel List 2=14036, List 4=72469. 72,413/72,469 List 4 vectors lie on the RGBA8 lattice. (H-505, H-509)",decoded
+0xB20CBA99,FX_IMPACTDIRECTION,fx param,"pass 5: FXChannel parameter (77237 occ., 49r/7m); FXChannel List 4=11, List 5=77226. 77,226 List 5 writes have unit quaternion norm; the label also occurs in Li (H-505, H-509)",decoded
+0x18A9B2C5,FX_RADIUS_RATIO,fx param,"pass 5: FXChannel parameter (85953 occ., 49r/7m); FXChannel List 3=85953. Scalar ratio. The name alone does not calibrate a radius in meters. (H-505, H-509)",decoded
+0x300BCC9A,FX_PARTICLE_VELOCITY,fx param,"pass 5: FXChannel parameter (19462 occ., 49r/7m); FXChannel List 4=19462. Variable-magnitude vector; only 88/19,462 List 4 vectors have unit XYZ. (H-505, H-509)",decoded
+0x1EA8E1BF,FX_BULLET_TRACER_DIRECTION,fx param,"pass 5: FXChannel parameter (162 occ., 11r/6m); FXChannel List 4=162. All 162 List 4 samples have unit XYZ and zero W. (H-505, H-509)",probable
+0x3318D90A,FX_TEAM,fx param,"FXChannel List 3 f32 / List 2 u32 (65765 occ., Y8S1-Y11S4); values 3, 4 or 5; single-word CRC-32 hit (H-563)",probable
+0x62991771,FX_RADIUS,fx param,"FXChannel List 3 f32 (236 occ.); values 0 to 4.3; single-word CRC-32 hit, next to FX_RADIUS_RATIO (H-563)",probable
+0x57D02982,FX_DAMAGE_TYPE,fx param,"FXChannel List 2 u32 (719 occ.); value 0; two-word CRC-32 hit in the integer list (H-563)",probable
+0xCDA3B1E6,FX_BULLET_TRACER_START,fx param,"FXChannel List 4 vec3 (18336 occ.); world coordinates -72..113; same family as FX_BULLET_TRACER_DIRECTION (H-563)",probable
+0x912725D4,FX_BULLET_TRACER_DISTANCE,fx param,"FXChannel List 3 f32 (18308 occ.); 0 to 200 (weapon range cap); same family as FX_BULLET_TRACER_DIRECTION (H-563)",probable
+0xD4CD6F49,FX_WEAPON_ADS_RATIO,fx param,"FXChannel List 3 f32 (65978 occ.); 0 to 1, mostly 0 or 1 with blends; found by two separate searches (H-563)",probable
+0x14C6C425,Result,ref,"pass 5: HUD property (133948 occ., 7r/5m); HUD legacy ban entry ref to class C3B1F42D; intact HUD chunks only. Same link can repeat every snapshot. (H-506, H-509)",probable
+0xA0ADB131,Team0RoundState,4,"pass 5: HUD property (490 occ., 49r/7m); HUD property on RoundsHistoryItemViewModel; payload length(s) 4. (H-506, H-509)",decoded
+0x61236EF1,Team1RoundState,4,"pass 5: HUD property (490 occ., 49r/7m); HUD property on RoundsHistoryItemViewModel; payload length(s) 4. (H-506, H-509)",decoded
+0xD4396D75,ShortPlayerNameLoc,string,"pass 5: HUD property (1464 occ., 49r/7m); HUD property on GamerProfileViewModel; payload length(s) 1,4,5,6,7,8,9,10,11,12,13,14,15. Variable-length ASCI (H-506, H-509)",decoded
 0x22AB44B2,OperatorCardBadgeDetailViewModel,class,"pass 5: HUD class (671 occ., 49r/7m); HUD class, lot plus nonnull target mentions. Incoming [('GameObjectViewModel.Detail', 671)]. SmallIcon, IsElit (H-506, H-509)",decoded
 0x9E0D06C9,TaserShieldViewModel,class,"pass 5: HUD class (2 occ., 2r/2m); HUD class, lot plus nonnull target mentions. Incoming [('GadgetViewModel.Detail', 2)]. Both attributed objects (H-506, H-509)",probable
 0x05F3B9D9,ZapperDroneInfoViewModel,class,"pass 5: HUD class (408 occ., 22r/7m); HUD class, lot plus nonnull target mentions. Incoming [('MatchViewModel.SpawnedDronesVM', 365), ('Observationa (H-506, H-509)",decoded
@@ -868,154 +994,32 @@ hash,name,value,context,status
 0xFDDD5CD4,Fx_Eyelid_RU,bone,"pass 5: human skeleton bone CRC-32 from master skeleton (Forge-verified, H-509)",probable
 0xFEBAC1B3,RightHandIndex1,bone,"pass 5: human skeleton bone CRC-32 from master skeleton (Forge-verified, H-509)",probable
 0xFEE9F290,R_RightArmRoll_U,bone,"pass 5: human skeleton bone CRC-32 from master skeleton (Forge-verified, H-509)",probable
+0x4F60D849,IsObservingPlayer,1,"bool, 3188 occ. in older replays; observation tool view model after IsOwner, with ObservedOperatorIcon/ObservationalToolType; replaces the uncertain ObjectInnerMove and ShotsObservedScanned (H-450)",probable
+0xF3944B39,ShotSuppressedLoadout,1,"unknown in pass 0, 1916 occ.; bool; expected false positives: 38; wrong, replaced by HideAmmoLeft",wrong
+0x5F906197,ProneToastArray,8,"unknown in pass 0, 1646 occ.; u64 0/FF; expected false positives: 19; wrong, replaced by UsedDrone",wrong
+0x3FAFE46C,AdditonalWeapon,slot,"weapon slot key next to PrimaryWeapon/SecondaryWeapon (docs/FORMAT.md); literal string in RainbowSix.exe, game's own spelling; expected false positives: 0.04",probable
+0x5F39C96A,Finished,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
+0xD39CCF1A,Outro,state,"player block state-name hash (H-116, docs/FORMAT.md); literal string in RainbowSix.exe; expected false positives: 0.04",probable
+0x2A16C374,IsPassiveReloading,1,"HUDChannel bool, 245 occ. (Y11S4); token combination of RainbowSix.exe words; twin of PassiveReloadProgress; expected false positives: 3.5 over the whole search",probable
+0x9322B31F,IsMasteryHidden,1,"HUDChannel bool, 121 occ. (Y11S4); token combination of RainbowSix.exe words; twin of MasteryStage; expected false positives: 3.5 over the whole search",probable
+0x61A7FDC8,IsActivating,1,"HUDChannel bool, 4 occ. (Y11S4); token combination of RainbowSix.exe words; expected false positives: 3.5 over the whole search",uncertain
+0xA5B2F3A5,PawnRotation_Aim_Pitch_Speed,4,"P-packet S&8 item hash (cameraItemHash, H-206/H-234); literal string in the game data; the name matches H-234 (f32 = aim pitch angular velocity); expected false positives: 0.006",probable
+0x38DD50E8,IsDSEG,1,"HUDChannel bool, 113 occ. (Y11S4), always 0; literal string in the game data; meaning of DSEG unknown; expected false positives: 0.006",uncertain
+0x57606B10,OperatorVideoCard,8,"u64 read as GadgetSkinUID in format/entity.go; literal string in the game data; the two labels disagree; expected false positives: 0.006; wrong, replaced by ~GadgetSkinSlot",wrong
+0x5E3A5273,HasUnlimitedAmmo,1,"HUDChannel bool, 241 occ. (Y11S4); same type descriptor as HideAmmoLeft/IsAmmoCritical in RainbowSix.exe (H-450)",probable
+0xF13733D8,AdditionalNicknameLoc,8,"HUDChannel (Y11S4); single CRC hit, type neighbour PlayerNameLoc (H-450); about one random hit expected over the search",uncertain
+0xF0CDFA1C,ScreenDistortionEnabled,1,"HUDChannel bool (Y11S4); single CRC hit, type neighbour IsScreenActive (H-450); about one random hit expected over the search",uncertain
+0x6F9A07B3,VsText,8,"HUDChannel string id (Y11S4); single CRC hit, type neighbour KillerName (H-450); about one random hit expected over the search",uncertain
+0x8335321A,LegendaryCollectionIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as GadgetIcon in RainbowSix.exe; the game data has OutLegendaryCollectionIcon (H-450)",probable
+0x6B830155,IsLosingSignal,1,"HUDChannel bool, 1326 occ. (Y11S4); drone view model next to IsConnecting/HasSignalBeenLost in RainbowSix.exe (H-450)",probable
+0xBCACE5ED,TeamSpecificGadgetVM,ref,"HUDChannel view-model reference (Y11S4); registered with PrimaryWeaponVM/SecondaryGadgetVM; game data has TeamSpecificGadget (H-450)",probable
+0xBF0A4D3D,IsInventoryWheelEnabled,1,"HUDChannel bool (Y11S4); next to CurrentlySelectedGadget/SelectedIndex; game data has InventoryWheel (H-450)",probable
+0x8D86C8DC,GameModePlayerModuleVM,ref,"HUDChannel (Y11S4); PlayerViewModel view-model property; game data has GameModePlayerModule (H-450)",probable
+0xB508FDAD,AlternatePlatformFamilyIcon,8,"HUDChannel icon id (Y11S4); same type descriptor as PlatformFamilyIcon (H-450)",probable
 0x9729D5B1,ForceResetMultiKill,1,"HUDChannel event (Y11S4); kill feedback view model with ShowMultiKill (H-450)",probable
 0x0FBF04B5,OperatorEffectsShort,list,"HUDChannel (Y11S4); EffectsViewModel list of view-model references (H-450)",probable
 0x588EB1AB,MasteryDedicationLevel,4,"HUDChannel u32 (Y11S4); OperatorInfoViewModel with MasteryStage; game UI identifier search (H-450)",probable
-0x80AE7750,TeamSharedLoadoutItemList,ref,"pass 5: HUD property (830 occ., 49r/7m Y11S4); 542 indexed references to TeamSharedLoadoutItemViewModel and 288 byte 01 writes (H-506); HUDChannel (Y11S4); TeamSharedLoadoutItemViewModel with DroneStateList/WallStateList; game UI identifier search (H-450)",decoded
-0x900B6108,DeathmarkTrackerViewModel,class,"pass 5: HUD class (3 occ., 3r/2m Y11S4); Deimos gadget detail with tracked and selected players (H-506)",probable
-0x95082C6E,TriggeredFearMines,ref,"pass 5: HUD property (17 occ., 4r/2m Y11S4); Fourteen byte 01 writes and three indexed references to two FearMineViewModel objects (H-506)",probable
-0xA849510B,ActivationCodeIcon,8,"pass 5: HUD property (4 occ., 4r/2m Y11S4); u64 0x5C50DC302D on the four Fenrir gadget objects (H-506)",probable
-0xB21BEC1A,ExplosiveDroneViewModel,class,"pass 5: HUD class (483 occ., 11r/4m Y11S4); Spawned drone and observation-tool target, typed 8 (H-506)",probable
-0xBCB4DE80,DefendersSharedLoadoutViewModel,class,"pass 5: HUD class (49 occ., 49r/7m Y11S4); Team loadout with wall/reinforcement counts (H-506)",decoded
-0xC099710F,HudHackingGadgetPlayerViewModel,class,"pass 5: HUD class (393 occ., 15r/7m Y11S4); Hacking gadget’s tracked player and selected enemy (H-506)",probable
-0xC3F57132,AttackersSharedLoadoutViewModel,class,"pass 5: HUD class (49 occ., 49r/7m Y11S4); Team loadout with drone counts (H-506)",decoded
-0xC46BAFC3,FireworksReticleViewModel,class,"pass 5: HUD class (6 occ., 6r/4m Y11S4); WeaponAmmo reticle, six Noor-owned objects (H-506)",probable
-0xCA3CFD03,MontagneInteractionsViewModel,class,"pass 5: HUD class (8 occ., 8r/6m Y11S4); Gadget detail, eight Montagne-owned objects with shield extension state (H-506)",probable
-0xD970E252,HudHackingGadgetTabletViewModel,class,"pass 5: HUD class (18 occ., 15r/7m Y11S4); Hacking gadget’s Tablet with enemy player selection (H-506)",probable
-0x37531BE5,Bone001,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xAE5A4A5F,Bone002,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xD95D7AC9,Bone003,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x4739EF6A,Bone004,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x303EDFFC,Bone005,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xA9378E46,Bone006,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xDE30BED0,Bone007,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x4E8FA341,Bone008,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x398893D7,Bone009,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x594F1A32,Bone010,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x2E482AA4,Bone011,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xB7417B1E,Bone012,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xC0464B88,Bone013,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x5E22DE2B,Bone014,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x2925EEBD,Bone015,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xB02CBF07,Bone016,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xC72B8F91,Bone017,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x57949200,Bone018,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x2093A296,Bone019,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x726249F1,Bone020,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x05657967,Bone021,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x9C6C28DD,Bone022,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xEB6B184B,Bone023,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x750F8DE8,Bone024,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x0208BD7E,Bone025,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x9B01ECC4,Bone026,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xEC06DC52,Bone027,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x7CB9C1C3,Bone028,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x0BBEF155,Bone029,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x6B7978B0,Bone030,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x1C7E4826,Bone031,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x8577199C,Bone032,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0xF270290A,Bone033,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x6C14BCA9,Bone034,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x1B138C3F,Bone035,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x821ADD85,Bone036,bone/socket,"pass 5: Lists L / Transform socket (988 occ., 11r/6m); Lists L type 00, terminal 85637E76, Kiba Barrier; W=0; every ordered list contains Bone036 down to Bone001. (H-502, H-509)",decoded
-0x6FA387E3,SOCKET_ATT_MGHolster,bone/socket,"pass 5: Lists L / Transform socket (1544235 occ., 49r/7m); Lists L type 0B on player terminal 8FC28A7A; primary holster role; index + target + two unit floats. Also 3081 separate  (H-502, H-509)",decoded
-0xFB24C4BB,SOCKET_ATT_MGHolsterSide,bone/socket,"pass 5: Lists L / Transform socket (1544235 occ., 49r/7m); Lists L type 0B on player terminal 8FC28A7A; primary holster role; index + target + two unit floats. Also 482 separate m (H-502, H-509)",decoded
-0x63F4F838,Bone_Turret,bone/socket,"pass 5: Lists L / Transform socket (2234 occ., 3r/3m); Lists L type 08; rotation-only transform; every item belongs to the Kludge Drone asset 0x5B52EFCB10. (H-502, H-509)",probable
-0x8E904DC4,SOCKET_ATT_PistolHolster,bone/socket,"pass 5: Lists L / Transform socket (2019 occ., 49r/7m); Transform S&10 kind 0, four equal socket words per record; pawn to secondary weapon; Lists L sample count 0. (H-502, H-509)",decoded
-0x1C73C779,sw_physic_mat,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 914261 occ., 49r/7m); Sound List 3 Wwise switch group; 53 observed enum IDs. Held-out position cells and destructible-panel overlap  (H-504, H-509)",decoded
-0xE23C7634,sw_physic_matdebris,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 786381 occ., 49r/7m); Sound List 3 Wwise switch group; 7 observed enum IDs. (H-504, H-509)",probable
-0x5AE9D507,sw_physic_impact_velocity,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 146580 occ., 49r/7m); Sound List 3 Wwise switch group; 2 observed enum IDs. (H-504, H-509)",probable
-0xC856C2C9,sw_f_nav_weapontype,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 783318 occ., 49r/7m); Sound List 3 Wwise switch group; 5 observed enum IDs. Five enum suffixes map to weapon families in the indepen (H-504, H-509)",probable
-0xAB5DF464,sw_w_caliber,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 104279 occ., 49r/7m); Sound List 3 Wwise switch group; 5 observed enum IDs. (H-504, H-509)",decoded
-0x95C53048,sw_physic_mat_concrete_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 325005 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x50F01389,sw_physic_mat_hardwoodfloor_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 118108 occ., 34r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. Panel overlap 51,191/51,766 versus 34,386 shifted. (H-504, H-509)",probable
-0x8AE21EF3,sw_physic_mat_wood_gen_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 111545 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. Panel overlap 30,642/32,700 versus 23,702 shifted. (H-504, H-509)",probable
-0x9D85AEA1,sw_physic_mat_metalhard_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 58138 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x4D2FF233,sw_physic_mat_metalthin_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 45478 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xBF31F2CE,sw_physic_mat_tiles_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 43943 occ., 41r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x0E0F4646,sw_physic_mat_stone_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 38393 occ., 45r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xBF312EC0,sw_physic_mat_carpet_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 23809 occ., 39r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xA19D2AA6,sw_physic_mat_snowlight_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 23707 occ., 13r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x1560533B,sw_physic_mat_woodhard_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 20088 occ., 46r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x16C327D5,sw_physic_mat_rubber_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 17850 occ., 37r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x1F5C1CFC,sw_physic_mat_gravel_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 17198 occ., 42r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xE7593CBE,sw_physic_mat_brick_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 16255 occ., 26r/4m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x31E007A8,sw_physic_mat_plasticthin_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 12437 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xC54C13BC,sw_physic_mat_gypsum_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 7928 occ., 40r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x928B69DD,sw_physic_mat_grass_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4695 occ., 18r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x82347AE1,sw_physic_mat_bodyflesh_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 2981 occ., 49r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x2A8D7F6A,sw_physic_mat_fabric_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 2446 occ., 45r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x356C1CDB,sw_physic_mat_leaves_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1840 occ., 21r/4m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xBA949505,sw_physic_mat_paper_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1786 occ., 45r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x544DBA3B,sw_physic_mat_glass_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1776 occ., 38r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x86C0EA49,sw_physic_mat_mud_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1691 occ., 19r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x5F5F1945,sw_physic_mat_glassproof_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1667 occ., 36r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xC3C85132,sw_physic_mat_metalgrill_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1338 occ., 16r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x0293630E,sw_physic_mat_snowdeep_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 565 occ., 6r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x293FCF16,sw_physic_mat_metalpipe_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 414 occ., 26r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xD9EE66DE,sw_physic_mat_piano_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 400 occ., 4r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x2BA153ED,sw_physic_mat_metalroofing,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 399 occ., 7r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xC611981B,sw_physic_mat_cartonbox_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 341 occ., 17r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x5FDEE2FE,sw_physic_mat_ceramics_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 320 occ., 9r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xAF3A1798,sw_physic_mat_metalshelf_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 314 occ., 23r/7m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x6504BDCC,sw_physic_mat_metalgrid_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 209 occ., 11r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xAD720C10,sw_physic_mat_woodtree_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 204 occ., 15r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x7E8840D9,sw_physic_mat_car_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 195 occ., 11r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x0D0C0C7F,sw_physic_mat_glassbottle_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 170 occ., 8r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x547F6C66,sw_physic_mat_plasticthick_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 169 occ., 21r/6m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x10770712,sw_physic_mat_dirt_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 134 occ., 12r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xAC774877,sw_physic_mat_metalfence_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 134 occ., 17r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xD9FD4E39,sw_physic_mat_metalsheet_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 118 occ., 7r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xDC56AF71,sw_physic_mat_metalcan,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 111 occ., 6r/5m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x7447783C,sw_physic_mat_plasticbin_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 110 occ., 6r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xF0323801,sw_physic_mat_metalshield_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 100 occ., 11r/4m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x2F796D8B,sw_physic_mat_metalobject_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 62 occ., 11r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xE1A25145,sw_physic_mat_woodthin_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 26 occ., 2r/1m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0xAB34A9F1,sw_physic_mat_glasstv_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 7 occ., 3r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
-0x6E948338,sw_physic_matdebris_metal,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1276 occ., 22r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
-0xA5EE7034,sw_physic_matdebris_mixed,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 9766 occ., 49r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
-0xB478AF0F,sw_physic_matdebris_paper,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 12793 occ., 48r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
-0xBD8F5ECD,sw_physic_matdebris_glass,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1122 occ., 18r/3m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
-0xBFB2DC40,sw_physic_matdebris_tarp,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4312 occ., 19r/6m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
-0xF3AFA43B,sw_physic_matdebris_nodebris,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 757044 occ., 49r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
-0x3EA956EF,sw_physic_impact_heavy,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 45025 occ., 49r/7m); Sound List 3 enum of 5AE9D507; sw_physic_impact_velocity. (H-504, H-509)",probable
-0xAC7BD0FE,sw_physic_impact_light,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 101555 occ., 49r/7m); Sound List 3 enum of 5AE9D507; sw_physic_impact_velocity. (H-504, H-509)",probable
-0x80CA888C,sw_f_nav_weapon_mg,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 295799 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
-0x60F7A92F,sw_f_nav_weapon_smg,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 269402 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
-0xB948BEA7,sw_f_nav_weapon_handgun,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 104878 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
-0x4F7B686A,sw_f_nav_weapon_shotgun,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 95279 occ., 49r/7m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
-0x60D2D808,sw_f_nav_weapon_lmg,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 17960 occ., 17r/6m); Sound List 3 enum of C856C2C9; sw_f_nav_weapontype. (H-504, H-509)",probable
-0xA4B410A7,sw_w_caliber_12gauge,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4249 occ., 6r/3m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",probable
-0x98BEBD61,sw_w_caliber_light,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 16622 occ., 23r/7m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",decoded
-0x4ABC5AE4,sw_w_caliber_heavy,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 18890 occ., 18r/7m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",probable
-0x5ED8670F,sw_w_caliber_med,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 60002 occ., 46r/7m); Sound List 3 enum of AB5DF464; sw_w_caliber. (H-504, H-509)",decoded
-0xC053DCD0,sw_w_caliber_noshell,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 4516 occ., 7r/2m); Sound List 3 enum of AB5DF464; sw_w_caliber. Bailiff 410 has 1,372 matched active-shotgun writes; other HUD lo (H-504, H-509)",probable
-0xA644FE30,gp_f_characterspeed,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 671011 occ., 49r/7m); Sound List 4 f32. Independent horizontal speed r=0.6252 vs shifted 0.0624 on 163,387 timed pawn samples. (H-504, H-509)",probable
-0xDB16A235,gp_f_mobility,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 130028 occ., 49r/7m); Sound List 4 f32. Observed f32 levels 0,50,100; same hash in Player D bit 18. (H-504, H-509)",decoded
-0x475BB68B,gp_s_w_triggerrate,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 11052 occ., 49r/7m); Sound List 4 f32. 38 values from 0.0472441 to 1, including 0.12, 0.08 and 0.133333. (H-504, H-509)",probable
-0x122FA52C,gp_s_zotocanister,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 334 occ., 1r/1m); Sound List 4 f32. 334 values on one emitter in round 28 with a Tubarao pawn; the direct emitter-to-asset link  (H-504, H-509)",probable
-0x72803565,gp_f_shield,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 2967 occ., 20r/6m); Sound List 4 f32. 125/125 direct pawn writes on shield-capable operators. (H-504, H-509)",probable
-0x22564766,gp_s_w_silencer,4,"pass 5: SoundChannel List 4 RTPC (Wwise FNV-1, 7362 occ., 49r/7m); Sound List 4 f32. Independent Wwise bank export identifies the suppressor parameter. (H-504, H-509)",probable
-0x301274B5,FX_COLOR,fx param,"pass 5: FXChannel parameter (5146 occ., 22r/7m); FXChannel List 4=5016, List 7 type 2=130. List 4 vectors lie on the RGBA8 lattice. (H-505, H-509)",decoded
-0x66B0F313,FX_TEAMCOLOR,fx param,"pass 5: FXChannel parameter (314930 occ., 49r/7m); FXChannel List 4=2156, List 7 type 2=312774. Color-vector union associated with team coloring; literal and mod (H-505, H-509)",decoded
-0x4AB8E3F1,FX_PARTICLE_COLOR,fx param,"pass 5: FXChannel parameter (86505 occ., 49r/7m); FXChannel List 2=14036, List 4=72469. 72,413/72,469 List 4 vectors lie on the RGBA8 lattice. (H-505, H-509)",decoded
-0xB20CBA99,FX_IMPACTDIRECTION,fx param,"pass 5: FXChannel parameter (77237 occ., 49r/7m); FXChannel List 4=11, List 5=77226. 77,226 List 5 writes have unit quaternion norm; the label also occurs in Li (H-505, H-509)",decoded
-0x18A9B2C5,FX_RADIUS_RATIO,fx param,"pass 5: FXChannel parameter (85953 occ., 49r/7m); FXChannel List 3=85953. Scalar ratio. The name alone does not calibrate a radius in meters. (H-505, H-509)",decoded
-0x300BCC9A,FX_PARTICLE_VELOCITY,fx param,"pass 5: FXChannel parameter (19462 occ., 49r/7m); FXChannel List 4=19462. Variable-magnitude vector; only 88/19,462 List 4 vectors have unit XYZ. (H-505, H-509)",decoded
-0x1EA8E1BF,FX_BULLET_TRACER_DIRECTION,fx param,"pass 5: FXChannel parameter (162 occ., 11r/6m); FXChannel List 4=162. All 162 List 4 samples have unit XYZ and zero W. (H-505, H-509)",probable
-0x3318D90A,FX_TEAM,fx param,"FXChannel List 3 f32 / List 2 u32 (65765 occ., Y8S1-Y11S4); values 3, 4 or 5; single-word CRC-32 hit (H-563)",probable
-0x62991771,FX_RADIUS,fx param,"FXChannel List 3 f32 (236 occ.); values 0 to 4.3; single-word CRC-32 hit, next to FX_RADIUS_RATIO (H-563)",probable
-0x57D02982,FX_DAMAGE_TYPE,fx param,"FXChannel List 2 u32 (719 occ.); value 0; two-word CRC-32 hit in the integer list (H-563)",probable
-0xCDA3B1E6,FX_BULLET_TRACER_START,fx param,"FXChannel List 4 vec3 (18336 occ.); world coordinates -72..113; same family as FX_BULLET_TRACER_DIRECTION (H-563)",probable
-0x912725D4,FX_BULLET_TRACER_DISTANCE,fx param,"FXChannel List 3 f32 (18308 occ.); 0 to 200 (weapon range cap); same family as FX_BULLET_TRACER_DIRECTION (H-563)",probable
-0xD4CD6F49,FX_WEAPON_ADS_RATIO,fx param,"FXChannel List 3 f32 (65978 occ.); 0 to 1, mostly 0 or 1 with blends; found by two separate searches (H-563)",probable
-0x14C6C425,Result,ref,"pass 5: HUD property (133948 occ., 7r/5m); HUD legacy ban entry ref to class C3B1F42D; intact HUD chunks only. Same link can repeat every snapshot. (H-506, H-509)",probable
 0x91A3D0E9,MinimapFloorPlan,8,"HUDChannel resource id (Y11S4); same type descriptor as MinimapBackgroundImage; game UI identifier search (H-450)",probable
-0x10145FEA,ActiveReticleTypeChangedEvent,1,"pass 5: HUD property (13372 occ., 49r/7m Y11S4); Byte 01 on PlayerLoadoutViewModel, paired with reticle-type writes (H-506); HUDChannel event, 2297 occ. (Y11S4); weapon view model with ActiveReticleType (H-450)",decoded
-0x27B31851,EquippedWeaponTypeChangedEvent,1,"pass 5: HUD property (9531 occ., 49r/7m Y11S4); Byte 01 on PlayerLoadoutViewModel, all timed notifications coincide with an equipped-type write (H-506); HUDChannel event, 1596 occ. (Y11S4); weapon view model with EquippedWeaponType (H-450)",decoded
-0x2B4438E2,FearMineViewModel,class,"pass 5: HUD class (19 occ., 4r/2m Y11S4); 16 Fenrir-owned objects with CanInteract, IsAimed, Location and State (H-506)",probable
-0x3823400D,DeathmarkTrackablePlayerViewModel,class,"pass 5: HUD class (36 occ., 3r/2m Y11S4); Deimos tracker child with player selection and operator identity (H-506)",probable
-0x443FC874,FearMineItems,ref,"pass 5: HUD property (20 occ., 4r/2m Y11S4); 16 indexed references to distinct FearMineViewModel objects and four byte 01 writes (H-506)",probable
 0x94A7418D,PreTrackablePlayers,list,"HUDChannel (Y11S4); same type descriptor as TrackablePlayers; game data has PreTrackablePlayerList (H-450)",probable
 0xBCD91DD5,DeathmarkProgressRatio,4,"HUDChannel f32 0..1 (Y11S4); Deimos tracker view model with TrackablePlayers/IsTracking (H-450)",probable
 0xE34D47B2,BashIcon,8,"HUDChannel icon id (Y11S4); view model with IsShieldEquipped/IsRappeling (H-450)",probable
@@ -1052,10 +1056,6 @@ hash,name,value,context,status
 0x51BB5EEF,RandomSortedPlayersVM,ref,"HUDChannel list of PlayerViewModel (Y11S4); team view model (H-450)",probable
 0x52350E4D,PlanningPhaseSortedPlayersVM,ref,"HUDChannel list of PlayerViewModel (Y11S4); team view model next to RandomSortedPlayersVM; PlanningPhaseStage is known (H-450)",probable
 0xA3703253,ScoreboardPlayerSortingVM,ref,"HUDChannel list of PlayerSortingViewModel (Y11S4); team and game-mode view models; UI widget Scoreboard (H-450)",probable
-0x13DFA51A,PlayerSortingViewModel,class,"pass 5: HUD class (98 occ., 49r/7m Y11S4); TeamViewModel child with SortedPlayers (H-506); item class of ScoreboardPlayerSortingVM lists (Y11S4); owner of SortedPlayers; X + ViewModel search (0.6 random hits expected, the only readable hit) (H-450)",decoded
-0x1A2BABC1,HudVersusFeedbackViewModel,class,"pass 5: HUD class (497 occ., 49r/7m Y11S4); Lane 3 root with multikill text, count and animation (H-506)",decoded
-0x6CA528DE,HudEGSDisruptorViewModel,class,"owner class of the Thatcher EG Scanner HUD properties (Y11S4); the UI widget is HudEGSDisruptor (H-450); pass 5: HUD class (4 occ., 4r/3m Y11S4); Weapon detail, four Thatcher-owned objects with reload/can-shoot fields (H-506)",probable
-0x744ABA96,ChatConsentType,1,"pass 5: HUD property (491 occ., 49r/7m Y11S4); Four-byte enum 3 on GamerProfileViewModel, alongside IsChatConsentForDisplayValid (H-506)",decoded
 0x77157480,PlanningScreenPhase,4,"HUDChannel u32 per player (Y11S4); player view model; starts at 6, moves to 1 and 2 during the operator pick and to 0 when WantedOperatorIcon clears (H-450)",probable
 0x64E4DD94,OperatorPlaceOfBirth,8,"HUDChannel loc id (Y11S4); operator card under CurrentlySelectedPlayer; the value is always the same text slot of the operator definition in the game data (6 operators); UI widget HudHackingGadgetPlayer binds it next to OperatorGivenName with labels OperatorRealName and PlaceName (H-450)",probable
 0x547D6404,EnemyDronesDestroyedCount,4,"HUDChannel u32 (Y11S4); team view model; counts up from 0 during each round, mostly in the preparation phase; UI ticker TICKER_DestroyedEnemyDronesLoader (H-450)",probable
