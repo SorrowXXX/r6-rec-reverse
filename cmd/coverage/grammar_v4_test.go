@@ -103,8 +103,8 @@ func TestContainerViewV4EntityStreams(t *testing.T) {
 			t.Fatalf("archetype/mask byte %d level %v", i-p, s.lv[i])
 		}
 	}
-	if s.lv[p+5] != levelFramed {
-		t.Fatalf("S byte level %v, want framed", s.lv[p+5])
+	if s.lv[p+5] != structLevel {
+		t.Fatalf("S byte level %v, want structure (H-492)", s.lv[p+5])
 	}
 	for i := p + 6; i < p+38; i++ {
 		if s.lv[i] != levelProbable {
@@ -296,5 +296,30 @@ func TestGEntityV4PlayerWeightGate(t *testing.T) {
 		if sp.a <= a+4 && a+4 < sp.z && sp.l != levelProbable {
 			t.Fatalf("weight B marked %v", sp.l)
 		}
+	}
+}
+
+// H-492: the [a][b] presence flags of a player head (A form) are structure;
+// the facing quaternion stays probable.
+func TestPlayerHeadFlagsV4(t *testing.T) {
+	d := binary.LittleEndian.AppendUint32(nil, archWordUpdateV4)
+	d = append(d, 0x40, 0x00, 0x00) // mask 0x40, a = 0, b = 0
+	d = putF32s(d, 0, 0, 0.6, 0.8)  // facing
+	d = putF32s(d, 1, 0.5)          // f1, f2
+	d = append(d, 0, 0)             // u16
+	d = putF32s(d, 0)               // trailer f32
+	d = append(d, 0, 0, 0, 0, 0)    // trailer u32, u8
+	var o out
+	c := &cur{b: d, e: len(d), o: &o}
+	(&scanner{}).gEntityV4(c, format.ClassPlayerV4)
+	if c.bad || c.p != c.e {
+		t.Fatal("head record not read")
+	}
+	lv := spanLevels(len(d), &o)
+	if lv[5] != structLevel || lv[6] != structLevel {
+		t.Errorf("flag levels %v %v", lv[5], lv[6])
+	}
+	if lv[7] != levelProbable {
+		t.Errorf("quaternion level %v", lv[7])
 	}
 }
