@@ -443,6 +443,14 @@ func (s *scanner) detectControllerLayout() {
 	}
 }
 
+// detectUpdateEra picks the FC-UPDATE group layout file-wide (H-451), so a
+// record is never read with another season's layout by per-record fallback.
+func (s *scanner) detectUpdateEra() {
+	if f, ok := format.Frame(s.b); ok {
+		s.updEra = format.DetectUpdateEra(s.b, f)
+	}
+}
+
 func (s *scanner) g35C4(c *cur, _ string) {
 	switch s.ctrlLayout {
 	case format.ControllerLayoutY11S1:

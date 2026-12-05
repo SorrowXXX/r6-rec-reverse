@@ -83,6 +83,7 @@ type scanner struct {
 	preludeKinds []uint32                // deterministic channel hash per prelude block from V7/V8 Track Directory
 	hasTimeTable bool                    // true when entry ticks are calibrated by the V7/V8 Frame Time Table
 	ctrlLayout   format.ControllerLayout // file-wide ControllerChannel layout (Y11S1, Y11S3, or Y11S4)
+	updEra       format.UpdateEra        // file-wide FC-UPDATE group layout (H-451)
 	tlLayout     int                     // file-wide TimelineChannel layout (0=auto, 1=Y11S3+ typed, 2=Y11S2 5-list, 3=Y11S1 57/41 B)
 	framed       bool
 	shuffle      bool // control: shuffle entry payloads before reading them
@@ -183,6 +184,7 @@ type cur struct {
 	p, e int
 	bad  bool
 	o    *out
+	era  format.UpdateEra // FC-UPDATE group layout of the file (H-451)
 }
 
 func (c *cur) need(n int) bool {
@@ -418,6 +420,7 @@ func (s *scanner) run() {
 		s.shufflePayloads()
 	}
 	s.detectControllerLayout()
+	s.detectUpdateEra()
 	s.detectTimelineLayout()
 	present := map[uint32]bool{}
 	for _, sc := range s.secs {
