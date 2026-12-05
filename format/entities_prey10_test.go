@@ -1,0 +1,320 @@
+package format_test
+
+import (
+	"encoding/binary"
+	"math"
+	"testing"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+)
+
+// Synthetic pre-Y10 bytes (no replay data): builders for SPAWN bodies and
+// update groups in the layouts of H-520..H-525.
+
+type bw struct{ b []byte }
+
+func (w *bw) u8(v ...byte)  { w.b = append(w.b, v...) }
+func (w *bw) u16(v uint16)  { w.b = binary.LittleEndian.AppendUint16(w.b, v) }
+func (w *bw) u32(v uint32)  { w.b = binary.LittleEndian.AppendUint32(w.b, v) }
+func (w *bw) u64(v uint64)  { w.b = binary.LittleEndian.AppendUint64(w.b, v) }
+func (w *bw) f32(v float32) { w.u32(math.Float32bits(v)) }
+func (w *bw) zero(n int)    { w.b = append(w.b, make([]byte, n)...) }
+
+var playerChainPreY10 = []uint32{format.CompPlayerD, format.CompPawn, format.CompPacket, format.CompLink, format.CompLists}
+var weaponChainPreY10 = []uint32{format.CompWeaponD, format.CompPacket, format.CompLink, format.CompLists}
+
+// spawnBodyPreY10 builds a SPAWN body: ref, u32 0, u32 serial, XYZ, quat,
+// flag (u8, or u32 for Y7S4), parent, optional [u32 k][k x u64], chain.
+func spawnBodyPreY10(flagU32, withList bool, chain []uint32) []byte {
+	w := &bw{}
+	w.u64(0xF0001234)
+	w.u32(0)
+	w.u32(0x00123456)
+	w.f32(1)
+	w.f32(2)
+	w.f32(3)
+	w.zero(12)
+	w.f32(1)
+	if flagU32 {
+		w.u32(1)
+	} else {
+		w.u8(1)
+	}
+	w.u64(0xF0001200)
+	if withList {
+		w.u32(2)
+		w.u64(0x0D_AC0A4C99)
+		w.u64(0x2A_9CB9B840)
+	}
+	w.u32(uint32(len(chain)))
+	for _, h := range chain {
+		w.u32(h)
+	}
+	w.u64(0x37_802D16C1) // asset id
+	w.u32(0)
+	w.u32(0)
+	w.u64(0)
+	return w.b
+}
+
+func TestSpawnChainPreY10Layouts(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		flagU32, list   bool
+		wantCountOffset int
+	}{
+		{"Y8S4/Y9S1", false, false, 53},
+		{"Y8S1/Y8S2", false, true, 53 + 4 + 16},
+		{"Y7S4", true, true, 56 + 4 + 16},
+	} {
+		ch, off, ok := format.SpawnChainPreY10(spawnBodyPreY10(tc.flagU32, tc.list, playerChainPreY10))
+		if !ok || off != tc.wantCountOffset || len(ch) != 5 || ch[0] != format.CompPlayerD || ch[4] != format.CompLists {
+			t.Errorf("%s: chain %x at %d ok=%v", tc.name, ch, off, ok)
+		}
+	}
+	if _, _, ok := format.SpawnChainPreY10(spawnBodyPreY10(false, false, []uint32{0x12345678})); ok {
+		t.Error("a chain of unknown hashes must be rejected")
+	}
+}
+
+func TestPreY10ErasForCode(t *testing.T) {
+	for _, tc := range []struct {
+		code int
+		want []format.PreY10Era
+	}{
+		{0, nil},
+		{7338571, []format.PreY10Era{format.PreY10EraA}},
+		{7958800, []format.PreY10Era{format.PreY10EraA}},
+		{8000000, []format.PreY10Era{format.PreY10EraA, format.PreY10EraB}},
+		{8119619, []format.PreY10Era{format.PreY10EraB}},
+		{8211379, []format.PreY10Era{format.PreY10EraB}},
+		{8300000, []format.PreY10Era{format.PreY10EraB, format.PreY10EraA}},
+		{8365666, nil},
+		{9319182, nil},
+	} {
+		got := format.PreY10ErasForCode(tc.code)
+		if len(got) != len(tc.want) {
+			t.Errorf("code %d: %v, want %v", tc.code, got, tc.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != tc.want[i] {
+				t.Errorf("code %d: %v, want %v", tc.code, got, tc.want)
+			}
+		}
+	}
+}
+
+// transformPQ writes a transform with position and orientation.
+func transformPQ(w *bw) {
+	w.u8(0x03)
+	w.f32(10)
+	w.f32(-5)
+	w.f32(1)
+	w.u32(0)
+	w.zero(8)
+	w.f32(0.6)
+	w.f32(0.8)
+}
+
+// packetPreY10 writes [01][n|FF][n x 8][u16 len][hash][len-4 B][u8 m][m x 15].
+func packetPreY10(w *bw, tags, body, tail int) {
+	w.u8(1)
+	if tags == 0 {
+		w.u8(0xFF)
+	} else {
+		w.u8(byte(tags))
+		for i := 0; i < tags; i++ {
+			w.u32(0x4192B22B)
+			w.u32(0x8C97120A)
+		}
+	}
+	w.u16(uint16(4 + body))
+	w.u32(0x1A0F3C42)
+	w.zero(body)
+	w.u8(byte(tail))
+	w.zero(15 * tail)
+}
+
+// listsPreY10 writes one list [X][?][0][a][cnt=2] of two feet items, Y = 0x0101.
+func listsPreY10(w *bw) {
+	w.u8(1)
+	w.u8(0, 0, 0, 0, 2)
+	for _, h := range []uint32{0x58988870, 0x9B14362C} {
+		w.u8(0x00)
+		w.u32(h)
+		w.zero(12)
+		w.f32(1)
+		w.zero(12)
+		w.f32(1)
+		w.f32(1)
+	}
+	w.u16(0x0101)
+}
+
+func walks(t *testing.T, era format.PreY10Era, chain []uint32, b []byte) []format.UpdateField {
+	t.Helper()
+	fs, ok := format.WalkUpdatePreY10(era, chain, b)
+	if !ok {
+		return nil
+	}
+	p := 0
+	for _, f := range fs {
+		if f.Off != p || f.Len < 0 {
+			t.Fatalf("fields not contiguous at %d: %+v", p, f)
+		}
+		p += f.Len
+	}
+	if p != len(b) {
+		t.Fatalf("fields cover %d of %d bytes", p, len(b))
+	}
+	return fs
+}
+
+func playerUpdateEraA() []byte {
+	w := &bw{}
+	w.u8(0xD4) // transform, player D, packet, lists
+	transformPQ(w)
+	w.u16(0x8006) // bits 1, 2, 15
+	w.zero(12)
+	w.f32(1)
+	w.f32(0.9)
+	w.u8(2)
+	packetPreY10(w, 0, 40, 0)
+	listsPreY10(w)
+	return w.b
+}
+
+func TestWalkUpdatePreY10PlayerEraA(t *testing.T) {
+	b := playerUpdateEraA()
+	fs := walks(t, format.PreY10EraA, playerChainPreY10, b)
+	if fs == nil {
+		t.Fatal("era A player update not read exactly")
+	}
+	kinds := map[format.UpdateFieldKind]int{}
+	for _, f := range fs {
+		kinds[f.Kind]++
+	}
+	if kinds[format.FQuat] != 1 || kinds[format.FAnimBody] != 1 || kinds[format.FItemPayload] != 2 || kinds[format.FPlayerDField] != 3 {
+		t.Errorf("field kinds %v", kinds)
+	}
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, playerChainPreY10, b[:len(b)-1]); ok {
+		t.Error("a truncated update must be rejected")
+	}
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, playerChainPreY10, append(b, 0)); ok {
+		t.Error("an update with a trailing byte must be rejected")
+	}
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraB, playerChainPreY10, b); ok {
+		t.Error("the era A player D group must not read as era B")
+	}
+}
+
+func TestWalkUpdatePreY10PlayerEraB(t *testing.T) {
+	w := &bw{}
+	w.u8(0x54) // player D, packet, lists
+	w.u32(0x00010006)
+	w.zero(12)
+	w.f32(1) // bit 1 aim
+	w.zero(12)
+	w.f32(1) // bit 2 quaternion
+	w.u8(1)  // bit 16
+	w.u8(1, 0xAA)
+	packetPreY10(w, 2, 20, 1)
+	listsPreY10(w)
+	if walks(t, format.PreY10EraB, playerChainPreY10, w.b) == nil {
+		t.Fatal("era B player update not read exactly")
+	}
+}
+
+func TestWalkUpdatePreY10PlayerDBit6(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		bit6 func(w *bw)
+	}{
+		{"three empty lists", func(w *bw) { w.zero(12) }},
+		{"third list", func(w *bw) { w.u32(0); w.u32(0); w.u32(2); w.zero(96) }},
+		{"65-byte entries", func(w *bw) { w.u32(2); w.zero(130) }},
+	} {
+		w := &bw{}
+		w.u8(0x40)
+		w.u16(0x00C0) // bits 6, 7
+		tc.bit6(w)
+		w.f32(0.5)
+		if walks(t, format.PreY10EraA, playerChainPreY10, w.b) == nil {
+			t.Errorf("%s: not read exactly", tc.name)
+		}
+	}
+}
+
+func TestWalkUpdatePreY10WeaponD(t *testing.T) {
+	shot := func(w *bw) { w.u8(0x06); w.zero(46) }
+	for _, tc := range []struct {
+		name string
+		era  format.PreY10Era
+		tags func(w *bw)
+		n    byte
+	}{
+		{"era A 0A short", format.PreY10EraA, func(w *bw) { w.u8(0x0A); w.u16(1); w.u8(3); w.f32(-53) }, 1},
+		{"era A 0A sub 8", format.PreY10EraA, func(w *bw) { w.u8(0x0A); w.u16(1); w.u8(8); w.f32(-53); w.zero(8) }, 1},
+		{"era B 0A sub 9", format.PreY10EraB, func(w *bw) { w.u8(0x0A); w.u16(1); w.u32(9); w.f32(-47) }, 1},
+		{"era B 0A sub 8", format.PreY10EraB, func(w *bw) { w.u8(0x0A); w.u16(2); w.u32(8); w.f32(-47); w.zero(8) }, 1},
+		{"02 long, 03, 04, shot", format.PreY10EraA, func(w *bw) {
+			w.u8(0x02)
+			w.u16(0x1004)
+			w.zero(32)
+			w.u8(0x03)
+			w.u16(0x10)
+			w.u8(0x04)
+			w.zero(6)
+			shot(w)
+		}, 4},
+	} {
+		w := &bw{}
+		w.u8(0x60) // weapon D, packet
+		w.u8(tc.n)
+		tc.tags(w)
+		packetPreY10(w, 0, 28, 0)
+		if walks(t, tc.era, weaponChainPreY10, w.b) == nil {
+			t.Errorf("%s: not read exactly", tc.name)
+		}
+	}
+	w := &bw{}
+	w.u8(0x40)
+	w.u8(1, 0x07, 0, 0)
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, weaponChainPreY10, w.b); ok {
+		t.Error("an unknown weapon D tag must be rejected")
+	}
+}
+
+func TestWalkUpdatePreY10TransformAttachments(t *testing.T) {
+	w := &bw{}
+	w.u8(0x80)
+	w.u8(0x14) // S&4 u8, S&0x10 attachments
+	w.u8(0)
+	w.u8(2)
+	w.u8(0xFE)
+	w.u8(0xFF)
+	w.u64(0xF0000001)
+	w.u64(0xF0000002)
+	for i := 0; i < 4; i++ {
+		w.u32(0x6FA387E3)
+	}
+	w.u8(0)
+	if walks(t, format.PreY10EraA, weaponChainPreY10, w.b) == nil {
+		t.Fatal("attachment list not read exactly")
+	}
+	w.b[3] = 0x01 // unknown attachment kind
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, weaponChainPreY10, w.b); ok {
+		t.Error("an unknown attachment kind must be rejected")
+	}
+}
+
+func TestWalkUpdatePreY10RejectsBitsOutsideChain(t *testing.T) {
+	// The weapon chain has 4 components: bits 0x40..0x08. Bit 0x04 is outside.
+	w := &bw{}
+	w.u8(0x04)
+	w.u8(0)
+	if _, ok := format.WalkUpdatePreY10(format.PreY10EraA, weaponChainPreY10, w.b); ok {
+		t.Error("a mask bit outside the chain must be rejected")
+	}
+}
