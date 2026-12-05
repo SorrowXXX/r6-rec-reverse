@@ -995,16 +995,23 @@ func gLists(c *cur) {
 				return
 			}
 			c.markAt(c.p-5, c.p-4, structLevel) // item type: payload layout (H-204)
-			scoreListItem(c, t, h, n)
+			scoreListItem(c, t, h, n, levelProbable)
 		}
-		c.take(2, levelFramed) // Y (distinguishes local vs world feet frame at X=0,a=0)
+		// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 = world /
+		// parent frame (H-502, H-470).
+		y := c.u16()
+		if !c.bad {
+			c.markBack(c.p-2, levelIf(y == 0 || y == 0x0101, levelProbable))
+		}
 	}
 }
 
 // scoreListItem marks one list item whose [type u8][hash u32] were just read
 // (c.p is at the payload of n bytes): the hash and the payload fields by
-// type (H-204, H-205, H-227, H-239, H-441, H-502).
-func scoreListItem(c *cur, t byte, h uint32, n int) {
+// type (H-204, H-205, H-227, H-239, H-441, H-502). idxLevel is the level of
+// the u16 bone index of items 0x03 / 0x07 / 0x0B (H-470, measured on Y9S2 and
+// later).
+func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 	bone, isBone := boneHashes[h]
 	if isBone {
 		c.markBack(c.p-4, levelDecoded) // verified IEEE CRC-32 bone/socket hash
@@ -1041,7 +1048,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int) {
 	// 0x03 / 0x07 / 0x0B: u16 idx, ref8 = parent field of a SPAWN (H-227,
 	// validated 6 619 228/6 619 228), u32 0 (100 %, H-239), then blend
 	// weight f32 in [0,1] (0x03) / pair of f32 weights in [0,1] (0x0B) / u32 (0x07).
-	c.take(2, levelFramed)
+	c.take(2, idxLevel) // bone index in the target's skeleton (H-470)
 	c.take(8, levelDecoded)
 	if t == 0x03 && c.need(8) {
 		c.take(4, levelFramed) // u32 0

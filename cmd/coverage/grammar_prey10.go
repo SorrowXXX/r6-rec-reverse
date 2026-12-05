@@ -89,7 +89,7 @@ func (s *scanner) gUpdatePreY10(c *cur, chain []uint32) {
 			itemHash = binary.LittleEndian.Uint32(b)
 			c.take(4, levelFramed)
 		case format.FItemPayload:
-			scoreListItem(c, itemType, itemHash, f.Len)
+			scoreListItem(c, itemType, itemHash, f.Len, levelFramed)
 		case format.FPlayerDRef:
 			c.take(8, levelProbable) // associated entity ref (bit 0, H-208)
 		case format.FPlayerDField:

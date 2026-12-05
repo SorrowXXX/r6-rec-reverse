@@ -536,3 +536,16 @@ Drone update records of Y9S2 (chain `0x725A7F58, 0x00F6E547, 0x8FC28A7A, 0x16F69
 | H-456 | Weapon D tag `0x0A` (Y9S2) = `[fl u16][sub u32][f32]` + `[f32 1.0][u32 0]` when sub = 8 | sub ∈ {0, 3, 7, 8, 9}, fl ∈ 1 … 7; with this size the weapon records end exactly (Y9S2 M=0x38 57 577 / 57 695 exact, was 55 808) | probable (framing) |
 
 Effect: Y9S2 update records read exactly 483 133 → 519 208 of 530 489; EntityChannel decoded + probable Y9S2 44.2 → 45.3 %, Y9S1 36.7 → 37.5 %, Y8S4 23.6 → 23.8 %. `-shuffle` 0.0 %.
+
+## H-470: Lists L trailer Y and item bone index (contributor)
+
+Measured on the four Y9S2 rounds (`corpus\issues\i99`), the Y10S3 round (`corpus\issues\i123`) and three Y11S4 rounds, on the lists of player records (`0x24A9CE56`, H-203).
+
+| Id | Claim | Evidence | Status |
+|---|---|---|---|
+| H-470 | `[Y u16]` list trailer = frame flag: `0x0101` items in the pawn's local frame, `0` world or parent frame (extends H-502 from the feet lists at X = 0, a = 0 to every list) | Y in {0, 0x0101} on every list; lists of type 0x00 items with Y = 0x0101: all items within 1.5 m of the origin on 45 613 / 45 844 (Y10S3), 68 734 / 69 061 (Y11S4), 165 020 / 165 279 (Y9S2); with Y = 0: all farther on 876 / 876, 33 752 / 33 752, 77 142 / 77 142 | probable |
+| H-470 | `[idx u16]` of items 0x03 / 0x07 / 0x0B = bone index in the skeleton of the target (the ref after it, H-227); it is not fixed per hash because each target skeleton numbers its bones from a different base | on one target in one record: `SOCKET_ATT_MGHolster` idx = `MGHolsterSide` idx on 37 212 / 37 212 (Y10S3), 58 122 / 58 122 (Y11S4), 139 327 / 139 327 (Y9S2); `RightHand` = `MGHolster` − 4 on 37 163 / 37 175, 58 043 / 58 046, 139 249 / 139 259 (control, targets shuffled: 5 423, 5 409, 11 476); `0x83D81C2B` = `RightHand` − 2 on 32 039 / 32 050, 53 039 / 53 041, 116 081 / 116 089; the absolute values move from target to target (`RightHand` 113, 128, 137, 227 on four Y10S3 targets) | probable |
+| H-470 | Item tail word `0xFFFFFFxx` (type 0x07 last u32, type 0x04 last u32): bytes 1..3 are always `FF`; byte 0 (1 … 12) is fixed per list header and hash (Y10S3 `(X=2, a=0)` RightHand 6 / LeftHand 3 on 39 193 / 39 193; `SOCKET_ATT_Gun3rd` 12 at `(2, 1)` on 32 074 / 32 074), except in the `(1, 0)` / `(1, 3)` hand lists where LeftHand / RightHand swap 1 and 4; meaning open | Y10S3, Y11S4, Y9S2 lists | framed |
+| H-470 | The `0x00` item weight (last f32) is one value per list: all items of a list carry the same weight | 46 720 / 46 720 (Y10S3), 102 813 / 102 813 (Y11S4) lists; 1.0 on every local-frame list; no relation to foot speed found (r = 0.14 / −0.04), so it stays framed | framed |
+
+Effect on EntityChannel decoded + probable: Y9S2 47.5 → 49.2 %, Y10S3 55.1 → 57.2 %, Y11S4 69.8 → 71.9 %; TOTAL Y9S2 70.5 → 71.4 %, Y10S3 63.4 → 65.0 %, Y11S4 71.9 → 73.7 %. Pre-Y9S2 seasons unchanged (their lists keep the bone index framed: not measured there).

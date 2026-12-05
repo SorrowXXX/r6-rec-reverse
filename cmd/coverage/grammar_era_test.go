@@ -153,6 +153,39 @@ func TestStructuralWordsMarked(t *testing.T) {
 	}
 }
 
+// TestListFrameFlagAndBoneIndex: the [Y u16] trailer is probable only when it
+// is a frame flag (0 or 0x0101), the u16 of a type 0x03 item always (H-470).
+func TestListFrameFlagAndBoneIndex(t *testing.T) {
+	levels := func(b []byte) []level {
+		c, ok := readAll(format.UpdateEraY9S2, b, gLists)
+		if !ok {
+			t.Fatal("list not read")
+		}
+		lv := make([]level, len(b))
+		for _, sp := range c.o.spans {
+			for i := sp.a; i < sp.z; i++ {
+				lv[i] = max(lv[i], sp.l)
+			}
+		}
+		return lv
+	}
+	l := y9s2Lists()
+	n := len(l)
+	for _, tc := range []struct {
+		y    uint16
+		want bool
+	}{{0, true}, {0x0101, true}, {0x0202, false}} {
+		binary.LittleEndian.PutUint16(l[n-2:], tc.y)
+		lv := levels(l)
+		if (lv[n-2] == levelProbable) != tc.want || lv[n-1] != lv[n-2] {
+			t.Errorf("Y %#x marked %v", tc.y, lv[n-2])
+		}
+		if lv[11] != levelProbable || lv[12] != levelProbable {
+			t.Errorf("item bone index marked %v", lv[11])
+		}
+	}
+}
+
 func TestPlayerBlockFieldsY10S3AndY9S2(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
