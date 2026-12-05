@@ -229,7 +229,7 @@ var blockConsts = map[blockKey]blockConstTable{
 			{248, "\x00\x00\x00\x00\x8f\xc2\xf5\x3d"},
 			{264, "\x9a\x99\x19\x3e\x00\x00\x00\x00"},
 			{276, "\x00\x00\x00\x00\x00\x00\x00\x00"},
-			{285, "\x43\x1c\x09"},
+			{286, "\x1c\x09"},
 			{289, "\x00\x00\x00"},
 			{293, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
 			{320, "\x00\x00\x00\x00\x00\x00\x00\x00"},
@@ -307,10 +307,10 @@ var blockConsts = map[blockKey]blockConstTable{
 			{40, "\x00\x00"},
 			{44, "\x00\x00"},
 			{48, "\x00\x00"},
-			{55, "\x41"},
 			{64, "\xb8\x93\x1b\xbd"},
 		},
 	},
+	// v4 pose layer header
 	{0x56344C59, 10}: {records: 9317190, files: 10,
 		runs: []constRun{
 			{1, "\x00\x00\x00"},
@@ -318,11 +318,223 @@ var blockConsts = map[blockKey]blockConstTable{
 			{7, "\x00\x00\x00"},
 		},
 	},
+	// v4 pose node
 	{0x56344E44, 64}: {records: 14146289, files: 10,
 		runs: []constRun{
 			{16, "\x00\x00\x00\x00"},
 			{53, "\xff\xff\xff"},
 		},
+	},
+	// v4 player head A form, flags a<<8|b 0x0000
+	{0x56480000, 37}: {records: 2122, files: 5,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x0001
+	{0x56480001, 37}: {records: 1407, files: 3,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00\x01"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x0040
+	{0x56480040, 45}: {records: 1586, files: 5,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00\x01"},
+			{38, "\x00\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x0041
+	{0x56480041, 45}: {records: 3049, files: 2,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00\x01"},
+			{38, "\x00\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x0400
+	{0x56480400, 37}: {records: 300365, files: 6,
+		runs: []constRun{
+			{27, "\x00"},
+			{33, "\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x0401
+	{0x56480401, 37}: {records: 209577, files: 4,
+		runs: []constRun{
+			{27, "\x00"},
+			{33, "\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x0402
+	{0x56480402, 49}: {records: 2618, files: 6,
+		runs: []constRun{
+			{27, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{45, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2000
+	{0x56482000, 37}: {records: 1734, files: 4,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00\x01"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2001
+	{0x56482001, 37}: {records: 2228, files: 5,
+		runs: []constRun{
+			{27, "\x00"},
+			{33, "\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2040
+	{0x56482040, 45}: {records: 1437, files: 3,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00"},
+			{38, "\x00\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2041
+	{0x56482041, 45}: {records: 1947, files: 5,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00"},
+			{38, "\x00\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2400
+	{0x56482400, 37}: {records: 141737, files: 4,
+		runs: []constRun{
+			{27, "\x00"},
+			{33, "\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2401
+	{0x56482401, 37}: {records: 185678, files: 6,
+		runs: []constRun{
+			{27, "\x00"},
+			{33, "\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2402
+	{0x56482402, 49}: {records: 1389, files: 4,
+		runs: []constRun{
+			{27, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{45, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2403
+	{0x56482403, 49}: {records: 2357, files: 6,
+		runs: []constRun{
+			{27, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{45, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x2440
+	{0x56482440, 45}: {records: 1112, files: 4,
+		runs: []constRun{
+			{27, "\x00"},
+			{32, "\x00\x00\x00\x00"},
+			{38, "\x00\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x4401
+	{0x56484401, 45}: {records: 11048, files: 3,
+		runs: []constRun{
+			{18, "\x00\x00\x80\x3f\x00\x00\x80\x3f\x78\x00"},
+			{36, "\x00\x00\x00\x00\x05\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x6400
+	{0x56486400, 45}: {records: 78605, files: 4,
+		runs: []constRun{
+			{18, "\x00\x00\x80\x3f\x00\x00\x80\x3f"},
+			{27, "\x00"},
+			{41, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x6401
+	{0x56486401, 45}: {records: 113596, files: 6,
+		runs: []constRun{
+			{18, "\x00\x00\x80\x3f\x00\x00\x80\x3f\x78\x00"},
+			{36, "\x00\x00\x00\x00\x05\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x8400
+	{0x56488400, 56}: {records: 4203, files: 6,
+		runs: []constRun{
+			{18, "\x00\x00\x80\x3f\x00\x00\x80\x3f\x78\x00"},
+			{29, "\xff"},
+			{36, "\x00\x00\x00"},
+			{47, "\x00\x00\x00\x00\x05\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0x8401
+	{0x56488401, 56}: {records: 3294, files: 4,
+		runs: []constRun{
+			{18, "\x00\x00\x80\x3f\x00\x00\x80\x3f\x78\x00"},
+			{29, "\xff"},
+			{36, "\x00\x00\x00"},
+			{47, "\x00\x00\x00\x00\x05\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head A form, flags a<<8|b 0xA400
+	{0x5648A400, 56}: {records: 1942, files: 4,
+		runs: []constRun{
+			{18, "\x00\x00\x80\x3f\x00\x00\x80\x3f"},
+			{27, "\x00"},
+			{29, "\xff"},
+			{35, "\x00\x00\x00\x00"},
+			{52, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head list item, type 0x0002
+	{0x56490002, 3}: {records: 7384, files: 10,
+		runs: []constRun{
+			{0, "\x02"},
+			{2, "\x00"},
+		},
+	},
+	// v4 player head list item, type 0x0003
+	{0x56490003, 3}: {records: 826811, files: 10,
+		runs: []constRun{
+			{0, "\x03"},
+			{2, "\x00"},
+		},
+	},
+	// v4 player head list item, type 0x0004
+	{0x56490004, 7}: {records: 274212, files: 10,
+		runs: []constRun{
+			{0, "\x04\x00"},
+		},
+	},
+	// v4 player head list item, type 0x0006
+	{0x56490006, 51}: {records: 79162, files: 10,
+		runs: []constRun{
+			{0, "\x06\x00\x00"},
+			{44, "\x00\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 player head list item, type 0x000A
+	{0x5649000A, 8}: {records: 7427, files: 10,
+		runs: []constRun{
+			{0, "\x0a"},
+			{2, "\x00"},
+		},
+	},
+	// v4 player transform fields after the quaternion, sub-mask 0x0017
+	{0x56540017, 36}: {records: 1684, files: 10,
+		runs: []constRun{
+			{1, "\x01\xff"},
+			{6, "\xf0\x00\x00\x00\x00"},
+			{14, "\xf0\x00\x00\x00\x00"},
+			{35, "\x00"},
+		},
+		round: []roundRun{{5, 1}, {13, 1}},
 	},
 	{0x5760E6B6, 40}: {records: 4186, files: 1,
 		runs: []constRun{
@@ -439,10 +651,28 @@ var blockConsts = map[blockKey]blockConstTable{
 			{25, "\x00\x00\x00\x00\x00\x00\x00\x53\x68\x6f\x75"},
 		},
 	},
+	// v4 class 0x725A7F58 M=0xC0 S=0x03
+	{0x8DA69AD8, 125}: {records: 5739, files: 10,
+		runs: []constRun{
+			{0, "\x8f\x32\x90\xf2\x35\x00\x00\x00"},
+			{20, "\x00\x00\x00\x00"},
+			{40, "\x00\x00\x00\x82\x42\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{121, "\x00\x00\x00\x00"},
+		},
+	},
 	{0x8F2500E6, 24}: {records: 5313, files: 4,
 		runs: []constRun{
 			{5, "\x00\x00\x00"},
 			{12, "\x69\x6f\x5f\x50\x72\x6f\x6e\x65"},
+		},
+	},
+	// v4 class 0x725A7F58 M=0xC0 S=0x01
+	{0x8FA69DFE, 125}: {records: 83280, files: 10,
+		runs: []constRun{
+			{0, "\x8f\x32\x90\xf2\x35\x00\x00\x00"},
+			{20, "\x00\x00\x00\x00"},
+			{40, "\x00\x00\x00\x82\x42\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{121, "\x00\x00\x00\x00"},
 		},
 	},
 	{0x937390EB, 136}: {records: 3016, files: 1,
@@ -455,6 +685,20 @@ var blockConsts = map[blockKey]blockConstTable{
 	{0x94149CF0, 24}: {records: 5298, files: 2,
 		runs: []constRun{
 			{4, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xf2\x13\x8d"},
+		},
+	},
+	// v4 class 0x9A86604C M=0x40 S=0x00
+	{0x949B7AC5, 153}: {records: 1534, files: 10,
+		runs: []constRun{
+			{0, "\x01\x00\x00\x00"},
+			{17, "\x00\x00\x80\x3f"},
+			{33, "\x00\x00\x00\x00"},
+			{40, "\x00"},
+			{43, "\xff\xff\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{58, "\x00\x00\x00"},
+			{105, "\xff\xff\xff\xff\x01\x00\x00\x00"},
+			{125, "\x00\x00\x00\x00"},
+			{141, "\x00\x00\x00\x00"},
 		},
 	},
 	{0x9596B0ED, 40}: {records: 2171, files: 7,
@@ -531,6 +775,43 @@ var blockConsts = map[blockKey]blockConstTable{
 		},
 		round: []roundRun{{593, 3}, {755, 1}, {777, 3}, {785, 3}, {861, 1}, {937, 1}, {940, 1}},
 	},
+	// v4 class 0xB2133B51 M=0x40 S=0x00
+	{0xA8196DE0, 11}: {records: 39018, files: 7,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xB2133B51 M=0x40 S=0x00
+	{0xA8196DE0, 17}: {records: 1724, files: 9,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x03\x00"},
+			{14, "\x16"},
+			{16, "\x00"},
+		},
+	},
+	// v4 class 0xB2133B51 M=0x08 S=0x00
+	{0xA88AC5E0, 11}: {records: 32581, files: 3,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xB2133B51 M=0x10 S=0x00
+	{0xA8975DE0, 11}: {records: 47739, files: 2,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xB2133B51 M=0x20 S=0x00
+	{0xA8B08DE0, 11}: {records: 624782, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
 	{0xAA075363, 44}: {records: 1651, files: 1,
 		runs: []constRun{
 			{4, "\x00\x00\x00\x00"},
@@ -539,6 +820,37 @@ var blockConsts = map[blockKey]blockConstTable{
 			{24, "\x01\x00\x00\x00"},
 			{29, "\x00\x28\xce"},
 			{36, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xB2133B51 M=0xA8 S=0x01
+	{0xAA86A773, 152}: {records: 2221, files: 3,
+		runs: []constRun{
+			{3, "\xf0\x00\x00\x00\x00"},
+			{20, "\x00\x00\x00\x00"},
+			{40, "\x01\x00\x00\x00\x00\x01\x00"},
+			{49, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x70\x42\x01\x01\x00\x01\x25\xcd\x2b\xdd\x21\x00\x00\x00\x25\xcd\x2b\xdd\x21\x00\x00\x00\x3c\x30\x34\x3b\x06\x00\x00\x00\x16\x21\x54\x44\x01\x00\x00\x00\x92\x63\x54\x44\x01\x00\x00\x00\x47\x13\x36\x09\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{123, "\x00\x00"},
+			{137, "\x00\x00\x00\x00\x01"},
+			{146, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xB2133B51 M=0xC0 S=0x03
+	{0xABE2F299, 11}: {records: 51653, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xB2133B51 M=0xE8 S=0x03
+	{0xAC21EA99, 173}: {records: 3994, files: 3,
+		runs: []constRun{
+			{16, "\x00\x00\x00\x00\x00"},
+			{24, "\xf0\x00\x00\x00\x00"},
+			{41, "\x00\x00\x00\x00"},
+			{61, "\x01\x00\x00\x00\x00\x01\x00\xc9\x3f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x70\x42\x01\x01\x00\x01\x25\xcd\x2b\xdd\x21\x00\x00\x00\x25\xcd\x2b\xdd\x21\x00\x00\x00\x3c\x30\x34\x3b\x06\x00\x00\x00\x16\x21\x54\x44\x01\x00\x00\x00\x92\x63\x54\x44\x01\x00\x00\x00\x47\x13\x36\x09\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{144, "\x00\x00"},
+			{158, "\x00\x00\x00\x00\x01"},
+			{167, "\xff\xff\xff\x00\x00\x00"},
 		},
 	},
 	{0xADC7574D, 148}: {records: 40998, files: 1,
@@ -563,10 +875,158 @@ var blockConsts = map[blockKey]blockConstTable{
 			{25, "\x00\x00\x00\x00\x00\x00\x00"},
 		},
 	},
+	// v4 class 0x16F69084 M=0xA0 S=0x03
+	{0xAF11C404, 125}: {records: 12960, files: 10,
+		runs: []constRun{
+			{3, "\xf0\x00\x00\x00\x00"},
+			{20, "\x00\x00\x00\x00"},
+			{40, "\x00\x00\x00\x70\x42\x01\x01\x00\x01\x79\x33\x3a\x3c\x33\x00\x00\x00\x16\xca\x54\x44\x01\x00\x00\x00\x3c\x30\x34\x3b\x06\x00\x00\x00\x16\x21\x54\x44\x01\x00\x00\x00\x92\x63\x54\x44\x01\x00\x00\x00\x47\x13\x36\x09\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{108, "\x00"},
+			{121, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 class 0x16F69084 M=0xE0 S=0x03
+	{0xAF768404, 70}: {records: 3472, files: 10,
+		runs: []constRun{
+			{16, "\x00\x00\x00\x00\x00"},
+			{24, "\xf0\x00\x00\x00\x00"},
+			{41, "\x00\x00\x00\x00"},
+			{61, "\x00\x00\x00\x70\x42\x01\x01\x00\x00"},
+		},
+	},
+	// v4 class 0x16F69084 M=0xE0 S=0x03
+	{0xAF768404, 146}: {records: 75222, files: 10,
+		runs: []constRun{
+			{16, "\x00\x00\x00\x00\x00"},
+			{24, "\xf0\x00\x00\x00\x00"},
+			{41, "\x00\x00\x00\x00"},
+			{61, "\x00\x00\x00\x70\x42\x01\x01\x00\x01\x79\x33\x3a\x3c\x33\x00\x00\x00\x16\xca\x54\x44\x01\x00\x00\x00\x3c\x30\x34\x3b\x06\x00\x00\x00\x16\x21\x54\x44\x01\x00\x00\x00\x92\x63\x54\x44\x01\x00\x00\x00\x47\x13\x36\x09\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{129, "\x00"},
+			{142, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 class 0x16F69084 M=0xE0 S=0x02
+	{0xB0768597, 70}: {records: 4187, files: 10,
+		runs: []constRun{
+			{16, "\x00\x00\x00\x00\x00"},
+			{24, "\xf0\x00\x00\x00\x00"},
+			{41, "\x00\x00\x00\x00"},
+			{61, "\x00\x00\x00\x70\x42\x01\x01\x00\x00"},
+		},
+	},
+	// v4 class 0x16F69084 M=0xA0 S=0x01
+	{0xB111C72A, 125}: {records: 41173, files: 10,
+		runs: []constRun{
+			{3, "\xf0\x00\x00\x00\x00"},
+			{20, "\x00\x00\x00\x00"},
+			{40, "\x00\x00\x00\x70\x42\x01\x01\x00\x01\x79\x33\x3a\x3c\x33\x00\x00\x00\x16\xca\x54\x44\x01\x00\x00\x00\x3c\x30\x34\x3b\x06\x00\x00\x00\x16\x21\x54\x44\x01\x00\x00\x00\x92\x63\x54\x44\x01\x00\x00\x00\x47\x13\x36\x09\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{108, "\x00"},
+			{121, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 class 0x16F69084 M=0xE0 S=0x01
+	{0xB176872A, 146}: {records: 1329, files: 10,
+		runs: []constRun{
+			{16, "\x00\x00\x00\x00\x00"},
+			{24, "\xf0\x00\x00\x00\x00"},
+			{41, "\x00\x00\x00\x00"},
+			{61, "\x00\x00\x00\x70\x42\x01\x01\x00\x01\x79\x33\x3a\x3c\x33\x00\x00\x00\x16\xca\x54\x44\x01\x00\x00\x00\x3c\x30\x34\x3b\x06\x00\x00\x00\x16\x21\x54\x44\x01\x00\x00\x00\x92\x63\x54\x44\x01\x00\x00\x00\x47\x13\x36\x09\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{128, "\x00\x00"},
+			{142, "\x00\x00\x00\x00"},
+		},
+	},
 	{0xBA42BA2F, 136}: {records: 5678, files: 2,
 		runs: []constRun{
 			{9, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
 			{21, "\x00\x00\x00\x00\x00\x00\x00\x23\x00\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0x40 S=0x00
+	{0xBEEA5CA8, 11}: {records: 2619, files: 3,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0x40 S=0x00
+	{0xBEEA5CA8, 17}: {records: 20413, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x03\x00"},
+			{16, "\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xC0 S=0x02
+	{0xC020DFCE, 17}: {records: 1124, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x03\x00"},
+			{16, "\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xE0 S=0x03
+	{0xC0EE8161, 216}: {records: 1305, files: 10,
+		runs: []constRun{
+			{0, "\x04\x06\x00\x00"},
+			{16, "\x00\x00\x80\x3f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{44, "\xff\x00\x00\x00\x00\x00\x00\x00\x06\x00\x00"},
+			{67, "\x00\x00\x80\x3f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{95, "\xff\x00\x00\x00\x00\x00\x00\x00\x06\x00\x00"},
+			{118, "\x00\x00\x80\x3f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{146, "\xff\x00\x00\x00\x00\x00\x00\x00\x06\x00\x00"},
+			{169, "\x00\x00\x80\x3f\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{197, "\xff\x00\x00\x00\x00\x00\x00\x00\x01"},
+			{210, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xC0 S=0x03
+	{0xC120E161, 11}: {records: 55816, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xC0 S=0x03
+	{0xC120E161, 17}: {records: 17328, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x03\x00"},
+			{16, "\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xC0 S=0x03
+	{0xC120E161, 19}: {records: 1167, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x04\x00"},
+			{18, "\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xB0 S=0x03
+	{0xC13A1161, 60}: {records: 1342, files: 4,
+		runs: []constRun{
+			{1, "\x00\x00"},
+			{4, "\x01\x00\x00\x00\x00\x80\x3f\x00\x00\x80\x3f\xff\xff\x7f\x7f\xff\xff\x7f\xff\xff\xff\x7f\x7f\xff\xff\x7f\xff\xff\xff\x7f\x7f\xff\xff\x7f\xff\xff\xff\x7f\x7f\xff\xff\x7f\xff\x00\x00\x01"},
+			{54, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xA0 S=0x03
+	{0xC1534161, 6}: {records: 65801, files: 8,
+		runs: []constRun{
+			{0, "\x00\x00\x00\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xA0 S=0x03
+	{0xC1534161, 11}: {records: 10905, files: 10,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xF7D56BD9 M=0xA0 S=0x03
+	{0xC1534161, 49}: {records: 1185, files: 4,
+		runs: []constRun{
+			{0, "\x00\x00\x00\x00\x01\x00\x00\x00\x00\x80\x3f\x00\x00\x80\x3f\xff\xff\x7f\x7f\xff\xff\x7f\xff\xff\xff\x7f\x7f\xff\xff\x7f\xff\xff\xff\x7f\x7f\xff\xff\x7f\xff\xff\xff\x7f\x7f\xff\xff\x7f\xff\x00\x00"},
 		},
 	},
 	{0xC2A8FA9D, 40}: {records: 5804, files: 5,
@@ -595,16 +1055,84 @@ var blockConsts = map[blockKey]blockConstTable{
 			{25, "\x00\x00\x00\x23\x00\x00\x00\x00\x00\x00\x00"},
 		},
 	},
+	// v4 class 0x351CA56E M=0x80 S=0x0F
+	{0xE4344C26, 3}: {records: 38074, files: 10,
+		runs: []constRun{
+			{0, "\x01\x00\x80"},
+		},
+	},
 	{0xE43A66D2, 168}: {records: 202433, files: 4,
 		runs: []constRun{
 			{16, "\x00\x00\x00\x00"},
 			{21, "\x00\x00\x00\x00\x00\x00\x00"},
 		},
 	},
+	// v4 class 0x6AEF4958 M=0x20 S=0x00
+	{0xEB9AB991, 11}: {records: 96446, files: 3,
+		runs: []constRun{
+			{0, "\x01"},
+			{5, "\xff\xff\xff\x00\x00\x00"},
+		},
+	},
 	{0xEBF26A52, 132}: {records: 3616, files: 2,
 		runs: []constRun{
 			{9, "\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"},
 			{21, "\x00\x00\x00"},
+		},
+	},
+	// v4 class 0x351CA56E M=0x40 S=0x00
+	{0xF0629D77, 153}: {records: 4813, files: 10,
+		runs: []constRun{
+			{0, "\x01\x00\x00\x00"},
+			{17, "\x00\x00"},
+			{33, "\x00\x00\x00\x00"},
+			{45, "\x00\x00\x00\x00\x00\x00\x00\x00"},
+			{58, "\x00\x00\x00"},
+			{109, "\x01\x00\x00\x00"},
+			{125, "\x00\x00"},
+			{141, "\x00\x00\x00\x00"},
+		},
+	},
+	// v4 class 0xEB0B476D M=0x40 S=0x00
+	{0xF0FDE03C, 100}: {records: 6899, files: 8,
+		runs: []constRun{
+			{0, "\x06\x00\x00\x00"},
+			{16, "\x00\x00\x80\x3f"},
+			{32, "\x00\x00\x40\x40"},
+			{48, "\x00\x00\x80\x3f"},
+			{64, "\x00\x00\x40\x40"},
+			{80, "\x00\x00\x80\x3f"},
+			{96, "\x00\x00\x40\x40"},
+		},
+	},
+	// v4 class 0xEB0B476D M=0x40 S=0x00
+	{0xF0FDE03C, 132}: {records: 10294, files: 8,
+		runs: []constRun{
+			{0, "\x08\x00\x00\x00"},
+			{16, "\x00\x00\x80\x3f"},
+			{32, "\x00\x00\x40\x40"},
+			{48, "\x00\x00\x80\x3f"},
+			{64, "\x00\x00\x40\x40"},
+			{80, "\x00\x00\x80\x3f"},
+			{96, "\x00\x00\x40\x40"},
+			{112, "\x00\x00\x80\x3f"},
+			{128, "\x00\x00\x40\x40"},
+		},
+	},
+	// v4 class 0xEB0B476D M=0x40 S=0x00
+	{0xF0FDE03C, 164}: {records: 2042, files: 7,
+		runs: []constRun{
+			{0, "\x0a\x00\x00\x00"},
+			{16, "\x00\x00\x80\x3f"},
+			{32, "\x00\x00\x40\x40"},
+			{48, "\x00\x00\x80\x3f"},
+			{64, "\x00\x00\x40\x40"},
+			{80, "\x00\x00\x80\x3f"},
+			{96, "\x00\x00\x40\x40"},
+			{112, "\x00\x00\x80\x3f"},
+			{128, "\x00\x00\x40\x40"},
+			{144, "\x00\x00\x80\x3f"},
+			{160, "\x00\x00\x40\x40"},
 		},
 	},
 	{0xF288B395, 17}: {records: 1820, files: 5,

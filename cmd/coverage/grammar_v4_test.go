@@ -193,7 +193,8 @@ func playerPoseUpdateV4() []byte {
 }
 
 // The pose node hashes, entity reference, position and quaternion of a
-// player update are probable; the layer header bytes and node tail framed.
+// player update are probable; the layer header bytes framed, the node
+// tail constant.
 func TestGEntityV4PlayerPose(t *testing.T) {
 	d := playerPoseUpdateV4()
 	var o out
@@ -221,7 +222,7 @@ func TestGEntityV4PlayerPose(t *testing.T) {
 		{node + 16, levelConstant},  // u32 0 (H-492)
 		{node + 20, levelProbable},  // position
 		{node + 51, levelProbable},  // quaternion
-		{node + 52, 0},              // slot
+		{node + 52, levelConstant},  // slot: first node of its class (H-603)
 		{node + 56, levelProbable},  // weight A (1)
 		{len(d) - 1, levelConstant}, // F2 repeats F1 (H-492)
 	} {
@@ -249,7 +250,7 @@ func TestContainerViewV4PlayerShuffle(t *testing.T) {
 }
 
 // The event list of a player update: count probable, dt decoded, patches
-// probable, the FF FF FF marker framed.
+// probable, the FF FF FF marker and the zero bytes constant.
 func TestGEntityV4PlayerEvent(t *testing.T) {
 	d := binary.LittleEndian.AppendUint32(nil, archWordUpdateV4)
 	d = append(d, 0x28, 1)
@@ -271,7 +272,7 @@ func TestGEntityV4PlayerEvent(t *testing.T) {
 	for _, tc := range []struct {
 		off  int
 		want level
-	}{{5, levelProbable}, {6, levelDecoded}, {10, 0}, {13, levelProbable}, {14, 0}, {15, levelProbable}, {18, levelProbable}, {19, 0}} {
+	}{{5, levelProbable}, {6, levelDecoded}, {10, levelConstant}, {13, levelProbable}, {14, levelConstant}, {15, levelProbable}, {18, levelProbable}, {19, levelConstant}} {
 		if lv[tc.off] != tc.want {
 			t.Fatalf("byte %d level %v, want %v", tc.off, lv[tc.off], tc.want)
 		}

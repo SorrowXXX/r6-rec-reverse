@@ -47,6 +47,7 @@ type censusClassFirst struct {
 
 type censusStat struct {
 	n          uint32
+	open       uint32 // records where the byte is still framed
 	first      byte
 	varies     bool
 	file       int32
@@ -68,6 +69,9 @@ type census struct {
 	byClass map[censusClassKey]*censusClassFirst
 	clsFile int32
 }
+
+// censusNames names the census keys that are not block hashes.
+var censusNames = map[uint32]string{}
 
 var theCensus = &census{sites: map[censusKey][]censusStat{}, clsFile: -1}
 
@@ -179,6 +183,9 @@ func (cs *census) add(s *scanner, spans []censusSpan) {
 				t.clsVaries = true
 			}
 			t.n++
+			if s.lv[sp.a+i] <= levelFramed {
+				t.open++
+			}
 			k := 0
 			for k < int(t.nv) && t.vals[k] != b {
 				k++
@@ -223,9 +230,10 @@ func (cs *census) write(w io.Writer) {
 		st := cs.sites[r.key]
 		var maxN uint32
 		var files int32
-		var cB, fB, vB int64
+		var cB, fB, vB, oB int64
 		for i := range st {
 			t := &st[i]
+			oB += int64(t.open)
 			if t.n > maxN {
 				maxN = t.n
 			}
@@ -244,6 +252,9 @@ func (cs *census) write(w io.Writer) {
 		}
 		if r.key.pc == 0 {
 			fmt.Fprintf(w, "BLOCK %08X size %d", uint32(r.key.sub>>32), uint32(r.key.sub))
+			if nm := censusNames[uint32(r.key.sub>>32)]; nm != "" {
+				fmt.Fprintf(w, " (%s)", nm)
+			}
 		} else {
 			fn := runtime.FuncForPC(r.key.pc - 1)
 			file, line := fn.FileLine(r.key.pc - 1)
@@ -252,7 +263,7 @@ func (cs *census) write(w io.Writer) {
 				fmt.Fprintf(w, " sub %#x", r.key.sub)
 			}
 		}
-		fmt.Fprintf(w, "  bytes %d  records %d  files %d  constant %d  per-file %d  varying %d\n", r.bytes, maxN, files, cB, fB, vB)
+		fmt.Fprintf(w, "  bytes %d  records %d  files %d  constant %d  per-file %d  varying %d  open %d\n", r.bytes, maxN, files, cB, fB, vB, oB)
 		// Runs of offsets of one kind: C constant (with the value), F constant
 		// inside each file, V varying (with the most frequent values).
 		for i := 0; i < len(st); {
@@ -270,6 +281,9 @@ func (cs *census) write(w io.Writer) {
 				fmt.Fprintf(w, "..+%d", j-1)
 			}
 			fmt.Fprintf(w, " n=%d", st[i].n)
+			if kind == 'V' && st[i].open != st[i].n {
+				fmt.Fprintf(w, " open=%d", st[i].open)
+			}
 			switch kind {
 			case 'C':
 				fmt.Fprintf(w, " =")
@@ -307,6 +321,13 @@ func censusKind(t *censusStat) byte {
 	default:
 		return 'V'
 	}
+}
+
+// floatTopByte reports the top byte of an f32 of magnitude 2^-9 to 2^12
+// (0x3B to 0x45, or the same with the sign bit).
+func floatTopByte(b byte) bool {
+	b &= 0x7F
+	return b >= 0x3B && b <= 0x45
 }
 
 // constMinRecords is the least number of blocks of one (hash, size) in the
@@ -357,10 +378,20 @@ func (cs *census) writeGo(w io.Writer, nFiles int) {
 		if !any {
 			continue
 		}
+		if nm := censusNames[uint32(k.sub>>32)]; nm != "" {
+			fmt.Fprintf(w, "\t// %s\n", nm)
+		}
 		fmt.Fprintf(w, "\t{0x%08X, %d}: {records: %d, files: %d,\n", uint32(k.sub>>32), uint32(k.sub), maxN, files)
 		fmt.Fprintf(w, "\t\truns: []constRun{\n")
 		for i := 0; i < len(st); {
 			if st[i].n == 0 || st[i].varies {
+				i++
+				continue
+			}
+			// The top byte of a varying f32 holds one value while the
+			// number keeps its sign and magnitude: it is part of a live
+			// value, not a constant, and stays out of the table.
+			if i > 0 && st[i-1].n != 0 && st[i-1].varies && floatTopByte(st[i].first) {
 				i++
 				continue
 			}
