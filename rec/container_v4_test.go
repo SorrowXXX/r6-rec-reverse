@@ -127,3 +127,32 @@ func TestDecodeContainerRejectsV4TableOffOverflow(t *testing.T) {
 		t.Fatalf("expected error on crafted V4 tableOff overflow, got nil")
 	}
 }
+
+// Streams keeps each stream's own records (the V4 entity channel has one
+// stream per entity) and strips the same placeholders as MergeStreams.
+func TestV4ContainerStreams(t *testing.T) {
+	c := sampleV4Container()
+	c.Blocks = append(c.Blocks, rec.Block{Streams: []rec.Stream{
+		{Kind: entityKindV4, Key: 0x2222, Flag: 1, Records: []rec.Record{
+			{Frame: 2, Data: []byte{0x60, 0x73, 0x85, 0xFE, 0x01}}, // prior-segment repeat -> stripped
+			{Frame: 3, Data: []byte{0x63, 0x73, 0x85, 0xFE}},
+		}},
+		{Kind: entityKindV4, Key: 0x3333, Flag: 1, Records: []rec.Record{{Frame: 3, Data: []byte{0x63, 0x73, 0x85, 0xFE}}}},
+	}})
+	st := c.Streams()
+	if len(st) != 3 {
+		t.Fatalf("Streams = %d streams, want 3", len(st))
+	}
+	if st[0].Kind != 0x1C78F6E3 || len(st[0].Records) != 1 || st[0].Records[0].Frame != 1 {
+		t.Fatalf("world stream = %+v", st[0])
+	}
+	if st[1].Key != 0x2222 || len(st[1].Records) != 2 || st[1].Records[0].Frame != 2 || st[1].Records[1].Frame != 3 {
+		t.Fatalf("entity stream 0x2222 = %+v", st[1])
+	}
+	if st[2].Key != 0x3333 || len(st[2].Records) != 1 {
+		t.Fatalf("entity stream 0x3333 = %+v", st[2])
+	}
+	if n := len(c.MergeStreams()[entityKindV4]); n != 3 {
+		t.Fatalf("MergeStreams entity records = %d, want 3", n)
+	}
+}
