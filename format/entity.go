@@ -6,7 +6,9 @@ import (
 	"math"
 )
 
-// AnimTableMarker precedes [len1 u16][schemaHash u32][len2 u16] in player P-packets.
+// AnimTableMarker is CRC32("Faction"), which precedes [len1 u16][schemaHash u32][len2 u16]
+// only in full-state player P-packets carrying an S&0x02 tag vector (~0.5 % of blocks).
+// DetectAnimBlob locates the schema signature directly and no longer requires this marker.
 var AnimTableMarker = []byte{0x0C, 0xB2, 0xB9, 0x4C} // 0x4CB9B20C
 
 // AnimSchema describes the verified variable offsets (relative to the start of
@@ -20,7 +22,7 @@ type AnimSchema struct {
 	Pitch     int    // f32 ground aim pitch (valid when Loco == 0)
 	StanceU32 int    // u32 discrete stance: 0=stand, 1=crouch, 2=prone
 	StanceF32 int    // f32 blended stance
-	Loco      int    // u32 locomotion state: 0=ground, 2=ladder, 4=vault, 5=phone, 6=interact/death, 7=dbno, 12=rappel, 14=revive
+	Loco      int    // u32 locomotion state: 0=ground, 2=ladder, 4=vault, 5=observed_entity, 6=dead, 7=dbno, 12=rappel, 14=revive
 	LeanTgt   int    // f32 lean target angle (-90 / 0 / +90)
 	ADSBlend  int    // f32 ADS blend in [0, 1]
 	ADSBool   int    // u32 ADS boolean (-1 if absent in schema)
@@ -28,12 +30,14 @@ type AnimSchema struct {
 }
 
 // AnimSchemas maps all 9 verified multi-season player animation blob hashes (Y8S1-Y11S4 TS).
+// From Y9S1-Y9S4 (0x8827FBFF) onward, each schema hash equals CRC32(bytes(16*N));
+// the two oldest Y8 schemas (0x1A0F3C42, 0x9FF38C8F) predate that formula.
 var AnimSchemas = map[uint32]AnimSchema{
 	0x1A0F3C42: {Hash: 0x1A0F3C42, Seasons: "Y8S1-Y8S2", Len1: 964, Len2: 912, Pitch: 556, StanceU32: 760, StanceF32: 248, Loco: 648, LeanTgt: 32, ADSBlend: 824, ADSBool: 16, Gait: 608},
-	0x9FF38C8F: {Hash: 0x9FF38C8F, Seasons: "Y8S3-Y8S4", Len1: 996, Len2: 944, Pitch: 580, StanceU32: 796, StanceF32: 248, Loco: 672, LeanTgt: 32, ADSBlend: 860, ADSBool: 16, Gait: 632},
-	0x8827FBFF: {Hash: 0x8827FBFF, Seasons: "Y9S1-Y9S3", Len1: 1032, Len2: 980, Pitch: 604, StanceU32: 832, StanceF32: 248, Loco: 696, LeanTgt: 32, ADSBlend: 896, ADSBool: 16, Gait: 656},
+	0x9FF38C8F: {Hash: 0x9FF38C8F, Seasons: "Y8S3-Y9S1", Len1: 996, Len2: 944, Pitch: 580, StanceU32: 796, StanceF32: 248, Loco: 672, LeanTgt: 32, ADSBlend: 860, ADSBool: 16, Gait: 632},
+	0x8827FBFF: {Hash: 0x8827FBFF, Seasons: "Y9S1-Y9S4", Len1: 1032, Len2: 980, Pitch: 604, StanceU32: 832, StanceF32: 248, Loco: 696, LeanTgt: 32, ADSBlend: 896, ADSBool: 16, Gait: 656},
 	0xDB309A6C: {Hash: 0xDB309A6C, Seasons: "Y9S4-Y10S1", Len1: 682, Len2: 654, Pitch: 216, StanceU32: 36, StanceF32: 228, Loco: 100, LeanTgt: 176, ADSBlend: 468, ADSBool: -1, Gait: 180},
-	0x33F3D4A0: {Hash: 0x33F3D4A0, Seasons: "Y10S2-Y10S3", Len1: 709, Len2: 681, Pitch: 216, StanceU32: 32, StanceF32: 240, Loco: 100, LeanTgt: 132, ADSBlend: 460, ADSBool: 336, Gait: 128},
+	0x33F3D4A0: {Hash: 0x33F3D4A0, Seasons: "Y10S2-Y10S4", Len1: 709, Len2: 681, Pitch: 216, StanceU32: 32, StanceF32: 240, Loco: 100, LeanTgt: 132, ADSBlend: 460, ADSBool: 336, Gait: 128},
 	0x42D554AB: {Hash: 0x42D554AB, Seasons: "Y10S4-Y11S1", Len1: 721, Len2: 693, Pitch: 216, StanceU32: 32, StanceF32: 236, Loco: 104, LeanTgt: 180, ADSBlend: 476, ADSBool: 344, Gait: 184},
 	0x93FD52AC: {Hash: 0x93FD52AC, Seasons: "Y11S2", Len1: 717, Len2: 689, Pitch: 212, StanceU32: 28, StanceF32: 232, Loco: 68, LeanTgt: 184, ADSBlend: 464, ADSBool: 340, Gait: 188},
 	0x2405010A: {Hash: 0x2405010A, Seasons: "Y11S3", Len1: 722, Len2: 694, Pitch: 224, StanceU32: 28, StanceF32: 248, Loco: 64, LeanTgt: 136, ADSBlend: 484, ADSBool: 348, Gait: 144},
@@ -66,7 +70,7 @@ func (p ActorPosture) LocoName() string {
 	case 5:
 		return "phone"
 	case 6:
-		return "interact"
+		return "dead"
 	case 7:
 		return "dbno"
 	case 12:
@@ -161,23 +165,32 @@ func DecodeActorPosture(blob []byte) (ActorPosture, bool) {
 }
 
 // DetectAnimBlob locates a player animation blob inside a 0xFE857360 update
-// payload and returns the slice starting at schemaHash. The blob is framed as
-// [len1 u16][schemaHash u32][len2 u16]…; these 8 bytes are checked against
-// AnimSchemas. The AnimTableMarker found before some of them is not required:
-// it is missing from about 99 % of the Y11S1 and Y11S3 blobs.
+// payload and returns the slice starting at schemaHash. Scans for the 8-byte
+// [len1 u16][schemaHash u32][len2 u16] signature directly rather than requiring
+// the optional AnimTableMarker (0x4CB9B20C), which is absent from ~99.5 % of
+// delta packets. Validates full 32-bit inner length n1 == Len2 and, for Y9S4+
+// two-sub-block schemas (Len1 - Len2 == 28), the trailing n2 == 16 header.
 func DetectAnimBlob(pay []byte) (blob []byte, schema AnimSchema, ok bool) {
-	for p := 0; p+8 <= len(pay); p++ {
-		l1 := int(binary.LittleEndian.Uint16(pay[p:]))
-		if l1 < 500 || l1 > 2000 || p+2+l1 > len(pay) {
+	for p := 0; p+10 <= len(pay); p++ {
+		l1 := binary.LittleEndian.Uint16(pay[p:])
+		if l1 < 500 || l1 > 2000 || p+2+int(l1) > len(pay) {
 			continue
 		}
-		if diff := l1 - int(binary.LittleEndian.Uint16(pay[p+6:])); diff != 28 && diff != 52 {
+		h := binary.LittleEndian.Uint32(pay[p+2:])
+		sc, found := AnimSchemas[h]
+		if !found || sc.Len1 != l1 {
 			continue
 		}
-		sc, found := AnimSchemas[binary.LittleEndian.Uint32(pay[p+2:])]
-		if found && int(sc.Len1) == l1 {
-			return pay[p+2 : p+2+l1], sc, true
+		if binary.LittleEndian.Uint32(pay[p+6:]) != uint32(sc.Len2) {
+			continue
 		}
+		if sc.Len1-sc.Len2 == 28 {
+			n2Off := p + 2 + 4 + 4 + int(sc.Len2)
+			if n2Off+4 > p+2+int(l1) || binary.LittleEndian.Uint32(pay[n2Off:]) != 16 {
+				continue
+			}
+		}
+		return pay[p+2 : p+2+int(l1)], sc, true
 	}
 	return nil, AnimSchema{}, false
 }
@@ -240,113 +253,150 @@ type RealBlastHole struct {
 	Pos      [3]float32 // node-local XYZ
 	RBFlag   float32    // 0.0 or 1.0
 	Dir      [3]float32 // unit ray / normal direction
-	HoleType uint32
+	HoleType uint32     // low 10 bits (& 0x3FF) index attached decor piece
 	Scale    float32
 	HasRot   bool
 	CutRot   [9]float32 // non-identity 3x3 cut orientation matrix (+65 in group header)
 }
 
+// RealBlastUpdate holds all decoded holes and full-destruction collapse flags
+// from a multi-group RealBlast update (both 104 B Y8S1-Y11S3 and 105 B Y11S4 headers).
+type RealBlastUpdate struct {
+	Holes      []RealBlastHole
+	Collapsed  bool // true if any group carried full-collapse op 0xFE
+	HeaderSize int  // 104 (Y8S1-Y11S3) or 105 (Y11S4, extra 0x00 at +104)
+}
+
 var identity3x3 = [9]float32{1, 0, 0, 0, 1, 0, 0, 0, 1}
+
+// DecodeRealBlast parses a multi-group RealBlast destruction update from an
+// EntityChannel 0xFE857360 payload (including the 4-byte 0xFE857360 archetype),
+// supporting both the 104-byte Y8S1-Y11S3 group header and the 105-byte Y11S4
+// group header (extra 0x00 byte after 0xFFFFFFFF before hole_count), as well
+// as 0xFE full-destruction collapse groups.
+func DecodeRealBlast(pay []byte) (RealBlastUpdate, bool) {
+	if len(pay) < 10 || binary.LittleEndian.Uint32(pay[:4]) != 0xFE857360 {
+		return RealBlastUpdate{}, false
+	}
+	for _, hdrExtra := range [2]int{1, 0} {
+		for _, off := range [3]int{5, 42, 8} {
+			if off+5 > len(pay) {
+				continue
+			}
+			groups := int(binary.LittleEndian.Uint32(pay[off:]))
+			if groups <= 0 || groups >= 512 {
+				continue
+			}
+			at := off + 4
+			var holes []RealBlastHole
+			collapsed := false
+			sawHeader := false
+			ok := true
+			for g := 0; g < groups; g++ {
+				if at >= len(pay) {
+					ok = false
+					break
+				}
+				op := pay[at]
+				if op == 0xFE {
+					collapsed = true
+					at++
+					continue
+				}
+				if op > 3 || at+109+hdrExtra > len(pay) {
+					ok = false
+					break
+				}
+				s := at + 101
+				sent := binary.LittleEndian.Uint32(pay[s:])
+				if (sent != 0xFFFFFFFF && sent > 1024) || (hdrExtra == 1 && pay[s+4] != 0) {
+					ok = false
+					break
+				}
+				sawHeader = true
+				nU := binary.LittleEndian.Uint32(pay[s+4+hdrExtra:])
+				base := s + 8 + hdrExtra
+				if nU > 1024 || int(nU) > (len(pay)-base)/40 {
+					ok = false
+					break
+				}
+				n := int(nU)
+				srcUID := binary.LittleEndian.Uint64(pay[s-52:])
+				if srcUID < 0x10000 || srcUID >= (1<<40) {
+					ok = false
+					break
+				}
+				var rot [9]float32
+				maxErr := 0.0
+				allFin := true
+				for i := 0; i < 9; i++ {
+					v := f32(pay, s-36+i*4)
+					if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
+						allFin = false
+						break
+					}
+					rot[i] = v
+					if d := math.Abs(float64(v - identity3x3[i])); d > maxErr {
+						maxErr = d
+					}
+				}
+				hasRot := allFin && maxErr >= 1e-4
+				for k := 0; k < n; k++ {
+					hb := base + k*40
+					hx, hy, hz := f32(pay, hb), f32(pay, hb+4), f32(pay, hb+8)
+					rbFlag := f32(pay, hb+12)
+					rdx, rdy, rdz := f32(pay, hb+16), f32(pay, hb+20), f32(pay, hb+24)
+					rsv := binary.LittleEndian.Uint32(pay[hb+28:])
+					htype := binary.LittleEndian.Uint32(pay[hb+32:])
+					hscale := f32(pay, hb+36)
+					normSq := float64(rdx)*float64(rdx) + float64(rdy)*float64(rdy) + float64(rdz)*float64(rdz)
+					if !validWorldPos(hx, hy, hz) || (rbFlag != 0 && rbFlag != 1) ||
+						!(normSq >= 0.99 && normSq <= 1.01) || rsv != 0 ||
+						math.IsNaN(float64(hscale)) || hscale < 0 || hscale > 1.0 {
+						ok = false
+						break
+					}
+					if math.Abs(float64(hx)) <= 60 && math.Abs(float64(hy)) <= 60 && math.Abs(float64(hz)) <= 60 {
+						h := RealBlastHole{
+							SrcUID:   srcUID,
+							Pos:      [3]float32{hx, hy, hz},
+							RBFlag:   rbFlag,
+							Dir:      [3]float32{rdx, rdy, rdz},
+							HoleType: htype,
+							Scale:    hscale,
+							HasRot:   hasRot,
+						}
+						if hasRot {
+							h.CutRot = rot
+						}
+						holes = append(holes, h)
+					}
+				}
+				if !ok {
+					break
+				}
+				at = base + n*40
+			}
+			if ok && at == len(pay) && (len(holes) > 0 || collapsed) {
+				hdrSz := 0
+				if sawHeader {
+					hdrSz = 104 + hdrExtra
+				}
+				return RealBlastUpdate{Holes: holes, Collapsed: collapsed, HeaderSize: hdrSz}, true
+			}
+		}
+	}
+	return RealBlastUpdate{}, false
+}
 
 // DecodeRealBlastHoles parses all multi-group RealBlast destruction holes from
 // an EntityChannel 0xFE857360 payload (including the 4-byte 0xFE857360 archetype).
 func DecodeRealBlastHoles(pay []byte) ([]RealBlastHole, bool) {
-	if len(pay) < 120 || binary.LittleEndian.Uint32(pay[:4]) != 0xFE857360 {
+	u, ok := DecodeRealBlast(pay)
+	if !ok || len(u.Holes) == 0 {
 		return nil, false
 	}
-	for _, off := range [3]int{5, 42, 8} {
-		if off+5 > len(pay) {
-			continue
-		}
-		groups := int(binary.LittleEndian.Uint32(pay[off:]))
-		if groups <= 0 || groups >= 512 {
-			continue
-		}
-		at := off + 4
-		var holes []RealBlastHole
-		ok := true
-		for g := 0; g < groups; g++ {
-			if at >= len(pay) {
-				ok = false
-				break
-			}
-			op := pay[at]
-			if op == 0xFE {
-				at++
-				continue
-			}
-			if op > 3 || at+109 > len(pay) {
-				ok = false
-				break
-			}
-			s := at + 101
-			n := int(binary.LittleEndian.Uint32(pay[s+4:]))
-			if n < 0 || n > 1024 || s+8+n*40 > len(pay) {
-				ok = false
-				break
-			}
-			srcUID := binary.LittleEndian.Uint64(pay[s-52:])
-			if srcUID < 0x10000 || srcUID >= (1<<40) {
-				ok = false
-				break
-			}
-			var rot [9]float32
-			maxErr := 0.0
-			allFin := true
-			for i := 0; i < 9; i++ {
-				v := f32(pay, s-36+i*4)
-				if math.IsNaN(float64(v)) || math.IsInf(float64(v), 0) {
-					allFin = false
-					break
-				}
-				rot[i] = v
-				if d := math.Abs(float64(v - identity3x3[i])); d > maxErr {
-					maxErr = d
-				}
-			}
-			hasRot := allFin && maxErr >= 1e-4
-			base := s + 8
-			for k := 0; k < n; k++ {
-				hb := base + k*40
-				hx, hy, hz := f32(pay, hb), f32(pay, hb+4), f32(pay, hb+8)
-				rbFlag := f32(pay, hb+12)
-				rdx, rdy, rdz := f32(pay, hb+16), f32(pay, hb+20), f32(pay, hb+24)
-				rsv := binary.LittleEndian.Uint32(pay[hb+28:])
-				htype := binary.LittleEndian.Uint32(pay[hb+32:])
-				hscale := f32(pay, hb+36)
-				normSq := float64(rdx)*float64(rdx) + float64(rdy)*float64(rdy) + float64(rdz)*float64(rdz)
-				if !validWorldPos(hx, hy, hz) || (rbFlag != 0 && rbFlag != 1) ||
-					math.Abs(normSq-1.0) >= 0.01 || rsv != 0 ||
-					math.IsNaN(float64(hscale)) || hscale < 0 || hscale > 1.0 {
-					ok = false
-					break
-				}
-				if math.Abs(float64(hx)) <= 60 && math.Abs(float64(hy)) <= 60 && math.Abs(float64(hz)) <= 60 {
-					h := RealBlastHole{
-						SrcUID:   srcUID,
-						Pos:      [3]float32{hx, hy, hz},
-						RBFlag:   rbFlag,
-						Dir:      [3]float32{rdx, rdy, rdz},
-						HoleType: htype,
-						Scale:    hscale,
-						HasRot:   hasRot,
-					}
-					if hasRot {
-						h.CutRot = rot
-					}
-					holes = append(holes, h)
-				}
-			}
-			if !ok {
-				break
-			}
-			at = base + n*40
-		}
-		if ok && at == len(pay) && len(holes) > 0 {
-			return holes, true
-		}
-	}
-	return nil, false
+	return u.Holes, true
 }
 
 // ============================================================================
@@ -361,10 +411,12 @@ var (
 // BulletRay is one decoded weapon shot trace (supports both the 50-byte V7/early-V8
 // form and the 66-byte Y11S1+ form).
 type BulletRay struct {
-	Origin [3]float32
-	Dir    [3]float32
-	DistM  float32 // distance to the impact: Origin + DistM*Dir is < 0.3 m from a decal in 80 % of the traces
-	Wide66 bool    // true for the 66-byte variant (Y11S3, Y11S4), only known when the trace is followed by tag 0x03
+	Origin  [3]float32
+	Dir     [3]float32
+	DistM   float32 // distance to the impact: ImpactM when valid (Origin + DistM*Dir is < 0.3 m from a decal in 80 % of the traces), else RangeM
+	RangeM  float32 // +35 ray/penetration range (m)
+	ImpactM float32 // +39 primary impact distance (m)
+	Wide66  bool    // true for the 66-byte variant (Y11S3, Y11S4), only known when the trace is followed by tag 0x03
 }
 
 // rayLen is the length of the part common to both variants: tag, u16, origin,
@@ -411,10 +463,12 @@ func DecodeBulletRays(pay []byte) []BulletRay {
 			dist = db
 		}
 		out = append(out, BulletRay{
-			Origin: [3]float32{ox, oy, oz},
-			Dir:    [3]float32{dx * inv, dy * inv, dz * inv},
-			DistM:  dist,
-			Wide66: has66,
+			Origin:  [3]float32{ox, oy, oz},
+			Dir:     [3]float32{dx * inv, dy * inv, dz * inv},
+			DistM:   dist,
+			RangeM:  da,
+			ImpactM: db,
+			Wide66:  has66,
 		})
 		p += rayLen
 	}
@@ -791,12 +845,12 @@ func DecodeWeaponAttachments(pay []byte) (WeaponAttachments, bool) {
 // character SPAWN (0xFE857361) loadout pair table.
 type CharacterCosmetics struct {
 	OperatorUID       uint64
-	HeadgearUID       uint64 // 0xC3CEE486
-	UniformUID        uint64 // 0x3991402B
-	GadgetSkinUID     uint64 // 0x57606B10
-	CelebrationUID    uint64 // 0x4EEE953C
-	CardBackgroundUID uint64 // 0x76F16CA7
-	CardPortraitUID   uint64 // 0xBAAD6C77
+	HeadgearUID       uint64 // 0xC3CEE486 (Headgear)
+	UniformUID        uint64 // 0x3991402B (Uniform)
+	GadgetSkinUID     uint64 // 0x57606B10 (elite gadget skin)
+	CardBackgroundUID uint64 // 0x4EEE953C (OperatorCardBackground)
+	CelebrationUID    uint64 // 0x76F16CA7 (MVPData)
+	CardPortraitUID   uint64 // 0xBAAD6C77 (OperatorCardPortrait)
 	RawSlots          map[uint32]uint64
 }
 
@@ -836,9 +890,9 @@ func DecodeCharacterCosmetics(pay []byte) (CharacterCosmetics, bool) {
 		case 0x57606B10:
 			out.GadgetSkinUID = uid
 		case 0x4EEE953C:
-			out.CelebrationUID = uid
-		case 0x76F16CA7:
 			out.CardBackgroundUID = uid
+		case 0x76F16CA7:
+			out.CelebrationUID = uid
 		case 0xBAAD6C77:
 			out.CardPortraitUID = uid
 		}

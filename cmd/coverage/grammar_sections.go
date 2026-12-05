@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"math"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
@@ -48,8 +49,12 @@ func (s *scanner) gLot(c *cur, end int, region string) {
 	if c.bad {
 		return
 	}
-	if _, ok := classNames[binary.LittleEndian.Uint32(c.b[c.p-8:])]; ok {
-		c.o.spans = append(c.o.spans, span{c.p - 8, c.p - 4, levelProbable}) // class name (H-111)
+	if cls := binary.LittleEndian.Uint32(c.b[c.p-8:]); classNames[cls] != "" {
+		lv := levelProbable
+		if classConfirmed[cls] {
+			lv = levelDecoded // H-407, H-506 Pass B validated
+		}
+		c.o.spans = append(c.o.spans, span{c.p - 8, c.p - 4, lv})
 	}
 	n := int(binary.LittleEndian.Uint32(c.b[c.p-4:]))
 	for i := 0; i < n && !c.bad; i++ {
@@ -110,13 +115,21 @@ func (s *scanner) gOp(c *cur, region string) {
 	c.o.tlvs = append(c.o.tlvs, tlvHit{hash: h, length: vlen, value: v, region: region})
 }
 
-// ---- SoundChannel 0xD354FE63 (H-307 validated; H-308 / H-309 / H-331 probable,
-// H-330 validated) ----------------------------------------------------------------
+// ---- SoundChannel 0xD354FE63 (H-307, H-330, H-408, H-504 validated; H-309
+// falsified as uninitialized padding) ------------------------------------------
 //
 //	payload = [u16 mask] ; for each bit i (increasing): [u16 n] n x record_i
 func (s *scanner) gD354(c *cur, _ string) {
+	c.try(true,
+		func() { s.gD354Era(c, 56, 2, 11, 8) }, // Y9S4-Y11S4
+		func() { s.gD354Era(c, 53, 2, 8, 4) },  // Y8S2-Y9S1
+		func() { s.gD354Era(c, 37, 1, 8, 4) },  // Y8S1
+	)
+}
+
+func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 	mask := c.u16()
-	if mask&0xFF00 != 0 {
+	if c.bad || mask&0xFF00 != 0 {
 		c.bad = true
 		return
 	}
@@ -128,29 +141,42 @@ func (s *scanner) gD354(c *cur, _ string) {
 		for k := 0; k < n && !c.bad; k++ {
 			switch i {
 			case 0:
-				// Sound start (H-331, probable): +0 emitter ref, +8 u32 0, +12 asset
-				// id A, +20 A', +28/+32 X/Y of the emitter (H-309), +36 u16 a,
-				// +38 u16 seq (key closed by list 7, H-330), +40 carrier ref,
-				// +48 u32 category, +52 u32 (3 <=> A != A'), then 2 extension lists.
-				c.take(8, levelProbable)
-				c.take(4, levelFramed)
-				c.take(16, levelProbable)
-				c.take(8, levelProbable)
-				c.take(4, levelDecoded) // key a, seq (validated by list 7)
-				c.take(16, levelProbable)
-				for j := 0; j < 2 && !c.bad; j++ {
+				if l0Prefix == 56 {
+					// Sound start (Y9S4-Y11S4): +0 emitter ref, +8 u32 0, +12 asset
+					// id A, +20 A', +28/+32 u8 0x00 + 7 B uninitialized padding
+					// (H-309 falsified, strictly levelFramed), +36 u32 AkPlayingID
+					// (a, seq closed by List 7, H-330), +40 carrier ref, +48 category,
+					// +52 flag, then 2 optional 38 B Wwise extension slots (kn <= 1).
+					c.take(8, levelProbable)
+					c.take(4, levelFramed)
+					c.take(16, levelProbable)
+					c.take(8, levelFramed)  // H-309 falsified: u8 0x00 + 7 B uninit padding
+					c.take(4, levelDecoded) // AkPlayingID (a, seq; validated by List 7)
+					c.take(16, levelProbable)
+				} else {
+					c.take(8, levelProbable)
+					c.take(l0Prefix-8, levelFramed)
+				}
+				for j := 0; j < nOpts && !c.bad; j++ {
 					kn := c.u8()
-					for x := 0; x < kn && !c.bad; x++ {
+					if kn > 1 { // Fix B7: kn is strictly binary {0, 1} across 2.85M slots
+						c.bad = true
+						return
+					}
+					if kn == 1 && !c.bad {
 						if c.u8() != 0xFF {
-							// 38 B Wwise extension slot (H-408): wwise_event_id (4 B), pad (4 B), max_dist_sq (4 B), rest (26 B).
-							c.take(4, levelProbable) // Wwise v154 HIRC event ID
-							c.take(4, levelFramed)   // pad
-							c.take(4, levelProbable) // max_dist_sq
-							c.take(26, levelFramed)
+							// 38 B Wwise extension slot (H-408 Pass B validated 99.934%):
+							// +0 wwise_event_id, +4 pad, +8 max_dist_sq, +12 pad, +16 duration_sec, +20 rest.
+							c.take(4, levelDecoded) // Wwise HIRC event ID
+							c.take(4, levelFramed)  // pad
+							c.take(4, levelDecoded) // max_dist_sq
+							c.take(4, levelFramed)  // pad/flags
+							c.take(4, levelDecoded) // authored duration_sec (H-408/H-504)
+							c.take(18, levelFramed)
 						}
 					}
 				}
-			case 1: // [id8][x y z][u32]: entity emitter XYZ (H-336 validated for player pawns only; drones/others probable)
+			case 1: // [id8][x y z][u32]: entity emitter XYZ (H-336 validated for player pawns)
 				if !c.need(24) {
 					return
 				}
@@ -162,7 +188,7 @@ func (s *scanner) gD354(c *cur, _ string) {
 					c.take(12, levelProbable)
 				}
 				c.take(4, levelFramed)
-			case 2: // [id8][fx fy fz 0]: 3D unit forward vector (H-336 validated for player pawns only; not a quat 7.45M/7.45M)
+			case 2: // [id8][fx fy fz 0]: 3D unit forward vector (H-336 validated for player pawns)
 				if !c.need(24) {
 					return
 				}
@@ -174,26 +200,48 @@ func (s *scanner) gD354(c *cur, _ string) {
 					c.take(12, levelProbable)
 				}
 				c.take(4, levelFramed)
-			case 3: // [id8][group u32][val u32]: audio switch state (H-341)
+			case 3: // [id8][group u32][val u32]: Wwise SetSwitch (H-341, H-504, H-509)
 				c.take(8, levelProbable)
-				c.take(8, levelFramed)
-			case 4: // [id8][param_hash u32][f32 val]: audio float parameter (H-341, probable)
+				grp := c.u32()
+				if lv, ok := soundSwitchGroups[grp]; ok {
+					c.markBack(c.p-4, lv)
+				}
+				val := c.u32()
+				if lv, ok := soundSwitchEnums[val]; ok {
+					c.markBack(c.p-4, lv)
+				}
+			case 4: // [id8][param_hash u32][f32 val]: Wwise SetRTPCValue (H-341, H-504, H-509)
+				if !c.need(16) {
+					return
+				}
+				id := binary.LittleEndian.Uint64(c.b[c.p:])
 				c.take(8, levelProbable)
 				h := c.u32()
-				switch h {
-				case rtpcPawnSpeed, rtpcSpeed2, rtpcPawnList18:
-					c.markBack(c.p-4, levelProbable)
-					c.take(4, levelProbable)
-				default:
+				if lv, ok := soundRTPCs[h]; ok {
+					// gp_f_mobility (0xDB16A235) is 100% Pass-B validated on direct player pawns.
+					if h == rtpcPawnList18 && !s.isPlayerRef(id) {
+						lv = levelProbable
+					}
+					c.markBack(c.p-4, lv)
+					c.take(4, lv)
+				} else {
 					c.take(4, levelFramed)
 				}
-			case 5: // [f32 param][u16 a][u16 seq][3B flags]: links to active List 0 sound (H-336 validated 18 339/18 339; f32 meaning open)
-				c.take(4, levelFramed)
-				c.take(4, levelDecoded)
-				c.take(3, levelFramed)
-			case 6: // localized-string id ...65 (H-108)
-				c.take(8, levelProbable)
-			case 7: // [ref8][u16 a][u16 seq]: end of the list-0 sound with the same key (H-330, 375 500/375 500)
+			case 5: // [f32 param][u32 AkPlayingID][3B flags] (11 B Y9S4+, 8 B pre-Y9S4)
+				if l5Size == 11 {
+					c.take(4, levelFramed)
+					c.take(4, levelDecoded)
+					c.take(3, levelFramed)
+				} else {
+					c.take(l5Size, levelFramed)
+				}
+			case 6: // localized-string id ...65 (8 B Y9S4+, 4 B pre-Y9S4)
+				if l6Size == 8 {
+					c.take(8, levelProbable)
+				} else {
+					c.take(l6Size, levelFramed)
+				}
+			case 7: // [ref8][u32 AkPlayingID]: end of List 0 sound (H-330, 99.9996%)
 				c.take(12, levelDecoded)
 			default:
 				c.take(d354Size[i], levelFramed)
@@ -202,15 +250,34 @@ func (s *scanner) gD354(c *cur, _ string) {
 	}
 }
 
-// ---- FXChannel 0x3D6AEEF5 (H-311 validated; H-327 / H-328 pass 2) -------------
+// ---- FXChannel 0x3D6AEEF5 (H-311, H-505 validated across all 4 seasonal eras) -
 //
-//	payload = [u8 mask] ; bits in order 0,2,3,4,5,1,6,7: [u32 n] n x record
-//	list 7 record, by kind (structure validated, meaning probable):
-//	  1 (34) [01][u32 instance][u64 asset][ref8 r1][ref8 r2][u32][u8]   create
-//	  2 (6)  [02][u32 instance][u8 code 4/5]                           destroy
-//	  3 (41) [03][u32 instance][hash op][u32 type][u32 h13][u64 target][16 value]
+//	payload = [u8|u16 mask] ; bits in order 0,2,3,4,5,1,6,7: [u32 n] n x record
+//	(plus Y8S1 headerless 7-list era: 7 unconditional u32-counted lists, 24 B L0)
+//	list 7 record, by kind:
+//	  1 (34) [01][u32 instance][u64 asset][ref8 r1][ref8 r2][u32][u8]        create
+//	  2 (6)  [02][u32 instance][u8 code 4/5]                                destroy
+//	  3 (41) [03][u32 instance][hash op][u8 type][15 B uninit pad][16 val]  param
 func (s *scanner) g3D6A(c *cur, _ string) {
-	mask := c.u8()
+	c.try(true,
+		func() { s.g3D6AEra(c, false, 36) }, // Y11S1-Y11S4
+		func() { s.g3D6AEra(c, false, 24) }, // Y9S1-Y10S4
+		func() { s.g3D6AEra(c, true, 24) },  // Y8S2
+		func() { s.g3D6AHeaderless24(c) },   // Y8S1
+	)
+}
+
+func (s *scanner) g3D6AEra(c *cur, twoByte bool, l0Stride int) {
+	var mask uint16
+	if twoByte {
+		mask = uint16(c.u16())
+		if c.bad || mask&^0x00FF != 0 {
+			c.bad = true
+			return
+		}
+	} else {
+		mask = uint16(c.u8())
+	}
 	for _, i := range d3d6aOrder {
 		if c.bad {
 			return
@@ -218,79 +285,139 @@ func (s *scanner) g3D6A(c *cur, _ string) {
 		if mask>>uint(i)&1 == 0 {
 			continue
 		}
-		n := int(c.u32())
-		for k := 0; k < n && !c.bad; k++ {
-			switch i {
-			case 0: // 36 B: [u64 asset][u64 owner][u32 fx_id][16 B] (H-338)
-				c.take(16, levelProbable)
-				c.take(4, levelProbable)
-				c.take(16, levelFramed)
-			case 1: // 7 B: [u32 fx_id][3 x u8 flags] — end of FX instance (H-338: 167 227/167 227 in Y11S1, no params after)
-				c.take(4, levelProbable)
-				c.take(3, levelFramed)
-			case 2, 3: // 12 B: [u32 fx_id][u32 param_hash][u32/f32 value] (H-338)
-				c.take(4, levelProbable)
-				c.take(8, levelFramed)
-			case 4: // 24 B: [u32 fx_id][u32 param_hash][vec3 XYZ][f32 0] (H-338)
-				c.take(4, levelProbable)
+		s.g3D6AList(c, i, l0Stride)
+	}
+}
+
+func (s *scanner) g3D6AHeaderless24(c *cur) {
+	// Y8S1 headerless era: 7 unconditional lists in order 0, 2, 3, 4, 5, 1, 6.
+	for _, i := range [7]int{0, 2, 3, 4, 5, 1, 6} {
+		if c.bad {
+			return
+		}
+		s.g3D6AList(c, i, 24)
+	}
+}
+
+func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
+	n := int(c.u32())
+	if c.bad || n < 0 || n > 65536 {
+		c.bad = true
+		return
+	}
+	for k := 0; k < n && !c.bad; k++ {
+		switch i {
+		case 0: // 36 B (Y11S1+): [u64 asset][u64 owner][u32 fx_id][4 B][u64 entityB][4 B]; 24 B (Y8S1-Y10S4)
+			if !c.need(l0Stride) {
+				return
+			}
+			assetHash := binary.LittleEndian.Uint32(c.b[c.p:])
+			c.take(16, levelProbable)
+			c.take(4, levelProbable)
+			if l0Stride == 36 {
 				c.take(4, levelFramed)
+				if assetHash == format.BloodVFXHash {
+					c.take(8, levelDecoded)  // victim pawn EntityB (H-505)
+					c.take(4, levelProbable) // role/tag
+				} else {
+					c.take(12, levelFramed)
+				}
+			} else {
+				c.take(4, levelFramed)
+			}
+		case 1: // 7 B: [u32 fx_id][3 x u8 flags] — end of FX instance (H-338)
+			c.take(4, levelProbable)
+			c.take(3, levelFramed)
+		case 2, 3: // 12 B: [u32 fx_id][u32 param_hash][u32/f32 value] (H-338, H-505)
+			c.take(4, levelProbable)
+			ph := c.u32()
+			if lv, ok := fxParamHashes[ph]; ok {
+				c.markBack(c.p-4, lv)
+				c.take(4, lv)
+			} else {
+				c.take(4, levelFramed)
+			}
+		case 4: // 24 B: [u32 fx_id][u32 param_hash][vec3 XYZ][f32 0] (H-338, H-505)
+			c.take(4, levelProbable)
+			ph := c.u32()
+			if lv, ok := fxParamHashes[ph]; ok {
+				c.markBack(c.p-4, lv)
+				c.take(12, lv)
+			} else {
+				c.take(12, levelProbable)
+			}
+			c.take(4, levelFramed)
+		case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338, H-505: 100% unit + specular law)
+			c.take(4, levelProbable)
+			ph := c.u32()
+			if lv, ok := fxParamHashes[ph]; ok {
+				c.markBack(c.p-4, lv)
+			}
+			c.take(16, levelDecoded)
+		case 6: // [u32 fx_id][u32 param_hash][u32 k][k x (XYZ, 1.0)] (H-338)
+			c.take(4, levelProbable)
+			c.take(4, levelFramed)
+			kk := int(c.u32())
+			if c.bad || kk < 0 || kk > (c.e-c.p)/16 {
+				c.bad = true
+				return
+			}
+			for j := 0; j < kk && !c.bad; j++ {
 				c.take(12, levelProbable)
 				c.take(4, levelFramed)
-			case 5: // 24 B: [u32 fx_id][u32 param_hash][quaternion] (H-338: unit norm 3688/3688)
-				c.take(4, levelProbable)
-				c.take(4, levelFramed)
-				c.take(16, levelDecoded)
-			case 6: // [u32 fx_id][u32 param_hash][u32 k][k x (XYZ, 1.0)] (H-338)
-				c.take(4, levelProbable)
-				c.take(4, levelFramed)
-				kk := int(c.u32())
-				for j := 0; j < kk && !c.bad; j++ {
-					c.take(12, levelProbable)
-					c.take(4, levelFramed)
-				}
-			case 7:
-				if !c.need(1) {
-					return
-				}
-				kind := c.b[c.p]
-				sz, ok := d3d6aB7Kinds[kind]
-				if !ok || !c.need(sz) {
+			}
+		case 7:
+			if !c.need(1) {
+				return
+			}
+			kind := c.b[c.p]
+			sz, ok := d3d6aB7Kinds[kind]
+			if !ok || !c.need(sz) {
+				c.bad = true
+				return
+			}
+			switch kind {
+			case 1:
+				c.take(1, levelFramed)
+				c.take(4, levelProbable)  // instance id
+				c.take(8, levelProbable)  // asset id
+				c.take(16, levelProbable) // carrier refs r1, r2
+				c.take(5, levelFramed)
+			case 2:
+				c.take(1, levelFramed)
+				c.take(4, levelProbable) // instance id
+				c.take(1, levelFramed)
+			case 3:
+				// H-505: +9 is a 1-byte u8 value type in {0..3}; +10..+24 is 15 B of
+				// uninitialized SIMD alignment padding (strictly levelFramed!).
+				op := binary.LittleEndian.Uint32(c.b[c.p+5:])
+				typ := c.b[c.p+9]
+				if typ > 3 {
 					c.bad = true
 					return
 				}
-				switch kind {
-				case 1:
-					c.take(1, levelFramed)
-					c.take(4, levelProbable)  // instance id
-					c.take(8, levelProbable)  // asset id
-					c.take(16, levelProbable) // carrier refs r1, r2
-					c.take(5, levelFramed)
-				case 2:
-					c.take(1, levelFramed)
-					c.take(4, levelProbable) // instance id (alive: 937/937)
-					c.take(1, levelFramed)
-				case 3:
-					op := binary.LittleEndian.Uint32(c.b[c.p+5:])
-					typ := binary.LittleEndian.Uint32(c.b[c.p+9:])
-					c.take(1, levelFramed)
-					c.take(4, levelProbable) // instance id
-					c.take(8, levelFramed)   // parameter hash, value type
-					c.take(4, levelFramed)   // h13 (not a name CRC, H-117)
-					c.take(8, levelProbable) // target id
-					if typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C) {
-						c.take(16, levelProbable) // RGBA colour (x intensity), H-328
-					} else {
-						c.take(16, levelFramed)
-					}
+				c.take(1, levelFramed)
+				c.take(4, levelProbable) // instance id
+				if lv, ok := fxParamHashes[op]; ok {
+					c.take(4, lv)
+				} else {
+					c.take(4, levelFramed)
 				}
-			default:
-				c.bad = true
+				c.take(1, levelDecoded) // u8 type in {0..3} (0/1,398,044 violations)
+				c.take(15, levelFramed) // 15 B uninitialized alignment padding
+				if typ == 2 && (op == 0x66B0F313 || op == 0x77EC438C) {
+					c.take(16, levelDecoded) // RGBA team colour (H-328, H-505 Pass B validated)
+				} else {
+					c.take(16, levelFramed)
+				}
 			}
+		default:
+			c.bad = true
 		}
 	}
 }
 
-// ---- ControllerChannel 0x35C4A4AC (H-326 Y11S1 / H-411 Y11S3 / H-333 Y11S4) ----
+// ---- ControllerChannel 0x35C4A4AC (H-326 Y11S1 / H-411 Y11S2-Y11S3 / H-333 Y11S4) ----
 //
 // detectControllerLayout picks one seasonal layout file-wide using player SPAWN
 // ref matches and exact-entry counts so entries are never mis-attributed across
@@ -329,10 +456,10 @@ func g35C4Y11S1(c *cur) {
 			return
 		}
 		if f&0x08 != 0 {
-			c.take(1, levelFramed)
+			c.take(1, levelDecoded) // seat index 0..4 (H-333)
 		}
 		if f&0x10 != 0 {
-			c.take(1, levelFramed)
+			c.take(1, levelDecoded) // team index 0/1 (H-333)
 		}
 		if f&0x20 != 0 {
 			c.take(1, levelFramed)
@@ -381,7 +508,13 @@ func g35C4Y11S3(c *cur) {
 			c.bad = true
 			return
 		}
-		for _, bit := range []uint16{0x0008, 0x0010, 0x0020, 0x0040, 0x0080} {
+		if flags&0x0008 != 0 {
+			c.take(1, levelDecoded) // seat index 0..4 (H-333, H-411)
+		}
+		if flags&0x0010 != 0 {
+			c.take(1, levelDecoded) // team index 0/1 (H-333, H-411)
+		}
+		for _, bit := range []uint16{0x0020, 0x0040, 0x0080} {
 			if flags&bit != 0 {
 				c.take(1, levelFramed)
 			}
@@ -396,10 +529,10 @@ func g35C4Y11S3(c *cur) {
 			c.take(8, levelFramed) // binary E+0x28 (unobserved on wire)
 		}
 		if flags&0x0400 != 0 {
-			c.take(8, levelProbable) // pawn entity ref (Y11S3 shift)
+			c.take(8, levelDecoded) // pawn entity ref (Y11S2-Y11S3 shift, H-411)
 		}
 		if flags&0x0800 != 0 {
-			c.take(8, levelProbable) // spectated account id64 (Y11S3 shift)
+			c.take(8, levelDecoded) // spectated account id64 (Y11S2-Y11S3 shift, H-411)
 		}
 		if flags&0x2000 != 0 {
 			cnt := int(c.u32())
@@ -430,10 +563,10 @@ func g35C4Y11S4(c *cur) {
 			return
 		}
 		if f&0x08 != 0 {
-			c.take(1, levelFramed)
+			c.take(1, levelDecoded) // seat index 0..4 (H-333 Pass B validated)
 		}
 		if f&0x10 != 0 {
-			c.take(1, levelFramed)
+			c.take(1, levelDecoded) // team index 0/1 (H-333 Pass B 490/490)
 		}
 		if f&0x20 != 0 {
 			c.take(1, levelFramed)
@@ -445,10 +578,10 @@ func g35C4Y11S4(c *cur) {
 			c.take(8, levelProbable) // 2 x f32 (yaw/pitch)
 		}
 		if g&0x01 != 0 {
-			c.take(8, levelProbable) // pawn entity ref (Y11S4 shift, Pass B)
+			c.take(8, levelDecoded) // pawn entity ref (Y11S4 shift, H-333 492/492)
 		}
 		if g&0x02 != 0 {
-			c.take(8, levelProbable) // spectated player account id64 (Y11S4 shift, Pass B)
+			c.take(8, levelDecoded) // spectated player account id64 (H-333 220/220)
 		}
 		if g&0x08 != 0 {
 			cnt := int(c.u32())
@@ -464,8 +597,63 @@ func g35C4Y11S4(c *cur) {
 	}
 }
 
-// ---- Small sections (H-314, H-334, H-335, H-337, H-339, H-340) --------------
-func gSmall(h uint32, c *cur) {
+// detectTimelineLayout picks one seasonal TimelineChannel layout file-wide so
+// Y11S1 41-byte compact kills can never be mis-parsed as Y11S3 41-byte suicides.
+func (s *scanner) detectTimelineLayout() {
+	var entries [][2]int
+	for _, sc := range s.secs {
+		if sc.hash != sec832D {
+			continue
+		}
+		for _, en := range sc.entries {
+			if en[2] > 0 {
+				entries = append(entries, [2]int{en[0] + 12, en[0] + 12 + en[2]})
+			}
+		}
+	}
+	if len(entries) == 0 {
+		return
+	}
+	checkAll := func(fn func(*cur)) bool {
+		var o out
+		for _, rng := range entries {
+			o.reset()
+			c := &cur{b: s.b, p: rng[0], e: rng[1], o: &o}
+			fn(c)
+			if c.bad || c.p != c.e {
+				return false
+			}
+		}
+		return true
+	}
+	// Prefer order informed by file-wide ControllerChannel era when available.
+	order := []int{1, 2, 3}
+	if s.ctrlLayout == format.ControllerLayoutY11S1 {
+		order = []int{3, 1, 2}
+	}
+	for _, mode := range order {
+		switch mode {
+		case 1:
+			if checkAll(gTimelineTyped) {
+				s.tlLayout = 1
+				return
+			}
+		case 2:
+			if checkAll(gTimelineY11S2) {
+				s.tlLayout = 2
+				return
+			}
+		case 3:
+			if checkAll(gTimelineY11S1) {
+				s.tlLayout = 3
+				return
+			}
+		}
+	}
+}
+
+// ---- Small sections (H-314, H-334, H-335, H-337, H-339, H-340, H-412..414) --
+func (s *scanner) gSmall(h uint32, c *cur) {
 	l := c.e - c.p
 	switch h {
 	case sec6F97: // DecalChannel: [u32 n][n x 82] + trailing [u32 zcnt] freeze-zone list (H-337, H-412)
@@ -476,10 +664,19 @@ func gSmall(h uint32, c *cur) {
 		}
 		for i := 0; i < n && !c.bad; i++ {
 			c.take(16, levelProbable) // target/surface id + decal asset id
-			c.take(16, levelFramed)   // 4 x f32 (mostly 1.0)
+			c.take(16, levelFramed)   // 4 x f32 (stretch / mostly 1.0)
 			c.take(12, levelProbable) // impact XYZ (H-337, probable)
 			c.take(12, levelProbable) // unit surface normal
-			c.take(12, levelFramed)   // 3 x f32 (mostly 0)
+			// +56..+67 grazing tangent (H-412 Pass B validated: 1,118/1,118 unit norm, 99.19% perp to normal)
+			tx := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
+			ty := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+4:]))
+			tz := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+8:]))
+			tn := float64(tx)*float64(tx) + float64(ty)*float64(ty) + float64(tz)*float64(tz)
+			if !math.IsNaN(tn) && !math.IsInf(tn, 0) && math.Abs(tn-1.0) < 0.01 {
+				c.take(12, levelDecoded)
+			} else {
+				c.take(12, levelFramed)
+			}
 			c.take(12, levelProbable) // decal scale (w, h, depth)
 			c.take(2, levelFramed)    // flags
 		}
@@ -507,19 +704,22 @@ func gSmall(h uint32, c *cur) {
 		if c.p != c.e {
 			c.bad = true
 		}
-	case sec832D: // TimelineChannel: Y11S3/Y11S4 typed events (H-334, H-414) or Y11S1 [u32 n][n x 57|41]
-		c.try(true,
-			func() { gTimelineTyped(c) },
-			func() {
-				n := int(c.u32())
-				if c.bad || (l != 4+57*n && l != 4+41*n) {
-					c.bad = true
-					return
-				}
-				c.p = c.e
-			},
-		)
-	case secF43A: // CameraEffectChannel: [u32 n_end][n_end x 16][u32 n_start][n_start x 16] (H-339)
+	case sec832D: // TimelineChannel: file-wide layout selection (H-334, H-414)
+		switch s.tlLayout {
+		case 1:
+			gTimelineTyped(c)
+		case 2:
+			gTimelineY11S2(c)
+		case 3:
+			gTimelineY11S1(c)
+		default:
+			c.try(true,
+				func() { gTimelineTyped(c) },
+				func() { gTimelineY11S2(c) },
+				func() { gTimelineY11S1(c) },
+			)
+		}
+	case secF43A: // CameraEffectChannel: [u32 n_end][n_end x 16][u32 n_start][n_start x 16] (H-339, H-507)
 		n1 := int(c.u32())
 		if c.bad || n1 < 0 || 8+16*n1 > l {
 			c.bad = true
@@ -538,7 +738,7 @@ func gSmall(h uint32, c *cur) {
 			c.take(8, levelFramed)
 			c.take(8, levelProbable) // account/target id64
 		}
-	case secC1C2: // MarkerChannel: [u16 n][n x (55|112) B][u16 m][m x 42 B] (H-340, H-413)
+	case secC1C2: // MarkerChannel: [u16 n][n x (55|112) B][u16 m][m x 42 B] (H-340, H-413 Pass B)
 		n := c.u16()
 		if c.bad {
 			return
@@ -558,19 +758,46 @@ func gSmall(h uint32, c *cur) {
 			return
 		}
 		for i := 0; i < n && !c.bad; i++ {
-			c.take(12, levelProbable) // XYZ
-			c.take(4, levelFramed)    // f32 (0 / 1.0)
-			c.take(8, levelProbable)  // entity ref / id64
-			c.take(stride-24, levelFramed)
+			if stride == 55 {
+				c.take(12, levelDecoded) // XYZ (H-413)
+				c.take(4, levelFramed)   // f32 (0 / 1.0)
+				c.take(8, levelDecoded)  // owner account id64 or pawn ref (721+709 / 1430)
+				c.take(8, levelProbable) // target object id
+				c.take(4, levelProbable) // flag (0=player, 1=red_scan, 2=live_track)
+				c.take(4, levelDecoded)  // alliance channel (3/4; 721/721)
+				c.take(4, levelFramed)   // source tag
+				c.take(4, levelDecoded)  // ping number (1..5)
+				c.take(4, levelDecoded)  // kind code (1/2/3/6)
+				c.take(1, levelDecoded)  // cleared (== (XYZ==0), 1430/1430)
+				c.take(2, levelFramed)   // trailing flags
+			} else {
+				c.take(48, levelFramed)   // Y8S1 extended prefix
+				c.take(12, levelProbable) // XYZ
+				c.take(4, levelFramed)
+				c.take(8, levelProbable) // owner id
+				c.take(40, levelFramed)
+			}
 		}
 		m := c.u16()
 		if c.bad || (n == 0 && m == 0) || l != 4+stride*n+42*m {
 			c.bad = true
 			return
 		}
-		c.take(42*m, levelFramed)
-	case sec6742: // DeferredChannel: always empty
-		if l != 0 {
+		for i := 0; i < m && !c.bad; i++ {
+			// 42 B secondary tracked entity lifecycle (H-413 Pass B validated 45/45):
+			// +0 action (1/2/3), +4 markerID, +8 4B, +12 entityID, +20 1B, +21 updated, +22 XYZ, +34 8B.
+			c.take(8, levelDecoded)
+			c.take(4, levelFramed)
+			c.take(8, levelDecoded)
+			c.take(1, levelFramed)
+			c.take(1, levelDecoded)
+			c.take(12, levelDecoded)
+			c.take(8, levelFramed)
+		}
+	case sec6742: // DeferredChannel: empty (or 4-byte zero count in V8 Y9S1)
+		if l == 4 && binary.LittleEndian.Uint32(c.b[c.p:]) == 0 {
+			c.take(4, levelFramed)
+		} else if l != 0 {
 			c.bad = true
 		}
 	case sec1C78: // WorldChannel: [u8 mask][u32 duration_ms?][u8 round_index?][u16 phase?] (H-335, validated)
@@ -597,48 +824,111 @@ func gSmall(h uint32, c *cur) {
 }
 
 func gTimelineTyped(c *cur) {
-	n := int(c.u32())
-	if c.bad || n < 0 {
+	nU := c.u32()
+	if c.bad || nU > 4096 {
 		c.bad = true
 		return
 	}
-	// H-334: Y11S4 typed events (probable until Pass B).
+	n := int(nU)
+	// H-334 / H-414: Y11S3-Y11S4 typed events (Pass B validated 329/329 in Y11S4, 40/40 in Y11S3).
 	for i := 0; i < n && !c.bad; i++ {
 		kind := byte(c.u8())
-		c.take(4, levelProbable) // event tick
+		if !c.need(4) {
+			return
+		}
+		tk := binary.LittleEndian.Uint32(c.b[c.p:])
+		if tk > 2_000_000 { // rejects Y11S1 41-byte kill collisions
+			c.bad = true
+			return
+		}
+		c.take(4, levelDecoded) // event tick
 		switch kind {
 		case 0x01, 0x02: // kill / team-kill (62 B): weapon u64, killer pawn, killer seat, victim seat, headshot u8
-			c.take(8, levelProbable) // weapon id
-			c.take(8, levelProbable) // killer pawn ref
-			c.take(8, levelProbable) // killer account id64
-			c.take(8, levelProbable) // killer operator id
-			c.take(4, levelProbable) // killer team
-			c.take(8, levelProbable) // victim account id64
-			c.take(8, levelProbable) // victim operator id
-			c.take(4, levelProbable) // victim team
-			c.take(1, levelProbable) // headshot flag
-		case 0x03: // suicide (42 B): weapon u64, source u64, actor seat (20 B), hs u8
-			c.take(8, levelProbable)
-			c.take(8, levelProbable)
-			c.take(20, levelProbable)
-			c.take(1, levelProbable)
+			if !c.need(57) {
+				return
+			}
+			kTeam := binary.LittleEndian.Uint32(c.b[c.p+32:])
+			vTeam := binary.LittleEndian.Uint32(c.b[c.p+52:])
+			hs := c.b[c.p+56]
+			if kTeam > 16 || vTeam > 16 || hs > 1 {
+				c.bad = true
+				return
+			}
+			c.take(57, levelDecoded)
+		case 0x03: // suicide (41 B, Fix B14: NO headshot byte): weapon u64, source u64, actor seat (20 B)
+			if !c.need(36) {
+				return
+			}
+			vTeam := binary.LittleEndian.Uint32(c.b[c.p+32:])
+			if vTeam > 16 {
+				c.bad = true
+				return
+			}
+			c.take(36, levelDecoded)
 		case 0x05, 0x07: // DBNO / revive (53 B)
-			c.take(8, levelProbable) // attacker pawn ref
-			c.take(8, levelProbable) // attacker account id64
-			c.take(8, levelProbable) // attacker operator id
-			c.take(4, levelProbable) // attacker team
-			c.take(8, levelProbable) // victim account id64
-			c.take(8, levelProbable) // victim operator id
-			c.take(4, levelProbable) // victim team
+			if !c.need(48) {
+				return
+			}
+			aTeam := binary.LittleEndian.Uint32(c.b[c.p+24:])
+			vTeam := binary.LittleEndian.Uint32(c.b[c.p+44:])
+			if aTeam > 16 || vTeam > 16 {
+				c.bad = true
+				return
+			}
+			c.take(48, levelDecoded)
 		case 0x09: // phase marker (9 B)
-			c.take(4, levelProbable) // phase code (3 = action start)
+			if !c.need(4) {
+				return
+			}
+			if binary.LittleEndian.Uint32(c.b[c.p:]) > 64 {
+				c.bad = true
+				return
+			}
+			c.take(4, levelDecoded) // phase code (3 = action start)
 		case 0x0A: // round / objective event (26 B)
-			c.take(8, levelProbable) // actor account id64
-			c.take(8, levelProbable) // actor operator id
-			c.take(4, levelProbable) // actor team
-			c.take(1, levelFramed)   // flag
+			if !c.need(21) {
+				return
+			}
+			if binary.LittleEndian.Uint32(c.b[c.p+16:]) > 16 || c.b[c.p+20] > 16 {
+				c.bad = true
+				return
+			}
+			c.take(20, levelDecoded) // actor seat
+			c.take(1, levelFramed)   // action flag
 		default:
 			c.bad = true
 		}
 	}
+}
+
+// gTimelineY11S2 parses the Y11S2 5-subtable TimelineChannel layout (Fix B3, H-414):
+// kills (65 B), downs (52 B), revives (52 B), phases (8 B), defusers (36 B).
+// Kept levelProbable because only 12 Y11S2 fixtures (< 20 rounds) were audited.
+func gTimelineY11S2(c *cur) {
+	strides := [5]int{65, 52, 52, 8, 36}
+	for _, sz := range strides {
+		nU := c.u32()
+		if c.bad || nU > 4096 || int(nU) > (c.e-c.p)/sz {
+			c.bad = true
+			return
+		}
+		if n := int(nU); n > 0 {
+			c.take(n*sz, levelProbable)
+		}
+	}
+}
+
+func gTimelineY11S1(c *cur) {
+	l := c.e - c.p
+	nU := c.u32()
+	if c.bad || nU > 4096 {
+		c.bad = true
+		return
+	}
+	n := int(nU)
+	if l != 4+57*n && l != 4+41*n {
+		c.bad = true
+		return
+	}
+	c.p = c.e
 }

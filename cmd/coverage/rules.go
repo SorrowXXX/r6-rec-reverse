@@ -133,7 +133,7 @@ var knownHashes = map[uint32]knownHash{
 	0x4CF6B9B5: {"IsSelected", Probable},
 	0x3D4324F5: {"IsLethal", Probable},
 	0x57034B6C: {"GrenadeType", Probable},
-	0x55F8688D: {"HasDefuser", Probable},
+	0x55F8688D: {"HasDefuser", Confirmed}, // Forge widget-binding verified
 	0xF3944B39: {"HideAmmoLeft", Probable},
 	0xE9068CE5: {"DefuserInteractionType", Probable},
 	0x484CB451: {"InteractionText", Probable},
@@ -157,13 +157,13 @@ var knownHashes = map[uint32]knownHash{
 	0x3308E6AF: {"CanInteract", Probable},
 	0x18FCD47D: {"PlayerPlatform", Probable},
 	0xAB241D84: {"MatchPlacementLabel", Probable},
-	0xD21DB7B6: {"PlayerSlotType", Probable},
+	0xD21DB7B6: {"PlayerSlotType", Confirmed}, // Forge widget-binding verified
 	0xF4F41083: {"MatchPlacement", Probable},
 	0x2C5859B4: {"IsBot", Probable},
 	0x36B8CEE7: {"PlatformPlayerID", Probable},
 	0x3E633AE3: {"IsBlocked", Probable},
 	0x49B9C705: {"ProfileType", Probable},
-	0x6C4335CA: {"HasLeft", Probable},
+	0x6C4335CA: {"HasLeft", Confirmed}, // Forge widget-binding verified
 	0x7BF1ACFE: {"UsesNickname", Probable},
 	0x87B26BAF: {"SquadStatus", Probable},
 	0xAADC3D32: {"ResultType", Probable},
@@ -236,9 +236,9 @@ var knownHashes = map[uint32]knownHash{
 	0xC4DC5441: {"PlayerLifeVM (-> PlayerLifeViewModel)", Confirmed},
 	0x389B21EB: {"PlayerStatsVM (-> PlayerStatsViewModel)", Confirmed},
 
-	// Pass 2, probable (H-325): PlayerLifeViewModel annexes.
+	// Pass 2/4/5: PlayerLifeViewModel annexes.
 	0xDAD23F01: {"MaxHealth + 20 (overheal cap)", Probable},
-	0xD961FC99: {"hit flag (always 1, with damage)", Probable},
+	0xD961FC99: {"DamageTakenEvent (hit flag, 49r/7m H-406)", Confirmed},
 
 	// Pass 2, probable names (H-112 reference properties "...VM", H-113 value
 	// properties named in the context of their class; data/hashes.csv).
@@ -364,63 +364,84 @@ var knownHashes = map[uint32]knownHash{
 	0x719F8BAE: {"DistanceText", Probable},
 	0x76A5F09A: {"ReloadCooldownRatio", Probable},
 	0x7F5A56AC: {"Badges", Probable},
-	// Pass 4 (H-406, probable): additional literal IEEE CRC-32 HUD properties.
+	// Pass 4 (H-406): literal IEEE CRC-32 HUD properties.
+	// Confirmed entries validated in Pass B (>= 20 rounds / >= 3 matches across 49 Y11S4 rounds).
 	0x0535B693: {"TachankaReticleType", Probable},
-	0x05371E09: {"IsShowOpIconKillSwitchOn", Probable},
+	0x05371E09: {"IsShowOpIconKillSwitchOn", Confirmed},
 	0x05E69846: {"IsInCooldown", Probable},
 	0x096A58DF: {"UnequippedEvent", Probable},
 	0x0A874E5A: {"MinimapBackgroundImage", Probable},
 	0x0E056DCB: {"CurrentlySelectedGadget", Probable},
-	0x10C1AD60: {"WinningVoteCount", Probable},
-	0x13287B8A: {"UbiConnectName", Probable},
-	0x193B18AB: {"PassiveReloadProgress", Probable},
+	0x10C1AD60: {"WinningVoteCount", Confirmed},
+	0x13287B8A: {"UbiConnectName", Confirmed},
+	0x193B18AB: {"PassiveReloadProgress", Confirmed},
 	0x1CE8C3FC: {"ShellLifeState", Probable},
 	0x1D8F92B4: {"Tablet", Probable},
-	0x1FDC0F3F: {"ClearanceLevelText", Probable},
+	0x1FDC0F3F: {"ClearanceLevelText", Confirmed},
 	0x20434024: {"CurrentlySelectedPlayer", Probable},
-	0x20A415CB: {"ShouldShowKillerIcon", Probable},
+	0x20A415CB: {"ShouldShowKillerIcon", Confirmed},
 	0x2872C859: {"ClosedIcon", Probable},
-	0x289F2C57: {"UbiConnectIcon", Probable},
-	0x335EB177: {"GamerProfileVM", Probable},
-	0x3A4DD1BE: {"HasCommendStreak", Probable},
+	0x289F2C57: {"UbiConnectIcon", Confirmed},
+	0x335EB177: {"GamerProfileVM", Confirmed},
+	0x3A4DD1BE: {"HasCommendStreak", Confirmed},
 	0x44D559DE: {"IsHackingSomething", Probable},
-	0x47500ADE: {"IsChatConsentForDisplayValid", Probable},
-	0x4766DA41: {"ShowMultiKill", Probable},
-	0x488A15F4: {"ObservationalToolIcon", Probable},
+	0x47500ADE: {"IsChatConsentForDisplayValid", Confirmed},
+	0x4766DA41: {"ShowMultiKill", Confirmed},
+	0x488A15F4: {"ObservationalToolIcon", Confirmed},
 	0x4A279BFD: {"IsTabletAvailable", Probable},
-	0x59C8B1A6: {"PlanningPhaseStage", Probable},
+	0x59C8B1A6: {"PlanningPhaseStage", Confirmed},
 	0x5A5DB083: {"ContainerSize", Probable},
 	0x5F906197: {"UsedDrone", Probable},
 	0x69CD7FA0: {"OperatorGivenName", Probable},
-	0x69E42CFB: {"ObservationalToolsVM", Probable},
-	0x832569B0: {"VideoCard", Probable},
-	0x86F3F519: {"IsRoundBased", Probable},
-	0x8A11F241: {"HasBeenDiscovered", Probable},
-	0x94C60334: {"HasNoAmmoCount", Probable},
+	0x69E42CFB: {"ObservationalToolsVM", Confirmed},
+	0x832569B0: {"VideoCard", Confirmed},
+	0x86F3F519: {"IsRoundBased", Confirmed},
+	0x8A11F241: {"HasBeenDiscovered", Confirmed},
+	0x94C60334: {"HasNoAmmoCount", Confirmed},
 	0x95431EE0: {"ProjectileRefillGroup", Probable},
 	0x99528BAE: {"IsRespawnPending", Probable},
-	0xA1C06B06: {"ObservationalToolType", Probable},
-	0xB16A3FC4: {"HasVictimOperatorIcon", Probable},
+	0xA1C06B06: {"ObservationalToolType", Confirmed},
+	0xB16A3FC4: {"HasVictimOperatorIcon", Confirmed},
 	0xB7A950DC: {"TrackablePlayers", Probable},
-	0xBDB9B0EE: {"PlayerNameLoc", Probable},
-	0xBFF50FF5: {"AmmoIncreasedEvent", Probable},
-	0xC9D2E2A6: {"IsInDroneCatcherWarningZone", Probable},
+	0xBDB9B0EE: {"PlayerNameLoc", Confirmed},
+	0xBFF50FF5: {"AmmoIncreasedEvent", Confirmed},
+	0xC9D2E2A6: {"IsInDroneCatcherWarningZone", Confirmed},
 	0xCF972138: {"CookingStep", Probable},
-	0xD0E17A07: {"HasKillerOperatorIcon", Probable},
+	0xD0E17A07: {"HasKillerOperatorIcon", Confirmed},
 	0xD1A5E2C2: {"GyroscopeAmount", Probable},
-	0xDCFF86B1: {"IsBeingHacked", Probable},
+	0xDCFF86B1: {"IsBeingHacked", Confirmed},
 	0xDFDC11A2: {"HackingInstanceType", Probable},
-	0xE2063A29: {"PlatformFamilyIcon", Probable},
-	0xEA971FBE: {"ShouldShowVictimIcon", Probable},
-	0xEF400254: {"MultiKillText", Probable},
+	0xE2063A29: {"PlatformFamilyIcon", Confirmed},
+	0xEA971FBE: {"ShouldShowVictimIcon", Confirmed},
+	0xEF400254: {"MultiKillText", Confirmed},
 	0xF436CA5F: {"IsOverdriveActivated", Probable},
-	0xF799693C: {"HasSignalBeenLost", Probable},
-	0xFE3CED6F: {"MasteryStage", Probable},
+	0xF799693C: {"HasSignalBeenLost", Confirmed},
+	0xFE3CED6F: {"MasteryStage", Confirmed},
+	// Pass 5 (H-506): net-new literal IEEE CRC-32 HUD properties (49 Y11S4 rounds).
+	0x10145FEA: {"ActiveReticleTypeChangedEvent", Confirmed},
+	0x27B31851: {"EquippedWeaponTypeChangedEvent", Confirmed},
+	0x595E515D: {"PlatformFamilyIcons", Confirmed},
+	0x80AE7750: {"TeamSharedLoadoutItemList", Confirmed},
+	0x462DCD4A: {"IsReverseFriendlyFireActive", Confirmed},
+	0x744ABA96: {"ChatConsentType", Confirmed},
+	0xBF36DF7F: {"Team0VM", Confirmed},
+	0xBEF4B548: {"Team1VM", Confirmed},
+	0xBF29B310: {"Team0Role", Confirmed},
+	0x82499AA0: {"Team1Role", Confirmed},
+	0xA0ADB131: {"Team0RoundState", Confirmed},
+	0x61236EF1: {"Team1RoundState", Confirmed},
+	0xD4396D75: {"ShortPlayerNameLoc", Confirmed},
+	0x443FC874: {"FearMineItems", Probable},
+	0x95082C6E: {"TriggeredFearMines", Probable},
+	0x857FB6C0: {"DeployedIcon", Probable},
+	0xA849510B: {"ActivationCodeIcon", Probable},
+	0x03C74BCE: {"ActivationCodeCount", Probable},
+	0x84ECB690: {"UpdateDisplayedHealth", Probable},
+	0x14C6C425: {"Result", Probable},
 }
 
 // classNames: classes of HUD objects (lot root class, hash2 of reference
-// operations) = crc32("<Name>ViewModel") (H-111, probable; 56 names). Used to
-// mark the class field of lot headers and to label reports.
+// operations) = crc32("<Name>ViewModel") (H-111, H-119, H-407, H-506; 84 names).
 var classNames = map[uint32]string{
 	0x09E48417: "MatchViewModel",
 	0x0A69449F: "GadgetViewModel",
@@ -488,10 +509,40 @@ var classNames = map[uint32]string{
 	0x2E4D5152: "RadarMinimapMarkerViewModel",
 	0xCCFB2D68: "HudHackingGadgetViewModel",
 	0x884B6FEF: "GadgetThreatIndicatorItemViewModel",
-	// Pass 4 (H-407, probable): 3 additional HUD ViewModel classes.
+	// Pass 4 (H-407, Pass B confirmed): 3 additional HUD ViewModel classes.
 	0x626B4FB9: "GamerProfileViewModel",
 	0x8BBEF1A7: "TeamSharedLoadoutItemViewModel",
 	0x72E235D1: "ObservationalToolsViewModel",
+	// Pass 5 (H-506): 16 additional literal IEEE CRC-32 HUD ViewModel classes.
+	0x1A2BABC1: "HudVersusFeedbackViewModel",
+	0x13DFA51A: "PlayerSortingViewModel",
+	0xC3F57132: "AttackersSharedLoadoutViewModel",
+	0xBCB4DE80: "DefendersSharedLoadoutViewModel",
+	0x22AB44B2: "OperatorCardBadgeDetailViewModel",
+	0x05F3B9D9: "ZapperDroneInfoViewModel",
+	0xB21BEC1A: "ExplosiveDroneViewModel",
+	0xC099710F: "HudHackingGadgetPlayerViewModel",
+	0xD970E252: "HudHackingGadgetTabletViewModel",
+	0x3823400D: "DeathmarkTrackablePlayerViewModel",
+	0x900B6108: "DeathmarkTrackerViewModel",
+	0x2B4438E2: "FearMineViewModel",
+	0xCA3CFD03: "MontagneInteractionsViewModel",
+	0xC46BAFC3: "FireworksReticleViewModel",
+	0x6CA528DE: "HudEGSDisruptorViewModel",
+	0x9E0D06C9: "TaserShieldViewModel",
+}
+
+// classConfirmed marks HUD ViewModel classes verified in Pass B (>= 20 rounds / >= 3 matches).
+var classConfirmed = map[uint32]bool{
+	0x626B4FB9: true, // GamerProfileViewModel (49r/7m, H-407)
+	0x8BBEF1A7: true, // TeamSharedLoadoutItemViewModel (49r/7m, H-407)
+	0x72E235D1: true, // ObservationalToolsViewModel (49r/7m, H-407)
+	0x1A2BABC1: true, // HudVersusFeedbackViewModel (49r/7m)
+	0x13DFA51A: true, // PlayerSortingViewModel (49r/7m)
+	0xC3F57132: true, // AttackersSharedLoadoutViewModel (49r/7m)
+	0xBCB4DE80: true, // DefendersSharedLoadoutViewModel (49r/7m)
+	0x22AB44B2: true, // OperatorCardBadgeDetailViewModel (49r/7m)
+	0x05F3B9D9: true, // ZapperDroneInfoViewModel (22r/7m)
 }
 
 // slotHashes are the equipment slot keys of the player SPAWN pairs
@@ -583,12 +634,14 @@ const (
 	class266         = 266
 )
 
-// listItemSize: payload size per list item type (H-203, H-204).
-var listItemSize = map[byte]int{0x00: 36, 0x04: 36, 0x03: 18, 0x07: 18, 0x0B: 22}
+// listItemSize: payload size per list item type (H-203, H-204, H-502).
+// Type 0x08 (40 B) is rotation-only Bone_Turret on Brava Kludge Drone.
+var listItemSize = map[byte]int{0x00: 36, 0x04: 36, 0x08: 40, 0x03: 18, 0x07: 18, 0x0B: 22}
 
-// boneHashes: list item and transform-attachment socket hashes named by exact
-// CRC32 (H-205, H-115, H-121).
+// boneHashes: list item and transform-attachment socket / bone hashes named by
+// exact IEEE CRC-32 (H-205, H-115, H-121, H-502, H-509).
 var boneHashes = map[uint32]string{
+	// Core human skeleton & Lists L / Transform sockets (verified exact IEEE CRC-32).
 	0x58988870: "LeftFoot",
 	0x9B14362C: "RightFoot",
 	0xB95094E1: "LeftToeBase",  // H-115, validated: 0.148 m from LeftFoot
@@ -597,43 +650,82 @@ var boneHashes = map[uint32]string{
 	0x75F94D30: "RightHand",
 	0x89B93A80: "LeftForeArm", // H-121, also in Transform S&0x10 socket attachments
 	0xB6C65665: "Root",        // H-121, Transform S&0x10 child socket
+	0x02325860: "SOCKET_ATT_Gun3rd",
+	0xDF9A0D3A: "SOCKET_ATT_Gun",
+	0x6FA387E3: "SOCKET_ATT_MGHolster",
+	0xFB24C4BB: "SOCKET_ATT_MGHolsterSide",
+	0x8E904DC4: "SOCKET_ATT_PistolHolster",
+	0x63F4F838: "Bone_Turret",
+	0xDED10611: "Hips",
+	0x530EC1CB: "Spine",
+	0x8F39FA4E: "Spine1",
+	0x1630ABF4: "Spine2",
+	0x8023796D: "Neck",
+	0x07C159A2: "Head",
+	0xA9CEFD4A: "CameraNode",
+	0xAC67F5A7: "GroundNode",
+	0x7257A1AA: "RightForeArm",
+	0xEB830ADA: "LeftArm",
+	0x6BB3F727: "RightArm",
+	0x2D4660A8: "LeftShoulder",
+	0xF60647E5: "RightShoulder",
+	0x176183F0: "LeftUpLeg",
+	0x757F1291: "RightUpLeg",
+	0x060DF401: "LeftLeg",
+	0x863D09FC: "RightLeg",
+	// Azami Kiba Barrier 36-bone deformable rig (Lists L type 0x00, 988/988 ordered lists).
+	0x37531BE5: "Bone001", 0xAE5A4A5F: "Bone002", 0xD95D7AC9: "Bone003", 0x4739EF6A: "Bone004",
+	0x303EDFFC: "Bone005", 0xA9378E46: "Bone006", 0xDE30BED0: "Bone007", 0x4E8FA341: "Bone008",
+	0x398893D7: "Bone009", 0x594F1A32: "Bone010", 0x2E482AA4: "Bone011", 0xB7417B1E: "Bone012",
+	0xC0464B88: "Bone013", 0x5E22DE2B: "Bone014", 0x2925EEBD: "Bone015", 0xB02CBF07: "Bone016",
+	0xC72B8F91: "Bone017", 0x57949200: "Bone018", 0x2093A296: "Bone019", 0x726249F1: "Bone020",
+	0x05657967: "Bone021", 0x9C6C28DD: "Bone022", 0xEB6B184B: "Bone023", 0x750F8DE8: "Bone024",
+	0x0208BD7E: "Bone025", 0x9B01ECC4: "Bone026", 0xEC06DC52: "Bone027", 0x7CB9C1C3: "Bone028",
+	0x0BBEF155: "Bone029", 0x6B7978B0: "Bone030", 0x1C7E4826: "Bone031", 0x8577199C: "Bone032",
+	0xF270290A: "Bone033", 0x6C14BCA9: "Bone034", 0x1B138C3F: "Bone035", 0x821ADD85: "Bone036",
 }
 
-// holsterHashes: weapon holster / mount socket hashes seen in Lists L (H-401).
+// holsterHashes: unresolved behavioral holster / mount socket hashes (probable).
 var holsterHashes = map[uint32]string{
-	0x20841450: "HolsterPrimaryBack",
-	0xA2A6A1D3: "HolsterPrimaryFront",
-	0x2C741A31: "HolsterSecondary",
+	0x88BE4F87: "~SecondaryHolsterB",
 }
 
-// playerDBitSize: fixed field sizes of the player D group (group 0x08, H-208).
-// Bit 19 is [u32 n] n x (hash, f32). Bit 1 = aim quaternion (validated).
-var playerDBitSize = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 10: 24, 15: 1, 16: 1, 20: 8}
+// playerDBitSize: fixed field sizes of the Y11S1 player D group (group 0x08, H-208).
+// Bit 0 is [u16 n][n x u64]; bit 19 is [u32 n] n x (hash, f32); bit 1 = aim quaternion.
+var playerDBitSize = map[int]int{
+	1: 16, 2: 4, 3: 4, 4: 4, 5: 8, 6: 19, 7: 4, 8: 4, 9: 1, 10: 24, 11: 9,
+	12: 1, 13: 4, 14: 1, 15: 1, 16: 1, 17: 1, 18: 1, 20: 8,
+}
 
-// playerDOrder: order of the player D group fields in the file. Bits 15 and 16
-// (one byte each) are written after bits 19 (list) and 20.
-var playerDOrder = []int{1, 3, 4, 5, 6, 7, 8, 10, 19, 20, 15, 16}
+// playerDOrder: wire order of the Y11S1 player D group fields.
+var playerDOrder = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 17, 18, 19, 20, 14, 15, 16}
 
-// playerDBitSizeY11S4 / playerDOrderY11S4: shifted Y11S4 player D group (H-235):
-// the 19-byte bit 6 of Y11S1 was removed, shifting bits 7..20 down to 6..19
-// (bits 14 and 15 are written after bits 18 and 19).
+// playerDBitSizeY11S4 / playerDOrderY11S4: shifted Y11S2-Y11S4 player D group (H-235, H-500):
+// the 19-byte bit 6 of Y11S1 was removed in Y11S2, shifting bits 7..20 down to 6..19
+// (bits 13, 14, 15 are written after bits 18 and 19). Y11S2 also carries bit 20 (65 B blood trace).
 var (
-	playerDBitSizeY11S4 = map[int]int{1: 16, 3: 4, 4: 4, 5: 8, 6: 4, 7: 4, 9: 24, 14: 1, 15: 1, 19: 8}
-	playerDOrderY11S4   = []int{1, 3, 4, 5, 6, 7, 9, 18, 19, 14, 15}
+	playerDBitSizeY11S4 = map[int]int{
+		1: 16, 2: 4, 3: 4, 4: 4, 5: 8, 6: 4, 7: 4, 8: 1, 9: 24, 10: 9,
+		11: 1, 12: 4, 13: 1, 14: 1, 15: 1, 16: 1, 17: 1, 19: 8, 20: 65,
+	}
+	playerDOrderY11S4 = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17, 18, 19, 13, 14, 15}
+	playerDOrderY11S2 = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17, 18, 19, 13, 14, 15, 20}
 )
 
-// playerDBit20Hash: the bit 20 (Y11S1) / bit 19 (Y11S4) field is [this hash u32][f32].
+// playerDBit20Hash: the bit 20 (Y11S1) / bit 19 (Y11S2-Y11S4) field is [this hash u32][f32].
 const playerDBit20Hash = 0xA644FE30
 
-// class266DTag: value size per tag of the weapon D group (H-212; tags 0x06,
-// 0x09, 0x0A added in pass 2, H-229 probable; Y11S4 sizes H-236).
-var class266DTag = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 46, 0x09: 10, 0x0A: 14}
-var class266DTagY11S4 = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 62, 0x09: 18, 0x0A: 14}
+// class266DTag: value size per tag of the weapon D group (H-212; Y10S4-Y11S2 vs Y11S3-Y11S4).
+var class266DTag = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 46, 0x07: 18, 0x08: 6, 0x09: 10, 0x0A: 14}
+var class266DTagY11S4 = map[byte]int{0x02: 2, 0x03: 2, 0x04: 6, 0x06: 62, 0x07: 18, 0x08: 6, 0x09: 18, 0x0A: 14}
 
-// cameraItemHash is the only hash seen in the P-packet S&8 item list
-// [n u8] n x [hash u32][u32 1][f32] (H-206, H-209). Pass 3 (H-234): the f32
-// is aim pitch angular velocity (-d(pitch)/dt, deg/s; r = -0.7725, n = 21 299).
-const cameraItemHash = 0xA5B2F3A5
+// cameraItemHash is the type-1 float property in the P-packet S&0x08 list
+// (H-206, H-209, H-234): aim pitch angular velocity (-d(pitch)/dt, deg/s; Pass B r=-0.8113).
+const (
+	cameraItemHash    = 0xA5B2F3A5
+	pPacketS8BoolHash = 0x197AF380 // type 0: 1-byte boolean {0, 1}
+	pPacketS8EnumHash = 0x93166CD7 // type 2: 4-byte integer {0, 1, 2}
+)
 
 // playerBlockHash is the 717-byte player block of P packets in Y11S1 (H-206, H-207).
 // playerBlockHashY11S4 is the 722-byte Y11S4 schema of the same block (H-237).
@@ -643,6 +735,30 @@ const (
 	playerBlockHashY11S3 = 0x2405010A
 	playerBlockHashY11S4 = 0x1DA01F18
 )
+
+// knownPBlockHashes lists all 14 Y11S4 P-block schema hashes plus historical
+// Y9S4-Y11S3 player/weapon hashes that satisfy the two-sub-block invariant
+// n1 + n2 + 8 == len_after_hash && n2 % 8 == 0 (H-238, H-501 Pass B validated).
+var knownPBlockHashes = map[uint32]bool{
+	0x1DA01F18: true, // Y11S4 player (N=187)
+	0x2405010A: true, // Y11S3 player (N=184)
+	0x93FD52AC: true, // Y11S2 player (N=182)
+	0x42D554AB: true, // Y10S4-Y11S1 player (N=179)
+	0x33F3D4A0: true, // Y10S2-Y10S4 player (N=178)
+	0xDB309A6C: true, // Y9S4-Y10S1 player (N=172)
+	0x3D215B63: true, // Y11S3-Y11S4 weapon/gadget (N=14)
+	0xAA075363: true, // Y11S1 weapon / Y11S4 44 B prop (N=10)
+	0xF288B395: true, // N=3
+	0xECBB4B55: true, // N=1
+	0x1BBEADBD: true, // N=7
+	0x0D968558: true, // N=16
+	0x190A55AD: true, // N=2
+	0x758D6336: true, // N=4
+	0xBAF465AE: true, // N=6
+	0x2F505E6F: true, // N=11
+	0x8E2318E6: true, // N=5
+	0xC2A8FA9D: true, // N=8
+}
 
 // playerBlockFields: words of the player block (offsets after the block hash).
 // +0x004 goes 0 -> 1 at the death (PlayerLifeState -> 4, 172/172, pass 2);
@@ -665,7 +781,7 @@ var playerBlockFields = []struct {
 	{0x03C, "last hit zone ({1, 17} = head)", levelProbable},
 	{0x128, "5 = headshot", levelProbable},
 	{0x02C, "last hit (damage type?)", levelProbable},
-	{0x038, "last hit (damage type?)", levelProbable},
+	{0x038, "last hit (hit side)", levelProbable},
 	{0x1F8, "last hit (damage type?)", levelProbable},
 	{0x150, "ADS state {1, 2}", levelProbable},
 	{0x10C, "ADS (f32 1.0)", levelProbable},
@@ -693,47 +809,60 @@ var playerBlockFields = []struct {
 	{0x1D8, "ADS blend (0..1)", levelProbable},
 }
 
-// playerBlockFieldsY11S4: words of the 722-byte Y11S4 player block 0x1DA01F18
-// (H-237, H-238; all kept probable until Pass B).
-// Sub-block 1 = [u32 0x02BA][698 B], sub-block 2 = [u32 0x10][16 B].
+// playerBlockFieldsY11S4: verified aligned words of the 722-byte Y11S4 player
+// block 0x1DA01F18 (H-237, H-238, H-501). Pass B promoted fields with >= 99 %
+// or r >= 0.99 independent validation to levelDecoded; stained 1-byte slots are
+// omitted so uninitialized padding bytes remain strictly levelFramed.
+// Sub-block 1 = [u32 0x02BA][698 B], sub-block 2 = [u32 0x10][16 B all-zero].
 var playerBlockFieldsY11S4 = []struct {
 	Off   int
+	Width int
 	Name  string
 	Level level
 }{
-	{0x000, "sub-block 1 length header (0x02BA = 698 B)", levelProbable},
-	{0x004, "death marker (0 -> 1 at death)", levelProbable},
-	{0x01C, "posture / death state word (r=+0.67 vs prone)", levelProbable},
-	{0x020, "posture / death state word (r=+0.53 vs prone)", levelProbable},
-	{0x02C, "last hit damage word (r=-0.46 vs health)", levelProbable},
-	{0x030, "target speed (r=+0.749 vs vxy)", levelProbable},
-	{0x034, "movement direction deg (r=-0.880)", levelProbable},
-	{0x038, "last hit damage word (r=-0.812 vs health)", levelProbable},
-	{0x03C, "last hit zone (r=-0.744 vs health)", levelProbable},
-	{0x060, "-> 6 at death", levelProbable},
-	{0x068, "weapon ready blend (1.0 -> 0.0 on death/reload)", levelProbable},
-	{0x070, "equipped weapon state word (r=-0.58 vs EquippedWeaponType)", levelProbable},
-	{0x074, "equipped weapon blend 0..1 (r=+0.67 vs EquippedWeaponType)", levelProbable},
-	{0x08C, "0 -> 2 at death", levelProbable},
-	{0x094, "lean angle {-90, 0, 90}", levelProbable},
-	{0x098, "-> 5 at death", levelProbable},
-	{0x0B8, "state-name hash (Undefined)", levelProbable},
-	{0x0BC, "state-name hash (Undefined/Started/Finished)", levelProbable},
-	{0x0D4, "state-name hash (Intro/Outro)", levelProbable},
-	{0x0E4, "aim pitch deg (r=+0.9957 vs D bit 1)", levelProbable},
-	{0x104, "stance ratio (+1.0 stand / 0.0 crouch / -1.0 prone)", levelProbable},
-	{0x134, "posture / death state word (r=+0.72 vs prone)", levelProbable},
-	{0x148, "horizontal speed m/s (r=+0.897 vs vxy)", levelProbable},
-	{0x14C, "movement direction copy (r=-0.879)", levelProbable},
-	{0x158, "ADS state {1, 2}", levelProbable},
-	{0x15C, "ADS flag {0, 1} (lockstep with +0x158)", levelProbable},
-	{0x188, "vertical velocity / fall speed (r=+0.633 vs vz)", levelProbable},
-	{0x1A0, "yaw angular speed opposite sign (r=-0.849)", levelProbable},
-	{0x208, "health/mobility scalar 0.5..1.0 (r=+0.777 vs Health)", levelProbable},
-	{0x25C, "f32 1.0 -> 0.0 at death", levelProbable},
-	{0x280, "reload blend weight 0..1 (r=+0.659)", levelProbable},
-	{0x28C, "reload flag (r=+0.9794 vs HUD IsReloading)", levelProbable},
-	{0x2BE, "sub-block 2 length header (0x10 = 16 B)", levelProbable},
+	{0x000, 4, "sub-block 1 length header (0x02BA = 698 B)", levelDecoded},
+	{0x004, 4, "death marker (100% == (Loco==6), 344/344 kills)", levelDecoded},
+	{0x01C, 4, "stance u32 (0=stand, 1=crouch, 2=prone)", levelDecoded},
+	{0x020, 4, "posture / death state word", levelProbable},
+	{0x02C, 4, "last hit damage type", levelProbable},
+	{0x030, 4, "target speed", levelProbable},
+	{0x034, 4, "movement direction deg (sin r=-0.924)", levelProbable},
+	{0x038, 4, "last hit side (1=front, 2=back, 3=left, 4=right)", levelProbable},
+	{0x03C, 4, "last hit zone ({1, 17} = head, 341/344)", levelDecoded},
+	{0x044, 4, "action id (0x0CF = wall reinforce)", levelProbable},
+	{0x060, 4, "locomotion state (0=ground, 5=obs, 6=dead, 7=dbno, 12=rappel)", levelDecoded},
+	{0x068, 4, "weapon ready blend (1.0 -> 0.0 on death/reload)", levelProbable},
+	{0x06C, 4, "shield equipped flag", levelProbable},
+	{0x070, 4, "weapon action enum (2=reload, 3=fire)", levelProbable},
+	{0x074, 4, "equipment blend 0..1", levelProbable},
+	{0x08C, 4, "0 -> 2 at death", levelProbable},
+	{0x094, 4, "lean target angle {-90, 0, +90}", levelDecoded},
+	{0x098, 4, "gait (0..5)", levelProbable},
+	{0x0B8, 4, "state-name CRC (Undefined/Started)", levelProbable},
+	{0x0BC, 4, "state-name CRC (Undefined/Started/Finished)", levelProbable},
+	{0x0D4, 4, "state-name CRC (Intro/Cancel/Perform/Outro)", levelProbable},
+	{0x0E4, 4, "ground aim pitch deg (r=0.999907 vs D bit 1)", levelDecoded},
+	{0x100, 4, "aim-body yaw difference deg", levelProbable},
+	{0x104, 4, "stance blend (1 - u32(+01C), 99.998%)", levelDecoded},
+	{0x108, 4, "leaning flag (100% == (+094 != 0))", levelDecoded},
+	{0x114, 4, "ADS transition duration s", levelProbable},
+	{0x118, 4, "ADS f32 mirror (r=0.9926 vs HUD IsAiming)", levelDecoded},
+	{0x134, 4, "posture / death state word", levelProbable},
+	{0x148, 4, "horizontal speed m/s (r=0.861 vs transform)", levelProbable},
+	{0x14C, 4, "movement direction copy (cos r=0.957)", levelProbable},
+	{0x158, 4, "ADS state {1=ADS, 2=hip}", levelDecoded},
+	{0x15C, 4, "ADS flag {0, 1} (r=0.9926 vs HUD IsAiming)", levelDecoded},
+	{0x178, 4, "direction-name CRC (0/Front/Back)", levelProbable},
+	{0x188, 4, "ground slope / elevation angle", levelProbable},
+	{0x198, 4, "request-state CRC (NotRequested/Requested)", levelProbable},
+	{0x1A0, 4, "yaw angular speed opposite sign", levelProbable},
+	{0x1D0, 4, "ADS blend [0, 1]", levelDecoded},
+	{0x208, 4, "health-associated scalar", levelProbable},
+	{0x25C, 4, "f32 1.0 -> 0.0 at death", levelProbable},
+	{0x280, 4, "held weapon phase (99.98% bit-exact with Weapon +018)", levelDecoded},
+	{0x28C, 4, "reload substate 0..5 (r=0.9983 vs HUD IsReloading)", levelDecoded},
+	{0x290, 4, "held weapon +01C mirror", levelProbable},
+	{0x2BE, 4, "sub-block 2 length header (0x10 = 16 B)", levelDecoded},
 }
 
 // playerBlockFieldsY11S3: words of the 718-byte Y11S3 player block 0x2405010A
@@ -798,39 +927,236 @@ var playerBlockFieldsY11S3 = []struct {
 	{672, "operator kit duration", levelProbable},
 }
 
-// weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237):
-// +0x04 weapon state (0 idle, 4 <-> 5 per shot, 3 after burst), +0x08 f32 duration.
+// weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237, H-501).
 const (
 	weaponBlockHash      = 0xAA075363 // Y11S1 (72 B)
-	weaponBlockHashY11S4 = 0x3D215B63 // Y11S4 (88 B)
+	weaponBlockHashY11S4 = 0x3D215B63 // Y11S3-Y11S4 (88 B)
 )
 
 // Entity class hashes (last hash of the SPAWN class chain).
 const (
-	classPlayerHash = 0x8FC28A7A // players (SPAWN 494 Y11S1 / 478 Y11S4)
-	classWeaponHash = 0xF8017953 // weapons (SPAWN 266/262 Y11S1 / 250/234 Y11S4)
+	classPlayerHash = 0x8FC28A7A // players (SPAWN 494 Y11S1-Y11S2 / 478 Y11S3-Y11S4)
+	classWeaponHash = 0xF8017953 // weapons (SPAWN 266/262 Y11S1-Y11S3 / 250/234 Y11S4)
 	classDroneHash  = 0x16F69084 // drones (SPAWN 154)
-	// classDeployedHash is not a game hash: it replaces the player or weapon hash
-	// of a SPAWN with at most maxDeployedSlots loadout slots.
-	classDeployedHash = 0x00000001
-	maxDeployedSlots  = 4
-	classHeldHash     = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
+	classHeldHash   = 0x24A9CE56 // held weapon/prop carrier (SPAWN 98, carries lists L)
 )
 
-// SoundChannel List 4 float parameter hashes shared with Player D (H-341, probable).
+// P-packet S&0x02 verified IEEE CRC-32 tag category and value hashes (H-502, H-509).
+var p2CategoryHashes = map[uint32]string{
+	0x0378E606: "Scopes",
+	0x039758B9: "Operators",
+	0x21136A7D: "Shotgun",
+	0x2784309D: "LightMachineGun",
+	0x2DE0BCE2: "Context",
+	0x3A367521: "SniperRifle",
+	0x4192B22B: "SubMachineGun",
+	0x49460560: "WeaponVariant",
+	0x4CB9B20C: "Faction",
+	0x637AE400: "WeaponAddons",
+	0x65977600: "AssaultRifle",
+	0x82EA5743: "Launcher",
+	0x8C97120A: "WeaponType",
+	0x92992653: "Optics",
+	0x94C8A274: "Grip",
+	0xA57D298D: "Pistol",
+	0xB5B44D97: "MachinePistol",
+	0xD968C3FE: "Gadgets",
+}
+
+var p2ValueHashes = map[uint32]string{
+	0x67430BD6: "Attacker", 0xACA20878: "Defender",
+	0x7AC5CE80: "Ironsight", 0xC16E7AD7: "Scope",
+	0x26296DD2: "Normal", 0x490D11E5: "Angled_Grip", 0x62482AC0: "Stubby_Grip",
+	0x560908B1: "Reflex_GEN_A", 0xBAEE77FF: "Reflex_RUS_A", 0xEACC4C8F: "ACOG_Generic_A",
+	0x21136A7D: "Shotgun", 0x2784309D: "LightMachineGun", 0x3A367521: "SniperRifle",
+	0x4192B22B: "SubMachineGun", 0x65977600: "AssaultRifle", 0x82EA5743: "Launcher",
+	0xA57D298D: "Pistol", 0xB5B44D97: "MachinePistol",
+	0x16A35533: "UnderbarrelShotgun", 0x5BC27A12: "BallisticShield", 0xC3CDDF1B: "RepulsionLauncher",
+	0xB4C6D986: "Masterpiece", 0xBF0F7C63: "Legendary",
+	// Verified Operators P2 values
+	0x00A82632: "NSY_Clash", 0x01AB9ACC: "Thorn", 0x0A1BAB1D: "Azami", 0x0E456768: "SASR_Mozzie",
+	0x1EBE81C3: "GIGN_DOC", 0x216174BC: "SAS_Mute", 0x2FE2BA8A: "Brava", 0x38DDC396: "Striker",
+	0x3AC21704: "NavySeals_Valkyrie", 0x456A1B77: "Noor", 0x48D27544: "SecretService_Warden",
+	0x49C5B4E0: "GIGN_Montagne", 0x5991A6F0: "Deimos", 0x5C8944AE: "SASR_Gridlock", 0x5F64644D: "JTF2_Buck",
+	0x61A06990: "GIGN_Twitch", 0x6C00C0AB: "Rauora", 0x6E0EFCA5: "JTF2_Frost", 0x73E2B771: "UNIT_Maverick",
+	0x746656D5: "Spetsnaz_Fuze", 0x75A7EE12: "GIGR_Nomad", 0x84921034: "Sens", 0x87EFA0F2: "Tubarao",
+	0xA2894C90: "GSG9_Bandit", 0xA527950A: "SDU_Lesion", 0xA5AF5A49: "Spetsnaz_Kapkan", 0xAB1D2101: "GSG9_IQ",
+	0xB3DAE4A8: "SWAT_Thermite", 0xB7271399: "SAS_Thatcher", 0xBA206814: "Osa", 0xBA9FEDF8: "GROM_Ela",
+	0xBFA94C1F: "Fenrir", 0xC29795A4: "CIV_Flores", 0xC9E7454D: "Skopos", 0xCA023E71: "FES_Goyo",
+	0xD6DBB197: "Sentry", 0xD80E0FA6: "GSG9_Blitz", 0xDF9C64CF: "Ram", 0xE57168CE: "NavySeals_Blackbeard",
+	0xE61145B4: "707_Dokkaebi", 0xE62A677F: "Solis", 0xE9A1D305: "SAS_Smoke", 0xEB611233: "GIGR_Kaid",
+	0xEF77BC63: "SWAT_Castle", 0xF42377EB: "SWAT_Ash", 0xF4EEC36D: "SAS_Sledge", 0xF55669EC: "707_Vigil",
+	0xF7CECEAD: "Grim", 0xFB136F20: "Spetsnaz_Glaz", 0xFE4658BB: "PSC_Aruni",
+	// Verified Weapon & Gadget P2 values
+	0x0081AD6B: "FNP9", 0x0192AF17: "XK23", 0x0F7AE7BE: "CZ75", 0x159FE9F1: "PR15",
+	0x27D3F112: "SIG556", 0x2A38E029: "DesertEagle", 0x2D8E17CD: "EVO3", 0x34D4E92C: "MP7A1",
+	0x37B9D0E6: "ReaperMK2", 0x38C98972: "Mac11", 0x39FA066F: "HK_21", 0x3D119652: "UZK50GI",
+	0x4890C9C9: "HK33", 0x4A1E76F6: "PechenegPKP", 0x4CDF579B: "JS9", 0x4FBAD0CC: "UDP9",
+	0x52A4F2E9: "Dragunov_SVU", 0x53245B76: "Glaive12", 0x563AFE97: "VityazSN", 0x60EA3486: "M14",
+	0x63E7FDA2: "870", 0x659FB05C: "GSH18", 0x67B92BE2: "MP5K", 0x68A97AC8: "POF9",
+	0x6A9AF055: "M45", 0x6DAB9AA4: "L85A2", 0x6E4C0E8E: "USP45", 0x70A9D457: "AK12",
+	0x714A8A22: "TP9", 0x7373FCC7: "HK_G36C", 0x7FD33D39: "P229", 0x80FDC12B: "PCX_33",
+	0x87637DB3: "STF12", 0x892F4EE2: "PM9", 0x9452521B: "M590A1_Masterpiece", 0xADE86D7C: "44Automag",
+	0xAF2FDF8F: "MBZ19", 0xB306B0FF: "HK_417", 0xB97BB5FA: "SIG1911", 0xBA7F3E13: "FamasG2",
+	0xBBA04AB4: "P90", 0xBE88CED6: "STF12Short", 0xBF4B6442: "SDASS", 0xBF9F5C6E: "Sig_MPX",
+	0xC4018069: "HK_416", 0xC486C011: "R4C", 0xC751CEAF: "PMR90A2", 0xC9885C5E: "BOSG122",
+	0xCAE1C2F2: "Beretta92", 0xCB22D7CF: "44Vendetta", 0xCE998E4A: "STEYR_AUG", 0xD146360C: "57USG",
+	0xD3E46CCE: "M4A1", 0xD66C98E7: "MP5MLI", 0xDDC19004: "BERYL762", 0xDE8A2E22: "UMP45",
+	0xE7DCF42D: "ARX200", 0xEF6C20A8: "P226", 0xF14D2CB3: "CSRX300", 0xF1F923EC: "CZP10",
+	0xF71496CF: "SG552", 0xF9D9CE7E: "PARAFAL",
+	0x0753E587: "DroneWall", 0x0EEA68C0: "BlowTorch", 0x135A4FD7: "Claymore", 0x1B1C7365: "CaltropMine",
+	0x1DD6A7E1: "ClusterCharge", 0x1F741232: "ConcussionMine", 0x2290D2F8: "ReinforceWall", 0x2F4A3E60: "Drone",
+	0x2FFDFBC5: "Thermite", 0x30A33805: "NitroCell", 0x321D1E6B: "StunGrenade", 0x3653AAC2: "ImpactGrenade",
+	0x3784B1B3: "SledgeHammer", 0x3A33FF76: "ProximityAlarm", 0x3B1F3D37: "SecondaryHardBreacher",
+	0x4729A864: "Kiba", 0x4AE8DBDB: "WaterBreacher", 0x4E4962C2: "CCEShieldMK2", 0x5C0A4085: "Spec_IO",
+	0x5F7C6043: "BlackMirror", 0x63888FAE: "Talon8", 0x68285565: "Singularity", 0x71566474: "RazorbloomShell",
+	0x77B7B259: "HackerTablet", 0x7C452308: "DeployableShield", 0x8A58D2DA: "Radar", 0x8CC49AA5: "Kludge",
+	0x912608FF: "EMPImpact", 0x9342833F: "BulletproofCamera", 0x9F467204: "Fnatt", 0xA85719FA: "BearTrap",
+	0xBDC62815: "FragGrenadeV2", 0xC9E7AB0A: "VolcanCanister", 0xCD2403B4: "Slicer", 0xD03F7ADF: "FreezingGrenade",
+	0xD06E5F65: "StickyCam", 0xD93D5782: "HorusLanceLauncher", 0xE0CA7F3E: "Crossbow", 0xE8C2195E: "Bonfire",
+	0xEDC9664F: "Kawan", 0xEE45EE80: "ElectricGrenade", 0xEEA367ED: "Catcher", 0xF5907EA4: "SmokeGrenade",
+	0xFB0A94FA: "KonaStation",
+}
+
+// p2CategoryConfirmed and p2ValueConfirmed gate levelDecoded on P-packet S&0x02
+// tags strictly to net-new Pass 5 tags observed in >= 20 rounds / >= 3 matches
+// (pre-existing Pass 1/2 probable names Operators/Grip/Drone stay levelProbable).
+var p2CategoryConfirmed = map[uint32]bool{
+	0x0378E606: true, // Scopes (49r/7m)
+	0x21136A7D: true, // Shotgun (23r/7m)
+	0x4192B22B: true, // SubMachineGun (27r/7m)
+	0x4CB9B20C: true, // Faction (49r/7m)
+	0x637AE400: true, // WeaponAddons (33r/7m)
+	0x65977600: true, // AssaultRifle (21r/7m)
+	0x8C97120A: true, // WeaponType (49r/7m)
+	0x92992653: true, // Optics (49r/7m)
+	0xA57D298D: true, // Pistol (31r/7m)
+	0xB5B44D97: true, // MachinePistol (24r/7m)
+	0xD968C3FE: true, // Gadgets (49r/7m)
+}
+
+var p2ValueConfirmed = map[uint32]bool{
+	0x0081AD6B: true, // FNP9 (24r/7m)
+	0x1EBE81C3: true, // GIGN_DOC (26r/7m)
+	0x21136A7D: true, // Shotgun (23r/7m)
+	0x2290D2F8: true, // ReinforceWall (49r/7m)
+	0x26296DD2: true, // Normal (49r/7m)
+	0x2D8E17CD: true, // EVO3 (27r/7m)
+	0x30A33805: true, // NitroCell (24r/7m)
+	0x38C98972: true, // Mac11 (24r/7m)
+	0x4192B22B: true, // SubMachineGun (27r/7m)
+	0x53245B76: true, // Glaive12 (23r/7m)
+	0x560908B1: true, // Reflex_GEN_A (25r/7m)
+	0x61A06990: true, // GIGN_Twitch (22r/7m)
+	0x62482AC0: true, // Stubby_Grip (49r/7m)
+	0x65977600: true, // AssaultRifle (21r/7m)
+	0x67430BD6: true, // Attacker (49r/7m)
+	0x7AC5CE80: true, // Ironsight (49r/7m)
+	0x82EA5743: true, // Launcher (49r/7m as value)
+	0x9342833F: true, // BulletproofCamera (24r/7m)
+	0xA57D298D: true, // Pistol (31r/7m)
+	0xACA20878: true, // Defender (49r/7m)
+	0xB5B44D97: true, // MachinePistol (24r/7m)
+	0xBA7F3E13: true, // FamasG2 (21r/7m)
+	0xBDC62815: true, // FragGrenadeV2 (28r/7m)
+	0xBE88CED6: true, // STF12Short (21r/7m)
+	0xC16E7AD7: true, // Scope (49r/7m)
+	0xD66C98E7: true, // MP5MLI (21r/6m)
+	0xEACC4C8F: true, // ACOG_Generic_A (49r/7m)
+	0xF71496CF: true, // SG552 (21r/7m)
+	0xF7CECEAD: true, // Grim (21r/7m)
+}
+
+// SoundChannel List 3 verified Wwise FNV-1 switch groups and enums (H-504, H-509).
+var soundSwitchGroups = map[uint32]level{
+	0x1C73C779: levelDecoded,  // sw_physic_mat (exact FNV-1 + 43 child enums, 49r/7m)
+	0xC856C2C9: levelProbable, // sw_f_nav_weapontype (exact FNV-1 + HUD loadout 91-95.6%)
+	0xAB5DF464: levelDecoded,  // sw_w_caliber (exact FNV-1 + 5/5 child enums, 49r/7m)
+	0xE23C7634: levelProbable, // sw_physic_matdebris (exact FNV-1 + LORO spatial 76.2%)
+	0x5AE9D507: levelProbable, // sw_physic_impact_velocity (exact FNV-1)
+	0xD2201939: levelProbable, // hit feedback target type (behavioral, 11x HP-drop enrichment)
+}
+
+var soundSwitchEnums = map[uint32]level{
+	// sw_w_caliber: light (23r/7m) and med (46r/7m) >= 20r/3m -> Decoded;
+	// 12gauge (6r/3m), heavy (18r/7m), noshell (7r/2m) < 20r -> Probable.
+	0x98BEBD61: levelDecoded, 0x5ED8670F: levelDecoded,
+	0xA4B410A7: levelProbable, 0x4ABC5AE4: levelProbable, 0xC053DCD0: levelProbable,
+	// sw_f_nav_weapontype (5/5 exact FNV-1 enums, probable per Pass B <99% HUD match)
+	0x80CA888C: levelProbable, 0x60F7A92F: levelProbable, 0xB948BEA7: levelProbable,
+	0x4F7B686A: levelProbable, 0x60D2D808: levelProbable,
+	// sw_physic_mat: exact FNV-1 enums kept Probable (hardwoodfloor_nb 51,191/51,766 = 98.889% < 99%).
+	0x50F01389: levelProbable, // sw_physic_mat_hardwoodfloor_nb (51,191/51,766 = 98.889% panel overlap)
+	0x8AE21EF3: levelProbable, // sw_physic_mat_wood_gen_nb (30,642/32,700 = 93.706% panel overlap)
+	0x95C53048: levelProbable, // sw_physic_mat_concrete_nb
+	0x9D85AEA1: levelProbable, 0x4D2FF233: levelProbable, 0xBF31F2CE: levelProbable,
+	0x0E0F4646: levelProbable, 0xBF312EC0: levelProbable, 0xA19D2AA6: levelProbable,
+	0x1560533B: levelProbable, 0x16C327D5: levelProbable, 0x1F5C1CFC: levelProbable,
+	0xE7593CBE: levelProbable, 0x31E007A8: levelProbable, 0xC54C13BC: levelProbable,
+	0x928B69DD: levelProbable, 0x82347AE1: levelProbable, 0x2A8D7F6A: levelProbable,
+	0x356C1CDB: levelProbable, 0xBA949505: levelProbable, 0x544DBA3B: levelProbable,
+	0x86C0EA49: levelProbable, 0x5F5F1945: levelProbable, 0xC3C85132: levelProbable,
+	0x0293630E: levelProbable, 0x293FCF16: levelProbable, 0xD9EE66DE: levelProbable,
+	0x2BA153ED: levelProbable, 0xC611981B: levelProbable, 0x5FDEE2FE: levelProbable,
+	0xAF3A1798: levelProbable, 0x6504BDCC: levelProbable, 0xAD720C10: levelProbable,
+	0x7E8840D9: levelProbable, 0x0D0C0C7F: levelProbable, 0x547F6C66: levelProbable,
+	0x10770712: levelProbable, 0xAC774877: levelProbable, 0xD9FD4E39: levelProbable,
+	0xDC56AF71: levelProbable, 0x7447783C: levelProbable, 0xF0323801: levelProbable,
+	0x2F796D8B: levelProbable, 0xE1A25145: levelProbable, 0xAB34A9F1: levelProbable,
+	// sw_physic_matdebris (6/7 enums)
+	0x6E948338: levelProbable, 0xA5EE7034: levelProbable, 0xB478AF0F: levelProbable,
+	0xBD8F5ECD: levelProbable, 0xBFB2DC40: levelProbable, 0xF3AFA43B: levelProbable,
+	// sw_physic_impact_velocity (2/2 enums)
+	0x3EA956EF: levelProbable, 0xAC7BD0FE: levelProbable,
+}
+
+// SoundChannel List 4 float parameter hashes (H-341, H-504, H-509).
 const (
-	rtpcPawnSpeed  uint32 = 0xA644FE30 // also Player D bit 20 (Y11S1) / 19 (Y11S4); r=0.615 vs speed in Y11S1
-	rtpcSpeed2     uint32 = 0x407A86F5 // secondary speed parameter
-	rtpcPawnList18 uint32 = 0xDB16A235 // also Player D bit 19 (Y11S1) / 18 (Y11S4) (alongside 0x72803565)
+	rtpcPawnSpeed  uint32 = 0xA644FE30 // gp_f_characterspeed (also Player D bit 19/20)
+	rtpcSpeed2     uint32 = 0x407A86F5 // pawn movement speed m/s (r=0.816 vs P+148)
+	rtpcPawnList18 uint32 = 0xDB16A235 // gp_f_mobility / armor rating {0,50,100} (65/65 ops pure)
+	rtpcPawnShield uint32 = 0x72803565 // gp_f_shield (125/125 shield-capable ops)
 )
 
-// listRootOriginHash: Lists L item 0x02325860 (local X=2,a=2: (0,0,0) in 98.04 %, 1-6 cm offset on some pawns; identity quat always, H-239).
+var soundRTPCs = map[uint32]level{
+	0xDB16A235: levelDecoded,  // gp_f_mobility (operator armor rating, 65/65 ops pure, 100% direct_pawn)
+	0x72803565: levelProbable, // gp_f_shield (exact FNV-1 + 125/125 shield ops)
+	0x22564766: levelProbable, // gp_s_w_silencer (exact FNV-1 + Wwise bank)
+	0xA644FE30: levelProbable, // gp_f_characterspeed (exact FNV-1 + r=0.649)
+	0x475BB68B: levelProbable, // gp_s_w_triggerrate (exact FNV-1)
+	0x122FA52C: levelProbable, // gp_s_zotocanister (exact FNV-1, 1 round)
+	0x407A86F5: levelProbable, // pawn speed m/s (r=0.816)
+	0x5784273F: levelProbable, // emitter-listener floor delta (r=0.766)
+	0x9AD37751: levelProbable, // propagation distance/floor tier
+	0x4D1BA6F7: levelProbable, // unoccluded acoustic state
+	0x877A8A9E: levelProbable, // occluded acoustic state
+	0x5D454F88: levelProbable, // signed portal indicator
+	0xFB13007A: levelProbable, // portal indicator magnitude
+	0xF634093A: levelProbable, // auto-fire burst shot count
+	0x3A68E666: levelProbable, // quantized drone motor speed (r=0.694)
+}
+
+// FXChannel verified IEEE CRC-32 parameter hashes (H-505, H-509).
+var fxParamHashes = map[uint32]level{
+	0x31B59556: levelProbable, // world position XYZ
+	0x301274B5: levelDecoded,  // FX_COLOR (22r/7m)
+	0x66B0F313: levelDecoded,  // FX_TEAMCOLOR (49r/7m)
+	0x4AB8E3F1: levelDecoded,  // FX_PARTICLE_COLOR (49r/7m)
+	0xB20CBA99: levelDecoded,  // FX_IMPACTDIRECTION (49r/7m, 99.6% BulletRay alignment)
+	0x18A9B2C5: levelDecoded,  // FX_RADIUS_RATIO (49r/7m)
+	0x300BCC9A: levelDecoded,  // FX_PARTICLE_VELOCITY (49r/7m)
+	0x1EA8E1BF: levelProbable, // FX_BULLET_TRACER_DIRECTION (11r/6m < 20r)
+	0x5EE5E952: levelDecoded,  // surface normal quaternion (100% specular reflection law)
+	0xD096B6C7: levelDecoded,  // reflected ray quaternion (100% specular reflection law)
+}
+
+// listRootOriginHash: Lists L item 0x02325860 = SOCKET_ATT_Gun3rd (H-239, H-502).
 const listRootOriginHash uint32 = 0x02325860
 
 // ---- Other sections -------------------------------------------------------
 
 // d354Size: record size per list bit of 0xD354FE63 (H-307). Bit 0 is
-// 56 bytes + 2 x ([u8 k] + k x [u8 kind][38 bytes unless kind 0xFF]).
+// 56 bytes + 2 x ([u8 k <= 1] + k x [u8 kind][38 bytes unless kind 0xFF]).
 var d354Size = [8]int{0, 24, 24, 16, 16, 11, 8, 12}
 
 // d3d6aOrder / d3d6aSize: list order and record sizes of 0x3D6AEEF5 (H-311).

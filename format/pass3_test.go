@@ -35,8 +35,8 @@ func TestHUDPropertyCatalogCRC32AndSorted(t *testing.T) {
 			alias++
 		}
 	}
-	if literal != 261 || alias != 19 {
-		t.Fatalf("got literal=%d alias=%d, want 261/19", literal, alias)
+	if literal != 289 || alias != 11 {
+		t.Fatalf("got literal=%d alias=%d, want 289/11", literal, alias)
 	}
 }
 
@@ -260,7 +260,7 @@ func TestControllerChannelAllThreeSeasonalLayouts(t *testing.T) {
 	specs := make([]uint64, 10)
 	for i := 0; i < 10; i++ {
 		accts[i] = uint64(1000 + i)
-		pawns[i] = uint64(0xF0010000 + i)
+		pawns[i] = uint64(0xF0010000) + uint64(i)
 		specs[i] = uint64(1000 + (i+1)%10)
 	}
 	spawnPay := buildPlayerSpawnPayload(pawns)
@@ -597,6 +597,7 @@ func TestTimelineY11S2SoundLegacyAndHUDStateHelpers(t *testing.T) {
 	wU32(1)         // 1 phase
 	wU32(100)
 	wU32(3)
+	wU32(0) // 0 defusers (5th list in Y11S2)
 	tl2, err := format.DecodeTimelineY11S2(tb.Bytes())
 	if err != nil || len(tl2.Kills) != 1 || !tl2.Kills[0].Headshot || len(tl2.Phases) != 1 {
 		t.Fatalf("DecodeTimelineY11S2 = (%+v, %v)", tl2, err)

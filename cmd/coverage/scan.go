@@ -75,25 +75,50 @@ type scanner struct {
 	classes map[uint64]int          // entity ref -> SPAWN size (entity class)
 	// classHash: entity ref -> last hash of the SPAWN class chain
 	classHash    map[uint64]uint32
+	spawnChain   map[uint64][]uint32 // entity ref -> ordered SPAWN component chain
+	spawnAsset   map[uint64]uint64   // entity ref -> SPAWN archetype UID
+	spawnParent  map[uint64]uint64   // entity ref -> SPAWN parent ref
 	secs         []section
 	blocks       []preludeBlock
 	preludeKinds []uint32                // deterministic channel hash per prelude block from V7/V8 Track Directory
 	hasTimeTable bool                    // true when entry ticks are calibrated by the V7/V8 Frame Time Table
 	ctrlLayout   format.ControllerLayout // file-wide ControllerChannel layout (Y11S1, Y11S3, or Y11S4)
+	tlLayout     int                     // file-wide TimelineChannel layout (0=auto, 1=Y11S3+ typed, 2=Y11S2 5-list, 3=Y11S1 57/41 B)
 	framed       bool
 	shuffle      bool // control: shuffle entry payloads before reading them
 }
 
 func newScanner(b []byte) *scanner {
-	return &scanner{b: b, lv: make([]level, len(b)), stats: map[string]*grammarStat{}, classes: map[uint64]int{}, classHash: map[uint64]uint32{}}
+	return &scanner{
+		b:           b,
+		lv:          make([]level, len(b)),
+		stats:       map[string]*grammarStat{},
+		classes:     map[uint64]int{},
+		classHash:   map[uint64]uint32{},
+		spawnChain:  map[uint64][]uint32{},
+		spawnAsset:  map[uint64]uint64{},
+		spawnParent: map[uint64]uint64{},
+	}
 }
 
+// isPlayerRef reports whether ref is a player pawn. Some deployed objects (e.g.
+// Flores drones) end their chain with the same hash: they have no player
+// component (0xDDA8C5A6).
 func (s *scanner) isPlayerRef(ref uint64) bool {
-	if s.classHash[ref] == classPlayerHash {
-		return true
+	if chain := s.spawnChain[ref]; len(chain) > 0 {
+		for _, h := range chain {
+			if h == 0xDDA8C5A6 {
+				return s.classHash[ref] == classPlayerHash
+			}
+		}
+		return false
 	}
 	cls := s.classes[ref]
 	return cls == classPlayer || cls == classPlayerY11S4
+}
+
+func (s *scanner) isDroneRef(ref uint64) bool {
+	return s.classHash[ref] == classDroneHash
 }
 
 func (s *scanner) mark(a, z int, l level) {
@@ -294,7 +319,9 @@ func (s *scanner) frameFile() bool {
 		for _, sc := range secs {
 			s.mark(sc.off, sc.end, levelFramed)
 			for _, en := range sc.entries {
-				s.mark(en[0], en[0]+4, levelProbable) // tick (~240 per second, not calibrated)
+				// Entry headers are not shuffled by -shuffle, so ticks remain
+				// levelProbable in both modes for an identical scoring rule.
+				s.mark(en[0], en[0]+4, levelProbable)
 			}
 			s.regions = append(s.regions, Region{secName(sc.hash), sc.off, sc.end})
 		}
@@ -348,7 +375,7 @@ func (s *scanner) grammarFor(h uint32) grammar {
 	case sec35C4:
 		return s.g35C4
 	case sec6F97, sec832D, secF43A, secC1C2, sec6742, sec1C78:
-		return func(c *cur, _ string) { gSmall(h, c) }
+		return func(c *cur, _ string) { s.gSmall(h, c) }
 	}
 	return nil
 }
@@ -381,6 +408,7 @@ func (s *scanner) run() {
 		s.shufflePayloads()
 	}
 	s.detectControllerLayout()
+	s.detectTimelineLayout()
 	present := map[uint32]bool{}
 	for _, sc := range s.secs {
 		present[sc.hash] = true

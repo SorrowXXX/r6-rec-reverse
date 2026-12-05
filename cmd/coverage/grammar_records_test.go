@@ -44,7 +44,7 @@ func dGroup(mask uint32, list int, bit20Hash uint32) []byte {
 
 func readsExactly(b []byte) bool {
 	c := &cur{b: b, e: len(b), o: &out{}}
-	gPlayerD(c, false)
+	gPlayerD(c, playerModeY11S1)
 	return !c.bad && c.p == c.e
 }
 
@@ -80,15 +80,16 @@ func TestPlayerDRejects(t *testing.T) {
 	}
 }
 
-func TestDroneForm40FieldOfView(t *testing.T) {
+func TestCameraFieldOfView(t *testing.T) {
 	for _, tc := range []struct {
 		fov  float32
 		want bool
-	}{{60, true}, {65, true}, {61, false}, {0, false}} {
+	}{{50, true}, {60, true}, {65, true}, {0, false}, {200, false}} {
 		b := make([]byte, 120)
 		binary.LittleEndian.PutUint32(b[9:], math.Float32bits(tc.fov))
+		b[15] = 1 // long form: ids and position
 		c := &cur{b: b, e: len(b), o: &out{}}
-		gDrone40(c, levelProbable)
+		gCamera725A(c)
 		if got := !c.bad && c.p == c.e; got != tc.want {
 			t.Errorf("f32 %v: read exactly = %v, want %v", tc.fov, got, tc.want)
 		}
