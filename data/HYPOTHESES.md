@@ -411,7 +411,7 @@ Counts, lengths, presence masks and type tags of the update groups were read but
 
 | Id | Claim | Evidence | Status |
 |---|---|---|---|
-| H-452 | Transform sub-mask and attachment count; Lists L list count, item count and item type; P-packet sub-field mask, tag count, block length, property count, property value type, 15-byte record count (Y9S2: block count, block length, record count); player D field mask, bit 0 ref count, bit 19 item count, tail length; weapon D tag count and tags; history item count and type | each one decides how many bytes follow; 7 604 795 / 7 604 795 Y11S4 records (H-510) and 483 133 Y9S2 / 132 790 Y10S3 update records (H-451) end exactly with them | decoded |
+| H-452 | Transform sub-mask and attachment count; Lists L list count, item count and item type; P-packet sub-field mask, tag count, block length, property count, property value type, 15-byte record count (Y9S2: block count, block length, record count); player D field mask, bit 0 ref count, bit 19 item count, tail length; weapon D tag count and tags; history item count and type | each one decides how many bytes follow; 1 573 625 / 1 573 625 update records of 11 Y11S4 rounds, 483 133 Y9S2 and 132 790 Y10S3 update records (H-451) end exactly with them | decoded |
 | H-452 | Words that are constant in every record measured stay `framed` (unused as far as the replay shows): u32 0 after the ref of list items 0x03 / 0x07 / 0x0B (H-239), f32 1.0 after the XYZ of list items 0x00 / 0x04, the 16-byte zero sub-block 2 of the Y11S4 player block (`+0x2C2`) | constant on 100 % of items (H-239, H-204) | documented as unused |
 
 Effect on EntityChannel decoded + probable: Y9S2 32.1 → 34.2 %, Y10S3 35.0 → 37.5 %, Y11S4 65.7 → 68.7 %, Y9S1 34.2 → 36.3 %, Y8S4 22.3 → 23.6 %.
