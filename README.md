@@ -331,7 +331,7 @@ the match. Share it only with their agreement.
 ## Layout
 
 ```
-rec/                 open a .rec: V7/V8 container, frame time table, zstd decompression
+rec/                 open a .rec: V4/V7/V8 container, frame time table, zstd decompression
                      (header and fallback adapted from r6-dissect, MIT)
 format/              exact parsers: prelude + channels, HUDChannel operations & operator bans,
                      ControllerChannel player table (Y11S1, Y11S3, Y11S4), player life timeline,
