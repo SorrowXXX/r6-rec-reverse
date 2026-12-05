@@ -11,7 +11,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-// Dissect V7 / V8 container constants and safety limits.
+// Dissect V4 / V7 / V8 container constants and safety limits.
 const (
 	MaxFileBytes    = 256 << 20 // 256 MiB
 	MaxDecodedBytes = 512 << 20 // 512 MiB
@@ -27,9 +27,10 @@ var (
 	v8Magic      = []byte("dissect\x00")
 	cmprV002     = []byte("200VRPMC") // LE "CMPRV002"
 	v7TrailerMag = []byte{0x6D, 0x88, 0x5F, 0xE5, 0xB7, 0x9C, 0xA3, 0x21}
+	v4TrailerMag = []byte{0x49, 0xCC, 0xD5, 0x76, 0xF4, 0x05, 0x5A, 0x22}
 
-	// ErrNotContainer indicates the input does not match the strict Dissect V7/V8 container grammar.
-	ErrNotContainer = errors.New("rec: not a Dissect V7/V8 container")
+	// ErrNotContainer indicates the input does not match the strict Dissect V4/V7/V8 container grammar.
+	ErrNotContainer = errors.New("rec: not a Dissect V4/V7/V8 container")
 )
 
 // FrameTime maps a recording frame index to its exact wall-clock seconds offset.
@@ -100,9 +101,9 @@ type DirEntry struct {
 	FieldI1C uint32
 }
 
-// Container is the fully parsed Dissect V7 or V8 container.
+// Container is the fully parsed Dissect V4, V7 or V8 container.
 type Container struct {
-	Version           uint32 // 7 or 8
+	Version           uint32 // 4, 7 or 8
 	Label             string
 	FirstFrame        uint32
 	LastFrame         uint32
@@ -160,7 +161,7 @@ func (c *Container) Opening(kind uint32) ([]byte, bool) {
 	return nil, false
 }
 
-// DecodeContainer parses a raw Dissect V7 or V8 .rec buffer into a structured Container
+// DecodeContainer parses a raw Dissect V4, V7 or V8 .rec buffer into a structured Container
 // plus the concatenated decompressed stream (prelude BasePayloads + BlockPayloads) used by
 // format.Frame and cmd/coverage.
 func DecodeContainer(raw []byte) (*Container, []byte, error) {
@@ -172,6 +173,9 @@ func DecodeContainer(raw []byte) (*Container, []byte, error) {
 	}
 	if len(raw) >= 20 && bytes.Equal(raw[:4], zstdMagic) && bytes.Equal(raw[len(raw)-8:], v7TrailerMag) {
 		return parseV7Container(raw)
+	}
+	if len(raw) >= 20 && bytes.Equal(raw[:4], zstdMagic) && bytes.Equal(raw[len(raw)-8:], v4TrailerMag) {
+		return parseV4Container(raw)
 	}
 	return nil, nil, ErrNotContainer
 }
@@ -242,14 +246,17 @@ func (r *binReader) str64() (string, error) {
 	return string(b), nil
 }
 
-// readHeaderAndMeta parses the common V7/V8 prefix up to the start of the history table.
-func readHeaderAndMeta(r *binReader) (*Container, error) {
+// readHeaderPrefix parses the container prefix shared by all versions:
+// magic, version, label, frame range and the metadata pairs. The frame
+// time and auxiliary tables differ per version and are read by the
+// per-version parsers that follow.
+func readHeaderPrefix(r *binReader) (*Container, error) {
 	mag, err := r.bytes(8)
 	if err != nil || !bytes.Equal(mag, v8Magic) {
 		return nil, ErrNotContainer
 	}
 	ver, err := r.u32()
-	if err != nil || (ver != 7 && ver != 8) {
+	if err != nil || (ver != 4 && ver != 7 && ver != 8) {
 		return nil, ErrNotContainer
 	}
 	label, err := r.str64()
@@ -280,28 +287,17 @@ func readHeaderAndMeta(r *binReader) (*Container, error) {
 		}
 		pairs = append(pairs, Pair{Key: k, Value: v})
 	}
-	opaque, err := r.u64()
-	if err != nil {
-		return nil, err
-	}
-	timeCount, err := r.u32()
-	if err != nil || timeCount == 0 || timeCount > MaxFrames || r.rem() < int(timeCount)*12 {
-		return nil, ErrHeader
-	}
-	times := make([]FrameTime, timeCount)
-	frameIdx := make(map[uint32]int, timeCount)
-	for i := uint32(0); i < timeCount; i++ {
-		fr, err := r.u32()
-		if err != nil {
-			return nil, err
-		}
-		sec, err := r.f64()
-		if err != nil || math.IsNaN(sec) || math.IsInf(sec, 0) {
-			return nil, ErrHeader
-		}
-		times[i] = FrameTime{Frame: fr, Seconds: sec}
-		frameIdx[fr] = int(i)
-	}
+	return &Container{
+		Version:    ver,
+		Label:      label,
+		FirstFrame: firstFrame,
+		LastFrame:  lastFrame,
+		Header:     Header{Pairs: pairs},
+	}, nil
+}
+
+// readAuxTable parses the 20-byte-row auxiliary table shared by all versions.
+func readAuxTable(r *binReader) ([]AuxRow, error) {
 	auxCount, err := r.u32()
 	if err != nil || auxCount > MaxRows || r.rem() < int(auxCount)*20 {
 		return nil, ErrHeader
@@ -325,17 +321,89 @@ func readHeaderAndMeta(r *binReader) (*Container, error) {
 			aux[i] = AuxRow{F0: f0, F1: f1, F2: f2}
 		}
 	}
-	return &Container{
-		Version:           ver,
-		Label:             label,
-		FirstFrame:        firstFrame,
-		LastFrame:         lastFrame,
-		Header:            Header{Pairs: pairs},
-		OpaqueHeaderValue: opaque,
-		FrameTimes:        times,
-		AuxRows:           aux,
-		frameIdx:          frameIdx,
-	}, nil
+	return aux, nil
+}
+
+// readHeaderAndMeta parses the V7/V8 prefix up to the start of the history table.
+func readHeaderAndMeta(r *binReader) (*Container, error) {
+	c, err := readHeaderPrefix(r)
+	if err != nil {
+		return nil, err
+	}
+	if c.Version != 7 && c.Version != 8 {
+		return nil, ErrNotContainer
+	}
+	opaque, err := r.u64()
+	if err != nil {
+		return nil, err
+	}
+	timeCount, err := r.u32()
+	if err != nil || timeCount == 0 || timeCount > MaxFrames || r.rem() < int(timeCount)*12 {
+		return nil, ErrHeader
+	}
+	times := make([]FrameTime, timeCount)
+	frameIdx := make(map[uint32]int, timeCount)
+	for i := uint32(0); i < timeCount; i++ {
+		fr, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		sec, err := r.f64()
+		if err != nil || math.IsNaN(sec) || math.IsInf(sec, 0) {
+			return nil, ErrHeader
+		}
+		times[i] = FrameTime{Frame: fr, Seconds: sec}
+		frameIdx[fr] = int(i)
+	}
+	aux, err := readAuxTable(r)
+	if err != nil {
+		return nil, err
+	}
+	c.OpaqueHeaderValue = opaque
+	c.FrameTimes = times
+	c.AuxRows = aux
+	c.frameIdx = frameIdx
+	return c, nil
+}
+
+// readV4HeaderAndMeta parses the V4 prefix up to the start of the channel
+// registry. Where V7/V8 store an opaque u64 and a u32 time count followed
+// by (frame, seconds) entries, V4 stores the time count as a u64 directly
+// after the metadata pairs, followed by (seconds, frame) entries.
+func readV4HeaderAndMeta(r *binReader) (*Container, error) {
+	c, err := readHeaderPrefix(r)
+	if err != nil {
+		return nil, err
+	}
+	if c.Version != 4 {
+		return nil, ErrNotContainer
+	}
+	timeCount, err := r.u64()
+	if err != nil || timeCount == 0 || timeCount > MaxFrames || uint64(r.rem()) < timeCount*12 {
+		return nil, ErrHeader
+	}
+	times := make([]FrameTime, timeCount)
+	frameIdx := make(map[uint32]int, timeCount)
+	for i := uint64(0); i < timeCount; i++ {
+		sec, err := r.f64()
+		if err != nil || math.IsNaN(sec) || math.IsInf(sec, 0) {
+			return nil, ErrHeader
+		}
+		fr, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		times[i] = FrameTime{Frame: fr, Seconds: sec}
+		frameIdx[fr] = int(i)
+	}
+	aux, err := readAuxTable(r)
+	if err != nil {
+		return nil, err
+	}
+	c.FrameTimes = times
+	c.AuxRows = aux
+	c.frameIdx = frameIdx
+	return c, nil
 }
 
 func readV8Directory(data []byte, r *binReader, dec *zstd.Decoder, decodedBudget *int) ([]DirEntry, map[uint32][]byte, error) {
@@ -693,21 +761,25 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 	return c, streamBuf, nil
 }
 
-func parseV7Container(raw []byte) (*Container, []byte, error) {
+// decompressTrailerFrames inflates the zstd frames of a trailer-table
+// container (V4/V7): the last 16 bytes hold the offset of a frame table
+// (count, then compressed/uncompressed size pairs) followed by the
+// version's trailer magic, which the caller has already matched.
+func decompressTrailerFrames(raw []byte) ([]byte, error) {
 	if len(raw) < 20 {
-		return nil, nil, ErrNotContainer
+		return nil, ErrNotContainer
 	}
 	tableOff := binary.LittleEndian.Uint64(raw[len(raw)-16:])
 	if tableOff > uint64(len(raw)-20) {
-		return nil, nil, ErrNotContainer
+		return nil, ErrNotContainer
 	}
 	nFrames := binary.LittleEndian.Uint32(raw[tableOff:])
 	if nFrames == 0 || nFrames > MaxRows || uint64(nFrames)*8 > uint64(len(raw)-16)-tableOff-4 {
-		return nil, nil, ErrNotContainer
+		return nil, ErrNotContainer
 	}
 	dec, err := zstd.NewReader(nil, zstd.WithDecodeAllCapLimit(true))
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	defer dec.Close()
 
@@ -719,16 +791,142 @@ func parseV7Container(raw []byte) (*Container, []byte, error) {
 		usz := int(binary.LittleEndian.Uint32(raw[p+4:]))
 		p += 8
 		if csz <= 0 || usz < 0 || usz > MaxDecodedBytes || fpos+csz > int(tableOff) || len(blob)+usz > MaxDecodedBytes {
-			return nil, nil, ErrHeader
+			return nil, ErrHeader
 		}
 		part, err := dec.DecodeAll(raw[fpos:fpos+csz], make([]byte, 0, usz))
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		blob = append(blob, part...)
 		fpos += csz
 	}
+	return blob, nil
+}
 
+// readStreamTables parses the channel registry, the opening (baseline)
+// payloads and the timed block payloads of a V4 or V7 container, and
+// rebuilds the flat decompressed stream (registry BasePayloads in
+// physical file order, followed by BlockPayloads in physical file order).
+func readStreamTables(r *binReader, c *Container) ([]byte, error) {
+	regCnt, err := r.u32()
+	if err != nil || regCnt > MaxRows || r.rem() < int(regCnt)*29 {
+		return nil, ErrHeader
+	}
+	c.RegistryRows = make([]RegistryRow, regCnt)
+	regIdxByID := make(map[uint32]int, regCnt)
+	for i := uint32(0); i < regCnt; i++ {
+		key, err := r.u64()
+		if err != nil {
+			return nil, err
+		}
+		if _, err := r.u32(); err != nil { // 4-byte prefix
+			return nil, err
+		}
+		kind, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		first, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		last, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		flag, err := r.u8()
+		if err != nil {
+			return nil, err
+		}
+		id, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		c.RegistryRows[i] = RegistryRow{Key: key, Kind: kind, FirstFrame: first, LastFrame: last, Flag: flag, BackingID: id}
+		regIdxByID[id] = int(i)
+	}
+	nOpen, err := r.u32()
+	if err != nil || nOpen > MaxRows {
+		return nil, ErrHeader
+	}
+	var streamBuf []byte
+	c.PreludeKinds = make([]uint32, 0, nOpen)
+	for i := uint32(0); i < nOpen; i++ {
+		sz, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		st, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		blk, err := r.bytes(int(sz))
+		if err != nil {
+			return nil, err
+		}
+		streamBuf = append(streamBuf, blk...)
+		if idx, ok := regIdxByID[st]; ok {
+			if pay, err := unwrapBasePayload(blk); err == nil {
+				c.RegistryRows[idx].Payload = pay
+			}
+			c.PreludeKinds = append(c.PreludeKinds, c.RegistryRows[idx].Kind)
+		} else {
+			c.PreludeKinds = append(c.PreludeKinds, 0)
+		}
+	}
+	nSegs, err := r.u64()
+	if err != nil || nSegs > MaxRows {
+		return nil, ErrHeader
+	}
+	c.Blocks = make([]Block, nSegs)
+	for i := uint64(0); i < nSegs; i++ {
+		bk, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		st, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		c.Blocks[i] = Block{BlockKey: bk, BackingID: st}
+	}
+	nSegBlobs, err := r.u32()
+	if err != nil || nSegBlobs > MaxRows {
+		return nil, ErrHeader
+	}
+	totalRecords := 0
+	for i := uint32(0); i < nSegBlobs; i++ {
+		sz, err := r.u32()
+		if err != nil {
+			return nil, err
+		}
+		_, err = r.u32()
+		if err != nil {
+			return nil, err
+		}
+		sblob, err := r.bytes(int(sz))
+		if err != nil {
+			return nil, err
+		}
+		streamBuf = append(streamBuf, sblob...)
+		if int(i) < len(c.Blocks) {
+			first, last, streams, err := parseBlockPayload(sblob, 4, &totalRecords)
+			if err != nil {
+				return nil, err
+			}
+			c.Blocks[i].FirstFrame = first
+			c.Blocks[i].LastFrame = last
+			c.Blocks[i].Streams = streams
+		}
+	}
+	return streamBuf, nil
+}
+
+func parseV7Container(raw []byte) (*Container, []byte, error) {
+	blob, err := decompressTrailerFrames(raw)
+	if err != nil {
+		return nil, nil, err
+	}
 	r := &binReader{b: blob}
 	c, err := readHeaderAndMeta(r)
 	if err != nil {
@@ -760,116 +958,32 @@ func parseV7Container(raw []byte) (*Container, []byte, error) {
 			return nil, nil, err
 		}
 	}
-	regCnt, err := r.u32()
-	if err != nil || regCnt > MaxRows || r.rem() < int(regCnt)*29 {
-		return nil, nil, ErrHeader
+	streamBuf, err := readStreamTables(r, c)
+	if err != nil {
+		return nil, nil, err
 	}
-	c.RegistryRows = make([]RegistryRow, regCnt)
-	regIdxByID := make(map[uint32]int, regCnt)
-	for i := uint32(0); i < regCnt; i++ {
-		key, err := r.u64()
-		if err != nil {
-			return nil, nil, err
-		}
-		if _, err := r.u32(); err != nil { // V7 4-byte prefix
-			return nil, nil, err
-		}
-		kind, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		first, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		last, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		flag, err := r.u8()
-		if err != nil {
-			return nil, nil, err
-		}
-		id, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		c.RegistryRows[i] = RegistryRow{Key: key, Kind: kind, FirstFrame: first, LastFrame: last, Flag: flag, BackingID: id}
-		regIdxByID[id] = int(i)
+	return c, streamBuf, nil
+}
+
+// parseV4Container parses the Y6-era container: the trailer-table zstd
+// framing and the stream tables match V7, but the header carries the
+// (seconds, frame) time table described in readV4HeaderAndMeta and there
+// is no history section — the channel registry follows the auxiliary
+// table directly. The entity stream kind is 0x97324344, not the later
+// EntityChannel hash; its name is not yet known.
+func parseV4Container(raw []byte) (*Container, []byte, error) {
+	blob, err := decompressTrailerFrames(raw)
+	if err != nil {
+		return nil, nil, err
 	}
-	nOpen, err := r.u32()
-	if err != nil || nOpen > MaxRows {
-		return nil, nil, ErrHeader
+	r := &binReader{b: blob}
+	c, err := readV4HeaderAndMeta(r)
+	if err != nil {
+		return nil, nil, err
 	}
-	var streamBuf []byte
-	c.PreludeKinds = make([]uint32, 0, nOpen)
-	for i := uint32(0); i < nOpen; i++ {
-		sz, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		st, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		blk, err := r.bytes(int(sz))
-		if err != nil {
-			return nil, nil, err
-		}
-		streamBuf = append(streamBuf, blk...)
-		if idx, ok := regIdxByID[st]; ok {
-			if pay, err := unwrapBasePayload(blk); err == nil {
-				c.RegistryRows[idx].Payload = pay
-			}
-			c.PreludeKinds = append(c.PreludeKinds, c.RegistryRows[idx].Kind)
-		} else {
-			c.PreludeKinds = append(c.PreludeKinds, 0)
-		}
-	}
-	nSegs, err := r.u64()
-	if err != nil || nSegs > MaxRows {
-		return nil, nil, ErrHeader
-	}
-	c.Blocks = make([]Block, nSegs)
-	for i := uint64(0); i < nSegs; i++ {
-		bk, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		st, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		c.Blocks[i] = Block{BlockKey: bk, BackingID: st}
-	}
-	nSegBlobs, err := r.u32()
-	if err != nil || nSegBlobs > MaxRows {
-		return nil, nil, ErrHeader
-	}
-	totalRecords := 0
-	for i := uint32(0); i < nSegBlobs; i++ {
-		sz, err := r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		_, err = r.u32()
-		if err != nil {
-			return nil, nil, err
-		}
-		sblob, err := r.bytes(int(sz))
-		if err != nil {
-			return nil, nil, err
-		}
-		streamBuf = append(streamBuf, sblob...)
-		if int(i) < len(c.Blocks) {
-			first, last, streams, err := parseBlockPayload(sblob, 4, &totalRecords)
-			if err != nil {
-				return nil, nil, err
-			}
-			c.Blocks[i].FirstFrame = first
-			c.Blocks[i].LastFrame = last
-			c.Blocks[i].Streams = streams
-		}
+	streamBuf, err := readStreamTables(r, c)
+	if err != nil {
+		return nil, nil, err
 	}
 	return c, streamBuf, nil
 }
