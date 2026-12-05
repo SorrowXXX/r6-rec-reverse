@@ -784,10 +784,11 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		}
 		c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 		for i := 0; i < n && !c.bad; i++ {
-			c.take(16, levelProbable) // target/surface id + decal asset id
-			c.take(16, levelFramed)   // 4 x f32 (stretch / mostly 1.0)
-			c.take(12, levelProbable) // impact XYZ (H-337, probable)
-			c.take(12, levelProbable) // unit surface normal
+			rec := c.p
+			c.take(16, levelProbable)                  // target/surface id + decal asset id
+			c.take(16, levelFramed)                    // 4 x f32 (stretch / mostly 1.0)
+			c.take(12, s.decalLevel(rec, decalXYZ))    // impact XYZ (H-337; seen by FX, H-578)
+			c.take(12, s.decalLevel(rec, decalNormal)) // unit surface normal (FX normal, H-578)
 			// +56..+67 grazing tangent (H-412 Pass B validated: 1,118/1,118 unit norm, 99.19% perp to normal)
 			tx := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p:]))
 			ty := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+4:]))

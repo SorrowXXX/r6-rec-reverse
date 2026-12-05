@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"testing"
 )
 
@@ -467,5 +468,54 @@ func TestFXSpawnedOwner(t *testing.T) {
 			t.Fatal("not read exactly")
 		}
 		wantLevels(t, "owner", spanLevels(len(b), c.o), 5, map[[2]int]level{{0, 8}: levelProbable, {8, 16}: tc.want})
+	}
+}
+
+// H-578: a decal whose impact XYZ is an FX List 4 position of the same tick
+// is decoded, and its normal when it is the Z axis of an FX surface-normal
+// quaternion; a decal 1 m away stays probable.
+func TestDecalSeenByFX(t *testing.T) {
+	le := binary.LittleEndian
+	f := func(b []byte, v ...float32) []byte {
+		for _, x := range v {
+			b = le.AppendUint32(b, math.Float32bits(x))
+		}
+		return b
+	}
+	for _, tc := range []struct {
+		dx   float32
+		want level
+	}{{0, levelDecoded}, {1, levelProbable}} {
+		b := make([]byte, 12) // FX entry header
+		b = append(b, 0x30)   // lists 4 and 5
+		b = le.AppendUint32(b, 1)
+		b = le.AppendUint32(b, 7)
+		b = le.AppendUint32(b, 0x31B59556)
+		b = f(b, 10, 20, 3, 1)
+		b = le.AppendUint32(b, 1)
+		b = le.AppendUint32(b, 7)
+		b = le.AppendUint32(b, 0x5EE5E952)
+		b = f(b, 0, 0, 0, 1) // identity: normal +Z
+		fxLen := len(b) - 12
+		dOff := len(b)
+		b = append(b, make([]byte, 12)...) // Decal entry header
+		p := len(b)
+		b = le.AppendUint32(b, 1)
+		rec := make([]byte, 32)
+		rec = f(rec, 10+tc.dx, 20, 3, 0, 0, 1)
+		rec = append(rec, make([]byte, 82-len(rec))...)
+		b = append(b, rec...)
+		s := newScanner(b)
+		s.secs = []section{
+			{hash: sec3D6A, entries: [][3]int{{0, 100, fxLen}}},
+			{hash: sec6F97, entries: [][3]int{{dOff, 101, len(b) - p}}},
+		}
+		s.collectDecalFX()
+		c := &cur{b: b, p: p, e: len(b), o: &out{}}
+		s.gSmall(sec6F97, c)
+		if c.bad || c.p != c.e {
+			t.Fatal("decal not read exactly")
+		}
+		wantLevels(t, "decal", spanLevels(len(b), c.o), p+4, map[[2]int]level{{32, 44}: tc.want, {44, 56}: tc.want})
 	}
 }
