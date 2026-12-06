@@ -1249,21 +1249,14 @@ func markRealBlast(c *cur, archOff, end int) bool {
 					span{hb, hb + 28, levelDecoded},
 					span{hb + 32, hb + 40, levelDecoded},
 				)
-				for k := 0; k < n; k++ {
-					hb := archOff + base + k*40
-					spans = append(spans,
-						span{hb, hb + 28, levelProbable},
-						span{hb + 32, hb + 40, levelProbable},
-					)
-				}
-				at = base + n*40
 			}
-			if ok && at == len(pay) {
-				c.o.spans = append(c.o.spans, spans...)
-				c.p = end
-				c.bad = false
-				return true
-			}
+			at = base + n*40
+		}
+		if ok && at == len(pay) {
+			c.o.spans = append(c.o.spans, spans...)
+			c.p = end
+			c.bad = false
+			return true
 		}
 	}
 	return false
