@@ -919,7 +919,7 @@ against game behaviour; treat them as hints, not contracts.
 
 | Hash | Type | Occurrences | Distinct entities | Probable meaning |
 |------|------|------------:|------------------:|------------------|
-| `0xA374F4B6` | u32 | 697 184 | 1 369 | Per-entity tick / sequence counter (values 0..249, monotone in time) — **probable** |
+| `0xA374F4B6` | u32 | 697 184 | 1 369 | `SpreadPixelAmount` of `WeaponReticleViewModel`: reticle spread in pixels, 0 to about 250, grows and shrinks smoothly (H-577; not a tick counter) — **probable** |
 | `0x6C463718` | u32 | 337 182 | 79 (one per replay) | `TimerInMilliseconds` of `MatchTimerViewModel`: round **countdown** in ms (pass 2, H-113, probable; also re-used as kill TLV `roundTimeMs`) |
 | `0xA80080B0` | u8 | 76 146 | 3 294 | Boolean flag — active/inactive state — **probable** |
 | `0xD373835C` | f32 | 68 591 | 942 | Animation lerp 0..1 — **probable**. Pass-1 name: `ProgressRatio` (probable). |

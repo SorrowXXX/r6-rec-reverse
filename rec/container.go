@@ -997,19 +997,71 @@ func (c *Container) MergeStreams() map[uint32][]Record {
 	if c == nil {
 		return nil
 	}
-	type streamID struct {
-		kind uint32
-		key  uint64
-		flag byte
+	merged := make(map[uint32][]Record)
+	keysByKind := make(map[uint32]map[streamID]bool)
+	c.eachStreamSegment(func(sid streamID, recs []Record) {
+		if keysByKind[sid.kind] == nil {
+			keysByKind[sid.kind] = map[streamID]bool{}
+		}
+		keysByKind[sid.kind][sid] = true
+		merged[sid.kind] = append(merged[sid.kind], recs...)
+	})
+	for kind, sids := range keysByKind {
+		if len(sids) > 1 {
+			sort.SliceStable(merged[kind], func(i, j int) bool {
+				return merged[kind][i].Frame < merged[kind][j].Frame
+			})
+		}
 	}
+	return merged
+}
+
+// StreamRecords is the timed record list of one channel stream (Kind, Key,
+// Flag) across all blocks, in block order.
+type StreamRecords struct {
+	Kind    uint32
+	Key     uint64
+	Flag    byte
+	Records []Record
+}
+
+// Streams returns the timed records of every stream, one entry per stream
+// identity in order of first appearance, with the same segment-boundary
+// placeholders stripped as MergeStreams. Unlike MergeStreams it keeps which
+// stream each record belongs to: the V4 entity channel holds one stream per
+// entity, whose class comes from that stream's registry baseline.
+func (c *Container) Streams() []StreamRecords {
+	if c == nil {
+		return nil
+	}
+	var out []StreamRecords
+	idx := map[streamID]int{}
+	c.eachStreamSegment(func(sid streamID, recs []Record) {
+		i, ok := idx[sid]
+		if !ok {
+			i = len(out)
+			idx[sid] = i
+			out = append(out, StreamRecords{Kind: sid.kind, Key: sid.key, Flag: sid.flag})
+		}
+		out[i].Records = append(out[i].Records, recs...)
+	})
+	return out
+}
+
+type streamID struct {
+	kind uint32
+	key  uint64
+	flag byte
+}
+
+// eachStreamSegment calls fn for every stream of every block, in block
+// order, with the stream's records minus the segment-boundary placeholders.
+func (c *Container) eachStreamSegment(fn func(sid streamID, recs []Record)) {
 	openings := make(map[streamID][]byte, len(c.RegistryRows))
 	for _, rr := range c.RegistryRows {
 		openings[streamID{kind: rr.Kind, key: rr.Key, flag: rr.Flag}] = rr.Payload
 	}
-	merged := make(map[uint32][]Record)
 	lastByID := make(map[streamID]Record)
-	keysByKind := make(map[uint32]map[streamID]bool)
-
 	for bIdx, bl := range c.Blocks {
 		for _, st := range bl.Streams {
 			sid := streamID{kind: st.Kind, key: st.Key, flag: st.Flag}
@@ -1029,19 +1081,7 @@ func (c *Container) MergeStreams() map[uint32][]Record {
 			if bIdx == len(c.Blocks)-1 && len(recs) > 0 && len(recs[len(recs)-1].Data) == 0 {
 				recs = recs[:len(recs)-1]
 			}
-			if keysByKind[st.Kind] == nil {
-				keysByKind[st.Kind] = map[streamID]bool{}
-			}
-			keysByKind[st.Kind][sid] = true
-			merged[st.Kind] = append(merged[st.Kind], recs...)
+			fn(sid, recs)
 		}
 	}
-	for kind, sids := range keysByKind {
-		if len(sids) > 1 {
-			sort.SliceStable(merged[kind], func(i, j int) bool {
-				return merged[kind][i].Frame < merged[kind][j].Frame
-			})
-		}
-	}
-	return merged
 }
