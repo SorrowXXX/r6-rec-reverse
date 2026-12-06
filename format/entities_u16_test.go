@@ -157,8 +157,8 @@ func TestEntityRecordsInEntryForCode(t *testing.T) {
 			t.Fatalf("code %d: u32 entry accepted under the u16 layout", code)
 		}
 	}
-	// Measured u32 codes (Y10S3, Y11S1): u32 accepted, u16 rejected.
-	for _, code := range []int{9319182, 9540659} {
+	// Measured u32 codes (Y9S2 beta, Y10S3, Y11S1): u32 accepted, u16 rejected.
+	for _, code := range []int{8365666, 9319182, 9540659} {
 		if _, ok := format.EntityRecordsInEntryForCode(u32Payload, 0, code); !ok {
 			t.Fatalf("code %d: u32 entry rejected", code)
 		}
@@ -167,7 +167,7 @@ func TestEntityRecordsInEntryForCode(t *testing.T) {
 		}
 	}
 	// Unmeasured window and unknown code: exactness decides, both fit.
-	for _, code := range []int{0, 8800000} {
+	for _, code := range []int{0, 8300000} {
 		if _, ok := format.EntityRecordsInEntryForCode(u16Payload, 0, code); !ok {
 			t.Fatalf("code %d: u16 entry rejected in the auto window", code)
 		}

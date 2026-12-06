@@ -19,11 +19,12 @@ import "encoding/binary"
 //
 // The width switch is bracketed by measurement: u16 is confirmed
 // at code 7958800 (Y8S4, 169,179 records) and 8211379 (Y9S1), u32
-// at code 9319182 (Y10S3, 135,182 records) and 9540659 (Y11S1).
-// The exact switch code inside (8211379, 9319182] is not yet
-// measured, so callers either pick a layout explicitly or use the
-// ForCode selection, which falls back to per-entry exactness
-// inside the unmeasured window instead of guessing.
+// at code 8365666 (a Y9S2 beta build, 121,468 records), 9319182
+// (Y10S3, 135,182 records) and 9540659 (Y11S1). The exact switch
+// code inside (8211379, 8365666] is not yet measured, so callers
+// either pick a layout explicitly or use the ForCode selection,
+// which falls back to per-entry exactness inside the unmeasured
+// window instead of guessing.
 
 // WalkEntitiesU16 is WalkEntities for a file whose EntityChannel
 // records use the pre-Y10 (u16 size) layout.
@@ -85,11 +86,11 @@ func EntityRecordsInEntryAuto(payload []byte, tick int) ([]EntityRecord, bool) {
 }
 
 // Measured layout bounds, by header code: the u16 layout is
-// confirmed up to codeY9S1 and the u32 layout from codeY10S3 on.
-// The window between them is unmeasured.
+// confirmed up to codeY9S1 and the u32 layout from the Y9S2 beta
+// code on. The window between them is unmeasured.
 const (
 	codeLastU16  = 8211379 // Y9S1
-	codeFirstU32 = 9319182 // Y10S3
+	codeFirstU32 = 8365666 // Y9S2 beta
 )
 
 // EntityRecordsInEntryForCode frames one entry payload in the
