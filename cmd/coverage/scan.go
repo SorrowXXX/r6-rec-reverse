@@ -233,6 +233,11 @@ type cur struct {
 	// (H-612); listKey 0 when the list key holds no b byte.
 	listKey  uint64
 	listItem int
+	// listX / listA: X and a of the list key being read (Y10S3+, H-610).
+	listX, listA int
+	// listsChecked: the file is of a season where the list frame flag and
+	// the Gun3rd position were checked (H-760, H-761).
+	listsChecked bool
 	// ref is the entity ref of the record being read (0 outside records).
 	ref uint64
 }

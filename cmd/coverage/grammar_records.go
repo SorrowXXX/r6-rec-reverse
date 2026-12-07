@@ -84,7 +84,7 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		c.o.spans = append(c.o.spans, span{q, body, levelDecoded}) // ref8 + size + archetype (H-001)
 		var key string
 		parsed := false
-		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref), ref: ref}
+		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref), ref: ref, listsChecked: listsCheckedCode(s.codeVer)}
 		sp := rc.save()
 		switch arch {
 		case archUpdate:
@@ -1057,6 +1057,9 @@ func gLists(c *cur) {
 			c.take(1, levelFramed) // a
 		} else {
 			c.listKey = 0
+			if c.need(3) {
+				c.listX, c.listA = int(c.b[c.p]), int(c.b[c.p+2])
+			}
 			c.take(1, levelProbable) // X
 			c.takeZero(1)
 			c.take(1, levelProbable) // a
@@ -1077,9 +1080,16 @@ func gLists(c *cur) {
 		}
 		// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 = world /
 		// parent frame (H-502, H-470).
+		// 0x0101 is checked against the pawn's Transform rotation:
+		// q_world = q_pawn * q_local on the feet items (H-760); the origin of
+		// the local frame stays probable.
 		y := c.u16()
 		if !c.bad {
-			c.markBack(c.p-2, levelIf(y == 0 || y == 0x0101, levelProbable))
+			lv := levelIf(y == 0 || y == 0x0101, levelProbable)
+			if c.listsChecked && (y == 0x0101 || (y == 0 && c.listX == 0 && c.listA == 0)) {
+				lv = levelDecoded
+			}
+			c.markBack(c.p-2, lv)
 		}
 	}
 }
@@ -1125,7 +1135,13 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		// SOCKET_ATT_Gun3rd (H-239, H-502). The word after the XYZ is f32
 		// 1.0 and bytes 1..3 of the tail word are FF, as in the other type
 		// 0x04 items (H-610).
-		c.take(12, levelProbable)
+		// On the key (X=2, a=1) the XYZ is the world position of the object
+		// the pawn interacts with (H-761); elsewhere it is open.
+		gun3rdLevel := levelProbable
+		if c.listsChecked && c.listX == 2 && c.listA == 1 {
+			gun3rdLevel = levelDecoded
+		}
+		c.take(12, gun3rdLevel)
 		c.takeConstU32(f32One)
 		c.take(16, levelDecoded)
 		scoreListTail(c, h)
@@ -1385,6 +1401,10 @@ func scorePBlock(c *cur, h uint32, l int) {
 		for _, f := range playerBlockFields {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level})
 		}
+		markValueFields(c, start, playerBlockValueFields)
+		if loco := binary.LittleEndian.Uint32(c.b[start+0x064:]); loco != 6 && loco != 12 {
+			c.o.spans = append(c.o.spans, span{start + 0x0D4, start + 0x0D8, levelDecoded}) // aim pitch, except dead / rappel (H-720)
+		}
 	}
 	if !c.bad && h == playerBlockHashY11S4 && sz == 722 && hasTwoSub && n1 == 698 && n2 == 16 {
 		for _, f := range playerBlockFieldsY11S4 {
@@ -1403,8 +1423,9 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 88, start + 89, levelProbable},   // shield in hand (H-435)
 			span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
 			span{start + 532, start + 533, levelProbable}) // same
-		if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
-			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
+		markValueFields(c, start, playerBlockValueFieldsY11S3)
+		if loco := binary.LittleEndian.Uint32(c.b[start+60:]); loco != 6 && loco != 12 {
+			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, except dead / rappel (H-401, H-720)
 		}
 	} else if !c.bad && h == format.PlayerBlockHashY10S3 && sz == 701 && hasTwoSub && n1 == 677 && n2 == 16 {
 		for _, f := range playerBlockFieldsY10S3 {
@@ -1444,9 +1465,10 @@ func scorePBlock(c *cur, h uint32, l int) {
 	}
 	if !c.bad && h == weaponBlockHash && sz == 72 && hasTwoSub && n1 == 16 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
-			span{start + 4, start + 12, levelProbable},  // state + duration
-			span{start + 24, start + 72, levelProbable}, // 6 x u64 clip UIDs
+			span{start + 4, start + 12, levelProbable},  // state + duration (H-741)
+			span{start + 24, start + 72, levelProbable}, // 6 x u64 ids, held weapon only (H-747)
 		)
+		markValueFields(c, start, []valueField{{4, weaponStateDecoded, "weapon state (H-740)"}})
 	}
 	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
@@ -2044,4 +2066,26 @@ func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
 	if in62 {
 		gTransform(c, true)
 	}
+}
+
+// markValueFields marks decoded the words of fs whose value is in their set.
+func markValueFields(c *cur, start int, fs []valueField) {
+	for _, f := range fs {
+		v := binary.LittleEndian.Uint32(c.b[start+f.Off:])
+		for _, w := range f.Vals {
+			if v == w {
+				c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, levelDecoded})
+				break
+			}
+		}
+	}
+}
+
+// listsCheckedCode reports whether a header code falls in the seasons where
+// the Lists L frame flag and the Gun3rd interaction position were checked
+// against the Transform (H-760, H-761): Y10S4-Y11S1 (player block 0x42D554AB)
+// and Y11S3.
+func listsCheckedCode(code int) bool {
+	return (code >= format.CodeY10S4 && code < format.CodeY11S2) ||
+		(code >= format.CodeY11S3 && code < format.CodeY11S4)
 }

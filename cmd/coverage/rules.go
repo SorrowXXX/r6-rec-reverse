@@ -872,14 +872,13 @@ var playerBlockFields = []struct {
 	{0x034, "movement direction (deg)", levelProbable},
 	{0x140, "horizontal speed (m/s)", levelProbable},
 	{0x144, "movement direction copy", levelProbable},
-	{0x064, "-> 6 at the death", levelProbable},
+	{0x064, "locomotion state (6 = dead, 7 = DBNO: H-700)", levelProbable},
 	{0x0AC, "0 -> 2 at the death", levelProbable},
 	{0x0B4, "-> 5 at the death", levelProbable},
 	{0x254, "f32 1.0 -> 0.0 at the death", levelProbable},
-	{0x03C, "last hit zone ({1, 17} = head)", levelProbable},
-	{0x128, "5 = headshot", levelProbable},
-	{0x02C, "last hit (damage type?)", levelProbable},
-	{0x038, "last hit (hit side)", levelProbable},
+	{0x03C, "last hit zone ({1, 17} = head, H-701)", levelDecoded},
+	{0x02C, "last hit damage type = weapon class (H-702)", levelProbable},
+	{0x038, "last hit side (1=front, 2=back, 3=left, 4=right; H-703)", levelProbable},
 	{0x1F8, "last hit (damage type?)", levelProbable},
 	{0x150, "ADS state {1, 2}", levelProbable},
 	{0x10C, "ADS (f32 1.0)", levelProbable},
@@ -896,16 +895,60 @@ var playerBlockFields = []struct {
 	{0x0A8, "attacker-only word", levelProbable},
 	{0x220, "attacker-only word", levelProbable},
 	{0x230, "attacker-only word", levelProbable},
-	{0x078, "object in hand", levelProbable},
+	{0x078, "hands action (2 reload, 3 fire, 4 weapon swap; H-710)", levelProbable},
 	{0x08C, "state-name hash (Undefined)", levelProbable},
 	{0x098, "state-name hash (Undefined/Started/Finished cycle)", levelProbable},
 	{0x0CC, "state-name hash (Intro/Outro)", levelProbable},
 	// Pass 4 (H-401, probable): posture, ground aim pitch & ADS blend in 0x42D554AB.
 	{0x01C, "stance u32 (0=stand, 1=crouch, 2=prone)", levelProbable},
-	{0x0D4, "ground aim pitch deg (valid when +0x064 loco == 0)", levelProbable},
+	{0x0D4, "aim pitch deg (decoded by gPacket when loco is not 6 / 12, H-720)", levelProbable},
 	{0x0E8, "stance f32 (blended stance)", levelProbable},
 	{0x1D8, "ADS blend (0..1)", levelProbable},
+	// Pass entity-1 (H-711..H-747, validated on 144 held-out Y11S3 rounds
+	// from 10 matches and on the Y11S1 rounds).
+	{0x040, "id of the item being handled (H-712)", levelDecoded},
+	{0x048, "item action phase (3 release, 12 place; H-711)", levelProbable},
+	{0x180, "slope of the movement deg (H-724)", levelProbable},
+	{0x1A4, "weapon class, fixed per held weapon model (H-745)", levelProbable},
+	{0x248, "copy of weapon block +0x08, state duration (H-742)", levelProbable},
+	{0x25C, "shot phase (1, 2 = firing; H-744)", levelProbable},
+	{0x260, "fire mode, fixed per held weapon model (H-745)", levelProbable},
+	{0x288, "reload phase (0 = not reloading, 1 = magazine empty, 2 = not empty; H-743, H-746)", levelDecoded},
+	{0x28C, "copy of weapon block +0x10 (H-742)", levelProbable},
 }
+
+// valueField is a player or weapon block word whose meaning is proven only
+// for some values: gPacket marks it decoded when its u32 value is in Vals.
+// Other values keep the level of the static table (pass entity-1).
+type valueField struct {
+	Off  int
+	Vals []uint32
+	Name string
+}
+
+// playerBlockValueFields: Y11S1 player block 0x42D554AB (offsets after the
+// block hash).
+var playerBlockValueFields = []valueField{
+	{0x020, []uint32{4}, "death pose 4 = killed from DBNO (H-704)"},
+	{0x02C, []uint32{0, 1, 2, 3, 4, 5, 6}, "last hit damage type 0-6 = weapon class (H-702)"},
+	{0x064, []uint32{6, 7}, "locomotion 6 = dead, 7 = DBNO (H-700)"},
+	{0x078, []uint32{2, 4}, "hands action 2 = reload, 4 = weapon swap (H-710)"},
+	{0x25C, []uint32{1, 2}, "shot phase 1, 2 = firing (H-744)"},
+}
+
+// playerBlockValueFieldsY11S3: Y11S3 player block 0x2405010A.
+var playerBlockValueFieldsY11S3 = []valueField{
+	{28, []uint32{4}, "death pose 4 = killed from DBNO (H-704)"},
+	{40, []uint32{0, 1, 2, 3, 4, 5, 6}, "last hit damage type 0-6 = weapon class (H-702)"},
+	{60, []uint32{6, 7}, "locomotion 6 = dead, 7 = DBNO (H-700)"},
+	{112, []uint32{2, 4}, "hands action 2 = reload, 4 = weapon swap (H-710)"},
+	{604, []uint32{1, 2}, "shot phase 1, 2 = firing (H-744)"},
+}
+
+// weaponStateDecoded: values of the Y11S1 weapon block +0x04 state word
+// checked against the HUD (H-740): reload 2 / 3 / 30 / 31, put away 13 / 33,
+// fire 4 / 5 / 35 (35 = last round).
+var weaponStateDecoded = []uint32{2, 3, 4, 5, 13, 30, 31, 33, 35}
 
 // playerBlockFieldsY11S4: verified aligned words of the 722-byte Y11S4 player
 // block 0x1DA01F18 (H-237, H-238, H-501). Pass B promoted fields with >= 99 %
@@ -1054,13 +1097,13 @@ var playerBlockFieldsY11S3 = []struct {
 	{48, "movement direction, body yaw - heading", levelProbable},
 	{52, "last hit side (1=front, 2=back, 3=left, 4=right)", levelProbable},
 	{56, "last hit zone ({1, 17} = head, 273/275)", levelDecoded},
-	{60, "locomotion state (6 = dead, 7 = DBNO, 12 = rappel)", levelProbable},
+	{60, "locomotion state (6 = dead, 7 = DBNO, 12 = rappel; H-700)", levelProbable},
 	{64, "item action category", levelProbable},
 	{68, "item action phase", levelProbable},
 	{72, "id of the item being handled (12595/12595)", levelDecoded},
 	{96, "id of the object being picked up", levelProbable},
 	{104, "observation tool phase (2 = in use)", levelProbable},
-	{112, "hands state", levelProbable},
+	{112, "hands action (2 reload, 3 fire, 4 weapon swap; H-710)", levelProbable},
 	{116, "shield or launcher phase", levelProbable},
 	{120, "vault kind", levelProbable},
 	{128, "weapon swap phase", levelProbable},
@@ -1070,7 +1113,7 @@ var playerBlockFieldsY11S3 = []struct {
 	{180, "6 = falling", levelProbable},
 	{196, "duration of the interaction", levelProbable},
 	{200, "revive role when loco = 14", levelProbable},
-	{220, "ground aim pitch deg", levelProbable},
+	{220, "aim pitch deg (decoded by gPacket when loco is not 6 / 12, H-720)", levelProbable},
 	{228, "interaction phase", levelProbable},
 	{244, "stance f32", levelProbable},
 	{248, "yaw angular speed (r=-0.670)", levelProbable},
@@ -1089,7 +1132,7 @@ var playerBlockFieldsY11S3 = []struct {
 	{428, "weapon class", levelProbable},
 	{480, "ADS blend 0..1", levelProbable},
 	{584, "weapon action duration", levelProbable},
-	{604, "shot phase", levelProbable},
+	{604, "shot phase (1, 2 = firing; H-744)", levelProbable},
 	{608, "fire mode", levelProbable},
 	{644, "weapon action progress", levelProbable},
 	{648, "reload phase (0 = not reloading, 99.92 %)", levelDecoded},
