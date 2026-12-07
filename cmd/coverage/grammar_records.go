@@ -1468,7 +1468,8 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 4, start + 12, levelProbable},  // state + duration (H-741)
 			span{start + 24, start + 72, levelProbable}, // 6 x u64 ids, held weapon only (H-747)
 		)
-		markValueFields(c, start, []valueField{{4, weaponStateDecoded, "weapon state (H-740)"}})
+		markValueFields(c, start, []valueField{{Off: 4, Vals: weaponStateDecoded, Name: "weapon state (H-740)"}})
+		markWeaponTuple(c, start+24) // H-860
 	}
 	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
@@ -1479,6 +1480,7 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
 			span{start + 40, start + 88, levelProbable}, // 6 x u64 animation clip UIDs (84.99% catalog)
 		)
+		markWeaponTuple(c, start+40) // H-860
 	}
 	if !c.bad && h == 0xF288B395 && sz == 24 && hasTwoSub && n1 == 8 && n2 == 8 {
 		c.o.spans = append(c.o.spans,
@@ -2072,6 +2074,10 @@ func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
 func markValueFields(c *cur, start int, fs []valueField) {
 	for _, f := range fs {
 		v := binary.LittleEndian.Uint32(c.b[start+f.Off:])
+		if f.NonZero && v != 0 {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, levelDecoded})
+			continue
+		}
 		for _, w := range f.Vals {
 			if v == w {
 				c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, levelDecoded})
@@ -2088,4 +2094,17 @@ func markValueFields(c *cur, start int, fs []valueField) {
 func listsCheckedCode(code int) bool {
 	return (code >= format.CodeY10S4 && code < format.CodeY11S2) ||
 		(code >= format.CodeY11S3 && code < format.CodeY11S4)
+}
+
+// markWeaponTuple marks decoded the 6 x u64 of a weapon block when they are
+// not all zero: the tuple is fixed by the weapon (one tuple per killfeed
+// weapon name, the same for every operator; H-860, H-861). All zero = the
+// weapon is not the one in hand (H-747).
+func markWeaponTuple(c *cur, a int) {
+	for i := 0; i < 48; i++ {
+		if c.b[a+i] != 0 {
+			c.o.spans = append(c.o.spans, span{a, a + 48, levelDecoded})
+			return
+		}
+	}
 }

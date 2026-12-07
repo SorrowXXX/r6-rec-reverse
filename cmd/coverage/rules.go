@@ -870,7 +870,7 @@ var playerBlockFields = []struct {
 	{0x004, "death marker (0 -> 1 at PlayerLifeState -> 4)", levelDecoded},
 	{0x030, "target speed", levelProbable},
 	{0x034, "movement direction (deg)", levelProbable},
-	{0x140, "horizontal speed (m/s)", levelProbable},
+	{0x140, "3D speed m/s, 0.1 steps (H-802)", levelProbable},
 	{0x144, "movement direction copy", levelProbable},
 	{0x064, "locomotion state (6 = dead, 7 = DBNO: H-700)", levelProbable},
 	{0x0AC, "0 -> 2 at the death", levelProbable},
@@ -887,18 +887,18 @@ var playerBlockFields = []struct {
 	{0x0FC, "leaning flag", levelProbable},
 	{0x198, "yaw angular speed (opposite sign)", levelProbable},
 	{0x0BC, "shield bearer flag", levelProbable},
-	{0x050, "operator ability word", levelProbable},
-	{0x088, "operator ability word", levelProbable},
-	{0x298, "operator ability word", levelProbable},
-	{0x29C, "operator ability word", levelProbable},
-	{0x0A4, "attacker-only word", levelProbable},
-	{0x0A8, "attacker-only word", levelProbable},
-	{0x220, "attacker-only word", levelProbable},
-	{0x230, "attacker-only word", levelProbable},
+	{0x050, "mounted gadget code per operator (H-827)", levelProbable},
+	{0x088, "mounted gadget phase (4 put away, 1 take out, 3 in hand, 2 put back; H-824)", levelProbable},
+	{0x298, "mounted gadget take out / put back progress (H-825)", levelProbable},
+	{0x29C, "mounted gadget take out / put back duration s (H-825)", levelProbable},
+	{0x0A4, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{0x0A8, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{0x220, "rappel: distance to the roof edge at latch (H-821), 0 before the first rappel (H-820)", levelProbable},
+	{0x230, "rappel: aim angle to the wall at entry (H-822), 0 before the first rappel (H-820)", levelProbable},
 	{0x078, "hands action (2 reload, 3 fire, 4 weapon swap; H-710)", levelProbable},
 	{0x08C, "state-name hash (Undefined)", levelProbable},
-	{0x098, "state-name hash (Undefined/Started/Finished cycle)", levelProbable},
-	{0x0CC, "state-name hash (Intro/Outro)", levelProbable},
+	{0x098, "Dokkaebi Logic Bomb cycle Undefined / Started / Finished (H-842)", levelProbable},
+	{0x0CC, "phase of the last revive animation Intro / Perform / Outro / Cancel (H-841)", levelProbable},
 	// Pass 4 (H-401, probable): posture, ground aim pitch & ADS blend in 0x42D554AB.
 	{0x01C, "stance u32 (0=stand, 1=crouch, 2=prone)", levelProbable},
 	{0x0D4, "aim pitch deg (decoded by gPacket when loco is not 6 / 12, H-720)", levelProbable},
@@ -915,34 +915,67 @@ var playerBlockFields = []struct {
 	{0x260, "fire mode, fixed per held weapon model (H-745)", levelProbable},
 	{0x288, "reload phase (0 = not reloading, 1 = magazine empty, 2 = not empty; H-743, H-746)", levelDecoded},
 	{0x28C, "copy of weapon block +0x10 (H-742)", levelProbable},
+	// Pass entity-2 (H-800..H-845).
+	{0x054, "shield out = 1 (H-826)", levelProbable},
+	{0x068, "device use phase 1 take out, 2 in use, 3 put away (H-803)", levelProbable},
+	{0x084, "gait (6 airborne, 2 / 7 moving, 0 still; H-801)", levelProbable},
+	{0x0A0, "vault type, non-zero only when loco = 4 (H-844)", levelProbable},
+	{0x0C4, "revive in progress 0xC6493518 / none 0xCAE0F1B7 (H-840)", levelDecoded},
+	{0x190, "body turn request NotRequested / Requested (H-843)", levelProbable},
+	{0x19C, "foot ahead in the movement direction 1 left, 2 right (H-800)", levelProbable},
+	{0x1C8, "rappel word, 0 before the first rappel (H-820)", levelProbable},
 }
 
 // valueField is a player or weapon block word whose meaning is proven only
-// for some values: gPacket marks it decoded when its u32 value is in Vals.
+// for some values: gPacket marks it decoded when its u32 value is in Vals
+// (or is non-zero, for NonZero fields).
 // Other values keep the level of the static table (pass entity-1).
 type valueField struct {
-	Off  int
-	Vals []uint32
-	Name string
+	Off     int
+	Vals    []uint32
+	Name    string
+	NonZero bool // decoded for any non-zero value instead of Vals
 }
 
 // playerBlockValueFields: Y11S1 player block 0x42D554AB (offsets after the
 // block hash).
 var playerBlockValueFields = []valueField{
-	{0x020, []uint32{4}, "death pose 4 = killed from DBNO (H-704)"},
-	{0x02C, []uint32{0, 1, 2, 3, 4, 5, 6}, "last hit damage type 0-6 = weapon class (H-702)"},
-	{0x064, []uint32{6, 7}, "locomotion 6 = dead, 7 = DBNO (H-700)"},
-	{0x078, []uint32{2, 4}, "hands action 2 = reload, 4 = weapon swap (H-710)"},
-	{0x25C, []uint32{1, 2}, "shot phase 1, 2 = firing (H-744)"},
+	{Off: 0x020, Vals: []uint32{4}, Name: "death pose 4 = killed from DBNO (H-704)"},
+	{Off: 0x02C, Vals: []uint32{0, 1, 2, 3, 4, 5, 6}, Name: "last hit damage type 0-6 = weapon class (H-702)"},
+	{Off: 0x064, Vals: []uint32{6, 7}, Name: "locomotion 6 = dead, 7 = DBNO (H-700)"},
+	{Off: 0x078, Vals: []uint32{2, 4}, Name: "hands action 2 = reload, 4 = weapon swap (H-710)"},
+	{Off: 0x25C, Vals: []uint32{1, 2}, Name: "shot phase 1, 2 = firing (H-744)"},
+	{Off: 0x054, Vals: []uint32{1}, Name: "shield out (H-826)"},
+	{Off: 0x084, Vals: []uint32{2, 6}, Name: "gait 6 = airborne, 2 = moving (H-801)"},
+	{Off: 0x088, Vals: []uint32{3, 4}, Name: "mounted gadget 3 = in hand, 4 = put away (H-824)"},
+	{Off: 0x098, Vals: []uint32{0x7C2DB2EC, 0x7B2BAF46, 0x5F39C96A}, Name: "Logic Bomb cycle Undefined / Started / Finished (H-842)"},
+	{Off: 0x0A4, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x0A8, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x19C, Vals: []uint32{1, 2}, Name: "foot ahead 1 left, 2 right (H-800)"},
+	{Off: 0x1C8, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x220, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x230, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x298, NonZero: true, Name: "mounted gadget take out / put back progress (H-825)"},
+	{Off: 0x29C, NonZero: true, Name: "mounted gadget take out / put back duration (H-825)"},
 }
 
 // playerBlockValueFieldsY11S3: Y11S3 player block 0x2405010A.
 var playerBlockValueFieldsY11S3 = []valueField{
-	{28, []uint32{4}, "death pose 4 = killed from DBNO (H-704)"},
-	{40, []uint32{0, 1, 2, 3, 4, 5, 6}, "last hit damage type 0-6 = weapon class (H-702)"},
-	{60, []uint32{6, 7}, "locomotion 6 = dead, 7 = DBNO (H-700)"},
-	{112, []uint32{2, 4}, "hands action 2 = reload, 4 = weapon swap (H-710)"},
-	{604, []uint32{1, 2}, "shot phase 1, 2 = firing (H-744)"},
+	{Off: 28, Vals: []uint32{4}, Name: "death pose 4 = killed from DBNO (H-704)"},
+	{Off: 40, Vals: []uint32{0, 1, 2, 3, 4, 5, 6}, Name: "last hit damage type 0-6 = weapon class (H-702)"},
+	{Off: 60, Vals: []uint32{6, 7}, Name: "locomotion 6 = dead, 7 = DBNO (H-700)"},
+	{Off: 112, Vals: []uint32{2, 4}, Name: "hands action 2 = reload, 4 = weapon swap (H-710)"},
+	{Off: 604, Vals: []uint32{1, 2}, Name: "shot phase 1, 2 = firing (H-744)"},
+	{Off: 88, Vals: []uint32{1}, Name: "shield out (H-826)"},
+	{Off: 116, Vals: []uint32{3, 4}, Name: "mounted gadget 3 = in hand, 4 = put away (H-824)"},
+	{Off: 124, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 136, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 188, Vals: []uint32{0x7C2DB2EC, 0x7B2BAF46, 0x5F39C96A}, Name: "Logic Bomb cycle Undefined / Started / Finished (H-842)"},
+	{Off: 484, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 552, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 560, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 668, NonZero: true, Name: "mounted gadget take out / put back progress (H-825)"},
+	{Off: 672, NonZero: true, Name: "mounted gadget take out / put back duration (H-825)"},
 }
 
 // weaponStateDecoded: values of the Y11S1 weapon block +0x04 state word
@@ -1104,7 +1137,7 @@ var playerBlockFieldsY11S3 = []struct {
 	{96, "id of the object being picked up", levelProbable},
 	{104, "observation tool phase (2 = in use)", levelProbable},
 	{112, "hands action (2 reload, 3 fire, 4 weapon swap; H-710)", levelProbable},
-	{116, "shield or launcher phase", levelProbable},
+	{116, "mounted gadget phase (4 put away, 1 take out, 3 in hand, 2 put back; H-824)", levelProbable},
 	{120, "vault kind", levelProbable},
 	{128, "weapon swap phase", levelProbable},
 	{132, "lean angle {-90, 0, 90}", levelProbable},
@@ -1128,7 +1161,14 @@ var playerBlockFieldsY11S3 = []struct {
 	{372, "item action duration", levelProbable},
 	{392, "slope of the movement", levelProbable},
 	{416, "yaw angular speed (r=-0.698)", levelProbable},
-	{420, "foot ahead", levelProbable},
+	{420, "foot ahead in the movement direction (H-800)", levelProbable},
+	{204, "revive in progress 0xC6493518 / none 0xCAE0F1B7 (H-840)", levelDecoded},
+	{124, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{136, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{188, "Dokkaebi Logic Bomb cycle Undefined / Started / Finished (H-842)", levelProbable},
+	{484, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{552, "rappel: distance to the roof edge at latch (H-821)", levelProbable},
+	{560, "rappel: aim angle to the wall at entry (H-822)", levelProbable},
 	{428, "weapon class", levelProbable},
 	{480, "ADS blend 0..1", levelProbable},
 	{584, "weapon action duration", levelProbable},
@@ -1136,8 +1176,8 @@ var playerBlockFieldsY11S3 = []struct {
 	{608, "fire mode", levelProbable},
 	{644, "weapon action progress", levelProbable},
 	{648, "reload phase (0 = not reloading, 99.92 %)", levelDecoded},
-	{668, "operator kit progress", levelProbable},
-	{672, "operator kit duration", levelProbable},
+	{668, "mounted gadget take out / put back progress (H-825)", levelProbable},
+	{672, "mounted gadget take out / put back duration s (H-825)", levelProbable},
 }
 
 // playerBlockFieldsY10S3: words of the 705-byte Y10S3 player block 0x37D9254C

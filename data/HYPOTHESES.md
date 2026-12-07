@@ -816,3 +816,32 @@ Proposed on the Y11S1 rounds (79 rounds, 12 matches) and the first Y11S3 set (47
 | H-762 | Gun3rd XYZ on the key (X = 2, a = 2) is a small local offset with 3 values, identity quaternion | 5 997 584 / 5 997 584 local | probable |
 
 Not kept: `+0x128` = 5 does not mark headshots in Y11S1 (166 headshots with 0). The horizontal speed `+0x140` is not exact (median ratio 0.984, within 2 % on 62 %).
+
+## H-800..H-863: EntityChannel locomotion, operator, revive and weapon words (pass entity-2)
+
+Same method as H-700..H-762: proposed on the Y11S1 and first Y11S3 rounds, checked by an independent validator on 144 held-out Y11S3 rounds from 10 matches, and on Y11S1 where the word has no Y11S3 equivalent. Rare events (revives, Logic Bomb) reach the threshold of 20 rounds from 3 matches only with both sets together.
+
+| Id | Claim | Evidence (held-out Y11S3 unless noted) | Status |
+|---|---|---|---|
+| H-800 | Player `+0x19C` (Y11S3 `+420`) = foot ahead in the movement direction, 1 left, 2 right (not the planted foot) | against the Transform displacement in the pawn's frame and the Lists L feet: Y11S1 1 065 938 / 1 102 023 while walking; Y11S3 89.3 %; other pawn's word 47.8 % | validated for 1 and 2 (Y11S1); Y11S3 probable |
+| H-801 | Player `+0x084` (Y11S1) = gait: 6 airborne, 2 and 7 moving, 0 still | 6: median vertical acceleration −9.09 m/s²; 2: still on 0.15 % of the blocks (0: 32 %) | validated for 6 and 2 (Y11S1); 0, 5, 7 probable |
+| H-802 | Player `+0x140` (Y11S3 `+324`) is the 3D speed in 0.1 m/s steps, not the horizontal speed (corrects H-207) | with \|vz\| ≥ 1.5 m/s the word is closer to the 3D speed on 31 175 / 37 866 (Y11S1) and 27 289 / 33 922; multiples of 0.1 on 91 % | probable |
+| H-803 | Player `+0x068` (Y11S1) = device use phase: 1 take out, 2 in use, 3 put away | 2 → 3 within 0.5 s of an action start 246 times (control 4) | probable |
+| H-820 | Rappel words, Y11S1 `+0x0A4` `+0x0A8` `+0x1C8` `+0x220` `+0x230` (Y11S3 `+124` `+136` `+484` `+552` `+560`): 0 until the pawn first touches a rope in the round (not "attacker-only") | attackers ≥ 2 s before the first rope harness contact: word 0 on 1 383 561 / 1 383 576 blocks; non-zero ⇔ contact for 716 / 720 attackers; rope shifted by 10 s: 2 / 421 | validated for 0 |
+| H-821 | `+0x220` (Y11S3 `+552`) = horizontal distance from the pawn to the roof edge when it latches (m) | within 0.25 m: 222 / 237; r = 0.964; another rope's edge: 4 / 126 | probable |
+| H-822 | `+0x230` (Y11S3 `+560`) = aim angle to the wall when the rappel starts | 82 % within 3° (Y11S1), aim shifted by 1 s: 8-12 % | probable |
+| H-823 | `+0x0EC`, `+0x21C`, `+0x218`, `+0x20C`, `+0x0E4`: later rope actions, 0 before the first rappel | 0 before contact on 2 085 856 Y11S1 blocks (`+0x0EC`: 9 exceptions) | probable |
+| H-824 | Mounted gadget phase (Y11S1 `+0x088`, Y11S3 `+116`): 4 put away, 1 take out, 3 in hand, 2 put back | 3 ⇒ HUD `IsEquipped` 280 600 / 289 456; 4 ⇒ not equipped 193 046 / 193 898; entry into 2 ⇒ HUD 1 → 0 within 0.5 s: 431 / 446 (HUD + 5 s: 19) | validated for 3 and 4; 0 for operators without a mounted gadget probable (the list changes between seasons) |
+| H-825 | Mounted gadget take out / put back progress and duration in seconds (Y11S1 `+0x298` / `+0x29C`, Y11S3 `+668` / `+672`) | durations against the HUD clock: 1.0 → 0.99 s, 0.8 → 0.82 s, 0.5 → 0.51 s; progress × duration within 10 % of 1: 72 % (Y11S1 95.6 %) | validated for non-zero values; 0 probable |
+| H-826 | `+0x054` (Y11S3 `+88`) = 1 while the shield is out | 1 ⇒ `IsEquipped`: 292 886 / 302 911; 1 → 0 with HUD 1 → 0 within 0.5 s: 309 / 325; Clash: 27 575 / 27 575 against `EquippedSlot` | validated for 1 |
+| H-827 | `+0x050` (Y11S3 `+76`) = code of the operator's mounted gadget | — | probable |
+| H-840 | Player `+0x0C4` (Y11S3 `+204`) = revive in progress `0xC6493518` (on both the reviver and the revived player), otherwise `0xCAE0F1B7` (names not cracked); `0xC6493518` ⇔ loco 14 | 32 / 32 episodes (12 / 12 HUD revives, both players); other players in the window 0 / 61; Doc's stim pistol does not set it | validated (threshold with Y11S1) |
+| H-841 | Player `+0x0CC` (Y11S3 `+212`) = phase of the last revive animation: Intro `0xDBC4EA24` → Perform `0x165E39DC` → Outro `0xD39CCF1A`, or Cancel `0x51BAC044`; the last value stays until the next revive | Perform at the start of 32 / 32 episodes, Outro at the end of 30 / 32 | probable |
+| H-842 | Player `+0x098` (Y11S3 `+188`) = Dokkaebi Logic Bomb cycle on the targeted defenders: Undefined → Started → Finished (corrects the "round state" of H-116) | 28 / 28 Started after a Dokkaebi gadget use within 6 s (+30 s: 2 / 28); never ≠ Undefined in the 119 rounds without Dokkaebi | validated (threshold with Y11S1) |
+| H-843 | Player `+0x190` (Y11S3 `+0x198`) = body turn request NotRequested / Requested | yaw peak 63 % vs 8.5 % at random | probable |
+| H-844 | Player `+0x0A0` (Y11S1) = vault type, non-zero only when loco = 4 | 100 % | probable |
+| H-845 | Player `+0x118` / `+0x200` / `+0x204` (Y11S1) = melee strike | bursts of 0.86 s, 2 / 2 melee kills | probable |
+| H-860 | Weapon block 6 × u64 (Y11S1 `0xAA075363 +0x18`, Y11S3 `0x3D215B63 +0x28`): one tuple per killfeed weapon name, the same for every operator (Warden and Mozzie have their own), independent of attachments and skins; all zero when the weapon is not in hand | 49 / 52 names with one tuple, (name, operator) 108 / 109; 94.2 % of the weapon blocks (Y11S1 85.1 %); shuffled names: 0.3 pure names on average | validated (the "animation clip" name stays probable) |
+| H-861 | From Y11S1 to Y11S3 the 6 slots are swapped by pairs (0↔5, 1↔2, 3↔4): the tuples are the same | 51 / 53 common names; without the swap 1 / 53 | validated |
+
+Not kept: the Lists L item weights are mostly fixed and do not follow a HUD event (H-862). Several player words thought to be hashes are one useful byte and three uninitialized bytes (`+0x1EC`, `+0x1F4`, `+0x208`, `+0x210`) or floats (`+0x264`, `+0x268`, `+0x280`) (H-846).

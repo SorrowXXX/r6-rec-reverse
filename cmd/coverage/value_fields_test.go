@@ -16,9 +16,9 @@ func TestMarkValueFields(t *testing.T) {
 	binary.LittleEndian.PutUint32(b[8:], 4) // in {4}
 	c := &cur{b: b, e: len(b), o: &out{}}
 	markValueFields(c, 0, []valueField{
-		{0, []uint32{6, 7}, "a"},
-		{4, []uint32{6, 7}, "b"},
-		{8, []uint32{4}, "c"},
+		{Off: 0, Vals: []uint32{6, 7}, Name: "a"},
+		{Off: 4, Vals: []uint32{6, 7}, Name: "b"},
+		{Off: 8, Vals: []uint32{4}, Name: "c"},
 	})
 	if len(c.o.spans) != 2 {
 		t.Fatalf("spans = %v, want 2", c.o.spans)
@@ -43,7 +43,7 @@ func TestValueFieldTables(t *testing.T) {
 	} {
 		seen := map[int]bool{}
 		for _, f := range tc.fs {
-			if f.Off < 4 || f.Off+4 > tc.size || len(f.Vals) == 0 {
+			if f.Off < 4 || f.Off+4 > tc.size || (len(f.Vals) == 0) != f.NonZero {
 				t.Errorf("%s: bad field %+v", tc.name, f)
 			}
 			if seen[f.Off] {
@@ -71,5 +71,32 @@ func TestListsCheckedCode(t *testing.T) {
 		if got := listsCheckedCode(tc.code); got != tc.want {
 			t.Errorf("listsCheckedCode(%d) = %v, want %v", tc.code, got, tc.want)
 		}
+	}
+}
+
+// TestMarkValueFieldsNonZero: a NonZero field is decoded for any value but 0.
+func TestMarkValueFieldsNonZero(t *testing.T) {
+	b := make([]byte, 8)
+	binary.LittleEndian.PutUint32(b[4:], 0x3F000000)
+	c := &cur{b: b, e: len(b), o: &out{}}
+	markValueFields(c, 0, []valueField{{Off: 0, NonZero: true}, {Off: 4, NonZero: true}})
+	if len(c.o.spans) != 1 || c.o.spans[0] != (span{4, 8, levelDecoded}) {
+		t.Fatalf("spans = %v, want [{4 8 decoded}]", c.o.spans)
+	}
+}
+
+// TestMarkWeaponTuple: the 6 x u64 of a weapon block are decoded when at
+// least one byte is set (H-860), and left alone when all zero (H-747).
+func TestMarkWeaponTuple(t *testing.T) {
+	b := make([]byte, 60)
+	c := &cur{b: b, e: len(b), o: &out{}}
+	markWeaponTuple(c, 4)
+	if len(c.o.spans) != 0 {
+		t.Fatalf("all-zero tuple marked: %v", c.o.spans)
+	}
+	b[4+47] = 1
+	markWeaponTuple(c, 4)
+	if len(c.o.spans) != 1 || c.o.spans[0] != (span{4, 52, levelDecoded}) {
+		t.Fatalf("spans = %v, want [{4 52 decoded}]", c.o.spans)
 	}
 }
