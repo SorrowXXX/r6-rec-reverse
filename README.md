@@ -120,7 +120,8 @@ spreadsheet or load in a script.
 3. Drag the `MatchReplay` folder (or one match folder) onto `recexport.exe`.
 4. The result is written next to it, in `MatchReplay-export`, or in your
    `Documents` folder when the game folder cannot be written (the window says where).
-   Open the `.csv` files with Excel, LibreOffice or Google Sheets.
+   Open `round.xlsx` in each round folder with Excel, LibreOffice or Google Sheets:
+   one sheet per table.
 
 Windows may show "Windows protected your PC", because the program is not signed
 with a paid certificate. Click "More info", then "Run anyway", only if you
@@ -168,6 +169,13 @@ which is never written. Keep the rounds of a match in the same folder.
 | `-o` | output folder |
 | `-with-identity` | also write `identity.json` in each round folder. Off by default, see [Privacy](#privacy) |
 | `-hz` | maximum position rows per second and per player, 10 by default; `0` keeps every update |
+
+**`round.xlsx`**: every table below in one workbook, one sheet per CSV file, with
+the same rows. Use it in Excel: a CSV file uses a comma, and Excel set to a region
+that writes `0,5` (most of Europe) puts each row of a CSV in one cell. Numbers are
+numbers and `true`/`false` are booleans; a number with more than 15 digits stays
+text, because Excel would round it. A sheet holds at most 1 048 575 rows: a longer
+table is cut in `round.xlsx` only, with a warning.
 
 **`round.json`**: season, game version and build, map, mode, match type, playlist,
 game settings, round number, planned rounds and overtime, score before and after

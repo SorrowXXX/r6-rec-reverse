@@ -9,7 +9,7 @@
 // "<input>-export". On Windows this lets a user drop the replay folder onto
 // recexport.exe; the window then stays open until Enter is pressed.
 //
-// Output: <output folder>/match-01/round-01/{round.json,players.csv,positions.csv,events.csv}
+// Output: <output folder>/match-01/round-01/{round.json,round.xlsx,events.csv,players.csv,positions.csv,…}
 package main
 
 import (
@@ -35,7 +35,7 @@ func main() {
 }
 
 const dropHelp = `recexport reads Rainbow Six Siege replays (.rec) and writes
-spreadsheet files (CSV) and JSON, without any player name.
+Excel files (round.xlsx), CSV and JSON, without any player name.
 
 How to use it: drag your replay folder onto recexport.exe.
 The game keeps replays in the MatchReplay folder of the game folder.

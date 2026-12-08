@@ -943,6 +943,53 @@ func writeRound(dir string, r *round) error {
 		}
 		return err
 	}
+	// The tables, in the order of the sheets of round.xlsx.
+	sheets := []sheet{}
+	rows := [][]string{{"t", "type", "player", "target", "weapon", "weapon_id", "headshot", "confidence"}}
+	for _, e := range r.events {
+		rows = append(rows, []string{num(e.t), e.kind, e.player, e.target, e.weapon, e.weaponID, e.headshot, e.confidence})
+	}
+	sheets = append(sheets, sheet{"events", rows})
+
+	rows = [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id"}}
+	for _, p := range r.players {
+		rows = append(rows, append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...))
+	}
+	sheets = append(sheets, sheet{"players", rows})
+
+	rows = [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch"}}
+	for _, p := range r.positions {
+		yaw, pitch := "", ""
+		if p.hasAim {
+			yaw, pitch = num(p.yaw), num(p.pitch)
+		}
+		rows = append(rows, []string{num(p.t), p.label, num(p.x), num(p.y), num(p.z), yaw, pitch})
+	}
+	sheets = append(sheets, sheet{"positions", rows})
+
+	extra := r.extraTables()
+	names := make([]string, 0, len(extra))
+	for name := range extra {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		sheets = append(sheets, sheet{strings.TrimSuffix(name, ".csv"), extra[name]})
+	}
+
+	// An Excel sheet has at most 1 048 576 rows: a longer table is cut in
+	// round.xlsx only, the CSV file keeps every row.
+	book := make([]sheet, len(sheets))
+	for i, sh := range sheets {
+		book[i] = sh
+		if len(sh.rows) > xlsxMaxRows {
+			book[i].rows = sh.rows[:xlsxMaxRows]
+			r.info.Warnings = append(r.info.Warnings, fmt.Sprintf(
+				"%s has %d rows, more than an Excel sheet can hold: round.xlsx has the first %d, %s.csv has them all",
+				sh.name, len(sh.rows)-1, xlsxMaxRows-1, sh.name))
+		}
+	}
+
 	var js strings.Builder
 	enc := json.NewEncoder(&js)
 	enc.SetEscapeHTML(false)
@@ -953,42 +1000,17 @@ func writeRound(dir string, r *round) error {
 	if err := os.WriteFile(filepath.Join(dir, "round.json"), []byte(js.String()), 0o644); err != nil {
 		return err
 	}
-
-	rows := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id"}}
-	for _, p := range r.players {
-		rows = append(rows, append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...))
-	}
-	if err := writeCSV(filepath.Join(dir, "players.csv"), rows); err != nil {
-		return err
-	}
-
-	rows = [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch"}}
-	for _, p := range r.positions {
-		yaw, pitch := "", ""
-		if p.hasAim {
-			yaw, pitch = num(p.yaw), num(p.pitch)
+	for _, sh := range sheets {
+		if err := writeCSV(filepath.Join(dir, sh.name+".csv"), sh.rows); err != nil {
+			return err
 		}
-		rows = append(rows, []string{num(p.t), p.label, num(p.x), num(p.y), num(p.z), yaw, pitch})
-	}
-	if err := writeCSV(filepath.Join(dir, "positions.csv"), rows); err != nil {
-		return err
-	}
-
-	rows = [][]string{{"t", "type", "player", "target", "weapon", "weapon_id", "headshot", "confidence"}}
-	for _, e := range r.events {
-		rows = append(rows, []string{num(e.t), e.kind, e.player, e.target, e.weapon, e.weaponID, e.headshot, e.confidence})
 	}
 	if r.personal != nil {
 		if err := writeIdentity(dir, r.personal); err != nil {
 			return err
 		}
 	}
-	for name, t := range r.extraTables() {
-		if err := writeCSV(filepath.Join(dir, name), t); err != nil {
-			return err
-		}
-	}
-	return writeCSV(filepath.Join(dir, "events.csv"), rows)
+	return writeXLSX(filepath.Join(dir, "round.xlsx"), book)
 }
 
 func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }

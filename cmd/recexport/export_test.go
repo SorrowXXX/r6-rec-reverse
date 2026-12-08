@@ -1,11 +1,14 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/binary"
 	"encoding/csv"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -686,11 +689,11 @@ func TestExportHasNoIdentity(t *testing.T) {
 		text := rel
 		if !d.IsDir() {
 			files++
-			b, err := os.ReadFile(path)
+			b, err := fileText(path)
 			if err != nil {
 				return err
 			}
-			text += "\n" + string(b)
+			text += "\n" + b
 		}
 		for _, s := range secrets {
 			if strings.Contains(strings.ToLower(text), strings.ToLower(s)) {
@@ -702,7 +705,7 @@ func TestExportHasNoIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 4 * (9 + len(worldHeaders)); files != want {
+	if want := 4 * (10 + len(worldHeaders)); files != want {
 		t.Errorf("%d files written, want %d", files, want)
 	}
 	// Control: the secrets are in the input, so the search above can find them.
@@ -988,5 +991,182 @@ func TestDropModeFallsBackToDocuments(t *testing.T) {
 	want := filepath.Join(home, "Documents", "MatchReplay-export")
 	if _, err := os.Stat(filepath.Join(want, "match-01", "round-01", "players.csv")); err != nil {
 		t.Errorf("no result in %s: %v", want, err)
+	}
+}
+
+// fileText is the content of a written file; for round.xlsx, the text of every
+// part of the zip, so that a search sees what Excel shows.
+func fileText(path string) (string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil || filepath.Ext(path) != ".xlsx" {
+		return string(b), err
+	}
+	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		return "", err
+	}
+	var all strings.Builder
+	for _, f := range z.File {
+		all.WriteString(f.Name + "\n")
+		rc, err := f.Open()
+		if err != nil {
+			return "", err
+		}
+		part, err := io.ReadAll(rc)
+		rc.Close()
+		if err != nil {
+			return "", err
+		}
+		all.Write(part)
+	}
+	return all.String(), nil
+}
+
+// readXLSX reads back the sheets of a workbook written by writeXLSX.
+func readXLSX(t *testing.T, path string) (names []string, sheets [][][]string) {
+	t.Helper()
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	part := func(name string) []byte {
+		for _, f := range z.File {
+			if f.Name == name {
+				rc, err := f.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer rc.Close()
+				b, err := io.ReadAll(rc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return b
+			}
+		}
+		t.Fatalf("%s: no part %s", path, name)
+		return nil
+	}
+	var wb struct {
+		Sheets []struct {
+			Name string `xml:"name,attr"`
+		} `xml:"sheets>sheet"`
+	}
+	if err := xml.Unmarshal(part("xl/workbook.xml"), &wb); err != nil {
+		t.Fatal(err)
+	}
+	for i, sh := range wb.Sheets {
+		names = append(names, sh.Name)
+		var ws struct {
+			Rows []struct {
+				N     int `xml:"r,attr"`
+				Cells []struct {
+					Ref  string `xml:"r,attr"`
+					Type string `xml:"t,attr"`
+					V    string `xml:"v"`
+					T    string `xml:"is>t"`
+				} `xml:"c"`
+			} `xml:"sheetData>row"`
+		}
+		if err := xml.Unmarshal(part(fmt.Sprintf("xl/worksheets/sheet%d.xml", i+1)), &ws); err != nil {
+			t.Fatal(err)
+		}
+		var rows [][]string
+		for k, r := range ws.Rows {
+			if r.N != k+1 {
+				t.Fatalf("%s: row %d numbered %d", sh.Name, k+1, r.N)
+			}
+			var row []string
+			for _, c := range r.Cells {
+				col := 0
+				for _, ch := range strings.TrimRight(c.Ref, "0123456789") {
+					col = col*26 + int(ch-'A'+1)
+				}
+				for len(row) < col-1 {
+					row = append(row, "")
+				}
+				switch c.Type {
+				case "inlineStr":
+					row = append(row, c.T)
+				case "b":
+					row = append(row, map[string]string{"1": "true", "0": "false"}[c.V])
+				default:
+					row = append(row, c.V)
+				}
+			}
+			rows = append(rows, row)
+		}
+		sheets = append(sheets, rows)
+	}
+	return names, sheets
+}
+
+func TestXLSXHasEveryTable(t *testing.T) {
+	_, out, _ := exportFixture(t)
+	dir := filepath.Join(out, "match-01", "round-01")
+	names, sheets := readXLSX(t, filepath.Join(dir, "round.xlsx"))
+	csvs, err := filepath.Glob(filepath.Join(dir, "*.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) != len(csvs) || names[0] != "events" || names[1] != "players" || names[2] != "positions" {
+		t.Fatalf("sheets %v for %d CSV files", names, len(csvs))
+	}
+	for i, name := range names {
+		want := readCSV(t, filepath.Join(dir, name+".csv"))
+		got := sheets[i]
+		if len(got) != len(want) {
+			t.Errorf("%s: %d rows, CSV has %d", name, len(got), len(want))
+			continue
+		}
+		for k := range want {
+			w := want[k]
+			for len(w) > 0 && w[len(w)-1] == "" {
+				w = w[:len(w)-1]
+			}
+			if !reflect.DeepEqual(got[k], w) && !(len(got[k]) == 0 && len(w) == 0) {
+				t.Errorf("%s row %d: %q, CSV has %q", name, k+1, got[k], w)
+				break
+			}
+		}
+	}
+}
+
+func TestXLSXCells(t *testing.T) {
+	for _, c := range []struct {
+		in        string
+		num, long bool
+	}{
+		{"0", true, false}, {"-12.5", true, false}, {"81.264", true, false},
+		{"431308949290", true, true}, {"99999999999", true, false}, {"123456789012345", true, true},
+		{"1234567890123456", false, false}, // 16 digits: Excel would round it
+		{"007", false, false}, {"1e5", false, false}, {"P1", false, false}, {"", false, false}, {"-", false, false}, {"1.", false, false},
+	} {
+		if num, long := cellNumber(c.in); num != c.num || long != c.long {
+			t.Errorf("cellNumber(%q) = %v, %v", c.in, num, long)
+		}
+	}
+	for j, want := range map[int]string{0: "A", 25: "Z", 26: "AA", 27: "AB", 701: "ZZ", 702: "AAA"} {
+		if got := column(j); got != want {
+			t.Errorf("column(%d) = %s, want %s", j, got, want)
+		}
+	}
+	if got := xmlText("a<b>&\"c\x01\td"); got != "a&lt;b&gt;&amp;&quot;c\td" {
+		t.Errorf("xmlText: %q", got)
+	}
+}
+
+func TestXLSXIsTheSameEachTime(t *testing.T) {
+	sheets := []sheet{{"events", [][]string{{"t", "type"}, {"1.5", "kill"}}}, {"it's", [][]string{{"a"}}}}
+	var a, b bytes.Buffer
+	if err := encodeXLSX(&a, sheets); err != nil {
+		t.Fatal(err)
+	}
+	if err := encodeXLSX(&b, sheets); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a.Bytes(), b.Bytes()) {
+		t.Error("two encodings of the same tables differ")
 	}
 }
