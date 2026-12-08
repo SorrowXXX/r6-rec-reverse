@@ -58,7 +58,7 @@ var knownHashes = map[uint32]knownHash{
 	0x8F0292B5: {"kill: reserved (always 0)", Confirmed},
 	0x37BF3E90: {"TickerLogType (kill-type marker, H-120)", Confirmed},
 	0x0B64ADA5: {"kill: reserved (always 0)", Confirmed},
-	0x6C463718: {"TimerInMilliseconds (countdown, ms; not elapsed time, H-113)", Probable},
+	0x6C463718: {"TimerInMilliseconds (countdown, ms; floor / 1000 = TimerInSeconds, H-574)", Confirmed},
 	0x2219EC10: {"kill: sub-stream flag", Confirmed},
 	0x5BC4BC84: {"TickerItemState (H-113)", Probable},
 	0xEDB81094: {"kill: extra enum A", Probable},
@@ -84,7 +84,7 @@ var knownHashes = map[uint32]knownHash{
 	0x44186B66: {"Count", Probable},
 
 	// Per-entity catalogue (pass 0 guesses, renamed by pass 1/3 when a name exists).
-	0xA374F4B6: {"entity tick / sequence counter", Probable},
+	0xA374F4B6: {"SpreadPixelAmount (WeaponReticleViewModel, H-577)", Probable},
 	0xA80080B0: {"CanDisplayReticle (H-120)", Probable},
 	0xD373835C: {"ProgressRatio", Probable},
 	0x54E5D055: {"RefillRatio", Probable},
@@ -243,7 +243,7 @@ var knownHashes = map[uint32]knownHash{
 	// Pass 2, probable names (H-112 reference properties "...VM", H-113 value
 	// properties named in the context of their class; data/hashes.csv).
 	0xD67FD11E: {"PrimaryAmmoVM", Probable},
-	0x16579CD1: {"GameObjectVM", Probable},
+	0x16579CD1: {"GameObjectVM (H-570)", Confirmed},
 	0xD261B018: {"DronesVM", Probable},
 	0xF7B590D8: {"SecondaryGadgetVM", Probable},
 	0x83409903: {"SecondaryWeaponVM", Probable},
@@ -254,35 +254,35 @@ var knownHashes = map[uint32]knownHash{
 	0x5C23374C: {"EffectsVM", Probable},
 	0xF26A5B2C: {"MarkerDataVM", Probable},
 	0xFC9154BD: {"MatchVM", Probable},
-	0xFBC3463E: {"MatchTimerVM", Probable},
+	0xFBC3463E: {"MatchTimerVM (H-570)", Confirmed},
 	0xC68869CD: {"EnemyTeamVM", Probable},
 	0x667AA21D: {"LocalPlayerTeamVM", Probable},
 	0x016DEE40: {"AssociatedVM", Probable},
 	0x34C6389B: {"WorldWeaponVM", Probable},
-	0x39E5D1E8: {"PlayerLoadoutVM", Probable},
-	0x3C8A7831: {"DangerIndicatorsVM", Probable},
+	0x39E5D1E8: {"PlayerLoadoutVM (H-570)", Confirmed},
+	0x3C8A7831: {"DangerIndicatorsVM (H-570)", Confirmed},
 	0x70F8082E: {"EffectIndicatorsVM", Probable},
 	0x86BA476F: {"HitIndicatorsVM", Probable},
 	0xFEBFF314: {"GrenadeIndicatorsVM", Probable},
 	0xA24F989A: {"SpawnedDronesVM", Probable},
 	0xC7A0D64C: {"OperatorAbilityVM", Probable},
 	0xCA8DC027: {"GameModeInteractionVM", Probable},
-	0x49EC7D97: {"SpawnLocationVoteVM", Probable},
-	0x895EF590: {"TeamSpawnLocationVoteVM", Probable},
+	0x49EC7D97: {"SpawnLocationVoteVM (H-570)", Confirmed},
+	0x895EF590: {"TeamSpawnLocationVoteVM (H-570)", Confirmed},
 	0x872827D8: {"ControllableCamerasVM", Probable},
-	0x9DD9F75E: {"FriendlyFireFeedbackVM", Probable},
-	0x326B457E: {"RoundsHistoryVM", Probable},
-	0xD1D14B6E: {"OperatorBanningVM", Probable},
+	0x9DD9F75E: {"FriendlyFireFeedbackVM (H-570)", Confirmed},
+	0x326B457E: {"RoundsHistoryVM (H-570)", Confirmed},
+	0xD1D14B6E: {"OperatorBanningVM (H-570)", Confirmed},
 	0x039758B9: {"Operators", Probable},
 	0x2ED0C5D7: {"Operator", Probable},
 	0x22747CC0: {"Messages", Probable},
-	0x1AB28332: {"OperatorInfo", Probable},
+	0x1AB28332: {"OperatorInfo (H-570)", Confirmed},
 	0x29AA7AA5: {"Detail", Probable},
 	0x8562838A: {"Reticle", Probable},
 	0xD2328680: {"Foreground", Probable},
 	0xF335B780: {"Background", Probable},
 	0xEED1A8C2: {"HackingDroneInfo", Probable},
-	0x2A042DC1: {"RoundsHistory", Probable},
+	0x2A042DC1: {"RoundsHistory (H-570)", Confirmed},
 	0x8ED4EF7A: {"SortedPlayers", Probable},
 	0xC72F2AB6: {"OperatorCard", Probable},
 	0x33CB7D0A: {"GameModeViewModel", Probable},
@@ -688,6 +688,10 @@ const (
 	secC1C2    = 0xC1C2B926 // MarkerChannel: 59-byte located events (H-314)
 	sec6742    = 0x67425EBE // DeferredChannel: always empty
 	sec1C78    = 0x1C78F6E3 // WorldChannel: 3..7 bytes of state
+	// secEntityV4 is the V4 container's entity kind (Y6S1): one stream per
+	// entity, its registry baseline the SPAWN, its timed records bare
+	// packets (format.FrameUpdateV4). Channel name not known.
+	secEntityV4 = 0x97324344
 )
 
 // sectionAlias gives the channel name of each section hash (H-110).
@@ -832,6 +836,8 @@ const (
 // Y9S4-Y11S3 player/weapon hashes that satisfy the two-sub-block invariant
 // n1 + n2 + 8 == len_after_hash && n2 % 8 == 0 (H-238, H-501 Pass B validated).
 var knownPBlockHashes = map[uint32]bool{
+	0x37D9254C: true, // Y10S3 player (N=176, H-453)
+	0x8B294F62: true, // Y9S2 player (N=251, H-454)
 	0x1DA01F18: true, // Y11S4 player (N=187)
 	0x2405010A: true, // Y11S3 player (N=184)
 	0x93FD52AC: true, // Y11S2 player (N=182)
@@ -1091,6 +1097,174 @@ var playerBlockFieldsY11S3 = []struct {
 	{672, "operator kit duration", levelProbable},
 }
 
+// playerBlockFieldsY10S3: words of the 705-byte Y10S3 player block 0x37D9254C
+// (H-453, offsets after the block hash). Sub-block 1 = [u32 677][677 B],
+// sub-block 2 = [u32 16][2 x u64]; the hash is CRC-32 of 16 x 176 zero bytes
+// (176 schema variables, H-455). Decoded words were checked against
+// another component of the record; the aim pitch (+212) is added by gAnimBlock
+// when loco (+92) is 0.
+var playerBlockFieldsY10S3 = []struct {
+	Off   int
+	Name  string
+	Level level
+}{
+	{8, "death marker (= loco 6 on 42 911 / 42 911 blocks; health <= 0 at all 2 748 dead blocks)", levelDecoded},
+	{28, "stance u32 (0 stand, 1 crouch, 2 prone; = player D bit 15 on 34 126 / 34 126)", levelDecoded},
+	{32, "death state word {4, 11} (non-zero only on dead blocks: 2 096 / 2 096)", levelProbable},
+	{36, "rappel latched state {1 on rope, 2 after}: 0 before the first rappel (29 692 / 29 692; as Y9S2 +708)", levelProbable},
+	{44, "last hit damage type (changes only with the hit zone)", levelProbable},
+	{48, "target speed (r = 0.544 vs position speed)", levelProbable},
+	{52, "movement direction deg (r = 0.907 vs body yaw - heading)", levelProbable},
+	{56, "last hit side (changes only with the hit zone)", levelProbable},
+	{60, "last hit zone (changes at 15 of 18 health drops; 1 head, 8/9 torso at death)", levelProbable},
+	{64, "item id (207 reinforcement, 213 defuser; non-zero with the category)", levelProbable},
+	{68, "item phase (12 placing)", levelProbable},
+	{72, "item category (1 throw, 7 drone, 8 deploy)", levelProbable},
+	{88, "id of the object picked up (213 defuser; non-zero only with no item held: 291 / 291)", levelProbable},
+	{92, "locomotion state (0 ground, 5 observation tool, 6 dead, 12 rappel; 6 = death marker 100 %)", levelDecoded},
+	{96, "observation tool phase (2 on 1 972 / 1 972 loco-5 blocks)", levelProbable},
+	{108, "weapon ready blend (0 at death)", levelProbable},
+	{112, "equipped weapon blend (0 at death)", levelProbable},
+	{116, "hands state (2 on every block with a reload phase)", levelProbable},
+	{120, "locomotion / rappel graph sub-state (9 default, 1 / 3 / 4 / 6 on rappel)", levelProbable},
+	{124, "movement gait phase (0 iff gait 0)", levelProbable},
+	{156, "rappel latched param A (zero until the first rappel, with +488)", levelProbable},
+	{160, "rappel latched param B (zero until the first rappel, with +488)", levelProbable},
+	{164, "weapon swap phase (2 before, 1 at 57 / 61 weapon class changes)", levelProbable},
+	{168, "lean target angle {-90, 0, +90} (= player D bit 16: 1 left, 2 right)", levelDecoded},
+	{172, "gait (0 idle .. 4 sprint; mean speed rises 0 -> 4)", levelProbable},
+	{220, "loco 1 sub-state {1, 2, 3} (non-zero only with loco 1: 231 / 231)", levelProbable},
+	{232, "torso aim-to-body yaw twist deg (within 2 deg of body yaw - aim yaw on 91.7 % of 1 667 blocks with a 5..30 deg twist)", levelProbable},
+	{236, "stance blend (1 - stance on 95.7 %)", levelProbable},
+	{256, "ADS transition time (different value sets with the ADS flag on and off)", levelProbable},
+	{260, "ADS flag f32 mirror (= +332 on 42 911 / 42 911)", levelProbable},
+	{272, "melee action state {5, 6} (as Y9S2 +684 / Y11S4 +0x120)", levelProbable},
+	{312, "horizontal speed (r = 0.735 vs position speed)", levelProbable},
+	{316, "movement direction copy (r = 0.905)", levelProbable},
+	{328, "ADS state {1 ADS, 2 hip} (93.9 % with the ADS flag)", levelProbable},
+	{332, "ADS flag {0, 1}", levelProbable},
+	{352, "item / action transition time s (105 / 118 changes with an item or weapon event; value set of Y9S2 +36)", levelProbable},
+	{372, "item action timer (12 / 12 changes with an item event)", levelProbable},
+	{380, "vertical speed (r = 0.479 vs position vz)", levelProbable},
+	{396, "request-state CRC (NotRequested / Requested, same two values as Y11S4)", levelProbable},
+	{404, "foot stride phase {1, 2}", levelProbable},
+	{408, "yaw angular speed, opposite sign (r = -0.781 vs aim yaw rate)", levelProbable},
+	{416, "weapon class of the held weapon (fire mode fixed per class)", levelProbable},
+	{452, "timed interaction block flag (with +456 / +460)", levelProbable},
+	{456, "timed interaction block id {24, 26}", levelProbable},
+	{460, "timed interaction block duration f32", levelProbable},
+	{468, "rappel latched state: 0 before the first rappel (29 692 / 29 692), -1 after (13 033 / 13 219; as Y9S2 +704)", levelProbable},
+	{472, "ADS blend 0..1 (mean 0.06 hip, 0.92 ADS)", levelProbable},
+	{476, "leaning flag (= lean != 0 on 42 911 / 42 911)", levelProbable},
+	{488, "ever-rappelled flag A (0 before, 1 from the first rappel: 0 resets in 13 219 blocks)", levelProbable},
+	{496, "melee sub-state (non-zero exactly with +272)", levelProbable},
+	{500, "melee target id: 0 before the first melee, -1 after it (3 460 / 3 460)", levelProbable},
+	{504, "health / mobility scalar (0.5 dead or injured, 1.0 otherwise)", levelProbable},
+	{516, "ever-rappelled flag B (= +488)", levelProbable},
+	{524, "rappel latched param E (0 before the first rappel: 29 692 / 29 692)", levelProbable},
+	{528, "rappel latched flag (0 before the first rappel)", levelProbable},
+	{532, "rappel latched param C (zero until the first rappel)", levelProbable},
+	{536, "rappel latched param D (zero until the first rappel)", levelProbable},
+	{552, "vault type {1, 2} (non-zero exactly when loco = 4: 290 / 290)", levelProbable},
+	{572, "weapon action duration s (900 / 908 changes with a class, swap, reload or fire phase change; 2.5 % base rate)", levelProbable},
+	{584, "f32 1.0 -> 0.0 at death (42 911 / 42 911)", levelProbable},
+	{592, "firing / recoil cycle phase {1, 2, 3} (non-zero with a firearm in hand, hands 1 / 3: 2 226 / 2 239)", levelProbable},
+	{596, "fire mode of the held weapon (0 automatic, 3 semi; fixed per class)", levelProbable},
+	{600, "paired 0.833 s transition timing A (same values as Y11S4)", levelProbable},
+	{604, "paired 0.833 s transition timing B (same values as Y11S4)", levelProbable},
+	{632, "reload phase (non-zero only with hands = 2)", levelProbable},
+}
+
+// playerBlockFieldsY9S2: words of the 1005-byte Y9S2 player block 0x8B294F62
+// (H-454, offsets after the block hash). Sub-block 1 = [u32 953][953 B],
+// sub-block 2 = [u32 40][5 x u64]; 251 schema variables (H-455).
+// The aim pitch (+588) is added by gAnimBlock when loco (+680) is 0.
+var playerBlockFieldsY9S2 = []struct {
+	Off   int
+	Name  string
+	Level level
+}{
+	{4, "horizontal speed (r = 0.637 vs position speed)", levelProbable},
+	{12, "ADS flag {0, 1} (ADS state +292 = 1 on 38 345 / 38 345)", levelProbable},
+	{16, "f32 1.0, 0.0 iff gait 4 (sprint) on 156 693 / 156 693", levelProbable},
+	{20, "weapon action duration s (3 149 / 3 163 changes with a class, swap, reload, fire or hands change; base 2.7 %; as Y10S3 +572)", levelProbable},
+	{24, "leaning flag (= lean != 0 on 156 693 / 156 693)", levelProbable},
+	{28, "lean target angle {-90, 0, +90} (= player D bit 16 in 1 059 / 1 061 records with both)", levelDecoded},
+	{32, "leaning flag f32 mirror", levelProbable},
+	{36, "item / action transition time s (369 / 433 changes with an item or weapon event, base 0.4 %; value set of Y10S3 +352)", levelProbable},
+	{52, "ADS flag f32 mirror (= +12 on 156 693 / 156 693)", levelProbable},
+	{56, "yaw angular speed, opposite sign (r = -0.647 vs aim yaw rate; = +600)", levelProbable},
+	{68, "ADS transition time (different value sets with the ADS flag on and off)", levelProbable},
+	{80, "weapon ready blend (0 at 2 813 / 2 837 dead blocks)", levelProbable},
+	{84, "equipped weapon blend (0 at 2 813 / 2 837 dead blocks)", levelProbable},
+	{120, "last hit side {1..4} (37 of 46 changes at a player D bit 10 change; non-zero exactly with +124: 24 737 / 24 737)", levelProbable},
+	{124, "last hit zone (53 of 102 changes at a player D bit 10 change)", levelProbable},
+	{132, "last hit damage type (27 of 31 changes at a player D bit 10 change)", levelProbable},
+	{136, "item / gadget cycle state 4 -> 1 -> 3 -> 2 (33 / 36 changes with a weapon event)", levelProbable},
+	{140, "death state word {4, 6, 11} (1 652 of 1 673 such values on dead blocks; as Y10S3 +32)", levelProbable},
+	{144, "movement direction deg (r = 0.848 vs body yaw - heading)", levelProbable},
+	{152, "death marker (= loco 6 on 156 693 / 156 693)", levelDecoded},
+	{168, "target speed (rises with gait 0..4; r = 0.650 vs position speed, rolled control 0.000)", levelProbable},
+	{180, "torso aim-to-body yaw twist deg (within 2 deg of body yaw - aim yaw on 71.6 % of 7 371 blocks with a 5..30 deg twist)", levelProbable},
+	{184, "rappel latched param C (zero exactly when +720 is: 156 693 / 156 693)", levelProbable},
+	{188, "rappel latched param D (zero exactly when +720 is)", levelProbable},
+	{200, "idle / walk flag (gait 0 / 1 on 31 449 / 32 111; 3 107 / 4 667 changes with a gait change, base 6.4 %)", levelProbable},
+	{224, "f32 1.0 only with hands = 3 (4 226 / 4 226)", levelProbable},
+	{228, "vault sub-flag (non-zero only with loco 4: 266 / 266)", levelProbable},
+	{236, "melee target id: 0 before the first melee, -1 after it (20 322 / 20 322; as Y11S4 +0x204)", levelProbable},
+	{240, "pitch angular speed, opposite sign (r = -0.811 vs aim pitch rate, rolled control 0.001)", levelProbable},
+	{244, "stance blend (1 - stance on 97.5 %)", levelProbable},
+	{268, "observation tool phase (2 on 12 080 / 12 143 loco-5 blocks)", levelProbable},
+	{280, "weapon class constant f32 {0, 22, 29, 45} (one value per weapon class +836 on 156 625 / 156 693)", levelProbable},
+	{292, "ADS state {1 ADS, 2 hip}", levelProbable},
+	{308, "object id while loco = 1 (202, 300, 532; non-zero exactly with loco 1: 1 166 / 1 166)", levelProbable},
+	{312, "locomotion transition param (25 / 27 changes with a loco change)", levelProbable},
+	{316, "loco 1 sub-state {1, 2, 3} (non-zero only with loco 1: 773 / 773)", levelProbable},
+	{320, "death sub-state (non-zero only with loco 6: 262 / 262)", levelProbable},
+	{324, "item id (207 reinforcement, 213 defuser; non-zero with the category)", levelProbable},
+	{336, "f32 1.0 exactly while fire phase +840 is 1 or 2 (156 693 / 156 693)", levelProbable},
+	{372, "foot stride phase {1, 2}", levelProbable},
+	{428, "item phase timer (31 / 31 changes with an item event, base 0.4 %)", levelProbable},
+	{444, "melee sub-state {1, 2} (non-zero exactly with +684: 156 692 / 156 693; as Y11S4 +0x200)", levelProbable},
+	{500, "weapon-specific f32 0.5 (non-zero only with weapon class 8 or 2: 5 575 / 5 575)", levelProbable},
+	{536, "health / mobility scalar (0.5 on every dead block, 1.0 otherwise mostly)", levelProbable},
+	{580, "movement direction copy (r = 0.853)", levelProbable},
+	{584, "torso twist copy (= +180 on every block)", levelProbable},
+	{600, "yaw angular speed copy (= +56)", levelProbable},
+	{608, "request-state CRC (same two values as Y10S3 and Y11S4)", levelProbable},
+	{612, "vertical speed (r = 0.411 vs position vz)", levelProbable},
+	{636, "movement gait phase (0 only with gait 0)", levelProbable},
+	{640, "gait (0 idle .. 4 sprint; median speed rises 0 -> 4)", levelProbable},
+	{680, "locomotion state (0 ground, 5 observation tool, 6 dead, 12 rappel)", levelDecoded},
+	{684, "melee action state {5, 6, 7} (ADS 0 and hands 1 at all 18 starts; as Y11S4 +0x120)", levelProbable},
+	{692, "paired 0.833 s transition timing A (same values as Y10S3 / Y11S4)", levelProbable},
+	{696, "paired 0.833 s transition timing B", levelProbable},
+	{700, "locomotion / rappel graph sub-state (9 default, 1 / 3 / 4 on rappel)", levelProbable},
+	{704, "rappel latched state: 0 before the first rappel (116 176 / 116 176), -1 after (39 197 / 40 517)", levelProbable},
+	{708, "rappel latched state {1 on rope, 2 after}: 0 before the first rappel; 41 / 46 changes with a loco change", levelProbable},
+	{720, "ever-rappelled flag (0 before, 1 from the first rappel: 0 resets in 40 517 blocks)", levelProbable},
+	{724, "rappel latched param A (zero exactly when +720 is)", levelProbable},
+	{728, "rappel latched param B (zero exactly when +720 is)", levelProbable},
+	{756, "item action flag {1, 2} (33 / 33 changes with an item event)", levelProbable},
+	{760, "item phase (12 placing; non-zero with the item id)", levelProbable},
+	{764, "item category (1 throw, 7 drone, 8 deploy; non-zero with the item id)", levelProbable},
+	{812, "stance u32 (0 stand, 1 crouch, 2 prone; = player D bit 15 in 435 / 435 records with both)", levelDecoded},
+	{832, "hands state (2 on every block with a reload phase)", levelProbable},
+	{836, "weapon class of the held weapon", levelProbable},
+	{840, "firing / recoil cycle phase {1, 2, 3} (non-zero with hands 1 / 3: 9 468 / 9 499)", levelProbable},
+	{844, "weapon swap phase (2 before, 1 at 73 / 121 weapon class changes)", levelProbable},
+	{848, "reload phase (non-zero only with hands = 2)", levelProbable},
+	{856, "weapon-specific f32 (non-zero exactly with +500)", levelProbable},
+	{864, "fire mode of the held weapon (0 automatic, 3 semi)", levelProbable},
+	{876, "ADS blend 0..1 (mean 0.03 hip, 0.92 ADS)", levelProbable},
+	{888, "vault type {1, 2, 3} (non-zero exactly when loco = 4: 1 095 / 1 095)", levelProbable},
+	{892, "state-name CRC: second value exactly when loco = 14 (370 / 370)", levelProbable},
+	{908, "team role 3 attack / 4 defence (fixed per pawn 45 / 45; rappel 13 / 20 vs 0 / 25 pawns, reinforce 0 vs 15)", levelProbable},
+	{920, "item 532 duration f32 (non-zero only with item 532: 390 / 391)", levelProbable},
+	{924, "item 532 state (non-zero exactly with +920)", levelProbable},
+	{952, "f32 1.0 -> 0.0 at death (2 835 / 2 837 dead blocks, never alive)", levelProbable},
+}
+
 // weaponBlockHash / weaponBlockHashY11S4: weapon block of P packets (H-228, H-237, H-501).
 const (
 	weaponBlockHash      = 0xAA075363 // Y11S1 (72 B)
@@ -1330,6 +1504,13 @@ var fxParamHashes = map[uint32]level{
 	0x60C808E6: levelProbable, // list 7 kind 3 world position op
 	0x17CF3870: levelProbable, // list 7 kind 3 world position op
 	0x06886AFA: levelProbable, // list 7 kind 3 world position op
+	// H-563 IEEE CRC-32 names (probable: one search hit each, values fit).
+	0x3318D90A: levelProbable, // FX_TEAM (lists 2/3, values 3/4/5)
+	0x62991771: levelProbable, // FX_RADIUS (list 3, 0..4.3)
+	0x57D02982: levelProbable, // FX_DAMAGE_TYPE (list 2, int)
+	0xCDA3B1E6: levelProbable, // FX_BULLET_TRACER_START (list 4, world XYZ)
+	0x912725D4: levelProbable, // FX_BULLET_TRACER_DISTANCE (list 3, 0..200 m)
+	0xD4CD6F49: levelProbable, // FX_WEAPON_ADS_RATIO (list 3, 0..1)
 }
 
 // listRootOriginHash: Lists L item 0x02325860 = SOCKET_ATT_Gun3rd (H-239, H-502).
@@ -1348,3 +1529,54 @@ var (
 	d3d6aSize    = map[int]int{0: 36, 2: 12, 3: 12, 4: 24, 5: 24, 1: 7}
 	d3d6aB7Kinds = map[byte]int{1: 34, 2: 6, 3: 41}
 )
+
+// pBlockField is one aligned word of a P-block sub-block 1 (offset from the
+// block body, after its schema hash).
+type pBlockField struct {
+	Off   int
+	Name  string
+	Level level
+}
+
+// preY10PlayerBlock gives the measured words of the pre-Y9S2 player blocks
+// (H-527): the block body size, its sub-block 1 length and the fields.
+type preY10PlayerBlock struct {
+	Size, N1 int
+	Fields   []pBlockField
+}
+
+// preY10PlayerFields returns the words shared by the three pre-Y9S2 player
+// schemas; vault, death f32 and rappel words move with the schema.
+func preY10PlayerFields(vault, deathF32, rappel int) []pBlockField {
+	return []pBlockField{
+		{0x004, "horizontal speed (r = +0.74 .. +0.87 vs transform speed)", levelProbable},
+		{0x018, "leaning flag u32 (r = 1.000 vs lean target != 0)", levelProbable},
+		{0x020, "leaning flag f32 (r = 1.000 vs lean target != 0)", levelProbable},
+		{0x034, "ADS f32 mirror (r = 1.000 vs ADS flag)", levelProbable},
+		{0x038, "yaw angular speed, opposite sign (r = -0.66 .. -0.87)", levelProbable},
+		{0x098, "death marker (r = 1.000 vs locomotion == 6)", levelProbable},
+		{0x10C, "observation-tool state (r = +0.81 .. +0.91 vs locomotion == 5)", levelProbable},
+		{0x124, "ADS state {1 = ADS, 2 = hip} (r = -0.95 .. -0.99 vs ADS flag)", levelProbable},
+		{vault, "vault state (r = +0.89 .. +0.97 vs locomotion == 4)", levelProbable},
+		{deathF32, "f32 1.0 -> 0.0 at the death (r = -0.70 .. -1.00 vs locomotion == 6)", levelProbable},
+		{rappel, "locomotion / rappel sub-state (r = -0.73 .. -0.94 vs locomotion == 12)", levelProbable},
+	}
+}
+
+var preY10PlayerBlocks = map[uint32]preY10PlayerBlock{
+	0x1A0F3C42: {960, 912, append(preY10PlayerFields(0x340, 0x380, 0x298), preY10BlockWords[0x1A0F3C42]...)}, // Y7S4-Y8S2
+	// Y8S4: not in format.AnimSchemas, so its base words are listed here
+	// (found by the same signatures: lean {-90, 0, 90}, stance {0, 1, 2}...).
+	0x1DDAF2A6: {976, 928, append(append(preY10PlayerFields(0x354, 0x394, 0x2A8),
+		pBlockField{0x00C, "ADS flag {0, 1}", levelProbable},
+		pBlockField{0x01C, "lean target angle {-90, 0, 90}", levelProbable},
+		pBlockField{0x0F4, "stance f32 (r = -0.972 vs stance u32)", levelProbable},
+		pBlockField{0x238, "ground aim pitch", levelProbable},
+		pBlockField{0x268, "movement gait phase (0 on 25 744 / 25 951 gait-0 blocks, H-528)", levelProbable},
+		pBlockField{0x26C, "gait (0.0 at +0x010 iff gait 4 on 50 896 / 50 896, H-528)", levelProbable},
+		pBlockField{0x294, "locomotion state", levelProbable},
+		pBlockField{0x308, "stance u32 {0, 1, 2}", levelProbable},
+		pBlockField{0x348, "ADS blend (r = +0.939 vs ADS flag)", levelProbable},
+	), preY10BlockWords[0x1DDAF2A6]...)},
+	0x9FF38C8F: {992, 944, append(preY10PlayerFields(0x364, 0x3A4, 0x2B0), preY10BlockWords[0x9FF38C8F]...)}, // Y8S3-Y9S1
+}

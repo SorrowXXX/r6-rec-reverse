@@ -199,8 +199,9 @@ func TestBoneAndP2HashesCRC32(t *testing.T) {
 }
 
 func TestPass5PaddingGuardrails(t *testing.T) {
-	// 1. FXChannel List 7 kind 3: +9 is u8 in {0..3}; +10..+24 is 15 B uninit padding
-	//    which MUST remain strictly levelFramed (never probable/decoded).
+	// 1. FXChannel List 7 kind 3: +9 is u8 in {0..3}; +10..+16 is 7 B uninit padding
+	//    which MUST remain strictly levelFramed (never probable/decoded); +17..+24
+	//    is the target entity ref (H-562), probable.
 	var fx bytes.Buffer
 	fx.WriteByte(0x80) // bit 7 only
 	var tmp [4]byte
@@ -211,8 +212,8 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	binary.LittleEndian.PutUint32(rec[1:], 99)         // instance id
 	binary.LittleEndian.PutUint32(rec[5:], 0x66B0F313) // FX_TEAMCOLOR
 	rec[9] = 2                                         // u8 type == 2
-	// Put nonzero junk in +10..+24 (uninit padding that old code misread as u32+h13+target)
-	for i := 10; i < 25; i++ {
+	// Put nonzero junk in +10..+16 (uninit padding that old code misread as u32+h13)
+	for i := 10; i < 17; i++ {
 		rec[i] = 0xAA
 	}
 	fx.Write(rec)
@@ -235,9 +236,14 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	if lv[5+9] != levelDecoded {
 		t.Fatalf("FX L7k3 +9 u8 type should be levelDecoded, got %v", lv[5+9])
 	}
-	for off := 10; off < 25; off++ {
+	for off := 10; off < 17; off++ {
 		if lv[5+off] > levelFramed {
 			t.Fatalf("FX L7k3 +%d uninit padding leaked level %v (want <= levelFramed)", off, lv[5+off])
+		}
+	}
+	for off := 17; off < 25; off++ {
+		if lv[5+off] != levelProbable {
+			t.Fatalf("FX L7k3 +%d target ref should be levelProbable, got %v", off, lv[5+off])
 		}
 	}
 
@@ -264,7 +270,8 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 			}
 		}
 	}
-	for off := 28; off < 36; off++ {
+	// +28 is a u8 0 on every record (H-620); +29..+35 are stale padding.
+	for off := 29; off < 36; off++ {
 		if slv[4+off] > levelFramed {
 			t.Fatalf("Sound L0 +%d padding leaked level %v (want <= levelFramed)", off, slv[4+off])
 		}
@@ -285,7 +292,8 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	}
 
 	// 4. Y11S4 Player P-block (0x1DA01F18, 722 B): stained 1-byte lanes and [0x2C2, 0x2D2) tail
-	//    must stay <= levelFramed, and malformed inner n1/n2 splits must not mark fields.
+	//    are never understood (framed, or constant when they hold their one value, H-600),
+	//    and malformed inner n1/n2 splits must not mark fields.
 	buildPkt := func(n1, n2 uint32) []byte {
 		var p bytes.Buffer
 		p.WriteByte(0x04) // S = 0x04 (block only)
@@ -323,13 +331,13 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	}
 	const blkBase = 7 // S(1) + len(2) + hash(4)
 	for _, off := range []int{0x018, 0x058, 0x059, 0x29C, 0x29D, 0x29E, 0x29F} {
-		if plv[blkBase+off] > levelFramed {
+		if plv[blkBase+off] > levelConstant {
 			t.Fatalf("player P-block stained lane +0x%03X leaked level %v", off, plv[blkBase+off])
 		}
 	}
 	for off := 0x2C2; off < 0x2D2; off++ {
-		if plv[blkBase+off] > levelFramed {
-			t.Fatalf("player P-block tail +0x%03X leaked level %v", off, plv[blkBase+off])
+		if plv[blkBase+off] != levelConstant {
+			t.Fatalf("player P-block zero tail +0x%03X is %v, want constant (H-452, H-600)", off, plv[blkBase+off])
 		}
 	}
 	// Malformed inner split n1=706, n2=8 (same total 722 B, shifts n2 header into tail).
@@ -337,7 +345,7 @@ func TestPass5PaddingGuardrails(t *testing.T) {
 	cpBad := &cur{b: badPkt, e: len(badPkt), o: &out{}}
 	gPacket(cpBad)
 	for _, sp := range cpBad.o.spans {
-		if sp.a >= blkBase && sp.l > levelFramed {
+		if sp.a >= blkBase && sp.l > levelConstant {
 			t.Fatalf("malformed player P-block (n1=706,n2=8) marked level %v at [%d,%d)", sp.l, sp.a, sp.z)
 		}
 	}

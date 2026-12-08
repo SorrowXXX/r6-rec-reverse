@@ -174,13 +174,19 @@ func TestFrameUpdateV4PlayerStateSection(t *testing.T) {
 	if !FrameUpdateV4(ClassPlayerV4, d) {
 		t.Error("player M=0x08 record did not frame")
 	}
-	// A block whose twin hash fields disagree must not frame.
+	// The block is a one-layer pose (DecodePoseV4): its two node hashes
+	// may differ, but a non-unit node quaternion with mismatched hashes
+	// frames under neither grammar.
 	bad := []byte{0x60, 0x73, 0x85, 0xFE, 0x08}
 	blk := stateBlockV4()
 	putU32(blk, 16, 0xDEADBEEF)
+	if !FrameUpdateV4(ClassPlayerV4, append(append([]byte(nil), bad...), blk...)) {
+		t.Error("state block with a distinct second hash did not frame")
+	}
+	putF32(blk, 48, 0.9)
 	bad = append(bad, blk...)
 	if FrameUpdateV4(ClassPlayerV4, bad) {
-		t.Error("state block with mismatched hashes framed")
+		t.Error("state block with a non-unit node quaternion framed")
 	}
 	// M=0xA8: [transform][event][extended state block].
 	d = transformOnlyRecord()
@@ -1856,9 +1862,11 @@ func TestFrameUpdateV4PlayerShortFormSuffix(t *testing.T) {
 	if !FrameUpdateV4(ClassPlayerV4, build(0xE8, event11V4(), stateBlockV4())) {
 		t.Error("player M=0xE8 short-form record did not frame")
 	}
-	// A state block whose twin hashes disagree must not frame.
+	// A state block with mismatched hashes and a non-unit node
+	// quaternion must not frame.
 	blk := stateBlockV4()
 	putU32(blk, 16, 0xDEADBEEF)
+	putF32(blk, 48, 0.9)
 	if FrameUpdateV4(ClassPlayerV4, build(0xC8, blk)) {
 		t.Error("short-form record with a mismatched state block framed")
 	}
