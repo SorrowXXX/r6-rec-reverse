@@ -1,0 +1,46 @@
+# Builds the recexport binaries on GitHub's machines, from the tagged source,
+# and prepares a DRAFT release: a maintainer reads it and publishes it by hand.
+# Each binary gets a signed build provenance (who built it, from which commit),
+# checkable with: gh attestation verify <file> --repo SorrowXXX/r6-rec-reverse
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write     # create the draft release
+  id-token: write     # sign the provenance
+  attestations: write # store the provenance
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.1" # pinned: the same version gives the same bytes
+          cache: false
+      - run: go test ./...
+      - run: ./scripts/build-release.sh dist
+      - name: Zip
+        run: |
+          cd dist
+          for d in recexport-*/; do d=${d%/}; cp ../LICENSE "$d/" 2>/dev/null || true; zip -qrX "$d.zip" "$d"; done
+          shasum -a 256 *.zip >> SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/recexport-*/recexport*
+            dist/*.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --draft --title "recexport $TAG" \
+            --notes-file docs/RELEASE_NOTES.md \
+            dist/*.zip dist/SHA256SUMS.txt
