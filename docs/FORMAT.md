@@ -195,7 +195,7 @@ is kind 3 of bit 7.
 
 Before Y8S2 the payload has no mask byte: the lists 0, 2, 3, 4, 5, 1, 6
 are always present in that order with the same record sizes, and there
-is no list 7 (H-452, probable; `DecodeFXSpawnsVersioned` selects by code).
+is no list 7 (H-481, probable; `DecodeFXSpawnsVersioned` selects by code).
 
 List 7 is the life cycle of **effect instances** (pass 2, H-327, structure
 validated on 24 rounds; meaning "render effect" not tested):
@@ -362,7 +362,7 @@ entry payload = [u16 n] n × record
 record        = [entity ref u64][size u32][archetype u32 0xFE8573xx][body: size-4 bytes]   (H-001)
 ```
 
-Before the u32 switch the size field is u16 (H-451, probable):
+Before the u32 switch the size field is u16 (H-480, probable):
 `record = [entity ref u64][size u16][archetype u32][body: size-4 bytes]`.
 u16 is measured up to code 8211379 (Y9S1) and u32 from code 8365666
 (a Y9S2 beta build); `format.WalkEntitiesU16` and
@@ -1420,7 +1420,7 @@ The uncompressed prefix before the zstd frames in Y8S4+ (Dissect v8) is a 6-sect
 
 Each Directory entry is 36 bytes (`[id u32][offset u64][size u64][size_copy u64][u32][u32]`). Each backing starts with `mode u32` (`0` = direct uncompressed range export; `1` = contiguous `200VRPMC` zstd envelopes). This explains the pass-1 file model (`H-300`): prelude blocks are registry `BasePayload`s with deterministic channel hashes in `registry_meta`; `(0, N, x, 0)` is `BlockPayload`'s `[first_frame u32][last_frame u32][stream_count u64]`; section `(a, b)` is `stream.key u64`; entry `flags=0` is the high u32 of `size u64`; and `frame` indexes the Frame Time Table (`seconds f64`).
 
-The Y6S1 files (code 6185636) use an earlier envelope, V4 (H-453, probable): the same concatenated 256 KiB zstd frames and trailer table, but a different trailer magic (`49 CC D5 76 F4 05 5A 22`), a frame time table of `(seconds f64, frame u32)` pairs, no history section, and per-entity streams under kind `0x97324344` instead of a merged EntityChannel; the V4 entity records themselves are H-454 (spawn, probable) and H-455 (updates, framed).
+The Y6S1 files (code 6185636) use an earlier envelope, V4 (H-482, probable): the same concatenated 256 KiB zstd frames and trailer table, but a different trailer magic (`49 CC D5 76 F4 05 5A 22`), a frame time table of `(seconds f64, frame u32)` pairs, no history section, and per-entity streams under kind `0x97324344` instead of a merged EntityChannel; the V4 entity records themselves are H-483 (spawn, probable) and H-484 (updates, framed).
 
 ### `ControllerChannel` 3-season bit layouts (Y11S1 / Y11S3 / Y11S4, H-411)
 
