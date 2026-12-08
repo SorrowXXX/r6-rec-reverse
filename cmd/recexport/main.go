@@ -5,6 +5,10 @@
 //
 //	recexport [-hz 10] [-with-identity] -o <output folder> <replay folder or .rec file>…
 //
+// Without -o, the result goes to a new folder next to the first input, named
+// "<input>-export". On Windows this lets a user drop the replay folder onto
+// recexport.exe; the window then stays open until Enter is pressed.
+//
 // Output: <output folder>/match-01/round-01/{round.json,players.csv,positions.csv,events.csv}
 package main
 
@@ -25,8 +29,23 @@ import (
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	code := run(os.Args[1:], os.Stdout, os.Stderr)
+	waitIfOwnWindow(os.Stdout)
+	os.Exit(code)
 }
+
+const dropHelp = `recexport reads Rainbow Six Siege replays (.rec) and writes
+spreadsheet files (CSV) and JSON, without any player name.
+
+How to use it: drag your replay folder onto recexport.exe.
+The game keeps replays in the MatchReplay folder of the game folder.
+The result is written next to that folder, in "<folder>-export",
+or in your Documents folder if the game folder is protected.
+
+This program only reads your replays and writes the new folder.
+It does not connect to the internet.
+
+For the options, run: recexport -h`
 
 func run(args []string, stdout, stderr io.Writer) int {
 	fl := flag.NewFlagSet("recexport", flag.ContinueOnError)
@@ -54,7 +73,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		in = append(in, fl.Arg(0))
 		args = fl.Args()[1:]
 	}
-	if len(in) == 0 || *out == "" || !(*hz >= 0 && *hz <= 1e6) {
+	if len(in) == 0 && *out == "" && len(fl.Args()) == 0 && fl.NFlag() == 0 {
+		fmt.Fprintln(stdout, dropHelp)
+		return 2
+	}
+	if len(in) == 0 || !(*hz >= 0 && *hz <= 1e6) {
 		fl.Usage()
 		return 2
 	}
@@ -67,6 +90,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if len(matches) == 0 {
 		fmt.Fprintln(stderr, "recexport: no .rec file found")
 		return 1
+	}
+	if *out == "" {
+		o, err := defaultOutput(in[0])
+		if err != nil {
+			fmt.Fprintln(stderr, "recexport:", err)
+			return 1
+		}
+		*out = o
 	}
 	if err := prepareOutput(*out); err != nil {
 		fmt.Fprintln(stderr, "recexport:", err)
@@ -105,6 +136,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 			tot.add(r)
 		}
+	}
+	if abs, err := filepath.Abs(*out); err == nil {
+		fmt.Fprintf(stdout, "Result: %s\n", abs)
 	}
 	fmt.Fprintf(stdout, "%d matches, %d rounds exported, %d files skipped\n", len(matches), tot.rounds, skipped)
 	fmt.Fprintf(stdout, "%d positions read, %d position rows written\n", tot.positions, tot.rows)
@@ -235,6 +269,60 @@ func headerMatch(path string) (id string, round int) {
 		return "", 0
 	}
 	return r.Header.Get("id"), n + 1
+}
+
+// defaultOutput creates and returns the output folder used without -o:
+// "<folder>-export" next to a replay folder (or next to the folder of a single
+// file), with " (2)", " (3)"… added when that name is taken. When that place
+// cannot be written, for example under C:\Program Files without administrator
+// rights, the folder is made in the user's Documents folder instead.
+func defaultOutput(in string) (string, error) {
+	abs, err := filepath.Abs(in)
+	if err != nil {
+		return "", err
+	}
+	st, err := os.Stat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !st.IsDir() {
+		abs = filepath.Dir(abs)
+	}
+	name := filepath.Base(abs) + "-export"
+	p, err := makeFree(filepath.Dir(abs), name)
+	if err == nil {
+		return p, nil
+	}
+	home, herr := os.UserHomeDir()
+	if herr != nil {
+		return "", err
+	}
+	docs := filepath.Join(home, "Documents")
+	if st, serr := os.Stat(docs); serr != nil || !st.IsDir() {
+		docs = home
+	}
+	if p, err2 := makeFree(docs, name); err2 == nil {
+		return p, nil
+	}
+	return "", fmt.Errorf("cannot create the output folder (%v), use -o", err)
+}
+
+// makeFree creates dir/name, or dir/name (2)… when the name is taken.
+func makeFree(dir, name string) (string, error) {
+	for i := 1; i < 1000; i++ {
+		p := filepath.Join(dir, name)
+		if i > 1 {
+			p = filepath.Join(dir, fmt.Sprintf("%s (%d)", name, i))
+		}
+		err := os.Mkdir(p, 0o755)
+		if err == nil {
+			return p, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+	}
+	return "", errors.New("no free name for the output folder")
 }
 
 // prepareOutput creates the output folder and refuses one that has any content.

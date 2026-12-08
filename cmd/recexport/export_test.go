@@ -858,7 +858,15 @@ func TestHzZeroKeepsEveryUpdate(t *testing.T) {
 }
 
 func TestBadArguments(t *testing.T) {
-	for _, a := range [][]string{{}, {"x"}, {"-o", "y"}, {"-hz", "-1", "-o", "y", "x"}, {"-hz", "NaN", "-o", "y", "x"}} {
+	missing := filepath.Join(t.TempDir(), "missing")
+	var so, se bytes.Buffer
+	if code := run([]string{missing}, &so, &se); code != 1 {
+		t.Errorf("run(missing folder) = %d, want 1", code)
+	}
+	if _, err := os.Stat(missing + "-export"); err == nil {
+		t.Errorf("an output folder was created for a missing input")
+	}
+	for _, a := range [][]string{{}, {"-o", "y"}, {"-hz", "-1", "-o", "y", "x"}, {"-hz", "NaN", "-o", "y", "x"}} {
 		var so, se bytes.Buffer
 		if code := run(a, &so, &se); code != 2 {
 			t.Errorf("run(%v) = %d, want 2", a, code)
@@ -913,5 +921,72 @@ func TestMapCamera(t *testing.T) {
 		if got, _ := cameraState(append(append([]byte{}, magic...), c.body...)); got != c.want {
 			t.Errorf("% X: %q, want %q", c.body, got, c.want)
 		}
+	}
+}
+
+func TestDropModeWritesNextToInput(t *testing.T) {
+	const id = "0a1b2c3d-1111-2222-3333-444455556666"
+	in := filepath.Join(t.TempDir(), "MatchReplay")
+	writeFile(t, filepath.Join(in, id+"-0.rec"), testReplay(t, "Y11S1_Alpha03", 0, standardTimeline(), alpha, bravo))
+	for _, want := range []string{in + "-export", in + "-export (2)"} {
+		var so, se bytes.Buffer
+		if code := run([]string{in}, &so, &se); code != 0 {
+			t.Fatalf("exit code %d\n%s", code, se.String())
+		}
+		if _, err := os.Stat(filepath.Join(want, "match-01", "round-01", "players.csv")); err != nil {
+			t.Errorf("no result in %s: %v", want, err)
+		}
+		if !strings.Contains(so.String(), "Result: "+want) {
+			t.Errorf("output does not name %s:\n%s", want, so.String())
+		}
+	}
+}
+
+func TestDropModeWithoutReplays(t *testing.T) {
+	in := filepath.Join(t.TempDir(), "empty")
+	if err := os.Mkdir(in, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var so, se bytes.Buffer
+	if code := run([]string{in}, &so, &se); code != 1 {
+		t.Errorf("exit code %d, want 1", code)
+	}
+	if _, err := os.Stat(in + "-export"); err == nil {
+		t.Errorf("an output folder was created without any replay")
+	}
+}
+
+func TestNoArgumentsPrintsHelp(t *testing.T) {
+	var so, se bytes.Buffer
+	if code := run(nil, &so, &se); code != 2 || !strings.Contains(so.String(), "drag your replay folder") {
+		t.Errorf("exit code %d, output %q", code, so.String())
+	}
+}
+
+func TestDropModeFallsBackToDocuments(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can write anywhere")
+	}
+	const id = "0a1b2c3d-1111-2222-3333-444455556666"
+	locked := t.TempDir()
+	in := filepath.Join(locked, "MatchReplay")
+	writeFile(t, filepath.Join(in, id+"-0.rec"), testReplay(t, "Y11S1_Alpha03", 0, standardTimeline(), alpha, bravo))
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(locked, 0o755)
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, "Documents"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	var so, se bytes.Buffer
+	if code := run([]string{in}, &so, &se); code != 0 {
+		t.Fatalf("exit code %d\n%s", code, se.String())
+	}
+	want := filepath.Join(home, "Documents", "MatchReplay-export")
+	if _, err := os.Stat(filepath.Join(want, "match-01", "round-01", "players.csv")); err != nil {
+		t.Errorf("no result in %s: %v", want, err)
 	}
 }

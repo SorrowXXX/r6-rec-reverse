@@ -108,13 +108,56 @@ validated independently.
 ## Export your replays
 
 `recexport` reads a folder of `.rec` files and writes files you can open in a
-spreadsheet or load in a script. You need [Go](https://go.dev/dl/) 1.23 or later.
+spreadsheet or load in a script.
+
+### Without installing anything (Windows)
+
+1. Download `recexport-windows-amd64.zip` from the
+   [latest release](https://github.com/SorrowXXX/r6-rec-reverse/releases/latest) and unzip it.
+2. Find your replays: the `MatchReplay` folder in the game folder, for example
+   `C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Tom Clancy's Rainbow Six Siege\MatchReplay`,
+   or `…\steamapps\common\Tom Clancy's Rainbow Six Siege\MatchReplay` with Steam.
+3. Drag the `MatchReplay` folder (or one match folder) onto `recexport.exe`.
+4. The result is written next to it, in `MatchReplay-export`, or in your
+   `Documents` folder when the game folder cannot be written (the window says where).
+   Open the `.csv` files with Excel, LibreOffice or Google Sheets.
+
+Windows may show "Windows protected your PC", because the program is not signed
+with a paid certificate. Click "More info", then "Run anyway", only if you
+downloaded it from the release page above. See [Is it safe?](#is-it-safe).
+
+Binaries for macOS and Linux are in the same release.
+
+### Is it safe?
+
+- **It only reads.** It opens your `.rec` files read-only and writes one new folder.
+  It never changes or deletes a replay and never needs administrator rights.
+- **It does not connect to the internet.** The program does not contain Go's network
+  code at all. Check it with `go list -deps ./cmd/recexport`: there is no `net` package.
+- **It is built by GitHub, not on someone's PC.** The release files are built from
+  the public source by [a workflow](.github/workflows/release.yml) you can read, and
+  each one has a signed record of the commit it was built from. To check a file:
+  `gh attestation verify recexport.exe --repo SorrowXXX/r6-rec-reverse`
+- **You can rebuild it and compare.** `scripts/build-release.sh` with the Go version
+  named in the release notes gives files with the same SHA-256 as `SHA256SUMS.txt`.
+  On Windows, `certutil -hashfile recexport.exe SHA256` prints the hash of yours.
+- **It writes no player name** unless you ask for it with `-with-identity`
+  (see [Privacy](#privacy)).
+
+Only download it from this repository. A copy sent by someone else is not this program.
+
+### With Go
+
+You need [Go](https://go.dev/dl/) 1.23 or later.
 
 ```bash
 go run ./cmd/recexport my-replays/ -o result/
 ```
 
-The output folder must be empty or not exist yet. There is one folder per match
+Without `-o`, the result goes to `<folder>-export` next to the first folder given,
+or in your `Documents` folder when that place cannot be written.
+
+With `-o`, the output folder must be empty or not exist yet. There is one folder per match
 and per round, for example `result/match-01/round-01/`. Rounds are grouped with
 the original file names (`Match-…-R01.rec`, or `<match uuid>-0.rec`) and their
 folder. Files with another name are grouped with the match id stored in the file,
