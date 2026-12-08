@@ -935,19 +935,25 @@ type valueField struct {
 	Vals    []uint32
 	Name    string
 	NonZero bool // decoded for any non-zero value instead of Vals
+	Any     bool // decoded for any value (whole word) instead of Vals
+	Byte    bool // the field is the low byte only: compare and mark 1 byte
+	// LocoIn / LocoNot restrict the field to the blocks whose locomotion
+	// word (H-700, H-925) is in / not in the set (pass entity-3).
+	LocoIn  []uint32
+	LocoNot []uint32
 }
 
 // playerBlockValueFields: Y11S1 player block 0x42D554AB (offsets after the
 // block hash).
 var playerBlockValueFields = []valueField{
 	{Off: 0x020, Vals: []uint32{4}, Name: "death pose 4 = killed from DBNO (H-704)"},
-	{Off: 0x02C, Vals: []uint32{0, 1, 2, 3, 4, 5, 6}, Name: "last hit damage type 0-6 = weapon class (H-702)"},
-	{Off: 0x064, Vals: []uint32{6, 7}, Name: "locomotion 6 = dead, 7 = DBNO (H-700)"},
-	{Off: 0x078, Vals: []uint32{2, 4}, Name: "hands action 2 = reload, 4 = weapon swap (H-710)"},
-	{Off: 0x25C, Vals: []uint32{1, 2}, Name: "shot phase 1, 2 = firing (H-744)"},
-	{Off: 0x054, Vals: []uint32{1}, Name: "shield out (H-826)"},
+	{Off: 0x02C, Vals: []uint32{0, 1, 2, 3, 4, 5, 6, 9}, Name: "last hit weapon class 0-6, 9 = not a firearm (H-702, H-961)"},
+	{Off: 0x064, Vals: []uint32{0, 6, 7, 12}, Name: "locomotion 0 = none, 6 = dead, 7 = DBNO, 12 = rappel (H-700, H-925)"},
+	{Off: 0x078, Vals: []uint32{1, 2, 3, 4, 9, 11}, Name: "hands action 1 rest, 2 reload, 3 shot, 4 weapon swap, 9 pump or bolt, 11 item in hand (H-710, H-943)"},
+	{Off: 0x25C, Vals: []uint32{0, 1, 2, 3}, Name: "shot phase 0 none, 1 / 2 firing, 3 back to rest (H-744, H-940)"},
+	{Off: 0x054, Vals: []uint32{0, 1}, Name: "shield held out 1, 0 = no shield or not held out (H-826, H-983)"},
 	{Off: 0x084, Vals: []uint32{2, 6}, Name: "gait 6 = airborne, 2 = moving (H-801)"},
-	{Off: 0x088, Vals: []uint32{3, 4}, Name: "mounted gadget 3 = in hand, 4 = put away (H-824)"},
+	{Off: 0x088, Vals: []uint32{0, 3, 4}, Name: "mounted gadget 0 none, 3 in hand, 4 put away (H-824, H-984)"},
 	{Off: 0x098, Vals: []uint32{0x7C2DB2EC, 0x7B2BAF46, 0x5F39C96A}, Name: "Logic Bomb cycle Undefined / Started / Finished (H-842)"},
 	{Off: 0x0A4, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 0x0A8, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
@@ -955,33 +961,96 @@ var playerBlockValueFields = []valueField{
 	{Off: 0x1C8, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 0x220, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 0x230, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
-	{Off: 0x298, NonZero: true, Name: "mounted gadget take out / put back progress (H-825)"},
-	{Off: 0x29C, NonZero: true, Name: "mounted gadget take out / put back duration (H-825)"},
+	{Off: 0x298, Any: true, Name: "mounted gadget take out / put back progress, 0 = none yet (H-825, H-986)"},
+	{Off: 0x29C, Any: true, Name: "mounted gadget take out / put back duration, 0 = none yet (H-825, H-986)"},
+	// Pass entity-3 (H-900..H-926), validated on 24 held-out Y11S1 rounds
+	// (4 matches) and 144 held-out Y11S3 rounds (10 matches).
+	{Off: 0x01C, Vals: []uint32{0, 1, 2}, Name: "stance 0 stand, 1 crouch, 2 prone (H-920)"},
+	{Off: 0x0B0, Vals: []uint32{0, f32Plus90, f32Minus90}, Name: "lean angle -90 left, 0, +90 right (H-921)"},
+	{Off: 0x0FC, Vals: []uint32{0, 1}, Name: "leaning flag (H-921)"},
+	{Off: 0x154, Vals: []uint32{0, 1}, Name: "aiming down sights flag (H-922)"},
+	{Off: 0x10C, Vals: []uint32{0, f32One}, Name: "aiming down sights flag f32 (H-922)"},
+	{Off: 0x150, Vals: []uint32{1, 2}, LocoNot: []uint32{6, 7}, Name: "aim state 1 aiming, 2 not aiming (H-922)"},
+	{Off: 0x080, Vals: []uint32{9, 1, 3, 4, 13, 14}, Name: "rappel phase 9 = not on a rope, 1 / 3 / 4 / 13 / 14 = on a rope (H-923)"},
+	{Off: 0x024, Vals: []uint32{0, 1, 2}, Name: "rope side 1 head up, 0 head down; off the rope 0 never, 2 already (H-924)"},
+	{Off: 0x068, Vals: []uint32{0, 2}, Name: "observation 2 = watching a camera or drone, 0 = not (H-926)"},
+	{Off: 0x1D8, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights blend 0..1 (H-905)"},
+	{Off: 0x108, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights transition duration s (H-906)"},
+	{Off: 0x0F8, Any: true, LocoIn: []uint32{0}, Name: "upper body twist (H-900)"},
+	{Off: 0x140, Any: true, LocoIn: []uint32{0}, Name: "3D speed m/s (H-903)"},
+	{Off: 0x038, Vals: []uint32{0, 1, 2, 3, 4}, Name: "last hit side 0 none, 1 front, 2 back, 3 left, 4 right (H-960)"},
+	{Off: 0x028, Vals: []uint32{0, 2}, Name: "last hit damage 0 bullet or none, 2 explosion (H-962)"},
+	{Off: 0x094, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round (H-963)"},
+	{Off: 0x0C0, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round, copy (H-963)"},
+	{Off: 0x128, Vals: []uint32{0, 5}, Name: "5 = killed by the first hit taken (H-964)"},
+	{Off: 0x260, Vals: []uint32{0, 3}, Name: "fire mode of the current weapon 0 auto, 3 single (H-941)"},
+	{Off: 0x1A4, Vals: []uint32{3, 4, 7, 8}, Name: "handling class 3 machine pistol, 4 handgun, 7 shotgun, 8 marksman (H-942)"},
+	{Off: 0x0CC, Vals: []uint32{0xDBC4EA24, 0x165E39DC, 0xD39CCF1A}, Name: "revive animation none yet / in progress / done (H-965)"},
+	{Off: 0x04C, Vals: []uint32{0, 1}, Name: "Solid Snake device in hand (H-980)"},
+	{Off: 0x05C, Vals: []uint32{0, 1}, Name: "Solis device in hand (H-981)"},
+	{Off: 0x0BC, Vals: []uint32{0, 1}, Byte: true, Name: "hand shield bearer (H-982)"},
+	{Off: 0x050, Vals: []uint32{0, 1, 3, 8, 10}, Name: "active mounted gadget code (H-985)"},
 }
 
 // playerBlockValueFieldsY11S3: Y11S3 player block 0x2405010A.
 var playerBlockValueFieldsY11S3 = []valueField{
 	{Off: 28, Vals: []uint32{4}, Name: "death pose 4 = killed from DBNO (H-704)"},
-	{Off: 40, Vals: []uint32{0, 1, 2, 3, 4, 5, 6}, Name: "last hit damage type 0-6 = weapon class (H-702)"},
-	{Off: 60, Vals: []uint32{6, 7}, Name: "locomotion 6 = dead, 7 = DBNO (H-700)"},
-	{Off: 112, Vals: []uint32{2, 4}, Name: "hands action 2 = reload, 4 = weapon swap (H-710)"},
-	{Off: 604, Vals: []uint32{1, 2}, Name: "shot phase 1, 2 = firing (H-744)"},
-	{Off: 88, Vals: []uint32{1}, Name: "shield out (H-826)"},
-	{Off: 116, Vals: []uint32{3, 4}, Name: "mounted gadget 3 = in hand, 4 = put away (H-824)"},
+	{Off: 40, Vals: []uint32{0, 1, 2, 3, 4, 5, 6, 9}, Name: "last hit weapon class 0-6, 9 = not a firearm (H-702, H-961)"},
+	{Off: 60, Vals: []uint32{0, 6, 7, 12}, Name: "locomotion 0 = none, 6 = dead, 7 = DBNO, 12 = rappel (H-700, H-925)"},
+	{Off: 112, Vals: []uint32{1, 2, 3, 4, 9, 11}, Name: "hands action 1 rest, 2 reload, 3 shot, 4 weapon swap, 9 pump or bolt, 11 item in hand (H-710, H-943)"},
+	{Off: 604, Vals: []uint32{0, 1, 2, 3}, Name: "shot phase 0 none, 1 / 2 firing, 3 back to rest (H-744, H-940)"},
+	{Off: 88, Vals: []uint32{0, 1}, Name: "shield held out 1, 0 = no shield or not held out (H-826, H-983)"},
+	{Off: 116, Vals: []uint32{0, 3, 4}, Name: "mounted gadget 0 none, 3 in hand, 4 put away (H-824, H-984)"},
 	{Off: 124, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 136, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 188, Vals: []uint32{0x7C2DB2EC, 0x7B2BAF46, 0x5F39C96A}, Name: "Logic Bomb cycle Undefined / Started / Finished (H-842)"},
 	{Off: 484, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 552, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 560, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
-	{Off: 668, NonZero: true, Name: "mounted gadget take out / put back progress (H-825)"},
-	{Off: 672, NonZero: true, Name: "mounted gadget take out / put back duration (H-825)"},
+	{Off: 668, Any: true, Name: "mounted gadget take out / put back progress, 0 = none yet (H-825, H-986)"},
+	{Off: 672, Any: true, Name: "mounted gadget take out / put back duration, 0 = none yet (H-825, H-986)"},
+	// Pass entity-3 (H-900..H-926).
+	{Off: 0x018, Vals: []uint32{0, 1, 2}, Name: "stance 0 stand, 1 crouch, 2 prone (H-920)"},
+	{Off: 0x084, Vals: []uint32{0, f32Plus90, f32Minus90}, Name: "lean angle -90 left, 0, +90 right (H-921)"},
+	{Off: 0x104, Vals: []uint32{0, 1}, Name: "leaning flag (H-921)"},
+	{Off: 0x158, Vals: []uint32{0, 1}, Name: "aiming down sights flag (H-922)"},
+	{Off: 0x114, Vals: []uint32{0, f32One}, Name: "aiming down sights flag f32 (H-922)"},
+	{Off: 0x154, Vals: []uint32{1, 2}, LocoNot: []uint32{6, 7}, Name: "aim state 1 aiming, 2 not aiming (H-922)"},
+	{Off: 0x0B0, Vals: []uint32{9, 1, 3, 4, 13, 14}, Name: "rappel phase 9 = not on a rope, 1 / 3 / 4 / 13 / 14 = on a rope (H-923)"},
+	{Off: 0x020, Vals: []uint32{0, 1, 2}, Name: "rope side 1 head up, 0 head down; off the rope 0 never, 2 already (H-924)"},
+	{Off: 0x068, Vals: []uint32{0, 2}, Name: "observation 2 = watching a camera or drone, 0 = not (H-926)"},
+	{Off: 0x1E0, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights blend 0..1 (H-905)"},
+	{Off: 0x110, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights transition duration s (H-906)"},
+	{Off: 0x0F8, Any: true, LocoIn: []uint32{0}, Name: "upper body twist (H-900)"},
+	{Off: 0x030, Any: true, LocoIn: []uint32{0}, Name: "movement direction (H-901)"},
+	{Off: 0x148, Any: true, LocoIn: []uint32{0}, Name: "movement direction copy (H-902)"},
+	{Off: 0x144, Any: true, LocoIn: []uint32{0}, Name: "3D speed m/s (H-903)"},
+	{Off: 0x1A0, Any: true, LocoIn: []uint32{0}, Name: "minus aim yaw rate rad/s (H-904)"},
+	{Off: 0x034, Vals: []uint32{0, 1, 2, 3, 4}, Name: "last hit side 0 none, 1 front, 2 back, 3 left, 4 right (H-960)"},
+	{Off: 0x024, Vals: []uint32{0, 2}, Name: "last hit damage 0 bullet or none, 2 explosion (H-962)"},
+	{Off: 0x0A8, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round (H-963)"},
+	{Off: 0x0C8, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round, copy (H-963)"},
+	{Off: 0x130, Vals: []uint32{0, 5}, Name: "5 = killed by the first hit taken (H-964)"},
+	{Off: 0x260, Vals: []uint32{0, 3}, Name: "fire mode of the current weapon 0 auto, 3 single (H-941)"},
+	{Off: 0x1AC, Vals: []uint32{3, 4, 7, 8}, Name: "handling class 3 machine pistol, 4 handgun, 7 shotgun, 8 marksman (H-942)"},
+	{Off: 0x0D4, Vals: []uint32{0xDBC4EA24, 0x165E39DC, 0xD39CCF1A}, Name: "revive animation none yet / in progress / done (H-965)"},
+	{Off: 0x05C, Vals: []uint32{0, 1}, Byte: true, Name: "Solid Snake device in hand (H-980)"},
+	{Off: 0x054, Vals: []uint32{0, 1}, Byte: true, Name: "Solis device in hand (H-981)"},
+	{Off: 0x090, Vals: []uint32{0, 1}, Byte: true, Name: "hand shield bearer (H-982)"},
+	{Off: 0x04C, Vals: []uint32{0, 1, 3, 8, 10}, Name: "active mounted gadget code (H-985)"},
 }
+
+// f32 bit patterns of the lean angles (H-921).
+const (
+	f32Plus90  = 0x42B40000
+	f32Minus90 = 0xC2B40000
+)
 
 // weaponStateDecoded: values of the Y11S1 weapon block +0x04 state word
 // checked against the HUD (H-740): reload 2 / 3 / 30 / 31, put away 13 / 33,
-// fire 4 / 5 / 35 (35 = last round).
-var weaponStateDecoded = []uint32{2, 3, 4, 5, 13, 30, 31, 33, 35}
+// fire 4 / 5 / 35 (35 = last round); 0 idle, 7 / 9 shell-by-shell reload,
+// 6 pump (H-945).
+var weaponStateDecoded = []uint32{0, 2, 3, 4, 5, 6, 7, 9, 13, 30, 31, 33, 35}
 
 // playerBlockFieldsY11S4: verified aligned words of the 722-byte Y11S4 player
 // block 0x1DA01F18 (H-237, H-238, H-501). Pass B promoted fields with >= 99 %

@@ -1401,7 +1401,7 @@ func scorePBlock(c *cur, h uint32, l int) {
 		for _, f := range playerBlockFields {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level})
 		}
-		markValueFields(c, start, playerBlockValueFields)
+		markValueFields(c, start, 0x064, playerBlockValueFields)
 		if loco := binary.LittleEndian.Uint32(c.b[start+0x064:]); loco != 6 && loco != 12 {
 			c.o.spans = append(c.o.spans, span{start + 0x0D4, start + 0x0D8, levelDecoded}) // aim pitch, except dead / rappel (H-720)
 		}
@@ -1423,7 +1423,7 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 88, start + 89, levelProbable},   // shield in hand (H-435)
 			span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
 			span{start + 532, start + 533, levelProbable}) // same
-		markValueFields(c, start, playerBlockValueFieldsY11S3)
+		markValueFields(c, start, 60, playerBlockValueFieldsY11S3)
 		if loco := binary.LittleEndian.Uint32(c.b[start+60:]); loco != 6 && loco != 12 {
 			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, except dead / rappel (H-401, H-720)
 		}
@@ -1468,7 +1468,7 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 4, start + 12, levelProbable},  // state + duration (H-741)
 			span{start + 24, start + 72, levelProbable}, // 6 x u64 ids, held weapon only (H-747)
 		)
-		markValueFields(c, start, []valueField{{Off: 4, Vals: weaponStateDecoded, Name: "weapon state (H-740)"}})
+		markValueFields(c, start, -1, []valueField{{Off: 4, Vals: weaponStateDecoded, Name: "weapon state (H-740)"}})
 		markWeaponTuple(c, start+24) // H-860
 	}
 	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
@@ -2071,20 +2071,40 @@ func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
 }
 
 // markValueFields marks decoded the words of fs whose value is in their set.
-func markValueFields(c *cur, start int, fs []valueField) {
+// locoOff is the offset of the block's locomotion word, read for the fields
+// with a LocoIn / LocoNot condition (-1: the block has none).
+func markValueFields(c *cur, start, locoOff int, fs []valueField) {
 	for _, f := range fs {
-		v := binary.LittleEndian.Uint32(c.b[start+f.Off:])
-		if f.NonZero && v != 0 {
-			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, levelDecoded})
-			continue
-		}
-		for _, w := range f.Vals {
-			if v == w {
-				c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, levelDecoded})
-				break
+		if len(f.LocoIn) > 0 || len(f.LocoNot) > 0 {
+			if locoOff < 0 {
+				continue
+			}
+			loco := binary.LittleEndian.Uint32(c.b[start+locoOff:])
+			if len(f.LocoIn) > 0 && !inU32(loco, f.LocoIn) {
+				continue
+			}
+			if inU32(loco, f.LocoNot) {
+				continue
 			}
 		}
+		v, w := binary.LittleEndian.Uint32(c.b[start+f.Off:]), 4
+		if f.Byte {
+			v, w = uint32(c.b[start+f.Off]), 1
+		}
+		if f.Any || (f.NonZero && v != 0) || inU32(v, f.Vals) {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, levelDecoded})
+		}
 	}
+}
+
+// inU32 reports whether v is in vs.
+func inU32(v uint32, vs []uint32) bool {
+	for _, w := range vs {
+		if v == w {
+			return true
+		}
+	}
+	return false
 }
 
 // listsCheckedCode reports whether a header code falls in the seasons where

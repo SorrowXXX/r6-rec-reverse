@@ -845,3 +845,47 @@ Same method as H-700..H-762: proposed on the Y11S1 and first Y11S3 rounds, check
 | H-861 | From Y11S1 to Y11S3 the 6 slots are swapped by pairs (0↔5, 1↔2, 3↔4): the tuples are the same | 51 / 53 common names; without the swap 1 / 53 | validated |
 
 Not kept: the Lists L item weights are mostly fixed and do not follow a HUD event (H-862). Several player words thought to be hashes are one useful byte and three uninitialized bytes (`+0x1EC`, `+0x1F4`, `+0x208`, `+0x210`) or floats (`+0x264`, `+0x268`, `+0x280`) (H-846).
+
+## H-900..H-986: EntityChannel player and weapon words, whole words and default values (pass entity-3)
+
+Proposed on 55 Y11S1 rounds (8 matches) and 47 Y11S3 rounds (4 matches), then checked by two independent validators on held-out rounds only: 24 Y11S1 rounds (4 matches) and 144 Y11S3 rounds (10 matches). A default value (0, "none", "at rest") is decoded only when both directions hold: truth ⇒ value and value ⇒ truth. Offsets are after the block hash, Y11S1 `0x42D554AB` / Y11S3 `0x2405010A`. Figures are "Y11S1 ; Y11S3" on the held-out rounds. Times are in seconds from the HUD clock (the Y11S3 tick rate varies by round).
+
+| Id | Claim | Evidence (held-out) | Status |
+|---|---|---|---|
+| H-900 | `+0x0F8` / `+0x0F8` = upper body twist: previous-tick Transform yaw + 90° − aim yaw | within 0.1°: 24 956 / 24 958 ; 99.66 % of 1 141 300 one-tick pairs; next pawn 0.11 % | decoded when loco = 0 |
+| H-901 | `+0x034` / `+0x030` = movement direction in the body frame (corrects H-721: the body yaw is the previous tick's) | one-tick pairs within 0.1°: 98.36 % (7 rounds) ; 99.38 % (74 rounds); other pair 0.65 % | decoded when loco = 0 (Y11S3); probable in Y11S1 (one-tick test on 16 rounds only) |
+| H-902 | `+0x144` / `+0x148` = copy of H-901 | bit-equal 682 224 / 682 234 ; 99.98 % | as H-901 |
+| H-903 | `+0x140` / `+0x144` = 3D speed in m/s (H-802) | integral within 10 % of the 3D path over ≥ 1 s windows: 97.92 % ; 98.16 %; other window 8 % | decoded when loco = 0 |
+| H-904 | `+0x198` / `+0x1A0` = minus the aim yaw rate, rad/s | sign 98.87 % (24 rounds); median ratio 0.999 ; within 10 %: 95.80 % (74 rounds) | decoded when loco = 0 (Y11S3); probable in Y11S1 (scale checked on 6 rounds) |
+| H-905 | `+0x1D8` / `+0x1E0` = aim-down-sights blend 0..1 (HUD `IsAiming` 0x78B46D4F) | 0 ⇒ HUD 0: 99.99 % ; 99.78 %; 1 ⇒ HUD 1: 99.97 % ; 99.41 %; next pawn 26 % ; 32 % | decoded when loco ≠ 6 |
+| H-906 | `+0x108` / `+0x110` = duration in seconds of the last aim transition | end of the blend at HUD edge + word within 0.06 s: 99.74 % ; 98.78 %; another edge's word 29 % | decoded when loco ≠ 6 |
+| H-920 | `+0x01C` / `+0x018` = stance 0 stand, 1 crouch, 2 prone (H-722) | against the muzzle height of the pawn's shots: 99.39 % ; 99.48 %; next pawn 68 % (base rate 82-85 %) | decoded |
+| H-921 | `+0x0B0` / `+0x084` = lean −90 left, 0, +90 right; `+0x0FC` / `+0x104` = leaning flag (H-723) | side of the muzzle offset: 6 784 / 6 785 ; 35 197 / 35 210; 0 on still shooters ≥ 94.6 % both ways; mirrored 0.04 % | decoded |
+| H-922 | `+0x154` / `+0x158` (u32) and `+0x10C` / `+0x114` (f32) = aiming down sights; `+0x150` / `+0x154` = 1 aiming, 2 not | flag = HUD `IsAiming` 694 933 / 694 938 ; 99.995 %; next pawn 24 % ; 30 % | decoded (state: 1 and 2 when loco ∉ {6, 7}) |
+| H-923 | `+0x080` / `+0x0B0` = rappel phase: 9 not on a rope; 1, 3, 4, 13, 14 on a rope (1 still, 3 moving) | phase 9 with the Transform frame tilted: 0 / 721 826 ; 0 / 5 864 318; on-rope values off the rope: 0 / 14 609 ; 0 / 142 539 | decoded for 9, 1, 3, 4, 13, 14; others probable |
+| H-924 | `+0x024` / `+0x020` = on a rope 1 head up, 0 head down; off the rope 0 never rappelled, 2 already rappelled | 99.91 % ; 99.92 %; up and down swapped 0 | decoded |
+| H-925 | `+0x064` / `+0x03C` locomotion: 0 none, 12 rappel (with 6 and 7, H-700); 5 = flying one's own drone | P(truth \| word) 99.99 % / 99.99 % ; 99.96 % / 99.86 %; next pawn 13-18 % | decoded for 0 and 12; 5 probable (its truth used a prelude flag found during the test) |
+| H-926 | `+0x068` / `+0x068` = 2 watching a camera or drone (HUD `IsObservingObservationalTool` 0xCF8F9AB5), 0 not | P(HUD 1 \| 2) 99.38 % ; 99.92 %; P(HUD 0 \| 0) 99.58 % ; 99.49 % | decoded for 0 and 2; 1 and 3 probable (H-803) |
+| H-927 | `+0x084` / `+0x0B4` gait 0 = still | 87 % block by block, 99 % when stable 0.5 s | probable |
+| H-940 | `+0x25C` / `+0x25C` shot phase: 0 no shot in progress or recent, 3 back to rest after the last shot (with 1, 2: H-744) | shot < 0.2 s ⇒ ≠ 0: 98.87 % ; 99.54 %; 0 ⇒ no shot for 0.2 s: 99.94 % ; 99.98 %; 3 ⇒ shot < 0.6 s: 97.46 % ; 98.91 %; another player's shots 4-10 % | decoded (whole word) |
+| H-941 | `+0x260` / `+0x260` = fire mode of the pawn's current weapon, 0 automatic, 3 single shot | kills 168 / 169 ; 980 / 980; blocks 99.45 % ; 99.65 %; other slot's category 24 % ; 30 % | decoded |
+| H-942 | `+0x1A4` / `+0x1AC` = handling class: 4 handgun, 7 shotgun, 8 marksman rifle, 3 machine pistol | kills: 4 ⇔ handgun 7 / 7 ; 49 / 49; 7 ⇔ shotgun 13 / 13 ; 84 / 85; 8 ⇒ marksman 12 / 12 ; 67 / 67; 3 ⇒ machine pistol 2 / 2 ; 90 / 90 | decoded for 3, 4, 7, 8; 0, 1, 2, 6 probable |
+| H-943 | `+0x078` / `+0x070` hands action: 1 rest, 3 shot pulse, 9 pump or bolt after a shot, 11 item in hand (with 2, 4: H-710) | 3 ⇒ shot within 0.25 s: 99.53 % ; 99.77 %; 9 ⇒ shot within 0.6 s: 97.4 % ; 98.2 %; 11 ⇒ item id ≠ 0: 100 % ; 99.99 %; calm HUD ⇒ 1: 98.15 % ; 98.31 % | decoded for 1, 3, 9, 11; 0 probable |
+| H-945 | Weapon block `0xAA075363 +0x04` (Y11S1): 0 idle, 7 / 9 shell-by-shell reload, 6 pump (with H-740) | reload ⇒ ≠ 0: 99.78 %; 7 / 9 ⇒ reload of this weapon: 5 386 / 5 388; other slot 0 % | decoded for 0, 6, 7, 9; 12 and 1 probable |
+| H-960 | `+0x038` / `+0x034` = side of the last hit: 0 none yet, 1 front, 2 back, 3 left, 4 right (H-703) | before the first HUD hit ⇒ 0: 498 920 / 498 920 ; 99.77 %; after, alive ⇒ ≠ 0: 99.36 % ; 98.74 % (other player 36 % ; 32 %); side vs the shooter's position 114 / 115 ; 693 / 705 | decoded for 0-4; 5, 6 probable |
+| H-961 | `+0x02C` / `+0x028` class 9 = last hit not by a firearm (with 0-6: H-702) | 5 / 5 ; 41 / 41; reverse 5 / 6 ; 41 / 46 | decoded for 9; 11 probable |
+| H-962 | `+0x028` / `+0x024` = damage type of the last hit: 0 bullet (or none), 2 explosion | firearm kill ⇒ 0: 170 / 170 ; 986 / 986; type 2 ⇒ explosive 5 / 5 ; 31 / 31 | decoded for 0 and 2; 1 probable |
+| H-963 | `+0x094` = `+0x0C0` / `+0x0A8` = `+0x0C8`: 0 until the pawn reaches the crawl phase of a DBNO (≈ 1.25 s after going down) | 0 before: 613 325 / 613 325 ; 5 238 502 / 5 238 502; ≠ 0 after: 4 669 / 4 669 ; 26 201 / 26 201; other player 0 / 11 ; 0 / 55 | decoded for 0; 3 and 4 probable |
+| H-964 | `+0x128` / `+0x130` = 5 when the pawn was killed by the first hit it took, else 0 | 5 ⇒ no earlier hit 44 / 44 ; 243 / 243; earlier hit ⇒ 0: 130 / 130 ; 774 / 774; reverse 44 / 47 ; 243 / 258 | decoded |
+| H-965 | `+0x0CC` / `+0x0D4` = last revive animation of this pawn: `0xDBC4EA24` none yet, `0x165E39DC` in progress, `0xD39CCF1A` done (corrects H-841) | revived (HUD) ⇒ episode ending at the revive: 3 / 3 ; 15 / 15 (+3 study rounds); after ⇒ done: 2 548 / 2 548 ; 9 915 / 9 915 | decoded for these 3 values; `0x51BAC044` probable |
+| H-966 | `+0x26C` / `+0x26C` = copy of the stance word at each entry into loco 7 | 0 before the first DBNO: 100 % | probable |
+| H-967 | `+0x1CC` `+0x1D0` `+0x1D4` / `+0x1D0` `+0x1D4` `+0x1D8` = timed effect taken: flag, kind, duration | flag ⇔ kind 100 %; duration within 0.15 s 17 / 17 ; 79.6 % | probable |
+| H-980 | `+0x04C` / `+0x05C` byte 0 = Solid Snake's device in hand | HUD intervals ⇔ word ranges 14 / 14 ; 181 / 181; other pawns ⇒ 0: 100 % | decoded |
+| H-981 | `+0x05C` / `+0x054` byte 0 = Solis's device held (ends up to 0.6 s before the HUD state) | ranges ⇒ HUD 15 / 15 ; 138 / 138; HUD ⇒ range 15 / 17 ; 140 / 151; 1 ⇒ in an interval 1 118 / 1 118 ; 99.73 % | decoded |
+| H-982 | `+0x0BC` / `+0x090` byte 0 = hand shield bearer (shield in the spawn loadout) | per pawn-round 239 / 239 ; 1 440 / 1 440; next player's loadout 91 % ; 85 % | decoded |
+| H-983 | `+0x054` / `+0x058` = 0: no shield, or shield not held out (with 1: H-826) | no shield ⇒ 0: 100 %; `IsEquipped` 0 ⇒ 0: 564 / 564 ; 52 773 / 52 773 | decoded for 0 |
+| H-984 | `+0x088` / `+0x074` = 0: no mounted gadget, or pawn not yet set up (with 3, 4: H-824) | no kit ⇒ 0: 719 405 / 719 405 ; 5 650 403 / 5 650 403; kit ⇒ non-zero and never back to 0: 22 / 22 ; 152 / 152 | decoded for 0; 1, 2 probable |
+| H-985 | `+0x050` / `+0x04C` = code of the active mounted gadget (H-827) | outside the list ⇒ 0: 100 %; shields and under-barrel shotgun ⇒ code 27 850 / 27 881 ; 383 998 / 383 998; device codes = `IsEquipped` 100 % | decoded for 0, 1, 3, 8, 10; 2, 9 probable |
+| H-986 | `+0x29C`, `+0x298` / `+0x2A0`, `+0x29C` = 0 before the first take-out of a mounted gadget (with non-zero: H-825) | no kit ⇒ 0: 730 645 / 730 645 ; 5 672 846 / 5 672 846; > 1.5 s after the first HUD take-out ⇒ ≠ 0: 100 % | decoded (whole word) |
+
+Not kept: the slope of the movement `+0x180` (H-907, 58-80 % within 5°), the weapon state duration `+0x248` (H-944, no HUD duration matches) and the shield pitch copy `+0x11C` (H-987, 57.9 % in Y11S3) stay probable. Words with no measurable link to any ground truth on this corpus are listed in the pass 3 reports.

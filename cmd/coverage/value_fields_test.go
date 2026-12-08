@@ -15,7 +15,7 @@ func TestMarkValueFields(t *testing.T) {
 	binary.LittleEndian.PutUint32(b[4:], 0) // not in {6, 7}
 	binary.LittleEndian.PutUint32(b[8:], 4) // in {4}
 	c := &cur{b: b, e: len(b), o: &out{}}
-	markValueFields(c, 0, []valueField{
+	markValueFields(c, 0, -1, []valueField{
 		{Off: 0, Vals: []uint32{6, 7}, Name: "a"},
 		{Off: 4, Vals: []uint32{6, 7}, Name: "b"},
 		{Off: 8, Vals: []uint32{4}, Name: "c"},
@@ -43,7 +43,17 @@ func TestValueFieldTables(t *testing.T) {
 	} {
 		seen := map[int]bool{}
 		for _, f := range tc.fs {
-			if f.Off < 4 || f.Off+4 > tc.size || (len(f.Vals) == 0) != f.NonZero {
+			kinds := 0
+			if len(f.Vals) > 0 {
+				kinds++
+			}
+			if f.NonZero {
+				kinds++
+			}
+			if f.Any {
+				kinds++
+			}
+			if f.Off < 4 || f.Off+4 > tc.size || kinds != 1 {
 				t.Errorf("%s: bad field %+v", tc.name, f)
 			}
 			if seen[f.Off] {
@@ -79,7 +89,7 @@ func TestMarkValueFieldsNonZero(t *testing.T) {
 	b := make([]byte, 8)
 	binary.LittleEndian.PutUint32(b[4:], 0x3F000000)
 	c := &cur{b: b, e: len(b), o: &out{}}
-	markValueFields(c, 0, []valueField{{Off: 0, NonZero: true}, {Off: 4, NonZero: true}})
+	markValueFields(c, 0, -1, []valueField{{Off: 0, NonZero: true}, {Off: 4, NonZero: true}})
 	if len(c.o.spans) != 1 || c.o.spans[0] != (span{4, 8, levelDecoded}) {
 		t.Fatalf("spans = %v, want [{4 8 decoded}]", c.o.spans)
 	}
@@ -98,5 +108,35 @@ func TestMarkWeaponTuple(t *testing.T) {
 	markWeaponTuple(c, 4)
 	if len(c.o.spans) != 1 || c.o.spans[0] != (span{4, 52, levelDecoded}) {
 		t.Fatalf("spans = %v, want [{4 52 decoded}]", c.o.spans)
+	}
+}
+
+// TestMarkValueFieldsLoco: Any fields are decoded for every value, and
+// LocoIn / LocoNot fields only when the locomotion word matches (pass
+// entity-3, H-900..H-906).
+func TestMarkValueFieldsLoco(t *testing.T) {
+	b := make([]byte, 16)
+	binary.LittleEndian.PutUint32(b[0:], 5)          // loco
+	binary.LittleEndian.PutUint32(b[4:], 0x3F000000) // any value
+	fs := []valueField{
+		{Off: 4, Any: true, LocoIn: []uint32{0}},
+		{Off: 8, Any: true, LocoNot: []uint32{6}},
+		{Off: 12, Vals: []uint32{0}, LocoNot: []uint32{5}},
+	}
+	c := &cur{b: b, e: len(b), o: &out{}}
+	markValueFields(c, 0, 0, fs)
+	if len(c.o.spans) != 1 || c.o.spans[0] != (span{8, 12, levelDecoded}) {
+		t.Fatalf("loco 5: spans = %v, want [{8 12 decoded}]", c.o.spans)
+	}
+	binary.LittleEndian.PutUint32(b[0:], 0)
+	c = &cur{b: b, e: len(b), o: &out{}}
+	markValueFields(c, 0, 0, fs)
+	if len(c.o.spans) != 3 {
+		t.Fatalf("loco 0: spans = %v, want 3", c.o.spans)
+	}
+	c = &cur{b: b, e: len(b), o: &out{}}
+	markValueFields(c, 0, -1, fs)
+	if len(c.o.spans) != 0 {
+		t.Fatalf("no loco word: spans = %v, want none", c.o.spans)
 	}
 }
