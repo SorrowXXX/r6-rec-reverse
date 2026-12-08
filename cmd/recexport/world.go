@@ -89,7 +89,8 @@ type entity struct {
 	bin     int
 	pending bool
 	owner   string
-	panel   string  // panels.csv, for the entities of the map
+	panel   string // panels.csv, for the entities of the map
+	mapCam  *mapCamera
 	from    float64 // creation and removal times
 	to      float64
 }
@@ -104,6 +105,43 @@ func (e *entity) state() string {
 		return inReserve
 	}
 	return inWorld
+}
+
+// A camera of the map has no content id and the single component CompObservable
+// (the one a player can look through): 417 of 417 Y11S1 and 188 of 188 Y11S3
+// map entities that a living player watched. One of them per round is not a
+// camera of the map but the free camera of the spectator: it moves in rounds
+// recorded by a spectator (Y11S3, up to 57 m from its start), nobody watches it,
+// and only it lacks the model id below in its updates (79 of 79 Y11S1 rounds,
+// 47 of 47 Y11S3 rounds). Same count and same positions in every round of a map.
+const cameraModelID uint64 = 0x5E717ABA7C
+
+type mapCamera struct {
+	label  string // CAM1…, set after the walk
+	real   bool   // an update carries cameraModelID
+	states [][2]any
+}
+
+func isMapCamera(h format.SpawnHeader) bool {
+	return h.ArchetypeUID == 0 && len(h.Components) == 1 && h.Components[0] == format.CompObservable
+}
+
+// cameraState reads the state byte of a map camera update: 0xC0 and 0x00 are a
+// camera in working order (0x00 while someone looks through it), 0x40 a destroyed
+// camera. 0x40 comes less than 1.5 s after a shot or an impact less than 1 m from
+// the camera 329 times out of 336 (Y11S1) and 211 of 238 (Y11S3), never in the
+// preparation phase. Other values (2 updates in 126 rounds) are not read.
+func cameraState(pay []byte) (string, bool) {
+	if len(pay) < 8 || pay[4]&0x80 == 0 || pay[5] != 0x08 || pay[6] != 0 {
+		return "", false
+	}
+	switch pay[7] {
+	case 0xC0, 0x00:
+		return inWorld, true
+	case 0x40:
+		return isBroken, true
+	}
+	return "", false
 }
 
 // isPanelRemoved reports the update that removes a whole barricade: a single 0xFE group.
@@ -230,6 +268,9 @@ func (b *builder) world(hz float64) {
 			live[r.Ref] = e
 			history[r.Ref] = append(history[r.Ref], e)
 			all = append(all, e)
+			if isMapCamera(h) {
+				e.mapCam = &mapCamera{states: [][2]any{{t, inWorld}}}
+			}
 			if p := byPawn[r.Ref]; p != nil {
 				playerPos[p.label] = e.pos
 				return
@@ -251,6 +292,16 @@ func (b *builder) world(hz float64) {
 		}
 		if r.Kind != 0x60 || len(r.Payload) < 6 || e == nil {
 			return
+		}
+		if c := e.mapCam; c != nil {
+			if !c.real {
+				var id [8]byte
+				binary.LittleEndian.PutUint64(id[:], cameraModelID)
+				c.real = bytes.Contains(r.Payload, id[:])
+			}
+			if st, ok := cameraState(r.Payload); ok && st != c.states[len(c.states)-1][1] {
+				c.states = append(c.states, [2]any{t, st})
+			}
 		}
 		x, okX := format.DecodeEntityTransform(r.Payload)
 		if p := byPawn[r.Ref]; p != nil {
@@ -370,6 +421,20 @@ func (b *builder) world(hz float64) {
 			b.objectRows[i-1].owner = e.owner
 		}
 	}
+	cams := 0
+	for _, e := range all {
+		c := e.mapCam
+		if c == nil || !c.real {
+			continue
+		}
+		cams++
+		c.label = fmt.Sprintf("CAM%d", cams)
+		b.objectRows = append(b.objectRows, objectRow{t: c.states[0][0].(float64), label: c.label, kind: "map_camera"})
+		where := append(toVec(e.base.Pos).cells(), num(yawX(e.base.Quat)))
+		for _, s := range c.states {
+			add("object_states.csv", append([]string{num(s[0].(float64)), c.label, s[1].(string), "true"}, where...)...)
+		}
+	}
 	b.watching(history, byPawn, deadAt)
 }
 
@@ -400,6 +465,9 @@ func (b *builder) watching(history map[uint64][]*entity, byPawn map[uint64]*play
 					continue
 				}
 				row = []string{e.label, "", "", ""}
+				if e.mapCam != nil && e.mapCam.label != "" {
+					row[0] = e.mapCam.label
+				}
 				if e.label == "" {
 					copy(row[1:], toVec(e.base.Pos).cells())
 				}

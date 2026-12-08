@@ -413,7 +413,7 @@ func (r *round) extraTables() map[string][][]string {
 		if o.width > 0 {
 			width = num(o.width)
 		}
-		objs = append(objs, []string{num(o.t), o.end, o.label, strconv.FormatUint(o.typeID, 10), o.kind, o.name, o.owner, width})
+		objs = append(objs, []string{num(o.t), o.end, o.label, contentID(o.typeID), o.kind, o.name, o.owner, width})
 	}
 	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z"}}
 	for _, s := range r.soundRows {

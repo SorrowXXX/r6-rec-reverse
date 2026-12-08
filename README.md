@@ -182,9 +182,9 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health` |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
-| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres |
+| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres |
 | `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z` |
-| `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
+| `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
 | `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire |
 | `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`) |
@@ -196,21 +196,28 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `pings.csv` | `t`, `player`, `kind` (`yellow`, `red` or `smart`), `x`, `y`, `z` |
 | `posture.csv` | `t`, `player`, `stance`, `lean` (`-1`, `0`, `1`), `ads` (aims down sights), `gait`, `movement`. One row per change |
 | `actions.csv` | Y11S3 and Y11S4 (Y11S4 probable): `t`, `player`, `action` (`throw`, `deploy`, `drone`, `ability`, `none`), `phase` (`take_out`, `hold`, `release`, `placing`, `put_away`, or the game's number), `item_id`, `item` (gadget or ability name, empty if not named yet). One row per change |
-| `watching.csv` | camera or drone a living player looks at: `t`, `player`, `object`, or `x`, `y`, `z` for a camera of the map. All empty = back to the character |
+| `watching.csv` | camera or drone a living player looks at: `t`, `player`, `object`, and `x`, `y`, `z` for a camera of the map. All empty = back to the character |
 | `inventory.csv` | `t`, `player`, `slot`, `count` (rounds in the weapon, or gadgets left), `reserve`, `max` |
 | `reloads.csv` | `t`, `t_end`, `player`, `slot` |
 | `equipped.csv` | `t`, `player`, `slot` (`primary_weapon`, `secondary_weapon`, `gadget_launcher`, or empty for anything else), `slot_code` of the game |
 
 An object in `objects.csv` exists in the game, but it is not always visible or used:
 the game creates many of them in advance. Objects that are part of the map are left
-out. The sounds are ids, not names.
+out, except its cameras. The sounds are ids, not names.
 
 `kind` of an object: `defuser`, `reinforcement`, `barricade`, `drone` (anything a player
 drives), `camera` (can be watched), `character` (Iana's hologram, Skopós's second body),
 `loot` (what Solid Snake can pick up from an eliminated player), `phone` (ringing phone of Dokkaebi's call),
 `thrown` (thrown or launched: grenades, and gadgets that fly before they stick), `gadget`
-(placed), `weapon` (in hand), `dropped_weapon`, `held_item`, or empty when unknown. Some
-gadgets are two objects: the one that is thrown and the one that opens.
+(placed), `weapon` (in hand), `dropped_weapon`, `held_item`, `map_camera`, or empty when
+unknown. Some gadgets are two objects: the one that is thrown and the one that opens.
+
+The cameras of the map (`map_camera`, 7 to 10 per map) are all listed, watched or not.
+Their label is the same for the same camera in every round of a map. Their row in
+`object_states.csv` is `world` at the start, `broken` when destroyed, and `world` again if
+the camera works again: we saw this for 20 cameras in 4 rounds, always with Dokkaebi in the
+round and for several cameras at the same moment, but we do not know why. The free camera
+of a spectator who records the match is left out.
 
 `owner` comes from the player account in the updates of the object. It is empty for the
 defuser, which changes hands, for dropped weapons and for objects the game never links to

@@ -881,3 +881,37 @@ func TestDefenseWon(t *testing.T) {
 		}
 	}
 }
+
+func TestMapCamera(t *testing.T) {
+	cam := format.SpawnHeader{Components: []uint32{format.CompObservable}}
+	if !isMapCamera(cam) {
+		t.Error("map camera not recognised")
+	}
+	for _, h := range []format.SpawnHeader{
+		{ArchetypeUID: 238373642557, Components: []uint32{format.CompObservable}}, // a camera of a player
+		{Components: []uint32{format.CompObservable, format.CompThrown}},
+		{},
+	} {
+		if isMapCamera(h) {
+			t.Errorf("%+v taken for a map camera", h)
+		}
+	}
+	magic := []byte{0x60, 0x73, 0x85, 0xFE}
+	for _, c := range []struct {
+		body []byte
+		want string
+	}{
+		{[]byte{0x80, 0x08, 0x00, 0xC0}, inWorld},
+		{[]byte{0x80, 0x08, 0x00, 0x00}, inWorld},
+		{[]byte{0x80, 0x08, 0x00, 0x40}, isBroken},
+		{[]byte{0xC0, 0x08, 0x00, 0x40, 1, 2, 3}, isBroken},
+		{[]byte{0x80, 0x08, 0x00, 0xA0}, ""},
+		{[]byte{0xC0, 0x1F, 0x00, 0x40}, ""},
+		{[]byte{0x40, 0x08, 0x00, 0x40}, ""},
+		{[]byte{0x80, 0x08}, ""},
+	} {
+		if got, _ := cameraState(append(append([]byte{}, magic...), c.body...)); got != c.want {
+			t.Errorf("% X: %q, want %q", c.body, got, c.want)
+		}
+	}
+}
