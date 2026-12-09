@@ -589,16 +589,26 @@ func (b *builder) defuserStarts() {
 //     Gridlock of the other side (her Trax Stingers).
 //   - surya_gate: a loss of exactly 30 less than 1.5 m from one of Aruni's Surya
 //     gates of the other side.
+//   - oryx_dash: a loss of exactly 5 of Oryx himself (his dash through a soft
+//     wall); by is Oryx.
+//   - bullet, last: any other loss 0.3 s before to 0.05 s after a shot of the
+//     other side whose line (start to end) passes less than 0.5 m from the body
+//     (feet to 1.8 m above): the shot went through the player. The same test
+//     finds such a shot for 47 of the 3 042 losses that have a cause other than
+//     bullet.
+//   - fire also covers the flames of Noor's lances: a loss of 12 or 14 less
+//     than 3 m from a thrown object of Noor of the other side, in the 10 s after
+//     it lands.
 //
-// On 725 Y11S1 to Y11S3 rounds, 4 044 of the 5 466 losses without impact: 183
-// gas (177 on the side that did not throw it), 501 fire (1 % of the other
+// On 725 Y11S1 to Y11S3 rounds, 4 883 of the 5 466 losses without impact: 183
+// gas (177 on the side that did not throw it), 520 fire (1 % of the other
 // losses without impact are that near a fire), 1 430 overheal, 263 barbed_wire
 // (4 % of the other such losses are that near a barbed wire), 72 phone (of 132
 // losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag (53 on
-// the other side), 97 impact_grenade, 1 002 bullet, 229 nitro_cell (219 on the
-// other side; the same test finds a charge for 4 of the 2 432 losses that are
-// bullet or overheal), 21 evil_eye, 11 shock_drone, 11 trax, 4 airjab, 4 gu,
-// 3 surya_gate.
+// the other side), 97 impact_grenade, 1 815 bullet (813 of them by the line of
+// the shot), 227 nitro_cell (the same test finds a charge for 4 of the 2 432
+// losses that are bullet or overheal), 21 evil_eye, 11 shock_drone, 11 trax,
+// 8 oryx_dash, 4 airjab, 4 gu, 3 surya_gate.
 func (b *builder) damageCauses() {
 	type area struct {
 		t, end float64
@@ -637,7 +647,7 @@ func (b *builder) damageCauses() {
 		tr    *objectTrack
 	}
 	var wires, trips, gus, traxes, eyes, shockDrones, gates []wire
-	var phones, charges, ks79, airjabs []area
+	var phones, charges, ks79, airjabs, lances []area
 	operator, side := map[string]string{}, map[string]string{}
 	for _, p := range b.players {
 		operator[p.label], side[p.label] = p.operator, p.side
@@ -666,6 +676,9 @@ func (b *builder) damageCauses() {
 			traxes = append(traxes, wire{o.owner, tr})
 		case o.kind == "camera" && operator[o.owner] == "MAESTRO":
 			eyes = append(eyes, wire{o.owner, tr})
+		case o.kind == "thrown" && operator[o.owner] == "NOOR":
+			lances = append(lances, gone)
+			lances[len(lances)-1].t = tr.t[0]
 		case o.kind == "drone" && operator[o.owner] == "TWITCH":
 			shockDrones = append(shockDrones, wire{o.owner, tr})
 		case math.IsNaN(end):
@@ -673,7 +686,7 @@ func (b *builder) damageCauses() {
 			ks79 = append(ks79, gone)
 		case name == "Airjab Launcher":
 			airjabs = append(airjabs, gone)
-		case o.kind == "thrown" && name == "" && side[o.owner] == "defense":
+		case o.kind == "thrown" && name == "" && side[o.owner] == "defense": // Noor's lances are above
 			charges = append(charges, gone)
 		}
 		switch {
@@ -701,11 +714,19 @@ func (b *builder) damageCauses() {
 			}
 		}
 	}
-	var shots []area // t, end of the shot, shooter
+	type shotLine struct {
+		t    float64
+		a, c dvec
+		by   string
+	}
+	var shots []area
+	var lines []shotLine // t, end of the shot, shooter
 	for _, r := range b.worldRows["shots.csv"] {
 		shots = append(shots, area{fnum(r[0]), fnum(r[0]), rowVec(r, 6), r[1]})
+		lines = append(lines, shotLine{fnum(r[0]), rowVec(r, 3), rowVec(r, 6), r[1]})
 	}
 	sort.SliceStable(shots, func(i, j int) bool { return shots[i].t < shots[j].t })
+	sort.SliceStable(lines, func(i, j int) bool { return lines[i].t < lines[j].t })
 	onWorld := func(w wire, t float64) (dvec, bool) {
 		if w.tr.t[0] > t || (w.tr.left && w.tr.end < t) {
 			return dvec{}, false
@@ -809,6 +830,11 @@ func (b *builder) damageCauses() {
 			}
 		}
 		if (loss == 12 || loss == 14) && h.cause == "" {
+			for _, l := range lances {
+				if dt := h.t - l.t; dt >= 0 && dt <= 10 && l.p.dist(at) < 3 && side[l.by] != side[h.label] {
+					h.cause, h.by = "fire", l.by
+				}
+			}
 			for _, ph := range phones {
 				if dt := h.t - ph.t; dt >= 0 && dt <= 5 && ph.p.dist(at) < 4 {
 					h.cause, h.by = "fire", dokkaebi[side[h.label]]
@@ -880,6 +906,9 @@ func (b *builder) damageCauses() {
 			if by, ok := ended(airjabs, at, h.t, 4, -0.3, 0.6); ok && h.cause == "" && side[by] != side[h.label] {
 				h.cause, h.by = "airjab", by
 			}
+			if operator[h.label] == "ORYX" && h.cause == "" {
+				h.cause, h.by = "oryx_dash", h.label
+			}
 		case 15:
 			if by, ok := enemyOn(traxes, h.label, at, h.t, 2); ok && h.cause == "" {
 				h.cause, h.by = "trax", by
@@ -887,6 +916,15 @@ func (b *builder) damageCauses() {
 		case 30:
 			if by, ok := enemyOn(gates, h.label, at, h.t, 1.5); ok && h.cause == "" {
 				h.cause, h.by = "surya_gate", by
+			}
+		}
+		if h.cause == "" {
+			i := sort.Search(len(lines), func(i int) bool { return lines[i].t >= h.t-0.3 })
+			for ; i < len(lines) && lines[i].t <= h.t+0.05; i++ {
+				s := lines[i]
+				if side[s.by] != "" && side[s.by] != side[h.label] && bodyDist(at, s.a, s.c) < 0.5 {
+					h.cause, h.by = "bullet", s.by
+				}
 			}
 		}
 	}

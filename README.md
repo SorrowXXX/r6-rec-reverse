@@ -399,21 +399,29 @@ another season they can be wrong, or empty.
   - `trax`: a loss of exactly 15 less than 2 m from a thrown object of Gridlock (her Trax
     Stingers).
   - `surya_gate`: a loss of exactly 30 less than 1.5 m from one of Aruni's gates.
+  - `oryx_dash`: a loss of exactly 5 of Oryx himself, his dash through a soft wall.
+  - `fire` also covers the flames of Noor's lances: a loss of 12 or 14 less than 3 m
+    from a thrown object of Noor, in the 10 s after it lands.
+  - `bullet`, as a last test: any other loss 0.3 s before to 0.05 s after a shot of the
+    other side whose line, from its start to its end, passes less than 0.5 m from the
+    body. The shot went through the player, and its end is further. This test finds such
+    a shot for 47 of the 3 042 losses that have a cause other than `bullet`.
 
   For these gadgets, the object must belong to the other side.
 
-  On the 725 rounds, 4 044 of the 5 466 losses without impact get a cause: 183 gas (177
-  on the other side than Smoke), 501 fire, 1 430 overheal, 263 barbed_wire, 72 phone (of
+  On the 725 rounds, 4 883 of the 5 466 losses without impact get a cause: 183 gas (177
+  on the other side than Smoke), 520 fire, 1 430 overheal, 263 barbed_wire, 72 phone (of
   132 losses of 40, all in Y11S2 and Y11S3: Dokkaebi's call did no damage before), 20
-  laser, 133 razorbloom (132 on attackers), 60 frag, 97 impact_grenade, 1 002 bullet,
-  229 nitro_cell (219 on the other side; the same test finds a charge for 4 of the 2 432
-  losses that are bullet or overheal), 21 evil_eye, 11 shock_drone, 11 trax, 4 airjab,
-  4 gu, 3 surya_gate. Fire takes 12 per tick, then 14 from the Y11S3 mid-season update:
-  the files show 14 only in Y11S3. Still not explained: 151 losses of exactly 5 (not
+  laser, 133 razorbloom (132 on attackers), 60 frag, 97 impact_grenade, 1 815 bullet
+  (813 of them by the line of the shot), 227 nitro_cell (the same test finds a charge for
+  4 of the 2 432 losses that are bullet or overheal), 21 evil_eye, 11 shock_drone,
+  11 trax, 8 oryx_dash, 4 airjab, 4 gu, 3 surya_gate. Fire takes 12 per tick, then 14 from the Y11S3 mid-season update:
+  the files show 14 only in Y11S3. Still not explained: 139 losses of exactly 5 (not
   Smoke's gas, always 15 in the files; not a fall, as none of 9 200 drops of more than
   1.5 m is followed by a loss; not Clash, whose shield does no damage since Y10S2), and
-  the losses of 60 and 62 that Kapkan's traps should give: no Entry Denial Device is
-  near the player when they happen.
+  42 losses of 12 away from any fire. No loss is given to Kapkan's traps: no Entry Denial
+  Device is near the player when one of 60 or 62 happens, and most of these (32 of 40)
+  are shots of a rifle that takes 60 a bullet.
 
   For a gain of health:
   - `revive`: the first row after a down; `by` is the nearest living teammate less than

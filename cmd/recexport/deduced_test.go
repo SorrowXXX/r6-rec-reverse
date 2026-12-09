@@ -252,26 +252,27 @@ func TestRazorbloom(t *testing.T) {
 
 func TestBulletAndImpactGrenade(t *testing.T) {
 	b := deducedBuilder()
-	for _, p := range []playerRow{{label: "P1", side: "defense"}, {label: "P2", side: "defense"}, {label: "P6", side: "attack"}} {
+	for _, p := range []playerRow{{label: "P1", side: "defense"}, {label: "P2", side: "defense"}, {label: "P3", side: "defense"}, {label: "P6", side: "attack"}} {
 		b.players = append(b.players, &player{playerRow: p})
 	}
 	b.worldRows["shots.csv"] = [][]string{
-		{"20", "P6", "O9", "10", "0", "1", "0.3", "0", "1.2"}, // ends on P1
-		{"20", "P2", "O8", "10", "0", "1", "5.2", "0", "1"},   // a teammate's shot on P2's spot
+		{"20", "P6", "O9", "10", "0", "1", "0.3", "0", "1.2"}, // ends on P1, through P3
+		{"20", "P2", "O8", "10", "3", "1", "5.2", "3", "1"},   // a teammate's shot on P2's spot
 	}
 	b.worldRows["effects.csv"] = [][]string{{"40", "", "E1", "1", "impact", "5", "2", "0", "", "P6"}}
-	b.positions = []posRow{{t: 9, label: "P1"}, {t: 9, label: "P2", x: 5}}
+	b.positions = []posRow{{t: 9, label: "P1"}, {t: 9, label: "P2", x: 5, y: 3}, {t: 9, label: "P3", x: 7}}
 	b.healths = []healthRow{
 		{t: 9, label: "P1", health: 100}, {t: 20.1, label: "P1", health: 60}, // bullet
 		{t: 9, label: "P2", health: 100}, {t: 20.1, label: "P2", health: 70}, // not an enemy shot
-		{t: 40.1, label: "P2", health: 40}, // impact grenade 2 m away
+		{t: 40.1, label: "P2", health: 40},                                   // impact grenade 1 m away
+		{t: 9, label: "P3", health: 100}, {t: 20.1, label: "P3", health: 70}, // the bullet went through
 	}
 	b.damageCauses()
 	var got []string
 	for _, h := range b.healths {
 		got = append(got, h.cause+"/"+h.by)
 	}
-	if want := []string{"/", "bullet/P6", "/", "/", "impact_grenade/P6"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"/", "bullet/P6", "/", "/", "impact_grenade/P6", "/", "bullet/P6"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("health causes %v, want %v", got, want)
 	}
 }
