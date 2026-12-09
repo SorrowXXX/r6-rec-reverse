@@ -1489,7 +1489,13 @@ func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
 		return
 	}
 	c.take(4*n, levelFramed) // class hash chain
-	c.take(8, levelProbable) // asset id
+	if c.need(8) {
+		if u, ok := format.LookupUID(binary.LittleEndian.Uint64(c.b[c.p:])); ok && (u.Type == "Weapon" || u.Type == "Gadget") {
+			c.take(8, levelDecoded) // asset id = UID of a named weapon or gadget (H-1101, H-1103)
+		} else {
+			c.take(8, levelProbable) // asset id
+		}
+	}
 	c.take(4, levelFramed)
 	m := int(c.u32())
 	if c.bad || m < 0 || m > 256 {
@@ -1501,6 +1507,12 @@ func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
 			return
 		}
 		key := binary.LittleEndian.Uint32(c.b[c.p+8:])
+		if want, ok := spawnPairUIDType[key]; ok && binary.LittleEndian.Uint32(c.b[c.p+12:]) == 0 {
+			if u, ok := format.LookupUID(binary.LittleEndian.Uint64(c.b[c.p:])); ok && u.Type == want {
+				c.take(16, levelDecoded) // [object UID u64][slot hash][category 0] (H-1102)
+				continue
+			}
+		}
 		if kh, ok := slotHashes[key]; ok {
 			c.take(16, kh.Confidence) // [item id u64][slot hash][category]
 		} else {

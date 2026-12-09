@@ -561,6 +561,48 @@ Archetype `0x62` (H-211, probable): 127-byte body = SPAWN body (n = 1, class
 0x8000][u8 0]`. About 17 records per round (in the prelude block) have class
 `0x725A7F58` or `0x2959F6D0` instead (2 883 / 3 260 conforming).
 
+### Object UIDs (H-1100..H-1104)
+
+Many 64-bit little-endian values of the streams are UIDs of game objects:
+weapons, gadgets, weapon attachments, skins, FX, decals, destruction inputs,
+animations. `format.LookupUID` names them from `format/uids.csv`, built from
+the public list `uidToName.txt` of ArtemisDevGroup/Chisel (MIT, 2024, see
+`THIRD_PARTY_NOTICES.md`). Only UIDs seen in at least two matches of the
+reference replays are kept. The list dates from 2024: newer objects (for
+example PMR90A2, Reaper MK2, XK23) and many weapon-slot UIDs are missing.
+
+- **Identity (H-1100, validated on 52 held-out rounds, 14 matches):** the
+  values are real UIDs, not chance. A round holds 373 (Y11S1) and 400 (Y11S3)
+  distinct UIDs (median), against 0 to 17 with shuffled bytes or a
+  transformed UID list. 96 % of the occurrences are in `EntityChannel`, then
+  `FXChannel`, `DecalChannel`, the prelude and `HUDChannel`.
+- **Weapons (H-1101, validated):** the `PrimaryWeapon` / `SecondaryWeapon`
+  pair values of a player SPAWN are `InstanceOf-<weapon>` UIDs of the
+  operator's loadout (568 / 568). The kill-feed weapon is one of the killer's
+  two named weapons (219 / 227; the 8 others are weapons missing from the list).
+- **Attachments (H-1102, validated):** in the SPAWN pairs
+  `[value u64][key u32][category u32 = 0]`, the value of the keys `Sight`,
+  `Grip`, `Barrel`, `Magazine`, `Underbarrel`, `WeaponSkin` and
+  `WeaponAttachmentSkinSet` is a UID of the matching type
+  (`WeaponAttachmentSight`, …; 10 463 agreements, 0 disagreements). A value of
+  0 is probably an empty slot. `WeaponAttachmentSkin` UIDs are never pair values;
+  they sit 16 bytes after an attachment UID, probably in the 17-byte tail of
+  the attachment's own SPAWN (probable).
+- **Gadgets (H-1103, validated):** an operator's unique gadget UID only
+  appears in rounds where that operator is played (169 / 169; 0 of 2 468 in
+  the control).
+- **Impacts (H-1104, probable):** `FX_Impact_<Material>` (`FXChannel`) and
+  `DecalInfo_<Material>_DecalInfo-{Blocked,Penetrated,Exit}`
+  (`DecalChannel`) of the same position agree on the material in 81 to 88 %
+  of the cases (21 % at random). The meaning "material hit" has no ground
+  truth in the replay.
+
+Coverage: the SPAWN pairs above and the SPAWN asset ids that are named
+`Weapon` or `Gadget` UIDs are `decoded`. Any
+other named UID of at least 2^33 is `probable` (object known, role of the
+field not known). UIDs below 2^33 have the form `[u32][u32 1]` and are not
+marked, because they cannot be told apart from a 32-bit value followed by a 1.
+
 ## Movement Packets (analyzer view)
 
 ### FC-UPDATE (Position/Rotation)

@@ -487,6 +487,37 @@ func (s *scanner) run() {
 			}
 		}
 	}
+	s.markObjectUIDs()
+}
+
+// markObjectUIDs marks as probable every 8-byte little-endian value of a
+// payload that is a named object UID (format.LookupUID) of at least 2^33 (H-1100).
+// The value designates that object; the role of the field is not known, hence
+// "probable". UIDs of the form [u32][u32 1] (< 2^33) are left out: they cannot
+// be told apart from a 32-bit value followed by a 1.
+func (s *scanner) markObjectUIDs() {
+	scan := func(a, z int) {
+		for i := a; i+8 <= z; i++ {
+			if s.b[i+7] != 0 || s.b[i+6] != 0 || (s.b[i+5] == 0 && s.b[i+4] < 2) {
+				continue
+			}
+			if s.lv[i] >= levelProbable && s.lv[i+7] >= levelProbable {
+				continue
+			}
+			if _, ok := format.LookupUID(binary.LittleEndian.Uint64(s.b[i:])); ok {
+				s.mark(i, i+8, levelProbable)
+				i += 7
+			}
+		}
+	}
+	for _, bl := range s.blocks {
+		scan(bl.off, bl.off+bl.n)
+	}
+	for _, sc := range s.secs {
+		for _, en := range sc.entries {
+			scan(en[0]+12, en[0]+12+en[2])
+		}
+	}
 }
 
 func hexPreview(b []byte, max int) string {
