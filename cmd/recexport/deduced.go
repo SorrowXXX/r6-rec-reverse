@@ -545,15 +545,23 @@ func (b *builder) defuserStarts() {
 //     normal (state overheal before it), Finka's boost or another that goes down
 //     by 1 every second; by is empty.
 //   - barbed_wire: a loss of exactly 5 less than 2 m from a barbed wire on the
-//     ground (format.GadgetArchetypes "Barbed Wire"); by is its owner.
+//     ground (format.GadgetArchetypes "Barbed Wire", and the ids Clash and
+//     Sentry carry, see otherWires); by is its owner.
+//   - phone: a loss of exactly 40 less than 2 m from a phone of Dokkaebi's call
+//     that goes away 0.1 s before to 0.7 s after it: not reset in 7 s, it bursts;
+//     by is Dokkaebi. A loss of 12 or 14 less than 4 m from it in the 5 s after
+//     is fire, the fire it leaves.
+//   - laser: a loss of exactly 20, the body (feet to 1.8 m above) less than
+//     0.5 m from the line between two of Denari's T.R.I.P. Connectors on the
+//     ground, less than 12 m apart; by is their owner.
 //   - frag: any other loss 0 to 0.2 s after a frag grenade bursts (effects kind
 //     frag), less than 6 m from it; by is the player of the grenade.
 //
-// On 725 Y11S1 to Y11S3 rounds: 183 gas (177 on the side that did not throw
-// it), 480 fire (79 % of the losses of 12 or 14 without impact; 1 % of the
-// other losses without impact are that near a fire), 1 430 overheal, 227
-// barbed_wire (49 % of the losses of 5 without impact; 4 % of the other such
-// losses are that near a barbed wire), 60 frag (53 on the other side).
+// On 725 Y11S1 to Y11S3 rounds, 2 529 of the 5 466 losses without impact: 183
+// gas (177 on the side that did not throw it), 501 fire (1 % of the other
+// losses without impact are that near a fire), 1 430 overheal, 263 barbed_wire
+// (4 % of the other such losses are that near a barbed wire), 72 phone (of 132
+// losses of 40), 20 laser, 60 frag (53 on the other side).
 func (b *builder) damageCauses() {
 	type area struct {
 		t, end float64
@@ -585,12 +593,42 @@ func (b *builder) damageCauses() {
 		owner string
 		tr    *objectTrack
 	}
-	var wires []wire
+	var wires, trips []wire
+	var phones []area
 	tracks := b.objectTracks()
 	for _, o := range b.objectRows {
-		if tr := tracks[o.label]; tr != nil && len(tr.t) > 0 && format.GadgetArchetypes[o.typeID].Name == "Barbed Wire" {
-			wires = append(wires, wire{o.owner, tr})
+		tr := tracks[o.label]
+		if tr == nil || len(tr.t) == 0 {
+			continue
 		}
+		switch name := format.GadgetArchetypes[o.typeID].Name; {
+		case name == "Barbed Wire" || otherWires[o.typeID]:
+			wires = append(wires, wire{o.owner, tr})
+		case name == "T.R.I.P. Connector":
+			trips = append(trips, wire{o.owner, tr})
+		case o.kind == "phone" && o.end != "":
+			phones = append(phones, area{fnum(o.end), fnum(o.end), tr.p[len(tr.p)-1], ""})
+		}
+	}
+	dokkaebi := map[string]string{} // side of the victim -> Dokkaebi of the other side
+	for _, p := range b.players {
+		if p.operator == "DOKKAEBI" {
+			for _, q := range b.players {
+				if q.side != p.side {
+					dokkaebi[q.side] = p.label
+				}
+			}
+		}
+	}
+	side := map[string]string{}
+	for _, p := range b.players {
+		side[p.label] = p.side
+	}
+	onWorld := func(w wire, t float64) (dvec, bool) {
+		if w.tr.t[0] > t || (w.tr.left && w.tr.end < t) {
+			return dvec{}, false
+		}
+		return w.tr.at(t)
 	}
 	hitAt := map[string][]float64{}
 	for _, r := range b.worldRows["impacts.csv"] {
@@ -652,11 +690,33 @@ func (b *builder) damageCauses() {
 		if loss == 5 {
 			best := 2.0
 			for _, w := range wires {
-				if w.tr.t[0] > h.t || (w.tr.left && w.tr.end < h.t) {
-					continue
-				}
-				if p, ok := w.tr.at(h.t); ok && p.dist(at) < best {
+				if p, ok := onWorld(w, h.t); ok && p.dist(at) < best {
 					h.cause, h.by, best = "barbed_wire", w.owner, p.dist(at)
+				}
+			}
+		}
+		if loss == 40 {
+			for _, ph := range phones {
+				if dt := ph.t - h.t; dt >= -0.1 && dt <= 0.7 && ph.p.dist(at) < 2 {
+					h.cause, h.by = "phone", dokkaebi[side[h.label]]
+				}
+			}
+		}
+		if (loss == 12 || loss == 14) && h.cause == "" {
+			for _, ph := range phones {
+				if dt := h.t - ph.t; dt >= 0 && dt <= 5 && ph.p.dist(at) < 4 {
+					h.cause, h.by = "fire", dokkaebi[side[h.label]]
+				}
+			}
+		}
+		if loss == 20 {
+			for i, w := range trips {
+				p, ok := onWorld(w, h.t)
+				for _, v := range trips[i+1:] {
+					q, ok2 := onWorld(v, h.t)
+					if ok && ok2 && v.owner == w.owner && p.dist(q) < 12 && bodyDist(at, p, q) < 0.5 {
+						h.cause, h.by = "laser", w.owner
+					}
 				}
 			}
 		}
@@ -752,4 +812,31 @@ func (b *builder) droppedGadgets() {
 			b.info.Confidence["objects.dropped_by"] = deduced
 		}
 	}
+}
+
+// otherWires are barbed wires under the ids of a loadout: Clash's secondary
+// gadget and Sentry's first one. Near them, 16 of 22 and 21 of 25 losses
+// without impact are of exactly 5, as near the barbed wire of the catalogue
+// (91 of 118).
+var otherWires = map[uint64]bool{0x37802D1979: true, 0x37802D1EFF: true}
+
+// bodyDist is the distance from a player standing at p (the feet) to the
+// segment ac, taken from the feet to 1.8 m above them.
+func bodyDist(p, a, c dvec) float64 {
+	best := math.Inf(1)
+	for h := 0.0; h <= 1.8; h += 0.3 {
+		best = math.Min(best, segDist(dvec{p[0], p[1], p[2] + h}, a, c))
+	}
+	return best
+}
+
+// segDist is the distance from p to the segment ab.
+func segDist(p, a, c dvec) float64 {
+	ab := sub3(c, a)
+	l := dot3(ab, ab)
+	if l == 0 {
+		return p.dist(a)
+	}
+	t := math.Max(0, math.Min(1, dot3(sub3(p, a), ab)/l))
+	return p.dist(dvec{a[0] + t*ab[0], a[1] + t*ab[1], a[2] + t*ab[2]})
 }

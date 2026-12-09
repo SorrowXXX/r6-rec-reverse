@@ -171,6 +171,33 @@ func TestBarbedWireAndFrag(t *testing.T) {
 	}
 }
 
+func TestPhoneAndLaser(t *testing.T) {
+	b := deducedBuilder()
+	trip := uint64(0x62BFAA483F)
+	for _, p := range []playerRow{{label: "P1", side: "defense"}, {label: "P6", side: "attack", operator: "DOKKAEBI"}, {label: "P7", side: "defense", operator: "DENARI"}, {label: "P8", side: "attack"}} {
+		b.players = append(b.players, &player{playerRow: p})
+	}
+	b.objectRows = []objectRow{{label: "O1", kind: "phone", end: "20.3"}, {label: "O2", typeID: trip, owner: "P7"}, {label: "O3", typeID: trip, owner: "P7"}}
+	b.worldRows["object_states.csv"] = [][]string{
+		{"10", "O1", inWorld, "", "0", "0", "1"}, {"20.3", "O1", "reserve", "", "", "", ""},
+		{"5", "O2", inWorld, "true", "30", "0", "1"}, {"5", "O3", inWorld, "true", "30", "6", "1"},
+	}
+	b.positions = []posRow{{t: 9, label: "P1", x: 0.5}, {t: 9, label: "P8", x: 30.2, y: 3}}
+	b.healths = []healthRow{
+		{t: 9, label: "P1", health: 100}, {t: 20.1, label: "P1", health: 60}, // the phone bursts
+		{t: 21, label: "P1", health: 48},                                   // its fire
+		{t: 9, label: "P8", health: 100}, {t: 12, label: "P8", health: 80}, // the laser
+	}
+	b.damageCauses()
+	var got []string
+	for _, h := range b.healths {
+		got = append(got, h.cause+"/"+h.by)
+	}
+	if want := []string{"/", "phone/P6", "fire/P6", "/", "laser/P7"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("health causes %v, want %v", got, want)
+	}
+}
+
 func TestSelmaStages(t *testing.T) {
 	b := deducedBuilder()
 	strip := uint64(0x5A6B9CE245)
