@@ -554,21 +554,26 @@ func (b *builder) defuserStarts() {
 //   - laser: a loss of exactly 20, the body (feet to 1.8 m above) less than
 //     0.5 m from the line between two of Denari's T.R.I.P. Connectors on the
 //     ground, less than 12 m apart; by is their owner.
+//   - razorbloom: any other loss 0 to 0.5 s after one of Thorn's Razorblooms
+//     bursts (effect razorbloomBurst), less than 6 m from it; by is the owner of
+//     the Razorbloom Shell there. Its damage goes down with the distance: 20 at
+//     the edge, 3 to 4.6 m away.
 //   - frag: any other loss 0 to 0.2 s after a frag grenade bursts (effects kind
 //     frag), less than 6 m from it; by is the player of the grenade.
 //
-// On 725 Y11S1 to Y11S3 rounds, 2 529 of the 5 466 losses without impact: 183
+// On 725 Y11S1 to Y11S3 rounds, 2 662 of the 5 466 losses without impact: 183
 // gas (177 on the side that did not throw it), 501 fire (1 % of the other
 // losses without impact are that near a fire), 1 430 overheal, 263 barbed_wire
 // (4 % of the other such losses are that near a barbed wire), 72 phone (of 132
-// losses of 40), 20 laser, 60 frag (53 on the other side).
+// losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag (53 on
+// the other side).
 func (b *builder) damageCauses() {
 	type area struct {
 		t, end float64
 		p      dvec
 		by     string
 	}
-	var gas, fire, frag []area
+	var gas, fire, frag, bloom []area
 	for _, r := range b.worldRows["effects.csv"] {
 		if (r[4] != "gas" && r[4] != "fire") || r[5] == "" {
 			continue
@@ -588,6 +593,9 @@ func (b *builder) damageCauses() {
 		if r[4] == "frag" && r[5] != "" {
 			frag = append(frag, area{fnum(r[0]), fnum(r[0]), rowVec(r, 5), r[9]})
 		}
+		if r[3] == strconv.FormatUint(razorbloomBurst, 10) && r[5] != "" {
+			bloom = append(bloom, area{fnum(r[0]), fnum(r[0]), rowVec(r, 5), ""})
+		}
 	}
 	type wire struct {
 		owner string
@@ -606,6 +614,12 @@ func (b *builder) damageCauses() {
 			wires = append(wires, wire{o.owner, tr})
 		case name == "T.R.I.P. Connector":
 			trips = append(trips, wire{o.owner, tr})
+		case name == "Razorbloom Shell":
+			for i := range bloom {
+				if bloom[i].by == "" && tr.p[len(tr.p)-1].dist(bloom[i].p) < 1 {
+					bloom[i].by = o.owner
+				}
+			}
 		case o.kind == "phone" && o.end != "":
 			phones = append(phones, area{fnum(o.end), fnum(o.end), tr.p[len(tr.p)-1], ""})
 		}
@@ -718,6 +732,11 @@ func (b *builder) damageCauses() {
 						h.cause, h.by = "laser", w.owner
 					}
 				}
+			}
+		}
+		if h.cause == "" {
+			if by, ok := near(bloom, at, h.t, 6, 0.5); ok {
+				h.cause, h.by = "razorbloom", by
 			}
 		}
 		if h.cause == "" {
@@ -840,3 +859,8 @@ func segDist(p, a, c dvec) float64 {
 	t := math.Max(0, math.Min(1, dot3(sub3(p, a), ab)/l))
 	return p.dist(dvec{a[0] + t*ab[0], a[1] + t*ab[1], a[2] + t*ab[2]})
 }
+
+// razorbloomBurst is the effect of a Razorbloom that bursts (effects.effect_id):
+// on 725 Y11S1 to Y11S3 rounds its 303 effects are all in rounds with Thorn,
+// 0.2 m from a Razorbloom Shell that leaves the world 3.0 to 3.1 s later.
+const razorbloomBurst uint64 = 0x577C5B714E

@@ -198,6 +198,26 @@ func TestPhoneAndLaser(t *testing.T) {
 	}
 }
 
+func TestRazorbloom(t *testing.T) {
+	b := deducedBuilder()
+	b.objectRows = []objectRow{{label: "O1", typeID: 0x55192E34C1, owner: "P4"}}
+	b.worldRows["object_states.csv"] = [][]string{{"5", "O1", inWorld, "true", "0", "0", "1"}}
+	b.worldRows["effects.csv"] = [][]string{{"30", "36.5", "E1", strconv.FormatUint(razorbloomBurst, 10), "", "0", "0.2", "1", "", ""}}
+	b.positions = []posRow{{t: 9, label: "P1", x: 4}, {t: 9, label: "P2", x: 9}}
+	b.healths = []healthRow{
+		{t: 9, label: "P1", health: 100}, {t: 30.3, label: "P1", health: 80}, // 4 m away
+		{t: 9, label: "P2", health: 100}, {t: 30.3, label: "P2", health: 80}, // 9 m away
+	}
+	b.damageCauses()
+	var got []string
+	for _, h := range b.healths {
+		got = append(got, h.cause+"/"+h.by)
+	}
+	if want := []string{"/", "razorbloom/P4", "/", "/"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("health causes %v, want %v", got, want)
+	}
+}
+
 func TestSelmaStages(t *testing.T) {
 	b := deducedBuilder()
 	strip := uint64(0x5A6B9CE245)
