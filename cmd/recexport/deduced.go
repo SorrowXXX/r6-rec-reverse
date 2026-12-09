@@ -1,0 +1,505 @@
+package main
+
+import (
+	"fmt"
+	"math"
+	"sort"
+	"strconv"
+)
+
+// Deduced columns and tables. Nothing here is read from the file: each value is
+// computed from other tables of the export by a rule written below, and its
+// confidence is "deduced". The rules come from the round-map viewer and were
+// measured on 79 Y11S1 rounds (11 for the hole causes); they can be wrong on
+// another season.
+
+const deduced = "deduced"
+
+// holeCauses gives the family of a RealBlast source (holes.csv source_id),
+// found by matching holes with shots, objects and players nearby on 11 Y11S1
+// rounds of Border. None of these is a name read in the file.
+var holeCauses = map[uint64]string{
+	0x930B0CE39: "bullet", 0x930B0CE3C: "bullet", 0x930B0CE3F: "bullet", 0x930B0CE42: "bullet",
+	0x3BDC1E1EAD: "bullet", 0x7F1A5C23A: "bullet", 0x61D06C97A8: "bullet", 0x61D06C97FC: "bullet",
+	0x92B315EB2: "shotgun", 0x92B315EA4: "shotgun", 0x92B315EA9: "shotgun", 0x92B315EB1: "shotgun",
+	0x92B315E96: "shotgun", 0x92B31727D: "shotgun", 0x92B31727C: "shotgun", 0x92B31727B: "shotgun",
+	0xA4C4F934C:  "shotgun",
+	0x309B7854FB: "frame", // the frame of a wall, hit with another cause
+	0x42AA403174: "punch", // Aruni, Skopós
+	0x9BE7FE382:  "melee",
+	0x7F1A5C286:  "sledgehammer",
+	0xA75AC52FE:  "impact_grenade",
+	0x7F1A5C26E:  "frag_grenade",
+	0x7F1A5C260:  "ash_charge",
+	0x5C9F2F26CD: "bu_gi", // Ram
+	0x94688197C:  "exothermic_charge",
+	0x108F84DCB1: "ks79", // Zofia
+	0xA376AA833:  "black_mirror",
+	0x7F1A5C256:  "explosive", // C4, Ratero
+	0xF55E49B50:  "blast",     // flash grenade, Grzmot mine: no breach
+	0x9EABF0048:  "reinforcement", 0x54CBC72893: "reinforcement",
+}
+
+// The replay gives the centre of these blasts (the same point on each panel it
+// reaches), not one point per face: the breach is found from the panels.
+var blastCauses = map[string]bool{"impact_grenade": true, "frag_grenade": true, "ash_charge": true, "bu_gi": true,
+	"exothermic_charge": true, "ks79": true, "explosive": true, "black_mirror": true}
+
+// stepSounds are the footstep sounds (category 4) of a player: 87 % of the
+// first one, 95 % of the second and 69 % of the third come while posture.csv
+// gives that gait (33, 16 and 25 % with the same test 15 s later).
+var stepSounds = map[string]string{
+	strconv.FormatUint(0x61AC2AD309, 10): "step_walk_run",
+	strconv.FormatUint(0x61AC2AD20B, 10): "step_sprint",
+	strconv.FormatUint(0x617B8FCD70, 10): "step_crouch",
+}
+
+type dvec = vec
+
+func fnum(s string) float64 {
+	v, _ := strconv.ParseFloat(s, 64)
+	return v
+}
+
+func rowVec(r []string, i int) dvec { return dvec{fnum(r[i]), fnum(r[i+1]), fnum(r[i+2])} }
+
+func dot3(a, b dvec) float64 { return a[0]*b[0] + a[1]*b[1] + a[2]*b[2] }
+func sub3(a, b dvec) dvec    { return dvec{a[0] - b[0], a[1] - b[1], a[2] - b[2]} }
+
+func (b *builder) deduce() {
+	b.hits()
+	b.effectSources()
+	b.defuserStarts()
+	for i, s := range b.soundRows {
+		if k := stepSounds[s.id]; k != "" && s.category == 4 {
+			b.soundRows[i].kind = k
+		}
+	}
+	if len(b.soundRows) > 0 {
+		b.info.Confidence["sounds.kind"] = deduced
+	}
+}
+
+// rawHole is a row of holes.csv.
+type rawHole struct {
+	row   int
+	t     float64
+	p, d  dvec
+	sp, n dvec // panel position and normal (local Y axis), map holes only
+	ref   string
+	cause string
+	on    string
+}
+
+// hit is a row of hits.csv: the holes left by one shot, blow or blast.
+type hit struct {
+	t       float64
+	p, d    dvec
+	floor   bool
+	through bool
+	cause   string
+	n       int
+	width   float64
+	on, obj string
+	rows    []int
+}
+
+// hits groups holes.csv into hits.csv and fills holes.hit. Bullets and blows:
+// holes of one cause within 0.06 s, 1.2 m and on aligned faces; through when two
+// panels 0.14 to 0.5 m apart along the normal are hit together. Blasts: through
+// when both faces of a wall (0.14 to 0.3 m apart) or both layers of a floor
+// (0.3 to 0.45 m apart) are reached. On a barricade every hit goes through.
+func (b *builder) hits() {
+	holes := b.worldRows["holes.csv"]
+	panels := map[string][2]dvec{}
+	for _, r := range b.worldRows["panels.csv"] {
+		panels[r[0]] = [2]dvec{rowVec(r, 1), rowVec(r, 4)}
+	}
+	var mapRaw, objRaw []rawHole
+	for i, r := range holes {
+		id, _ := strconv.ParseUint(r[9], 10, 64)
+		h := rawHole{row: i, t: fnum(r[0]), p: rowVec(r, 1), d: rowVec(r, 4), cause: holeCauses[id], on: r[7]}
+		if r[7] == "map" {
+			pn := panels[r[10]]
+			h.sp, h.n, h.ref = pn[0], pn[1], r[10]
+			mapRaw = append(mapRaw, h)
+		} else {
+			h.ref = r[8]
+			objRaw = append(objRaw, h)
+		}
+	}
+	var out []hit
+	var shots, blasts []rawHole
+	for _, h := range mapRaw {
+		if blastCauses[h.cause] {
+			blasts = append(blasts, h)
+		} else {
+			shots = append(shots, h)
+		}
+	}
+	out = append(out, groupShots(shots)...)
+	out = append(out, groupBlasts(blasts)...)
+	out = append(out, groupObjects(objRaw)...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].t < out[j].t })
+	hitOf := make([]string, len(holes))
+	rows := make([][]string, 0, len(out))
+	for i, h := range out {
+		label := fmt.Sprintf("H%d", i+1)
+		for _, k := range h.rows {
+			if hitOf[k] == "" {
+				hitOf[k] = label
+			}
+		}
+		surface := "wall"
+		if h.floor {
+			surface = "floor"
+		}
+		rows = append(rows, append(append(append([]string{label, num(h.t)}, h.p.cells()...), h.d.cells()...),
+			surface, strconv.FormatBool(h.through), h.cause, strconv.Itoa(h.n), num(roundTo(h.width, 100)), h.on, h.obj))
+	}
+	for i := range holes {
+		holes[i] = append(holes[i], hitOf[i])
+	}
+	b.worldRows["hits.csv"] = rows
+	if len(holes) > 0 {
+		b.info.Confidence["holes.hit"] = deduced
+		b.info.Confidence["hits"] = deduced
+	}
+}
+
+func groupShots(raw []rawHole) []hit {
+	var out []hit
+	used := make([]bool, len(raw))
+	for i := range raw {
+		if used[i] {
+			continue
+		}
+		used[i] = true
+		a := raw[i]
+		g := []rawHole{a}
+		for j := i + 1; j < len(raw) && raw[j].t-a.t < 0.06; j++ {
+			c := raw[j]
+			dn := math.Abs(dot3(sub3(c.p, a.p), a.d))
+			al := math.Abs(dot3(a.d, c.d))
+			same := c.cause == a.cause || c.cause == "frame" || a.cause == "frame"
+			if !used[j] && same && al > 0.8 && dn < 0.5 && a.p.dist(c.p) < 1.2 {
+				used[j] = true
+				g = append(g, c)
+			}
+		}
+		h := hit{t: a.t, d: a.d, n: len(g), cause: a.cause, floor: math.Abs(a.d[2]) > 0.7, on: "map"}
+		lo, hi := 0.0, 0.0
+		for _, c := range g {
+			h.rows = append(h.rows, c.row)
+			for k := range h.p {
+				h.p[k] += c.p[k] / float64(len(g))
+			}
+			s := (c.p[0]-a.p[0])*-a.d[1] + (c.p[1]-a.p[1])*a.d[0]
+			lo, hi = math.Min(lo, s), math.Max(hi, s)
+			if h.cause == "frame" && c.cause != "" {
+				h.cause = c.cause
+			}
+			for _, e := range g {
+				dn := math.Abs(dot3(sub3(c.p, e.p), a.d))
+				if c.ref != e.ref && dn > 0.14 && dn < 0.5 {
+					h.through = true
+				}
+			}
+		}
+		h.p, h.width = roundVec(h.p), hi-lo
+		out = append(out, h)
+	}
+	return out
+}
+
+func roundVec(v dvec) dvec { return dvec{roundTo(v[0], 100), roundTo(v[1], 100), roundTo(v[2], 100)} }
+
+func groupBlasts(raw []rawHole) []hit {
+	var out []hit
+	for len(raw) > 0 {
+		a := raw[0]
+		var g, rest []rawHole
+		for _, c := range raw {
+			if c.cause == a.cause && c.t-a.t < 0.06 && a.p.dist(c.p) < 0.3 {
+				g = append(g, c)
+			} else {
+				rest = append(rest, c)
+			}
+		}
+		raw = rest
+		rowsOf := make([]int, len(g))
+		for i, c := range g {
+			rowsOf[i] = c.row
+		}
+		base := hit{t: a.t, cause: a.cause, p: a.p, d: a.d, n: len(g), floor: math.Abs(a.d[2]) > 0.7, on: "map", rows: rowsOf}
+		found := len(out)
+		add := func(h hit) {
+			for _, o := range out[found:] {
+				if o.floor == h.floor && o.p.dist(h.p) < 0.4 {
+					return
+				}
+			}
+			out = append(out, h)
+		}
+		for x := range g {
+			for y := x + 1; y < len(g); y++ {
+				v := sub3(g[y].sp, g[x].sp)
+				if dz := math.Abs(v[2]); dz > 0.3 && dz < 0.45 && math.Abs(g[x].sp[2]-a.p[2]) < 1.2 {
+					h := base
+					h.through, h.floor, h.d = true, true, dvec{0, 0, 1}
+					h.p[2] = (g[x].sp[2] + g[y].sp[2]) / 2
+					h.p = roundVec(h.p)
+					add(h)
+				} else if off := math.Abs(dot3(v, g[x].n)); dz < 0.1 && off > 0.14 && off < 0.3 && math.Abs(dot3(g[x].n, g[y].n)) > 0.98 && math.Abs(g[x].n[2]) < 0.2 {
+					k := dot3(sub3(a.p, g[x].sp), g[x].n) - dot3(v, g[x].n)/2 // distance to the middle of the wall
+					if math.Abs(k) > 1.5 {
+						continue
+					}
+					h := base
+					h.through, h.floor, h.d = true, false, g[x].n
+					for q := range h.p {
+						h.p[q] = a.p[q] - k*g[x].n[q]
+					}
+					h.p = roundVec(h.p)
+					add(h)
+				}
+			}
+		}
+		if len(out) == found {
+			out = append(out, base)
+		}
+	}
+	return out
+}
+
+// groupObjects groups the pellets of one shot on one barricade or
+// reinforcement. A reinforcement is not breached by these impacts: the breach of
+// an exothermic charge is found on the wall panels (groupBlasts).
+func groupObjects(raw []rawHole) []hit {
+	var out []hit
+	used := make([]bool, len(raw))
+	for i, a := range raw {
+		switch a.cause {
+		case "reinforcement", "blast", "black_mirror", "exothermic_charge":
+			continue
+		}
+		if used[i] {
+			continue
+		}
+		h := hit{t: a.t, cause: a.cause, d: a.d, on: a.on, obj: a.ref, through: a.on == "barricade"}
+		lo, hi := 0.0, 0.0
+		var sum dvec
+		for j := i; j < len(raw); j++ {
+			c := raw[j]
+			if used[j] || c.ref != a.ref || c.cause != a.cause || c.t-a.t > 0.06 || a.p.dist(c.p) > 1.2 {
+				continue
+			}
+			used[j] = true
+			h.n++
+			h.rows = append(h.rows, c.row)
+			for q := range sum {
+				sum[q] += c.p[q]
+			}
+			s := (c.p[0]-a.p[0])*-a.d[1] + (c.p[1]-a.p[1])*a.d[0]
+			lo, hi = math.Min(lo, s), math.Max(hi, s)
+		}
+		for q := range sum {
+			h.p[q] = sum[q] / float64(h.n)
+		}
+		h.p, h.width = roundVec(h.p), hi-lo
+		out = append(out, h)
+	}
+	return out
+}
+
+// objectTrack holds the positions of an object in the world (object_states.csv).
+type objectTrack struct {
+	t    []float64
+	p    []dvec
+	end  float64 // time it leaves the world, else its last row in the world
+	left bool
+}
+
+func (b *builder) objectTracks() map[string]*objectTrack {
+	tr := map[string]*objectTrack{}
+	for _, r := range b.worldRows["object_states.csv"] {
+		o := tr[r[1]]
+		if o == nil {
+			o = &objectTrack{end: -1}
+			tr[r[1]] = o
+		}
+		t := fnum(r[0])
+		switch {
+		case r[2] == inWorld && r[4] != "":
+			o.t, o.p = append(o.t, t), append(o.p, rowVec(r, 4))
+			o.end, o.left = t, false
+		case len(o.t) > 0 && !o.left:
+			o.end, o.left = t, true // the time it leaves the world
+		}
+	}
+	return tr
+}
+
+// at returns the last position at or before t.
+func (o *objectTrack) at(t float64) (dvec, bool) {
+	i := sort.SearchFloat64s(o.t, t+1e-9) - 1
+	if i < 0 {
+		return dvec{}, false
+	}
+	return o.p[i], true
+}
+
+// effectSources fills effects.object and effects.player for the effects of a
+// known kind: the object that leaves the world from 1.5 s before to 2 s after the
+// start of the effect, less than 2 m from it (the grenade, the Volcan or the Shumikha
+// that bursts; for a laser, the object it burns). The player is the owner of
+// that object (objects.owner, read in the file).
+func (b *builder) effectSources() {
+	fx := b.worldRows["effects.csv"]
+	if len(fx) == 0 {
+		return
+	}
+	tracks := b.objectTracks()
+	type cand struct {
+		label, owner string
+		ends         []float64
+		tr           *objectTrack
+	}
+	var objs []cand
+	for _, o := range b.objectRows {
+		switch o.kind {
+		case "character", "dropped_weapon", "held_item", "map_camera", "defuser", "loot":
+			continue
+		}
+		if tr := tracks[o.label]; tr != nil && len(tr.t) > 0 {
+			// When it leaves the world, else its last move (Grim's capsule, stuck)
+			// or its removal from the file (a Volcan shot where it was placed).
+			ends := []float64{tr.end}
+			if !tr.left && o.end != "" {
+				ends = append(ends, fnum(o.end))
+			}
+			objs = append(objs, cand{o.label, o.owner, ends, tr})
+		}
+	}
+	for i, r := range fx {
+		if r[4] == "" { // an effect of unknown kind gets no source
+			fx[i] = append(r, "", "")
+			continue
+		}
+		t, p := fnum(r[0]), rowVec(r, 5)
+		best, bd := -1, math.Inf(1)
+		for k, o := range objs {
+			near := false
+			for _, e := range o.ends {
+				near = near || e >= t-1.5 && e <= t+2 // Grim's capsule stops 1.9 s after its swarm starts
+			}
+			if !near {
+				continue
+			}
+			q, ok := o.tr.at(o.tr.end) // its last position in the world
+			d := q.dist(p)
+			if o.owner == "" {
+				d += 2 // an object with an owner comes first (Grim's capsule before its swarm)
+			}
+			if ok && q.dist(p) < 2 && d < bd {
+				best, bd = k, d
+			}
+		}
+		obj, who := "", ""
+		if best >= 0 {
+			obj, who = objs[best].label, objs[best].owner
+		}
+		fx[i] = append(r, obj, who)
+	}
+	b.info.Confidence["effects.object"] = deduced
+	b.info.Confidence["effects.player"] = deduced
+}
+
+// defuserStarts adds the start of a plant or of a disabling when the file does
+// not give it: the player of the right side, alive and less than 2 m from the
+// defuser at the end, whose hand became empty (equipped.csv slot_code 0) 6 to
+// 8 s before the end. On the 79 rounds: 6.9 to 7.0 s for the 6 plants, 7.05 s
+// for the only disabling.
+func (b *builder) defuserStarts() {
+	var defuser *objectTrack
+	tracks := b.objectTracks()
+	for _, o := range b.objectRows {
+		if o.kind == "defuser" && tracks[o.label] != nil && len(tracks[o.label].t) > 0 {
+			defuser = tracks[o.label]
+		}
+	}
+	if defuser == nil {
+		return
+	}
+	read := false
+	dead := map[string]float64{}
+	for _, e := range b.events {
+		if e.kind == "defuser" && e.target == "plant_started" {
+			read = true
+		}
+		if e.kind == "death" {
+			dead[e.player] = e.t
+		}
+	}
+	side := map[string]string{}
+	for _, p := range b.players {
+		side[p.label] = p.side
+	}
+	hand := map[string][][2]float64{} // t, slot_code
+	for _, r := range b.worldRows["equipped.csv"] {
+		hand[r[1]] = append(hand[r[1]], [2]float64{fnum(r[0]), fnum(r[3])})
+	}
+	pos := map[string][]posRow{}
+	for _, p := range b.positions {
+		pos[p.label] = append(pos[p.label], p)
+	}
+	find := func(t1 float64, want string) (string, float64) {
+		bp, ok := defuser.at(t1 + 0.5)
+		if !ok {
+			return "", 0
+		}
+		who, start, bd := "", 0.0, 2.0
+		for label, s := range side {
+			if s != want {
+				continue
+			}
+			if d, ok := dead[label]; ok && d < t1 {
+				continue
+			}
+			ps := pos[label]
+			i := sort.Search(len(ps), func(i int) bool { return ps[i].t > t1 }) - 1
+			if i < 0 {
+				continue
+			}
+			d := dvec{ps[i].x, ps[i].y, ps[i].z}.dist(bp)
+			var last [2]float64
+			found := false
+			for _, h := range hand[label] {
+				if h[0] < t1-0.2 {
+					last, found = h, true
+				}
+			}
+			if found && last[1] == 0 && t1-last[0] > 6 && t1-last[0] < 8 && d < bd {
+				who, start, bd = label, last[0], d
+			}
+		}
+		return who, start
+	}
+	var add []event
+	for _, e := range b.events {
+		if e.kind != "defuser" {
+			continue
+		}
+		switch {
+		case e.target == "planted" && !read:
+			if who, t0 := find(e.t, "attack"); who != "" {
+				add = append(add, event{t: t0, kind: "defuser", player: who, target: "plant_started", confidence: deduced})
+			}
+		case e.target == "disabled":
+			if who, t0 := find(e.t, "defense"); who != "" {
+				add = append(add, event{t: t0, kind: "defuser", player: who, target: "disable_started", confidence: deduced})
+			}
+		}
+	}
+	b.events = append(b.events, add...)
+}

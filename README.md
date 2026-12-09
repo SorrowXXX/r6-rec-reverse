@@ -243,14 +243,16 @@ row means no change. The last position and the last aim known are repeated.
 | `t` | seconds since the start of the recording |
 | `type` | `kill`, `dbno` (down), `revive`, `death`, `phase` or `defuser` |
 | `player` | who does it: the killer, the player who downed someone (`dbno`), the player who revives a teammate (`revive`), the planter (`defuser`). For `death`, the player who dies. Empty if unknown |
-| `target` | the victim of a `kill` or `dbno`; the player who gets up for a `revive`; `prep`, `action` or `end` for a `phase`; `plant_started`, `planted`, `disabled` (the defense won) or `stopped` (winner unknown) for `defuser` |
+| `target` | the victim of a `kill` or `dbno`; the player who gets up for a `revive`; `prep`, `action` or `end` for a `phase`; `plant_started`, `planted`, `disable_started`, `disabled` (the defense won) or `stopped` (winner unknown) for `defuser` |
 | `weapon` | for a `kill`, empty if the weapon is unknown |
 | `weapon_id` | id of the weapon of a `kill`, also when it has no name |
 | `headshot` | `true` or `false`, for a `kill` |
-| `confidence` | `confirmed` or `probable` |
+| `confidence` | `confirmed`, `probable` or `deduced` |
 
 `confirmed` means that the [registry](data/HYPOTHESES.md) validates it **and** the
-replay is from Y11S1. Everything else is `probable`. In `events.csv` it is about
+replay is from Y11S1. `deduced` means that the value is not in the file: it is
+computed from other columns by a rule (see [Deduced columns](#deduced-columns)).
+Everything else is `probable`. In `events.csv` it is about
 the type, the players and the headshot. `t` and `weapon` are always `probable`. A
 kill is `confirmed` when the kill feed shows the same killer, victim and headshot.
 
@@ -262,15 +264,16 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
 | `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres |
-| `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z` |
+| `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
 | `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
 | `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire |
-| `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`) |
+| `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`) |
+| `hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object` |
 | `panels.csv` | fixed parts of the map that have a hole or a state: `panel`, centre `x`, `y`, `z`, and `normal_x`, `normal_y`, `normal_z`, the direction through the wall. Two panels hit by the same blast, back to back, make a hole through the wall |
 | `map_states.csv` | `t`, `x`, `y`, `z`, `yaw`, `state`, `panel`: raw state of fixed parts of the map such as hatches (`32768` = intact) |
 | `impacts.csv` | bullet and blast marks: `t`, `x`, `y`, `z`, `player_hit` |
-| `effects.csv` | `t`, `t_end`, `effect` (`E1`…), `effect_id`, `kind` (`frag`, `stun`, `impact`, `smoke`, `fire`, `gas`, `swarm`, `laser` or empty), `x`, `y`, `z` |
+| `effects.csv` | `t`, `t_end`, `effect` (`E1`…), `effect_id`, `kind` (`frag`, `stun`, `impact`, `smoke`, `fire`, `gas`, `swarm`, `laser` or empty), `x`, `y`, `z`, `object` and `player` (deduced: the object that disappears where the effect starts, and its owner) |
 | `effect_points.csv` | points of a cloud (gas, fire, swarm): `t`, `effect`, `x`, `y`, `z` |
 | `pings.csv` | `t`, `player`, `kind` (`yellow`, `red` or `smart`), `x`, `y`, `z` |
 | `posture.csv` | `t`, `player`, `stance`, `lean` (`-1`, `0`, `1`), `ads` (aims down sights), `gait`, `movement`. One row per change |
@@ -312,6 +315,44 @@ every 0.1 s, so do not count bullets with `shots.csv`, use `inventory.csv`. `-hz
 limits the rows of a moving object. Original damage of the map (first second) is left
 out of `holes.csv` and `impacts.csv`. An object that was created attached to another
 one has no row in `object_states.csv`, because its position is relative.
+
+### Deduced columns
+
+These values are not in the game file. They are computed from the other tables by the
+rules below, and `round.json` gives them the confidence `deduced`. They were measured
+on 79 Y11S1 rounds; on another season they can be wrong, or empty.
+
+- **`hits.csv` and `holes.hit`**: holes of the same cause less than 0.06 s, 1.2 m apart
+  and on aligned faces make one hit. A hit goes `through` when two panels 0.14 to 0.5 m
+  apart are hit together. A blast (grenade, charge) gives its centre on every panel it
+  reaches: it goes through a wall when both faces (0.14 to 0.3 m apart) are reached,
+  through a floor when both layers (0.3 to 0.45 m apart) are. On a barricade every hit
+  goes through. Holes on a reinforcement made by a charge, a Black Mirror or a flash
+  get no hit. Checked against the round-map viewer, which groups the holes in the game
+  file, on the 75 rounds both read: 26 662 of its 26 759 hits found at the same
+  place, with the same `through` for 26 660 and the same `cause` for 26 540.
+- **`cause`** comes from `source_id`, matched on 11 rounds with shots, objects and
+  players nearby: `bullet`, `shotgun`, `frame` (the frame of a wall), `punch` (Aruni,
+  Skopós), `melee`, `sledgehammer`, `impact_grenade`, `frag_grenade`, `ash_charge`,
+  `bu_gi` (Ram), `exothermic_charge`, `ks79` (Zofia), `black_mirror`, `explosive` (C4,
+  Ratero), `blast` (flash grenade or Grzmot mine, no breach), `reinforcement`. Empty when
+  the source is not in this list.
+- **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
+  object that leaves the world from 1.5 s before to 2 s after the start of the effect,
+  less than 2 m from it, and the owner of that object. On 79 rounds: gas 24 of 24 to
+  Smoke, swarm 28 of 28 to Grim, Volcan fires to Goyo, 12.8 s fires to Capitão, 6.8 s
+  fires to Tachanka, and every frag, stun, smoke and impact grenade to its thrower. For
+  a `laser` and for the short fires (1.8 s), the object is the one that is burnt or
+  destroyed there, not the cause. 13 lasers have no object, and the 22 other short
+  fires are linked to an object of the map that has no owner.
+- **`plant_started` and `disable_started`** without a plant start in the file (Y11S1):
+  the player of the right side, alive and less than 2 m from the defuser at the end,
+  whose hand became empty (`slot_code` 0) 6 to 8 s before. All 6 plants and the only
+  disabling of the 79 rounds are found, 6.88 to 7.05 s before the end.
+- **`sounds.kind`**: 3 footstep sounds. On 11 rounds, 87 % of `step_walk_run`, 95 % of `step_sprint`
+  and 69 % of `step_crouch` come while `posture.csv` gives that gait (33 %, 16 % and
+  25 % with the same test 15 s later).
+- The `player` of a shot and the `kind` of an effect are deduced too (see above).
 
 ### Rebuild a round from these files
 
@@ -371,7 +412,8 @@ map, the score and the operators.
 - Y11S4 was only tested with synthetic data.
 - A file that cannot be read is skipped with a message, and the others continue.
 - Who downed a player, who revives, who plants the defuser and `plant_started` exist from Y11S3
-  only. Y11S1 files do not have them in the part we read.
+  only. Y11S1 files do not have them in the part we read: there, `plant_started` and
+  `disable_started` are deduced (see above).
 - A `revive` is a player who was down and is alive again. It is always `probable`.
   We found 7 in 79 Y11S1 rounds and 3 in 79 Y11S3 rounds. The 3 Y11S3 ones are also
   in the game's own event list, and the reviver stands less than 1 m away. Finka's

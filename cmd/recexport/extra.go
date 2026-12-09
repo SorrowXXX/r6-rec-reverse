@@ -41,6 +41,7 @@ type objectRow struct {
 }
 
 type soundRow struct {
+	kind     string // deduced, see deduced.go
 	t        float64
 	end      string // "" = no end in the file
 	id       string // "" = not a content id
@@ -415,9 +416,9 @@ func (r *round) extraTables() map[string][][]string {
 		}
 		objs = append(objs, []string{num(o.t), o.end, o.label, contentID(o.typeID), o.kind, o.name, o.owner, width})
 	}
-	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z"}}
+	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}}
 	for _, s := range r.soundRows {
-		snd = append(snd, append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...))
+		snd = append(snd, append(append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...), s.kind))
 	}
 	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd}
 	for name, h := range worldHeaders {
