@@ -221,7 +221,8 @@ of the game; `null` means not in the file. We do not know what `match_result` me
 | `side` | `attack` or `defense` |
 | `operator` | operator name |
 | `portrait_id` | id of the operator portrait |
-| `primary_weapon_id`, `secondary_weapon_id`, `primary_gadget_id`, `secondary_gadget_id` | loadout, as ids of the game. We have no checked names for them. These ids are not the same as `weapon_id`. The primary gadget is the operator's own ability, the secondary one is a choice. Sentry and Striker have no ability: they choose two different secondary gadgets |
+| `primary_weapon_id`, `secondary_weapon_id`, `primary_gadget_id`, `secondary_gadget_id` | loadout, as ids of the game. These ids are not the same as `weapon_id`. The primary gadget is the operator's own ability, the secondary one is a choice. Sentry and Striker have no ability: they choose two different secondary gadgets |
+| `primary_weapon`, `secondary_weapon`, `primary_gadget`, `secondary_gadget` | the same loadout, named from the [public UID list](#names-from-the-public-uid-list). These are the game's own names, so a gadget can differ from the shop name (`SHEET CHARGE` is the breach charge, `SECONDARY HARD BREACHER` the hard breach charge). Empty when the id is not in the list |
 
 **`positions.csv`**
 
@@ -263,13 +264,13 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
-| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
+| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
 | `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
 | `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
 | `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire |
-| `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`) |
-| `hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object` |
+| `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`), `source`: name of `source_id` in the [public UID list](#names-from-the-public-uid-list), without its `DestructionInput_` prefix (`Shell_MidRadius_2m`, `Bullet_DMR`, `Falling`…) |
+| `hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object`, `source` (as in `holes.csv`, for the hole that gives the cause) |
 | `panels.csv` | fixed parts of the map that have a hole or a state: `panel`, centre `x`, `y`, `z`, and `normal_x`, `normal_y`, `normal_z`, the direction through the wall. Two panels hit by the same blast, back to back, make a hole through the wall |
 | `map_states.csv` | `t`, `x`, `y`, `z`, `yaw`, `state`, `panel`: raw state of fixed parts of the map such as hatches (`32768` = intact) |
 | `impacts.csv` | bullet and blast marks: `t`, `x`, `y`, `z`, `player_hit` |
@@ -321,6 +322,19 @@ limits the rows of a moving object. Original damage of the map (first second) is
 out of `holes.csv` and `impacts.csv`. An object that was created attached to another
 one has no row in `object_states.csv`, because its position is relative.
 
+### Names from the public UID list
+
+Many ids of the game are object UIDs. The export names some of them with the list
+`uidToName.txt` of [ArtemisDevGroup/Chisel](https://github.com/ArtemisDevGroup/Chisel)
+(MIT License, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)), kept in
+`format/uids.csv` (H-1100 to H-1104 in the [registry](data/HYPOTHESES.md)). Named this
+way: the loadout in `players.csv`, weapons, gadgets and weapon attachments in
+`objects.name`, and the source of the holes (`holes.source`, `hits.source`). `round.json`
+gives them the confidence `probable`. The list is from 2024 and keeps only objects seen
+in at least two matches: weapons and gadgets added later have no name. On 79 Y11S1 and
+30 Y11S3 rounds, 50 to 60 % of the weapons and 35 to 41 % of the gadgets of the loadout
+get a name, and 97 % of the holes.
+
 ### Deduced columns
 
 These values are not in the game file. They are computed from the other tables by the
@@ -336,16 +350,24 @@ another season they can be wrong, or empty.
   goes through. Holes on a reinforcement made by a charge, a Black Mirror or a flash
   get no hit. Checked against the round-map viewer, which groups the holes in the game
   file, on the 75 rounds both read: 26 662 of its 26 759 hits found at the same
-  place, with the same `through` for 26 660 and the same `cause` for 26 540.
+  place, with the same `through` for 26 660 and the same `cause` for 26 540 (before the
+  names below).
 - **`cause`** comes from `source_id`, matched on 11 rounds with shots, objects and
-  players nearby: `bullet`, `shotgun`, `frame` (the frame of a wall), `punch` (Aruni,
-  Skopós: a punch breaks a wall), `melee`, `sledgehammer`, `impact_grenade`, `frag_grenade`, `ash_charge`,
+  players nearby: `bullet`, `shotgun`, `punch` (Aruni,
+  Skopós: a punch breaks a wall), `vault` (a player jumping through a barricade), `sledgehammer`, `impact_grenade`, `frag_grenade`, `ash_charge`,
   `bu_gi` (Ram, 87 % on floors), `exothermic_charge`, `ks79` (Zofia), `black_mirror`, `explosive` (C4,
   Ratero), `blast` (flash grenade or Grzmot mine, no breach), `reinforcement`, `selma`
   (the cut of Ace's S.E.L.M.A., 0.53 m under it) and `selma_charge` (its charge, given at
-  the S.E.L.M.A. itself, grouped like a blast). Empty when
-  the source is not in this list: 12 to 14 % of the hits of the Y11S1 to Y11S3
-  competition rounds.
+  the S.E.L.M.A. itself, grouped like a blast). The names of the public UID list
+  (`source`) agree with these families, except two that were wrong and are now fixed:
+  `frame` was `Shotguns_Generic` and is written `shotgun` (on 79 Y11S1 rounds, 14 816
+  of its 17 494 holes come with shotgun shells, 15 with bullets); `melee` was
+  `VaultLarge` and is written `vault`. A source that is not in the list above gets its
+  family from its name when the name says it plainly: `Bullet_…` `bullet` (BOSG, DP28),
+  `Shell_…` `shotgun`, `Melee` `melee`, `Falling` `falling`, `Vault…` `vault`, `FragGrenade_…` `frag_grenade`, `BlowTorch` `blowtorch`
+  (Maverick). The hits that keep an empty cause fell from 12–14 % to 2–3 % of the hits
+  (79 Y11S1 rounds, 30 Y11S3 rounds); their `source` still names most of them
+  (`SecondaryHardBreacher_Conical`, `Slicer`, `Reeling`…).
 - **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
   object that leaves the world from 1.5 s before to 2.5 s after the start of the
   effect, less than 2 m from it, and the owner of that object. If there are several,
@@ -634,6 +656,9 @@ Do not commit `.rec` files.
   the original header and decompression logic, see `rec/LICENSE-r6-dissect`.
 - [wnc-replay/replay-tool](https://github.com/wnc-replay/replay-tool) and its
   contributors for the first version of the format reference.
+- [ArtemisDevGroup/Chisel](https://github.com/ArtemisDevGroup/Chisel) (MIT,
+  Copyright (c) 2024 Artemis Group) for the UID names of `format/uids.csv`, see
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Independent fan project, not affiliated with or endorsed by Ubisoft. Rainbow Six
 Siege is a trademark of Ubisoft.

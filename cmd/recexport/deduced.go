@@ -28,16 +28,21 @@ const gasCanisterType uint64 = 0x5EF8AE4EE0
 
 // holeCauses gives the family of a RealBlast source (holes.csv source_id),
 // found by matching holes with shots, objects and players nearby on 11 Y11S1
-// rounds of Border. None of these is a name read in the file.
+// rounds of Border. None of these is a name read in the file. The public UID
+// list (holes.source) agrees with all of them except two, corrected here:
+// "frame" is DestructionInput_Shotguns_Generic, written as "shotgun" in
+// hits.csv (on 79 Y11S1 rounds, 14 816 of its 17 494 holes come with shotgun
+// shells, 15 with bullets); 0x9BE7FE382 is DestructionInput_VaultLarge, a
+// player jumping through a barricade, not a melee blow.
 var holeCauses = map[uint64]string{
 	0x930B0CE39: "bullet", 0x930B0CE3C: "bullet", 0x930B0CE3F: "bullet", 0x930B0CE42: "bullet",
 	0x3BDC1E1EAD: "bullet", 0x7F1A5C23A: "bullet", 0x61D06C97A8: "bullet", 0x61D06C97FC: "bullet",
 	0x92B315EB2: "shotgun", 0x92B315EA4: "shotgun", 0x92B315EA9: "shotgun", 0x92B315EB1: "shotgun",
 	0x92B315E96: "shotgun", 0x92B31727D: "shotgun", 0x92B31727C: "shotgun", 0x92B31727B: "shotgun",
 	0xA4C4F934C:  "shotgun",
-	0x309B7854FB: "frame", // the frame of a wall, hit with another cause
+	0x309B7854FB: "frame", // Shotguns_Generic: grouped with the holes of any cause
 	0x42AA403174: "punch", // Aruni, Skopós
-	0x9BE7FE382:  "melee",
+	0x9BE7FE382:  "vault",
 	0x7F1A5C286:  "sledgehammer",
 	0xA75AC52FE:  "impact_grenade",
 	0x7F1A5C26E:  "frag_grenade",
@@ -107,6 +112,7 @@ type rawHole struct {
 	ref   string
 	cause string
 	on    string
+	src   uint64
 }
 
 // hit is a row of hits.csv: the holes left by one shot, blow or blast.
@@ -120,6 +126,7 @@ type hit struct {
 	width   float64
 	on, obj string
 	rows    []int
+	src     uint64 // source_id of the hole that gives the cause
 }
 
 // hits groups holes.csv into hits.csv and fills holes.hit. Bullets and blows:
@@ -136,7 +143,7 @@ func (b *builder) hits() {
 	var mapRaw, objRaw []rawHole
 	for i, r := range holes {
 		id, _ := strconv.ParseUint(r[9], 10, 64)
-		h := rawHole{row: i, t: fnum(r[0]), p: rowVec(r, 1), d: rowVec(r, 4), cause: holeCauses[id], on: r[7]}
+		h := rawHole{row: i, t: fnum(r[0]), p: rowVec(r, 1), d: rowVec(r, 4), cause: holeCauses[id], on: r[7], src: id}
 		if r[7] == "map" {
 			pn := panels[r[10]]
 			h.sp, h.n, h.ref = pn[0], pn[1], r[10]
@@ -172,15 +179,25 @@ func (b *builder) hits() {
 		if h.floor {
 			surface = "floor"
 		}
+		source := sourceName(h.src)
+		cause := h.cause
+		switch {
+		case cause == "frame":
+			cause = "shotgun"
+		case cause == "":
+			cause = familyOfSource(source)
+		}
 		rows = append(rows, append(append(append([]string{label, num(h.t)}, h.p.cells()...), h.d.cells()...),
-			surface, strconv.FormatBool(h.through), h.cause, strconv.Itoa(h.n), num(roundTo(h.width, 100)), h.on, h.obj))
+			surface, strconv.FormatBool(h.through), cause, strconv.Itoa(h.n), num(roundTo(h.width, 100)), h.on, h.obj, source))
 	}
 	for i := range holes {
-		holes[i] = append(holes[i], hitOf[i])
+		id, _ := strconv.ParseUint(holes[i][9], 10, 64)
+		holes[i] = append(holes[i], hitOf[i], sourceName(id))
 	}
 	b.worldRows["hits.csv"] = rows
 	if len(holes) > 0 {
 		b.info.Confidence["holes.hit"] = deduced
+		b.info.Confidence["holes.source"] = probable // H-1100, public UID list
 		b.info.Confidence["hits"] = deduced
 	}
 }
@@ -205,7 +222,7 @@ func groupShots(raw []rawHole) []hit {
 				g = append(g, c)
 			}
 		}
-		h := hit{t: a.t, d: a.d, n: len(g), cause: a.cause, floor: math.Abs(a.d[2]) > 0.7, on: "map"}
+		h := hit{t: a.t, d: a.d, n: len(g), cause: a.cause, floor: math.Abs(a.d[2]) > 0.7, on: "map", src: a.src}
 		lo, hi := 0.0, 0.0
 		for _, c := range g {
 			h.rows = append(h.rows, c.row)
@@ -215,7 +232,7 @@ func groupShots(raw []rawHole) []hit {
 			s := (c.p[0]-a.p[0])*-a.d[1] + (c.p[1]-a.p[1])*a.d[0]
 			lo, hi = math.Min(lo, s), math.Max(hi, s)
 			if h.cause == "frame" && c.cause != "" {
-				h.cause = c.cause
+				h.cause, h.src = c.cause, c.src
 			}
 			for _, e := range g {
 				dn := math.Abs(dot3(sub3(c.p, e.p), a.d))
@@ -249,7 +266,7 @@ func groupBlasts(raw []rawHole) []hit {
 		for i, c := range g {
 			rowsOf[i] = c.row
 		}
-		base := hit{t: a.t, cause: a.cause, p: a.p, d: a.d, n: len(g), floor: math.Abs(a.d[2]) > 0.7, on: "map", rows: rowsOf}
+		base := hit{t: a.t, cause: a.cause, p: a.p, d: a.d, n: len(g), floor: math.Abs(a.d[2]) > 0.7, on: "map", rows: rowsOf, src: a.src}
 		found := len(out)
 		add := func(h hit) {
 			for _, o := range out[found:] {
@@ -304,7 +321,7 @@ func groupObjects(raw []rawHole) []hit {
 		if used[i] {
 			continue
 		}
-		h := hit{t: a.t, cause: a.cause, d: a.d, on: a.on, obj: a.ref, through: a.on == "barricade"}
+		h := hit{t: a.t, cause: a.cause, d: a.d, on: a.on, obj: a.ref, through: a.on == "barricade", src: a.src}
 		lo, hi := 0.0, 0.0
 		var sum dvec
 		for j := i; j < len(raw); j++ {

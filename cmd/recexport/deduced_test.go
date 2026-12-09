@@ -37,10 +37,10 @@ func TestHitsGroupAndThrough(t *testing.T) {
 	}
 	b.hits()
 	want := [][]string{
-		{"H1", "3", "0", "0.1", "1.2", "0", "1", "0", "wall", "true", "bullet", "2", "0", "map", ""},
-		{"H2", "4", "5", "5", "3.18", "0", "0", "1", "floor", "true", "frag_grenade", "2", "0", "map", ""},
-		{"H3", "5", "10", "10", "1", "0", "1", "0", "wall", "false", "bullet", "1", "0", "map", ""},
-		{"H4", "6", "1", "1", "1", "1", "0", "0", "wall", "true", "bullet", "1", "0", "barricade", "O7"},
+		{"H1", "3", "0", "0.1", "1.2", "0", "1", "0", "wall", "true", "bullet", "2", "0", "map", "", "Bullet_LowRadius"},
+		{"H2", "4", "5", "5", "3.18", "0", "0", "1", "floor", "true", "frag_grenade", "2", "0", "map", "", "FragGrenade_Near"},
+		{"H3", "5", "10", "10", "1", "0", "1", "0", "wall", "false", "bullet", "1", "0", "map", "", "Bullet_LowRadius"},
+		{"H4", "6", "1", "1", "1", "1", "0", "0", "wall", "true", "bullet", "1", "0", "barricade", "O7", "Bullet_LowRadius"},
 	}
 	if got := b.worldRows["hits.csv"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("hits:\n got %v\nwant %v", got, want)

@@ -630,8 +630,8 @@ func (b *builder) inventory() {
 var worldHeaders = map[string][]string{
 	"object_states.csv": {"t", "object", "state", "placed", "x", "y", "z", "yaw"},
 	"shots.csv":         {"t", "player", "weapon_object", "x", "y", "z", "end_x", "end_y", "end_z"},
-	"holes.csv":         {"t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "on", "object", "source_id", "panel", "hit"},
-	"hits.csv":          {"hit", "t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "surface", "through", "cause", "holes", "width", "on", "object"},
+	"holes.csv":         {"t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "on", "object", "source_id", "panel", "hit", "source"},
+	"hits.csv":          {"hit", "t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "surface", "through", "cause", "holes", "width", "on", "object", "source"},
 	"owners.csv":        {"t", "object", "player"},
 	"panels.csv":        {"panel", "x", "y", "z", "normal_x", "normal_y", "normal_z"},
 	"map_states.csv":    {"t", "x", "y", "z", "yaw", "state", "panel"},
