@@ -379,10 +379,18 @@ another season they can be wrong, or empty.
     0.2 m from the Razorbloom, which leaves the world 3 s later. The damage goes down
     with the distance: 20 at the edge, 3 to 4.6 m away.
   - `frag`: any other loss 0 to 0.2 s after a frag grenade bursts, less than 6 m from it.
+  - `impact_grenade`: the same, 0 to 0.15 s after an impact grenade.
+  - `bullet`: any other loss 0.3 s before to 0.05 s after a shot of the other side that
+    ends less than 1 m from the body (feet to 1.6 m above); `by` is the shooter. The file
+    gives no impact for these hits. The same test finds a shot for 74 % of the losses
+    with an impact, and for 2 % of the losses that have another cause.
 
-  On the 725 rounds, 2 662 of the 5 466 losses without impact get a cause: 183 gas (177
+  On the 725 rounds, 3 724 of the 5 466 losses without impact get a cause: 183 gas (177
   on the other side than Smoke), 501 fire, 1 430 overheal, 263 barbed_wire, 72 phone (of
-  132 losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag. Near a fire, a barbed wire or a phone, the
+  132 losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag, 60
+  impact_grenade, 1 002 bullet. Losses of exactly 5 that are not near a barbed wire (192)
+  are not explained: they are not Smoke's gas (always 15 in the files), and Clash or
+  Capitão is in the other team for only 19 of them. Near a fire, a barbed wire or a phone, the
   losses of other amounts are rare (1 to 4 %).
 - **`objects.follows`**: Ace's S.E.L.M.A. opens the wall once, goes down and opens it a
   second time; a player can go through only after the second opening. Each step is a new

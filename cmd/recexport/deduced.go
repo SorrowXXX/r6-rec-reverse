@@ -560,20 +560,27 @@ func (b *builder) defuserStarts() {
 //     the edge, 3 to 4.6 m away.
 //   - frag: any other loss 0 to 0.2 s after a frag grenade bursts (effects kind
 //     frag), less than 6 m from it; by is the player of the grenade.
+//   - impact_grenade: the same, 0 to 0.15 s after an impact grenade (effects
+//     kind impact).
+//   - bullet: any other loss 0.3 s before to 0.05 s after a shot of the other
+//     side (shots.csv) that ends less than 1 m from the body (feet to 1.6 m
+//     above); by is the shooter. The file gives no impact for these hits: the
+//     same test finds a shot for 74 % of the losses with an impact, and for 2 %
+//     of the losses that have another cause.
 //
-// On 725 Y11S1 to Y11S3 rounds, 2 662 of the 5 466 losses without impact: 183
+// On 725 Y11S1 to Y11S3 rounds, 3 724 of the 5 466 losses without impact: 183
 // gas (177 on the side that did not throw it), 501 fire (1 % of the other
 // losses without impact are that near a fire), 1 430 overheal, 263 barbed_wire
 // (4 % of the other such losses are that near a barbed wire), 72 phone (of 132
 // losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag (53 on
-// the other side).
+// the other side), 60 impact_grenade, 1 002 bullet.
 func (b *builder) damageCauses() {
 	type area struct {
 		t, end float64
 		p      dvec
 		by     string
 	}
-	var gas, fire, frag, bloom []area
+	var gas, fire, frag, bloom, impact []area
 	for _, r := range b.worldRows["effects.csv"] {
 		if (r[4] != "gas" && r[4] != "fire") || r[5] == "" {
 			continue
@@ -592,6 +599,9 @@ func (b *builder) damageCauses() {
 	for _, r := range b.worldRows["effects.csv"] {
 		if r[4] == "frag" && r[5] != "" {
 			frag = append(frag, area{fnum(r[0]), fnum(r[0]), rowVec(r, 5), r[9]})
+		}
+		if r[4] == "impact" && r[5] != "" {
+			impact = append(impact, area{fnum(r[0]), fnum(r[0]), rowVec(r, 5), r[9]})
 		}
 		if r[3] == strconv.FormatUint(razorbloomBurst, 10) && r[5] != "" {
 			bloom = append(bloom, area{fnum(r[0]), fnum(r[0]), rowVec(r, 5), ""})
@@ -638,6 +648,11 @@ func (b *builder) damageCauses() {
 	for _, p := range b.players {
 		side[p.label] = p.side
 	}
+	var shots []area // t, end of the shot, shooter
+	for _, r := range b.worldRows["shots.csv"] {
+		shots = append(shots, area{fnum(r[0]), fnum(r[0]), rowVec(r, 6), r[1]})
+	}
+	sort.SliceStable(shots, func(i, j int) bool { return shots[i].t < shots[j].t })
 	onWorld := func(w wire, t float64) (dvec, bool) {
 		if w.tr.t[0] > t || (w.tr.left && w.tr.end < t) {
 			return dvec{}, false
@@ -742,6 +757,25 @@ func (b *builder) damageCauses() {
 		if h.cause == "" {
 			if by, ok := near(frag, at, h.t, 6, 0.2); ok {
 				h.cause, h.by = "frag", by
+			}
+		}
+		if h.cause == "" {
+			if by, ok := near(impact, at, h.t, 6, 0.15); ok {
+				h.cause, h.by = "impact_grenade", by
+			}
+		}
+		if h.cause == "" {
+			i := sort.Search(len(shots), func(i int) bool { return shots[i].t >= h.t-0.3 })
+			for ; i < len(shots) && shots[i].t <= h.t+0.05; i++ {
+				s := shots[i]
+				if side[s.by] == "" || side[s.by] == side[h.label] {
+					continue
+				}
+				for z := 0.0; z <= 1.6; z += 0.8 {
+					if s.p.dist(dvec{at[0], at[1], at[2] + z}) < 1 {
+						h.cause, h.by = "bullet", s.by
+					}
+				}
 			}
 		}
 	}
