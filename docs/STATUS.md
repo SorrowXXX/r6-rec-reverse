@@ -14,24 +14,26 @@ Every byte of a decompressed replay is given a level:
 
 Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
 
-| | Pass 0 | Pass 1 | Pass 2 | After #1 | After #2 | Pass 5 |
-|---|---:|---:|---:|---:|---:|---:|
-| decoded | 11.5 % | 11.0 % | 16.6 % | 19.3 % | 19.3 % | **19.4 %** |
-| probable | 0.5 % | 10.4 % | 19.4 % | 23.2 % | 24.4 % | **24.4 %** |
-| framed | 72.2 % | 78.6 % | 63.9 % | 57.5 % | 56.2 % | 56.2 % |
-| unknown | 15.8 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | **0.0 %** |
+| | Pass 0 | Pass 1 | Pass 2 | After #1 | After #2 | Pass 5 | Now |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| decoded | 11.5 % | 11.0 % | 16.6 % | 19.3 % | 19.3 % | 19.4 % | **22.9 %** |
+| probable | 0.5 % | 10.4 % | 19.4 % | 23.2 % | 24.4 % | 24.4 % | **26.2 %** |
+| framed | 72.2 % | 78.6 % | 63.9 % | 57.5 % | 56.2 % | 56.2 % | **50.9 %** |
+| unknown | 15.8 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | **0.0 %** |
 
-By channel, after pass 5 (same 79 rounds). Every entry of every channel is read
+"Now" is the code after the merges of 5 to 9 December 2026 (#5 to #26).
+
+By channel, now (same 79 rounds). Every entry of every channel is read
 exactly to its last byte; what is missing is the meaning of the `framed` bytes.
 
 | Channel | Share of the file | decoded | probable | framed |
 |---|---:|---:|---:|---:|
-| `EntityChannel` | 83.3 % | 21.7 % | 16.8 % | 61.6 % |
-| `SoundChannel` | 11.6 % | 8.4 % | 68.8 % | 22.8 % |
-| `FXChannel` | 3.4 % | 3.7 % | 44.6 % | 51.7 % |
-| `HUDChannel` | 1.2 % | 5.4 % | 66.6 % | 28.0 % |
+| `EntityChannel` | 83.3 % | 24.9 % | 18.6 % | 56.5 % |
+| `SoundChannel` | 11.6 % | 9.7 % | 75.3 % | 14.9 % |
+| `FXChannel` | 3.4 % | 23.2 % | 29.7 % | 47.1 % |
+| `HUDChannel` | 1.2 % | 6.9 % | 67.1 % | 26.1 % |
 | `ControllerChannel` | 0.2 % | 60.5 % | 9.2 % | 30.3 % |
-| `DecalChannel` | 0.1 % | 0.0 % | 58.3 % | 41.7 % |
+| `DecalChannel` | 0.1 % | 0.4 % | 58.3 % | 41.3 % |
 
 The other channels and the prelude are 0.2 % of the file or less. New with #2:
 
@@ -82,6 +84,9 @@ recorded by a spectator. The code of pass 5 read every entry of every file exact
 | probable | 18.2 % | **25.8 %** |
 | framed | 62.8 % | **54.8 %** |
 | unknown | 0.0 % | **0.0 %** |
+
+With the code after the merges of 5 to 9 December 2026, the same 144 rounds give
+24.9 % decoded, 26.8 % probable, 48.3 % framed, 0.0 % unknown.
 
 The gain comes from the player block. `probable` grows much more than `decoded`,
 because many words are only known as relations or with less than 99 % agreement.

@@ -12,12 +12,39 @@ groundwork that such tools can build on (for example
 ## Where we are
 
 - We can split **the whole file** into its parts. No zone is unreadable any more.
-- We know for sure what about **19 %** of the data means, and we have a good idea
-  for another **24 %**.
-- For the remaining **56 %**, we know how it is cut up, but not yet what it is for.
+- We know for sure what about **23 %** of the data means, and we have a good idea
+  for another **26 %**.
+- For the remaining **51 %**, we know how it is cut up, but not yet what it is for.
 
-Measured on 79 rounds of Y11S1. On 144 rounds of Y11S3, the same figures are 20 %,
-26 % and 55 %. The detailed numbers are in [docs/STATUS.md](docs/STATUS.md).
+Measured on 79 rounds of Y11S1. On 144 rounds of Y11S3, the same figures are 25 %,
+27 % and 48 %. The detailed numbers are in [docs/STATUS.md](docs/STATUS.md).
+
+## News
+
+- **9 December 2026**
+  - `recdump` no longer stops on replays from before Y10: when the usual reading
+    fails, it lists the channels of the file and still reads every entity entry
+    (contributed by nezumi0627).
+  - The findings on the older seasons (Y6S1 file, Y8S1 effects, Y9S2 timeline,
+    pre-Y10 entity entries) are now in the register,
+    [data/HYPOTHESES.md](data/HYPOTHESES.md), H-480 to H-485, as `probable`.
+- **8 December 2026**
+  - `recexport.exe` for Windows: drag your `MatchReplay` folder onto it, nothing
+    to install. See [Export your replays](#export-your-replays).
+  - Each round now also gets a `round.xlsx` file, one sheet per table.
+  - The fixed cameras of the map are exported.
+  - Releases are built by GitHub from the public code and can be checked
+    ([Is it safe?](#is-it-safe)). Latest:
+    [v0.1.1](https://github.com/SorrowXXX/r6-rec-reverse/releases/latest).
+- **5 December 2026**: 13 pull requests merged, 11 of them from contributors
+  (zaesho, nezumi0627, tutlouise). Y6S1 replays open, Y8S1 and Y9S2 layouts are read,
+  bullet rays come from the weapon, Y11S4 player actions and 49 gadget names are
+  read, and full player trajectories are available. On Y11S1, the part known for
+  sure went from 19.4 % to 22.9 %.
+- **3 December 2026**: the `recexport` command (anonymous JSON and CSV). Everything
+  re-tested on 191 Y11S3 rounds; what a player is doing (item in hand, reload,
+  rope, plant, revive…) is read on Y11S3.
+- **2 December 2026**: the repository is public.
 
 ## What you can get from a replay
 
@@ -87,6 +114,7 @@ validated independently.
 | Y11S1 | measured here, on 79 rounds |
 | Y11S3 | measured here, on 191 rounds recorded by a spectator |
 | Y11S4 | reported by a contributor on 49 rounds from 7 matches, not re-checked by the maintainer |
+| Y6S1 | the file opens and its entity entries are cut up, reported by a contributor on 10 rounds; meaning not checked yet |
 | Y8S1 to Y11S3 | reported by a contributor on 38 rounds, not re-checked by the maintainer |
 
 ## Good to know
