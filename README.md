@@ -320,7 +320,8 @@ one has no row in `object_states.csv`, because its position is relative.
 
 These values are not in the game file. They are computed from the other tables by the
 rules below, and `round.json` gives them the confidence `deduced`. They were measured
-on 79 Y11S1 rounds; on another season they can be wrong, or empty.
+on 79 Y11S1 rounds and checked on 646 competition rounds of Y11S1, Y11S2 and Y11S3; on
+another season they can be wrong, or empty.
 
 - **`hits.csv` and `holes.hit`**: holes of the same cause less than 0.06 s, 1.2 m apart
   and on aligned faces make one hit. A hit goes `through` when two panels 0.14 to 0.5 m
@@ -336,22 +337,27 @@ on 79 Y11S1 rounds; on another season they can be wrong, or empty.
   Skopós), `melee`, `sledgehammer`, `impact_grenade`, `frag_grenade`, `ash_charge`,
   `bu_gi` (Ram), `exothermic_charge`, `ks79` (Zofia), `black_mirror`, `explosive` (C4,
   Ratero), `blast` (flash grenade or Grzmot mine, no breach), `reinforcement`. Empty when
-  the source is not in this list.
+  the source is not in this list: 12 to 14 % of the hits of the Y11S1 to Y11S3
+  competition rounds.
 - **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
-  object that leaves the world from 1.5 s before to 2 s after the start of the effect,
-  less than 2 m from it, and the owner of that object. On 79 rounds: gas 24 of 24 to
-  Smoke, swarm 28 of 28 to Grim, Volcan fires to Goyo, 12.8 s fires to Capitão, 6.8 s
-  fires to Tachanka, and every frag, stun, smoke and impact grenade to its thrower. For
-  a `laser` and for the short fires (1.8 s), the object is the one that is burnt or
-  destroyed there, not the cause. 13 lasers have no object, and the 22 other short
-  fires are linked to an object of the map that has no owner.
-- **`plant_started` and `disable_started`** without a plant start in the file (Y11S1):
+  object that leaves the world from 1.5 s before to 2.5 s after the start of the
+  effect, less than 2 m from it, and the owner of that object. On 79 Y11S1 rounds and
+  646 rounds of competition (Y11S1 to Y11S3): gas 557 of 557 to Smoke, swarm 609 of
+  623 to Grim (12 to Wamai, probably a Mag-NET that caught the capsule), Volcan fires
+  to Goyo, 12.8 s fires to Capitão, 6.8 s fires to Tachanka, and frag, stun, smoke and
+  impact grenades to their thrower. For a `laser` and for the short fires (1.8 s), the
+  object is the one that is burnt or destroyed there, not the cause, and often there is
+  none.
+- **`plant_started` and `disable_started`** when the file has no plant start (Y11S1, Y11S2):
   the player of the right side, alive and less than 2 m from the defuser at the end,
-  whose hand became empty (`slot_code` 0) 6 to 8 s before. All 6 plants and the only
-  disabling of the 79 rounds are found, 6.88 to 7.05 s before the end.
-- **`sounds.kind`**: 3 footstep sounds. On 11 rounds, 87 % of `step_walk_run`, 95 % of `step_sprint`
-  and 69 % of `step_crouch` come while `posture.csv` gives that gait (33 %, 16 % and
-  25 % with the same test 15 s later).
+  whose hand became empty (`slot_code` 0) 6 to 8 s before. Every plant and disabling
+  gets a start on 79 Y11S1 rounds and on the Y11S1 and Y11S2 competition rounds tested
+  (66 plants, 21 disablings). On 82 Y11S3 plants, where the file gives the start, the
+  same rule finds the same player, 0.03 s before to 0.15 s after the time read.
+- **`sounds.kind`**: 3 footstep sounds. On the Y11S1 to Y11S3 competition rounds, 88
+  to 92 % of `step_walk_run`, 89 to 96 % of `step_sprint` and 75 to 76 % of
+  `step_crouch` come while `posture.csv` gives that gait (19 to 37 % with the same
+  test 15 s later).
 - The `player` of a shot and the `kind` of an effect are deduced too (see above).
 
 ### Rebuild a round from these files

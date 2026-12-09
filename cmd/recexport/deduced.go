@@ -350,7 +350,7 @@ func (o *objectTrack) at(t float64) (dvec, bool) {
 }
 
 // effectSources fills effects.object and effects.player for the effects of a
-// known kind: the object that leaves the world from 1.5 s before to 2 s after the
+// known kind: the object that leaves the world from 1.5 s before to 2.5 s after the
 // start of the effect, less than 2 m from it (the grenade, the Volcan or the Shumikha
 // that bursts; for a laser, the object it burns). The player is the owner of
 // that object (objects.owner, read in the file).
@@ -391,7 +391,7 @@ func (b *builder) effectSources() {
 		for k, o := range objs {
 			near := false
 			for _, e := range o.ends {
-				near = near || e >= t-1.5 && e <= t+2 // Grim's capsule stops 1.9 s after its swarm starts
+				near = near || e >= t-1.5 && e <= t+2.5 // Grim's capsule stops 1.9 to 2.1 s after its swarm starts
 			}
 			if !near {
 				continue
