@@ -18,6 +18,7 @@ type healthRow struct {
 	label       string
 	health, max int
 	state       string
+	cause, by   string // deduced, see deduced.go
 }
 
 type timerRow struct {
@@ -38,9 +39,14 @@ type objectRow struct {
 	kind, name string
 	owner      string // last owner read in the file, see owners.csv
 	width      float64
+	follows    string // deduced, see deduced.go
+	droppedBy  string // deduced, see deduced.go
+	endCause   string // deduced, see deduced.go
+	endedBy    string // deduced, see deduced.go
 }
 
 type soundRow struct {
+	kind     string // deduced, see deduced.go
 	t        float64
 	end      string // "" = no end in the file
 	id       string // "" = not a content id
@@ -158,7 +164,7 @@ func (b *builder) timer() {
 func (b *builder) health(p *player, samples []format.LifeSample) {
 	for _, s := range samples {
 		if t, ok := b.seconds(s.Tick); ok {
-			b.healths = append(b.healths, healthRow{t, p.label, s.Health, s.MaxHealth, format.LifeStateName(s.State)})
+			b.healths = append(b.healths, healthRow{t: t, label: p.label, health: s.Health, max: s.MaxHealth, state: format.LifeStateName(s.State)})
 		}
 	}
 	if len(samples) > 0 {
@@ -389,7 +395,7 @@ func (b *builder) sounds() {
 
 // extraTables returns the CSV files written next to players, positions and events.
 func (r *round) extraTables() map[string][][]string {
-	health := [][]string{{"t", "player", "health", "max_health", "state"}}
+	health := [][]string{{"t", "player", "health", "max_health", "state", "cause", "by"}}
 	positive := func(v int) string {
 		if v < 0 {
 			return ""
@@ -397,7 +403,7 @@ func (r *round) extraTables() map[string][][]string {
 		return strconv.Itoa(v)
 	}
 	for _, h := range r.healths {
-		health = append(health, []string{num(h.t), h.label, positive(h.health), positive(h.max), h.state})
+		health = append(health, []string{num(h.t), h.label, positive(h.health), positive(h.max), h.state, h.cause, h.by})
 	}
 	timer := [][]string{{"t", "seconds"}}
 	for _, x := range r.timers {
@@ -407,17 +413,17 @@ func (r *round) extraTables() map[string][][]string {
 	for _, s := range r.spectates {
 		spect = append(spect, []string{num(s.t), s.player, s.target})
 	}
-	objs := [][]string{{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width"}}
+	objs := [][]string{{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by", "end_cause", "ended_by"}}
 	for _, o := range r.objectRows {
 		width := ""
 		if o.width > 0 {
 			width = num(o.width)
 		}
-		objs = append(objs, []string{num(o.t), o.end, o.label, contentID(o.typeID), o.kind, o.name, o.owner, width})
+		objs = append(objs, []string{num(o.t), o.end, o.label, contentID(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
 	}
-	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z"}}
+	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}}
 	for _, s := range r.soundRows {
-		snd = append(snd, append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...))
+		snd = append(snd, append(append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...), s.kind))
 	}
 	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd}
 	for name, h := range worldHeaders {

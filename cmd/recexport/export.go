@@ -234,6 +234,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.inventory()
 	b.worldConfidence()
 	b.samples(hz)
+	b.deduce()
 	if b.noTime > 0 {
 		b.warn("%d items have no time in the time table and were left out", b.noTime)
 	}

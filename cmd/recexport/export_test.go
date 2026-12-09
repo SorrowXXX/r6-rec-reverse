@@ -522,13 +522,14 @@ func TestExportContent(t *testing.T) {
 	for name, want := range map[string][][]string{
 		"timer.csv":      {{"t", "seconds"}, {"0.4", "180"}},
 		"spectating.csv": {{"t", "player", "target"}, {"1.4", "P2", "P3"}, {"1.8", "P2", ""}},
-		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width"},
-			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", ""}},
-		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2"},
-			{"0.2", "", "", "1", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", ""}},
+		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by", "end_cause", "ended_by"},
+			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", "", "", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", "", "", "", "", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", "", "", "", "", ""}},
+		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", ""},
+			{"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
 		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5"}},
-		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1"}},
+		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1", "H1"}},
+		"hits.csv":          {worldHeaders["hits.csv"], {"H1", "2.12", "1", "2", "3", "0", "0", "1", "floor", "false", "", "1", "0", "map", ""}},
 		"map_states.csv":    {worldHeaders["map_states.csv"], {"2.124", "0", "0", "0", "0", "32768", "MAP1"}},
 		"owners.csv":        {worldHeaders["owners.csv"], {"2.1", "O2", "P1"}, {"2.104", "O2", "P2"}},
 		"panels.csv":        {worldHeaders["panels.csv"], {"MAP1", "0", "0", "0", "0", "1", "0"}},
@@ -536,7 +537,7 @@ func TestExportContent(t *testing.T) {
 		"actions.csv":       {worldHeaders["actions.csv"]}, // the Y11S1 block has no action decoder
 		"pings.csv":         {worldHeaders["pings.csv"], {"2.08", "P1", "red", "1", "2", "3"}},
 		"impacts.csv":       {worldHeaders["impacts.csv"], {"2.08", "4", "5", "6", "P2"}},
-		"effects.csv":       {worldHeaders["effects.csv"], {"2.08", "", "E1", "755139546", "frag", "7", "8", "9"}},
+		"effects.csv":       {worldHeaders["effects.csv"], {"2.08", "", "E1", "755139546", "frag", "7", "8", "9", "", ""}},
 		"effect_points.csv": {worldHeaders["effect_points.csv"]},
 		"watching.csv":      {worldHeaders["watching.csv"], {"1.6", "P1", "O2", "", "", ""}, {"2", "P1", "", "", "", ""}},
 		"reloads.csv":       {worldHeaders["reloads.csv"], {"0.52", "0.56", "P1", "primary_weapon"}},
@@ -554,7 +555,7 @@ func TestExportContent(t *testing.T) {
 			p4 = append(p4, h)
 		}
 	}
-	if want := [][]string{{"0.4", "P4", "100", "100", "alive"}, {"2", "P4", "100", "100", "dbno"}, {"2.8", "P4", "20", "100", "wounded"}}; !reflect.DeepEqual(p4, want) {
+	if want := [][]string{{"0.4", "P4", "100", "100", "alive", "", ""}, {"2", "P4", "100", "100", "dbno", "", ""}, {"2.8", "P4", "20", "100", "wounded", "", ""}}; !reflect.DeepEqual(p4, want) {
 		t.Errorf("health of P4 = %v", p4)
 	}
 
@@ -663,7 +664,7 @@ func TestOtherSeasonIsNeverConfirmed(t *testing.T) {
 		t.Errorf("players with positions: %v", players)
 	}
 	for k, v := range in.Confidence {
-		if v != probable {
+		if v != probable && v != deduced {
 			t.Errorf("confidence of %s = %s", k, v)
 		}
 	}
