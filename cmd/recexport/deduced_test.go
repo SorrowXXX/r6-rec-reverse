@@ -59,7 +59,8 @@ func TestEffectSource(t *testing.T) {
 	b := deducedBuilder()
 	b.objectRows = []objectRow{
 		{t: 1, label: "O1", kind: "thrown", owner: "P3"},
-		{t: 1, label: "O2", kind: "thrown", owner: "P4"}, // ends too far away
+		{t: 1, label: "O2", kind: "thrown", owner: "P4"},                         // ends too far away
+		{t: 0.5, label: "O3", kind: "thrown", owner: "P8", typeID: 0x37802D1719}, // Mag-NET,
 	}
 	b.worldRows["object_states.csv"] = [][]string{
 		{"1", "O1", "world", "true", "0", "0", "0", "0"},
@@ -67,6 +68,9 @@ func TestEffectSource(t *testing.T) {
 		{"2.1", "O1", "reserve", "false", "", "", "", ""},
 		{"1", "O2", "world", "true", "20", "0", "1", "0"},
 		{"2.1", "O2", "reserve", "false", "", "", "", ""},
+		// a Mag-NET placed before, that pulls O1 and leaves the world with it
+		{"0.5", "O3", "world", "true", "4.4", "0", "1", "0"},
+		{"2.1", "O3", "reserve", "false", "", "", "", ""},
 	}
 	b.worldRows["effects.csv"] = [][]string{
 		{"2.2", "12", "E1", "1", "gas", "4.5", "0", "1"},

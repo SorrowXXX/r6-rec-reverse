@@ -5,6 +5,8 @@ import (
 	"math"
 	"sort"
 	"strconv"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
 // Deduced columns and tables. Nothing here is read from the file: each value is
@@ -14,6 +16,10 @@ import (
 // another season.
 
 const deduced = "deduced"
+
+// isMagNet reports Wamai's Mag-NET (format.GadgetArchetypes): 811 of the 818
+// objects of this type with an owner belong to Wamai in 725 Y11S1 to Y11S3 rounds.
+func isMagNet(typeID uint64) bool { return format.GadgetArchetypes[typeID].Name == "Mag-NET" }
 
 // holeCauses gives the family of a RealBlast source (holes.csv source_id),
 // found by matching holes with shots, objects and players nearby on 11 Y11S1
@@ -352,8 +358,9 @@ func (o *objectTrack) at(t float64) (dvec, bool) {
 // effectSources fills effects.object and effects.player for the effects of a
 // known kind: the object that leaves the world from 1.5 s before to 2.5 s after the
 // start of the effect, less than 2 m from it (the grenade, the Volcan or the Shumikha
-// that bursts; for a laser, the object it burns). The player is the owner of
-// that object (objects.owner, read in the file).
+// that bursts; for a laser, the object it burns), the nearest if there are
+// several, a Mag-NET last. The player is the owner of that object
+// (objects.owner, read in the file).
 func (b *builder) effectSources() {
 	fx := b.worldRows["effects.csv"]
 	if len(fx) == 0 {
@@ -362,6 +369,7 @@ func (b *builder) effectSources() {
 	tracks := b.objectTracks()
 	type cand struct {
 		label, owner string
+		typeID       uint64
 		ends         []float64
 		tr           *objectTrack
 	}
@@ -378,7 +386,7 @@ func (b *builder) effectSources() {
 			if !tr.left && o.end != "" {
 				ends = append(ends, fnum(o.end))
 			}
-			objs = append(objs, cand{o.label, o.owner, ends, tr})
+			objs = append(objs, cand{o.label, o.owner, o.typeID, ends, tr})
 		}
 	}
 	for i, r := range fx {
@@ -397,11 +405,21 @@ func (b *builder) effectSources() {
 				continue
 			}
 			q, ok := o.tr.at(o.tr.end) // its last position in the world
+			if !ok || q.dist(p) >= 2 {
+				continue
+			}
+			// The nearest wins, but an object with an owner comes first (Grim's
+			// capsule before the swarm it releases) and a Mag-NET comes last: it
+			// pulls a grenade or Grim's capsule to it and both leave the world
+			// there, but the cause is the projectile.
 			d := q.dist(p)
 			if o.owner == "" {
-				d += 2 // an object with an owner comes first (Grim's capsule before its swarm)
+				d += 10
 			}
-			if ok && q.dist(p) < 2 && d < bd {
+			if isMagNet(o.typeID) {
+				d += 100
+			}
+			if d < bd {
 				best, bd = k, d
 			}
 		}

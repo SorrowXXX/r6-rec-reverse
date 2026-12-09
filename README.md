@@ -341,9 +341,12 @@ another season they can be wrong, or empty.
   competition rounds.
 - **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
   object that leaves the world from 1.5 s before to 2.5 s after the start of the
-  effect, less than 2 m from it, and the owner of that object. On 79 Y11S1 rounds and
-  646 rounds of competition (Y11S1 to Y11S3): gas 557 of 557 to Smoke, swarm 609 of
-  623 to Grim (12 to Wamai, probably a Mag-NET that caught the capsule), Volcan fires
+  effect, less than 2 m from it, and the owner of that object. If there are several,
+  the nearest wins, an object with an owner first and Wamai's Mag-NET last: it pulls a
+  grenade or Grim's capsule to it, but the cause is the projectile. A grenade destroyed
+  by Jäger's ADS makes no effect, so it is the source of none. On 79 Y11S1 rounds and
+  646 rounds of competition (Y11S1 to Y11S3): gas 557 of 557 to Smoke, swarm 621 of
+  623 to Grim, Volcan fires
   to Goyo, 12.8 s fires to Capitão, 6.8 s fires to Tachanka, and frag, stun, smoke and
   impact grenades to their thrower. For a `laser` and for the short fires (1.8 s), the
   object is the one that is burnt or destroyed there, not the cause, and often there is
