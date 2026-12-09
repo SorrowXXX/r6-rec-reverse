@@ -117,7 +117,7 @@ func TestGasDamage(t *testing.T) {
 		{t: 9, label: "P2", health: 100}, {t: 11, label: "P2", health: 85}, // 6 m away
 		{t: 20.4, label: "P1", health: 35}, // just after the end
 	}
-	b.gasDamage()
+	b.damageCauses()
 	var got []string
 	for _, h := range b.healths {
 		got = append(got, h.cause+"/"+h.by)
@@ -127,6 +127,25 @@ func TestGasDamage(t *testing.T) {
 	}
 	if b.info.Confidence["health.cause"] != deduced {
 		t.Errorf("confidence %v", b.info.Confidence)
+	}
+}
+
+func TestFireAndOverheal(t *testing.T) {
+	b := deducedBuilder()
+	b.worldRows["effects.csv"] = [][]string{{"10", "17", "E1", "1", "fire", "0", "0", "0", "O1", "P8"}}
+	b.positions = []posRow{{t: 9, label: "P1", x: 4}, {t: 9, label: "P2", x: 7}}
+	b.healths = []healthRow{
+		{t: 9, label: "P1", health: 100}, {t: 11, label: "P1", health: 88}, // fire, 4 m
+		{t: 9, label: "P2", health: 100}, {t: 11, label: "P2", health: 88}, // 7 m away
+		{t: 9, label: "P3", health: 120, state: "overheal"}, {t: 10, label: "P3", health: 119, state: "overheal"},
+	}
+	b.damageCauses()
+	var got []string
+	for _, h := range b.healths {
+		got = append(got, h.cause+"/"+h.by)
+	}
+	if want := []string{"/", "fire/P8", "/", "/", "/", "overheal/"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("health causes %v, want %v", got, want)
 	}
 }
 

@@ -359,11 +359,15 @@ another season they can be wrong, or empty.
   of the map that burst: the object is the canister and `player` is empty (617 of 617
   start less than 1 m from one). For a `laser`, the object is the one burnt there, not
   the cause, and often there is none.
-- **`health.cause` and `health.by`**: `gas` and the player of the gas (`effects.player`)
-  for a loss of exactly 15 while the player is less than 4 m from Smoke's gas, from
-  its start to 0.5 s after its end, with no impact on that player 0.2 s around. In the
-  gas these losses come every 0.6 s. On the 725 rounds: 190 losses, 184 of them on the
-  other side than Smoke.
+- **`health.cause` and `health.by`**: for a loss of health with no impact on the player
+  0.3 s around. `gas`: a loss of exactly 15 less than 4 m from Smoke's gas (from its
+  start to 0.5 s after its end), every 0.6 s in the gas; `by` is the player of the gas.
+  `fire`: a loss of 12 or 14 less than 5 m from a fire, every 0.3 s in it; `by` is the
+  player of the fire, empty for a gas canister of the map. `overheal`: a loss of 1 while
+  the player is above normal health (Finka's boost), every second; `by` is empty. On the
+  725 rounds: 183 gas (177 on the other side than Smoke), 480 fire (79 % of the losses
+  of 12 or 14 without impact; 1 % of the other such losses are that near a fire), 1 430
+  overheal.
 - **`objects.follows`**: Ace's S.E.L.M.A. opens the wall once, goes down and opens it a
   second time; a player can go through only after the second opening. Each step is a new
   object (`type_id` 388352500293): the next one has the same owner, the same place

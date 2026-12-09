@@ -83,7 +83,7 @@ func (b *builder) deduce() {
 	b.hits()
 	b.effectSources()
 	b.defuserStarts()
-	b.gasDamage()
+	b.damageCauses()
 	b.selmaStages()
 	b.droppedGadgets()
 	for i, s := range b.soundRows {
@@ -533,32 +533,42 @@ func (b *builder) defuserStarts() {
 	b.events = append(b.events, add...)
 }
 
-// gasDamage fills health.cause and health.by for the damage of Smoke's gas: a
-// loss of exactly 15 while the player is less than 4 m from a gas of
-// effects.csv (from its start to 0.5 s after its end), with no impact on that
-// player (impacts.player_hit) 0.2 s around. by is the player of the gas
-// (effects.player). In the gas the losses come every 0.6 s; on 725 Y11S1 to
-// Y11S3 rounds 190 losses are found, 184 of them on the side that did not throw
-// the gas.
-func (b *builder) gasDamage() {
-	type gas struct {
+// damageCauses fills health.cause and health.by for a loss of health that no
+// impact on the player (impacts.player_hit, 0.3 s around) explains:
+//   - gas: a loss of exactly 15 less than 4 m from Smoke's gas, from its start to
+//     0.5 s after its end; by is the player of the gas (effects.player). In the
+//     gas the losses come every 0.6 s.
+//   - fire: a loss of 12 or 14 less than 5 m from a fire (effects kind fire),
+//     from its start to 0.5 s after its end; by is the player of the fire, empty
+//     for a gas canister of the map. In a fire the losses come every 0.3 s.
+//   - overheal: a loss of exactly 1 while the player has health above the
+//     normal (state overheal before it), Finka's boost or another that goes down
+//     by 1 every second; by is empty.
+//
+// On 725 Y11S1 to Y11S3 rounds: 183 gas (177 on the side that did not throw
+// it), 480 fire (79 % of the losses of 12 or 14 without impact; 1 % of the
+// other losses without impact are that near a fire), 1 430 overheal.
+func (b *builder) damageCauses() {
+	type area struct {
 		t, end float64
 		p      dvec
 		by     string
 	}
-	var gs []gas
+	var gas, fire []area
 	for _, r := range b.worldRows["effects.csv"] {
-		if r[4] != "gas" || r[5] == "" {
+		if (r[4] != "gas" && r[4] != "fire") || r[5] == "" {
 			continue
 		}
 		end := math.Inf(1)
 		if r[1] != "" {
 			end = fnum(r[1])
 		}
-		gs = append(gs, gas{fnum(r[0]), end, rowVec(r, 5), r[9]})
-	}
-	if len(gs) == 0 {
-		return
+		a := area{fnum(r[0]), end, rowVec(r, 5), r[9]}
+		if r[4] == "gas" {
+			gas = append(gas, a)
+		} else {
+			fire = append(fire, a)
+		}
 	}
 	hitAt := map[string][]float64{}
 	for _, r := range b.worldRows["impacts.csv"] {
@@ -570,13 +580,35 @@ func (b *builder) gasDamage() {
 	for _, p := range b.positions {
 		pos[p.label] = append(pos[p.label], p)
 	}
+	near := func(as []area, at dvec, t, max float64) (string, bool) {
+		by, ok := "", false
+		for _, a := range as {
+			if d := at.dist(a.p); a.t <= t && t <= a.end+0.5 && d < max {
+				by, ok, max = a.by, true, d
+			}
+		}
+		return by, ok
+	}
 	last := map[string]int{}
-	found := false
 	for i := range b.healths {
 		h := &b.healths[i]
 		prev, ok := last[h.label]
 		last[h.label] = i
-		if !ok || h.health < 0 || b.healths[prev].health-h.health != 15 {
+		if !ok || h.health < 0 || b.healths[prev].health <= h.health {
+			continue
+		}
+		loss := b.healths[prev].health - h.health
+		shot := false
+		for _, t := range hitAt[h.label] {
+			if math.Abs(t-h.t) <= 0.3 {
+				shot = true
+			}
+		}
+		if shot {
+			continue
+		}
+		if loss == 1 && b.healths[prev].state == "overheal" {
+			h.cause = "overheal"
 			continue
 		}
 		ps := pos[h.label]
@@ -585,26 +617,23 @@ func (b *builder) gasDamage() {
 			continue
 		}
 		at := dvec{ps[k].x, ps[k].y, ps[k].z}
-		shot := false
-		for _, t := range hitAt[h.label] {
-			if math.Abs(t-h.t) <= 0.2 {
-				shot = true
+		if loss == 15 {
+			if by, ok := near(gas, at, h.t, 4); ok {
+				h.cause, h.by = "gas", by
 			}
 		}
-		if shot {
-			continue
-		}
-		best := 4.0
-		for _, g := range gs {
-			if d := at.dist(g.p); g.t <= h.t && h.t <= g.end+0.5 && d < best {
-				h.cause, h.by, best = "gas", g.by, d
+		if loss == 12 || loss == 14 {
+			if by, ok := near(fire, at, h.t, 5); ok {
+				h.cause, h.by = "fire", by
 			}
 		}
-		found = found || h.cause != ""
 	}
-	if found {
-		b.info.Confidence["health.cause"] = deduced
-		b.info.Confidence["health.by"] = deduced
+	for _, h := range b.healths {
+		if h.cause != "" {
+			b.info.Confidence["health.cause"] = deduced
+			b.info.Confidence["health.by"] = deduced
+			break
+		}
 	}
 }
 
