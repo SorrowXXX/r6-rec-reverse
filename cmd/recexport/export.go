@@ -87,6 +87,7 @@ type playerRow struct {
 	label, team, side, operator string
 	portrait                    string
 	loadout                     [4]string // primary, secondary, primary gadget, secondary gadget
+	loadoutNames                [4]string // the same, named from the UID list
 }
 
 type posRow struct {
@@ -952,9 +953,10 @@ func writeRound(dir string, r *round) error {
 	}
 	sheets = append(sheets, sheet{"events", rows})
 
-	rows = [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id"}}
+	rows = [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
+		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget"}}
 	for _, p := range r.players {
-		rows = append(rows, append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...))
+		rows = append(rows, append(append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...), p.loadoutNames[:]...))
 	}
 	sheets = append(sheets, sheet{"players", rows})
 

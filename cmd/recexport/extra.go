@@ -222,6 +222,14 @@ func (b *builder) objects() {
 					contentID(s.Slots[format.SlotPrimaryGadget]), contentID(s.Slots[format.SlotSecondaryGadget]),
 				}
 				b.info.Confidence["players.loadout"] = probable // slot names H-101
+				for i, slot := range []uint32{format.SlotPrimaryWeapon, format.SlotSecondaryWeapon, format.SlotPrimaryGadget, format.SlotSecondaryGadget} {
+					kind := "Weapon"
+					if i >= 2 {
+						kind = "Gadget"
+					}
+					p.loadoutNames[i] = uidName(s.Slots[slot], kind)
+				}
+				b.info.Confidence["players.loadout_names"] = probable // H-1101, H-1102
 			}
 			continue
 		}
@@ -234,6 +242,9 @@ func (b *builder) objects() {
 		}
 		o := objectRow{t: t, label: fmt.Sprintf("O%d", len(b.objectRows)+1), typeID: s.ArchetypeUID}
 		o.kind, o.name = objectKind(s, weapons)
+		if o.name == "" {
+			o.name = uidName(s.ArchetypeUID, contentTypes...)
+		}
 		o.width = format.BarricadeArchetypeWidths[s.ArchetypeUID]
 		if s.Removed {
 			if e, ok := b.seconds(s.EndTick); ok {
