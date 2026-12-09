@@ -569,13 +569,36 @@ func (b *builder) defuserStarts() {
 //     above); by is the shooter. The file gives no impact for these hits: the
 //     same test finds a shot for 74 % of the losses with an impact, and for 2 %
 //     of the losses that have another cause.
+//   - nitro_cell: any other loss 0.25 s before to 0.2 s after a thrown object
+//     of a defender with no name in the catalogue goes away (the C4: its id
+//     changes with the operator, and every owner of such a blast in the files
+//     can carry it), less than 4.5 m from it; by is its owner. A
+//     loss of all health there is up to 3.3 m away.
+//   - impact_grenade: also any other loss 0.3 s before to 0.6 s after Zofia's
+//     KS79 grenade goes away, less than 2.5 m from it.
+//   - gu: a loss of exactly 3 less than 1 m from one of Lesion's Gu mines of
+//     the other side, on the ground then or 0.6 s before (the damage when it
+//     bites).
+//   - evil_eye: a loss of exactly 5 less than 6 m from a camera of Maestro of
+//     the other side (the laser of his Evil Eye).
+//   - shock_drone: a loss of exactly 5 less than 3.5 m from a drone of Twitch of
+//     the other side.
+//   - airjab: a loss of exactly 5 0.3 s before to 0.6 s after one of Nomad's
+//     Airjabs goes off, less than 4 m from it.
+//   - trax: a loss of exactly 15 less than 2 m from a thrown object of
+//     Gridlock of the other side (her Trax Stingers).
+//   - surya_gate: a loss of exactly 30 less than 1.5 m from one of Aruni's Surya
+//     gates of the other side.
 //
-// On 725 Y11S1 to Y11S3 rounds, 3 724 of the 5 466 losses without impact: 183
+// On 725 Y11S1 to Y11S3 rounds, 4 044 of the 5 466 losses without impact: 183
 // gas (177 on the side that did not throw it), 501 fire (1 % of the other
 // losses without impact are that near a fire), 1 430 overheal, 263 barbed_wire
 // (4 % of the other such losses are that near a barbed wire), 72 phone (of 132
 // losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag (53 on
-// the other side), 60 impact_grenade, 1 002 bullet.
+// the other side), 97 impact_grenade, 1 002 bullet, 229 nitro_cell (219 on the
+// other side; the same test finds a charge for 4 of the 2 432 losses that are
+// bullet or overheal), 21 evil_eye, 11 shock_drone, 11 trax, 4 airjab, 4 gu,
+// 3 surya_gate.
 func (b *builder) damageCauses() {
 	type area struct {
 		t, end float64
@@ -613,15 +636,47 @@ func (b *builder) damageCauses() {
 		owner string
 		tr    *objectTrack
 	}
-	var wires, trips []wire
-	var phones []area
+	var wires, trips, gus, traxes, eyes, shockDrones, gates []wire
+	var phones, charges, ks79, airjabs []area
+	operator, side := map[string]string{}, map[string]string{}
+	for _, p := range b.players {
+		operator[p.label], side[p.label] = p.operator, p.side
+	}
 	tracks := b.objectTracks()
 	for _, o := range b.objectRows {
 		tr := tracks[o.label]
 		if tr == nil || len(tr.t) == 0 {
 			continue
 		}
-		switch name := format.GadgetArchetypes[o.typeID].Name; {
+		name := format.GadgetArchetypes[o.typeID].Name
+		end := math.NaN()
+		switch {
+		case tr.left:
+			end = tr.end
+		case o.end != "":
+			end = fnum(o.end)
+		}
+		gone := area{end, end, tr.p[len(tr.p)-1], o.owner}
+		switch {
+		case name == "Gu Mine":
+			gus = append(gus, wire{o.owner, tr})
+		case name == "Surya Laser Gate":
+			gates = append(gates, wire{o.owner, tr})
+		case o.kind == "thrown" && operator[o.owner] == "GRIDLOCK":
+			traxes = append(traxes, wire{o.owner, tr})
+		case o.kind == "camera" && operator[o.owner] == "MAESTRO":
+			eyes = append(eyes, wire{o.owner, tr})
+		case o.kind == "drone" && operator[o.owner] == "TWITCH":
+			shockDrones = append(shockDrones, wire{o.owner, tr})
+		case math.IsNaN(end):
+		case name == "KS79 LIFELINE":
+			ks79 = append(ks79, gone)
+		case name == "Airjab Launcher":
+			airjabs = append(airjabs, gone)
+		case o.kind == "thrown" && name == "" && side[o.owner] == "defense":
+			charges = append(charges, gone)
+		}
+		switch {
 		case name == "Barbed Wire" || otherWires[o.typeID]:
 			wires = append(wires, wire{o.owner, tr})
 		case name == "T.R.I.P. Connector":
@@ -645,10 +700,6 @@ func (b *builder) damageCauses() {
 				}
 			}
 		}
-	}
-	side := map[string]string{}
-	for _, p := range b.players {
-		side[p.label] = p.side
 	}
 	var shots []area // t, end of the shot, shooter
 	for _, r := range b.worldRows["shots.csv"] {
@@ -676,6 +727,30 @@ func (b *builder) damageCauses() {
 		for _, a := range as {
 			if d := at.dist(a.p); a.t <= t && t <= a.end+after && d < max {
 				by, ok, max = a.by, true, d
+			}
+		}
+		return by, ok
+	}
+	// ended: the nearest object of as that went away dt = t - end before,
+	// lo <= dt <= hi.
+	ended := func(as []area, at dvec, t, max, lo, hi float64) (string, bool) {
+		by, ok := "", false
+		for _, a := range as {
+			if d := at.dist(a.p); t-a.t >= lo && t-a.t <= hi && d < max {
+				by, ok, max = a.by, true, d
+			}
+		}
+		return by, ok
+	}
+	// enemyOn: the nearest object of ws of the other side on the ground at t.
+	enemyOn := func(ws []wire, victim string, at dvec, t, max float64) (string, bool) {
+		by, ok := "", false
+		for _, w := range ws {
+			if side[w.owner] == side[victim] {
+				continue
+			}
+			if p, on := onWorld(w, t); on && p.dist(at) < max {
+				by, ok, max = w.owner, true, p.dist(at)
 			}
 		}
 		return by, ok
@@ -778,6 +853,40 @@ func (b *builder) damageCauses() {
 						h.cause, h.by = "bullet", s.by
 					}
 				}
+			}
+		}
+		if h.cause != "" {
+			continue
+		}
+		if by, ok := ended(charges, at, h.t, 4.5, -0.25, 0.2); ok {
+			h.cause, h.by = "nitro_cell", by
+		} else if by, ok := ended(ks79, at, h.t, 2.5, -0.3, 0.6); ok {
+			h.cause, h.by = "impact_grenade", by
+		}
+		switch loss {
+		case 3:
+			for _, dt := range []float64{0, 0.6} {
+				if by, ok := enemyOn(gus, h.label, at, h.t-dt, 1); ok && h.cause == "" {
+					h.cause, h.by = "gu", by
+				}
+			}
+		case 5:
+			if by, ok := enemyOn(eyes, h.label, at, h.t, 6); ok && h.cause == "" {
+				h.cause, h.by = "evil_eye", by
+			}
+			if by, ok := enemyOn(shockDrones, h.label, at, h.t, 3.5); ok && h.cause == "" {
+				h.cause, h.by = "shock_drone", by
+			}
+			if by, ok := ended(airjabs, at, h.t, 4, -0.3, 0.6); ok && h.cause == "" && side[by] != side[h.label] {
+				h.cause, h.by = "airjab", by
+			}
+		case 15:
+			if by, ok := enemyOn(traxes, h.label, at, h.t, 2); ok && h.cause == "" {
+				h.cause, h.by = "trax", by
+			}
+		case 30:
+			if by, ok := enemyOn(gates, h.label, at, h.t, 1.5); ok && h.cause == "" {
+				h.cause, h.by = "surya_gate", by
 			}
 		}
 	}

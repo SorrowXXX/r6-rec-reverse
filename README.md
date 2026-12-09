@@ -384,14 +384,36 @@ another season they can be wrong, or empty.
     ends less than 1 m from the body (feet to 1.6 m above); `by` is the shooter. The file
     gives no impact for these hits. The same test finds a shot for 74 % of the losses
     with an impact, and for 2 % of the losses that have another cause.
+  - `nitro_cell`: any other loss 0.25 s before to 0.2 s after a thrown object of a
+    defender that has no name in the catalogue goes away, less than 4.5 m from it: the C4
+    (Nitro Cell) set off. Its id changes with the operator, and every owner of such a
+    blast in the files is a defender who can carry the C4. `by` is its owner. A loss
+    of all health is up to 3.3 m away.
+  - `impact_grenade` also covers Zofia's KS79: any other loss 0.3 s before to 0.6 s after
+    it goes away, less than 2.5 m from it.
+  - `gu`: a loss of exactly 3 less than 1 m from one of Lesion's Gu mines (its bite).
+  - `evil_eye`: a loss of exactly 5 less than 6 m from a camera of Maestro (its laser).
+  - `shock_drone`: a loss of exactly 5 less than 3.5 m from one of Twitch's drones.
+  - `airjab`: a loss of exactly 5 0.3 s before to 0.6 s after one of Nomad's Airjabs goes
+    off, less than 4 m from it.
+  - `trax`: a loss of exactly 15 less than 2 m from a thrown object of Gridlock (her Trax
+    Stingers).
+  - `surya_gate`: a loss of exactly 30 less than 1.5 m from one of Aruni's gates.
 
-  On the 725 rounds, 3 724 of the 5 466 losses without impact get a cause: 183 gas (177
+  For these gadgets, the object must belong to the other side.
+
+  On the 725 rounds, 4 044 of the 5 466 losses without impact get a cause: 183 gas (177
   on the other side than Smoke), 501 fire, 1 430 overheal, 263 barbed_wire, 72 phone (of
-  132 losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag, 60
-  impact_grenade, 1 002 bullet. Losses of exactly 5 that are not near a barbed wire (192)
-  are not explained: they are not Smoke's gas (always 15 in the files), not a fall (none
-  of 9 200 drops of more than 1.5 m is followed by a loss), and Clash or Capitão is in
-  the other team for only 19 of them.
+  132 losses of 40, all in Y11S2 and Y11S3: Dokkaebi's call did no damage before), 20
+  laser, 133 razorbloom (132 on attackers), 60 frag, 97 impact_grenade, 1 002 bullet,
+  229 nitro_cell (219 on the other side; the same test finds a charge for 4 of the 2 432
+  losses that are bullet or overheal), 21 evil_eye, 11 shock_drone, 11 trax, 4 airjab,
+  4 gu, 3 surya_gate. Fire takes 12 per tick, then 14 from the Y11S3 mid-season update:
+  the files show 14 only in Y11S3. Still not explained: 151 losses of exactly 5 (not
+  Smoke's gas, always 15 in the files; not a fall, as none of 9 200 drops of more than
+  1.5 m is followed by a loss; not Clash, whose shield does no damage since Y10S2), and
+  the losses of 60 and 62 that Kapkan's traps should give: no Entry Denial Device is
+  near the player when they happen.
 
   For a gain of health:
   - `revive`: the first row after a down; `by` is the nearest living teammate less than

@@ -198,6 +198,38 @@ func TestPhoneAndLaser(t *testing.T) {
 	}
 }
 
+func TestChargesAndGadgetDamage(t *testing.T) {
+	b := deducedBuilder()
+	for _, p := range []playerRow{{label: "P1", side: "attack"}, {label: "P2", side: "attack"}, {label: "P3", side: "attack"},
+		{label: "P6", side: "defense", operator: "MUTE"}, {label: "P7", side: "defense", operator: "MAESTRO"}, {label: "P8", side: "defense"}} {
+		b.players = append(b.players, &player{playerRow: p})
+	}
+	b.objectRows = []objectRow{
+		{label: "O1", kind: "thrown", owner: "P6", end: "20"},            // a defender's charge, set off
+		{label: "O2", kind: "camera", owner: "P7"},                       // an Evil Eye
+		{label: "O3", typeID: 0x512B6EFE33, kind: "thrown", owner: "P8"}, // a Gu mine
+	}
+	b.worldRows["object_states.csv"] = [][]string{
+		{"5", "O1", inWorld, "true", "0", "0", "1"}, {"20", "O1", "reserve", "", "", "", ""},
+		{"5", "O2", inWorld, "true", "20", "0", "2"},
+		{"5", "O3", inWorld, "true", "40", "0", "1"},
+	}
+	b.positions = []posRow{{t: 9, label: "P1", x: 2}, {t: 9, label: "P2", x: 23}, {t: 9, label: "P3", x: 40.5, z: 0.5}}
+	b.healths = []healthRow{
+		{t: 9, label: "P1", health: 100}, {t: 20.1, label: "P1", health: 37}, // 2 m from the charge
+		{t: 9, label: "P2", health: 100}, {t: 12, label: "P2", health: 95}, // the Evil Eye's laser
+		{t: 9, label: "P3", health: 100}, {t: 12, label: "P3", health: 97}, // the Gu
+	}
+	b.damageCauses()
+	var got []string
+	for _, h := range b.healths {
+		got = append(got, h.cause+"/"+h.by)
+	}
+	if want := []string{"/", "nitro_cell/P6", "/", "evil_eye/P7", "/", "gu/P8"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("health causes %v, want %v", got, want)
+	}
+}
+
 func TestRazorbloom(t *testing.T) {
 	b := deducedBuilder()
 	b.objectRows = []objectRow{{label: "O1", typeID: 0x55192E34C1, owner: "P4"}}
