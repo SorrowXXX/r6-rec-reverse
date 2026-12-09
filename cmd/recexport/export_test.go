@@ -522,8 +522,8 @@ func TestExportContent(t *testing.T) {
 	for name, want := range map[string][][]string{
 		"timer.csv":      {{"t", "seconds"}, {"0.4", "180"}},
 		"spectating.csv": {{"t", "player", "target"}, {"1.4", "P2", "P3"}, {"1.8", "P2", ""}},
-		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width"},
-			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", ""}},
+		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows"},
+			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", "", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", "", ""}},
 		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", ""},
 			{"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
@@ -555,7 +555,7 @@ func TestExportContent(t *testing.T) {
 			p4 = append(p4, h)
 		}
 	}
-	if want := [][]string{{"0.4", "P4", "100", "100", "alive"}, {"2", "P4", "100", "100", "dbno"}, {"2.8", "P4", "20", "100", "wounded"}}; !reflect.DeepEqual(p4, want) {
+	if want := [][]string{{"0.4", "P4", "100", "100", "alive", "", ""}, {"2", "P4", "100", "100", "dbno", "", ""}, {"2.8", "P4", "20", "100", "wounded", "", ""}}; !reflect.DeepEqual(p4, want) {
 		t.Errorf("health of P4 = %v", p4)
 	}
 

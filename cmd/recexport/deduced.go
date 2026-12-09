@@ -49,12 +49,14 @@ var holeCauses = map[uint64]string{
 	0x7F1A5C256:  "explosive", // C4, Ratero
 	0xF55E49B50:  "blast",     // flash grenade, Grzmot mine: no breach
 	0x9EABF0048:  "reinforcement", 0x54CBC72893: "reinforcement",
+	0x4186FA2EF1: "selma",        // Ace: the cut of the first opening, under the strip
+	0x38FD1CF6EE: "selma_charge", // Ace: the charge, given at the strip itself
 }
 
 // The replay gives the centre of these blasts (the same point on each panel it
 // reaches), not one point per face: the breach is found from the panels.
 var blastCauses = map[string]bool{"impact_grenade": true, "frag_grenade": true, "ash_charge": true, "bu_gi": true,
-	"exothermic_charge": true, "ks79": true, "explosive": true, "black_mirror": true}
+	"exothermic_charge": true, "ks79": true, "explosive": true, "black_mirror": true, "selma_charge": true}
 
 // stepSounds are the footstep sounds (category 4) of a player: 87 % of the
 // first one, 95 % of the second and 69 % of the third come while posture.csv
@@ -81,6 +83,8 @@ func (b *builder) deduce() {
 	b.hits()
 	b.effectSources()
 	b.defuserStarts()
+	b.gasDamage()
+	b.selmaStages()
 	for i, s := range b.soundRows {
 		if k := stepSounds[s.id]; k != "" && s.category == 4 {
 			b.soundRows[i].kind = k
@@ -526,4 +530,120 @@ func (b *builder) defuserStarts() {
 		}
 	}
 	b.events = append(b.events, add...)
+}
+
+// gasDamage fills health.cause and health.by for the damage of Smoke's gas: a
+// loss of exactly 15 while the player is less than 4 m from a gas of
+// effects.csv (from its start to 0.5 s after its end), with no impact on that
+// player (impacts.player_hit) 0.2 s around. by is the player of the gas
+// (effects.player). In the gas the losses come every 0.6 s; on 725 Y11S1 to
+// Y11S3 rounds 190 losses are found, 184 of them on the side that did not throw
+// the gas.
+func (b *builder) gasDamage() {
+	type gas struct {
+		t, end float64
+		p      dvec
+		by     string
+	}
+	var gs []gas
+	for _, r := range b.worldRows["effects.csv"] {
+		if r[4] != "gas" || r[5] == "" {
+			continue
+		}
+		end := math.Inf(1)
+		if r[1] != "" {
+			end = fnum(r[1])
+		}
+		gs = append(gs, gas{fnum(r[0]), end, rowVec(r, 5), r[9]})
+	}
+	if len(gs) == 0 {
+		return
+	}
+	hitAt := map[string][]float64{}
+	for _, r := range b.worldRows["impacts.csv"] {
+		if r[4] != "" {
+			hitAt[r[4]] = append(hitAt[r[4]], fnum(r[0]))
+		}
+	}
+	pos := map[string][]posRow{}
+	for _, p := range b.positions {
+		pos[p.label] = append(pos[p.label], p)
+	}
+	last := map[string]int{}
+	found := false
+	for i := range b.healths {
+		h := &b.healths[i]
+		prev, ok := last[h.label]
+		last[h.label] = i
+		if !ok || h.health < 0 || b.healths[prev].health-h.health != 15 {
+			continue
+		}
+		ps := pos[h.label]
+		k := sort.Search(len(ps), func(k int) bool { return ps[k].t > h.t }) - 1
+		if k < 0 {
+			continue
+		}
+		at := dvec{ps[k].x, ps[k].y, ps[k].z}
+		shot := false
+		for _, t := range hitAt[h.label] {
+			if math.Abs(t-h.t) <= 0.2 {
+				shot = true
+			}
+		}
+		if shot {
+			continue
+		}
+		best := 4.0
+		for _, g := range gs {
+			if d := at.dist(g.p); g.t <= h.t && h.t <= g.end+0.5 && d < best {
+				h.cause, h.by, best = "gas", g.by, d
+			}
+		}
+		found = found || h.cause != ""
+	}
+	if found {
+		b.info.Confidence["health.cause"] = deduced
+		b.info.Confidence["health.by"] = deduced
+	}
+}
+
+// selmaStages fills objects.follows for Ace's S.E.L.M.A.: each step of it is a
+// new strip (format.SubGadgetArchetypes "SelmaStrip"). The strip that follows
+// another one has the same owner, the same place within 0.1 m, is 0.45 to
+// 0.6 m lower and comes 3 to 4.5 s after it: the S.E.L.M.A. went down for its
+// second opening. A strip that nothing follows made one opening at most, and a
+// player cannot go through it. On 725 Y11S1 to Y11S3 rounds: 366 S.E.L.M.A.
+// with two strips, 6 with three or four, 101 with one.
+func (b *builder) selmaStages() {
+	tracks := b.objectTracks()
+	type strip struct {
+		i int
+		t float64
+		p dvec
+	}
+	var ss []strip
+	for i, o := range b.objectRows {
+		if format.SubGadgetArchetypes[o.typeID] != "SelmaStrip" {
+			continue
+		}
+		if tr := tracks[o.label]; tr != nil && len(tr.t) > 0 {
+			ss = append(ss, strip{i, tr.t[0], tr.p[0]})
+		}
+	}
+	sort.Slice(ss, func(a, c int) bool { return ss[a].t < ss[c].t })
+	taken := map[int]bool{}
+	for k, s := range ss {
+		o := &b.objectRows[s.i]
+		for j := k - 1; j >= 0; j-- {
+			q := ss[j]
+			dt, dz := s.t-q.t, s.p[2]-q.p[2]
+			if taken[j] || dt < 3 || dt > 4.5 || dz < -0.6 || dz > -0.45 || o.owner != b.objectRows[q.i].owner ||
+				math.Hypot(s.p[0]-q.p[0], s.p[1]-q.p[1]) > 0.1 {
+				continue
+			}
+			o.follows, taken[j] = b.objectRows[q.i].label, true
+			b.info.Confidence["objects.follows"] = deduced
+			break
+		}
+	}
 }

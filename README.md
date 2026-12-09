@@ -260,10 +260,10 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 
 | File | Content |
 |---|---|
-| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health` |
+| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
-| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres |
+| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` (deduced, see below) |
 | `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
 | `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
@@ -334,9 +334,11 @@ another season they can be wrong, or empty.
   place, with the same `through` for 26 660 and the same `cause` for 26 540.
 - **`cause`** comes from `source_id`, matched on 11 rounds with shots, objects and
   players nearby: `bullet`, `shotgun`, `frame` (the frame of a wall), `punch` (Aruni,
-  Skopós), `melee`, `sledgehammer`, `impact_grenade`, `frag_grenade`, `ash_charge`,
-  `bu_gi` (Ram), `exothermic_charge`, `ks79` (Zofia), `black_mirror`, `explosive` (C4,
-  Ratero), `blast` (flash grenade or Grzmot mine, no breach), `reinforcement`. Empty when
+  Skopós: a punch breaks a wall), `melee`, `sledgehammer`, `impact_grenade`, `frag_grenade`, `ash_charge`,
+  `bu_gi` (Ram, 87 % on floors), `exothermic_charge`, `ks79` (Zofia), `black_mirror`, `explosive` (C4,
+  Ratero), `blast` (flash grenade or Grzmot mine, no breach), `reinforcement`, `selma`
+  (the cut of Ace's S.E.L.M.A., 0.53 m under it) and `selma_charge` (its charge, given at
+  the S.E.L.M.A. itself, grouped like a blast). Empty when
   the source is not in this list: 12 to 14 % of the hits of the Y11S1 to Y11S3
   competition rounds.
 - **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
@@ -352,6 +354,17 @@ another season they can be wrong, or empty.
   of the map that burst: the object is the canister and `player` is empty (617 of 617
   start less than 1 m from one). For a `laser`, the object is the one burnt there, not
   the cause, and often there is none.
+- **`health.cause` and `health.by`**: `gas` and the player of the gas (`effects.player`)
+  for a loss of exactly 15 while the player is less than 4 m from Smoke's gas, from
+  its start to 0.5 s after its end, with no impact on that player 0.2 s around. In the
+  gas these losses come every 0.6 s. On the 725 rounds: 190 losses, 184 of them on the
+  other side than Smoke.
+- **`objects.follows`**: Ace's S.E.L.M.A. opens the wall once, goes down and opens it a
+  second time; a player can go through only after the second opening. Each step is a new
+  object (`type_id` 388352500293): the next one has the same owner, the same place
+  within 0.1 m, is 0.45 to 0.6 m lower, comes 3 to 4.5 s later, and gives the one it
+  follows. A S.E.L.M.A. that nothing follows stopped after one opening at most (for example
+  because it was destroyed). On the 725 rounds: 368 went down, 116 did not.
 - **`plant_started` and `disable_started`** when the file has no plant start (Y11S1, Y11S2):
   the player of the right side, alive and less than 2 m from the defuser at the end,
   whose hand became empty (`slot_code` 0) 6 to 8 s before. Every plant and disabling

@@ -104,3 +104,53 @@ func TestDefuserStart(t *testing.T) {
 		t.Errorf("events %+v", b.events)
 	}
 }
+
+func TestGasDamage(t *testing.T) {
+	b := deducedBuilder()
+	b.worldRows["effects.csv"] = [][]string{{"10", "20", "E1", "1", "gas", "0", "0", "0", "O1", "P5"}}
+	b.worldRows["impacts.csv"] = [][]string{{"12.1", "1", "0", "1", "P1"}}
+	b.positions = []posRow{{t: 9, label: "P1", x: 1, z: 1}, {t: 9, label: "P2", x: 6}}
+	b.healths = []healthRow{
+		{t: 9, label: "P1", health: 100}, {t: 11, label: "P1", health: 85}, // gas
+		{t: 12.1, label: "P1", health: 70},                                 // a shot at the same moment
+		{t: 12.7, label: "P1", health: 50},                                 // not 15
+		{t: 9, label: "P2", health: 100}, {t: 11, label: "P2", health: 85}, // 6 m away
+		{t: 20.4, label: "P1", health: 35}, // just after the end
+	}
+	b.gasDamage()
+	var got []string
+	for _, h := range b.healths {
+		got = append(got, h.cause+"/"+h.by)
+	}
+	if want := []string{"/", "gas/P5", "/", "/", "/", "/", "gas/P5"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("health causes %v, want %v", got, want)
+	}
+	if b.info.Confidence["health.cause"] != deduced {
+		t.Errorf("confidence %v", b.info.Confidence)
+	}
+}
+
+func TestSelmaStages(t *testing.T) {
+	b := deducedBuilder()
+	strip := uint64(0x5A6B9CE245)
+	b.objectRows = []objectRow{
+		{label: "O1", typeID: strip, owner: "P1"},
+		{label: "O2", typeID: strip, owner: "P1"}, // 0.53 m lower, 3.9 s later
+		{label: "O3", typeID: strip, owner: "P1"}, // another wall
+		{label: "O4", typeID: strip, owner: "P2"}, // same place, other owner
+	}
+	b.worldRows["object_states.csv"] = [][]string{
+		{"10", "O1", inWorld, "", "0", "0", "2"},
+		{"13.9", "O2", inWorld, "", "0", "0", "1.47"},
+		{"14", "O3", inWorld, "", "5", "0", "1.47"},
+		{"14", "O4", inWorld, "", "0", "0.01", "1.47"},
+	}
+	b.selmaStages()
+	var got []string
+	for _, o := range b.objectRows {
+		got = append(got, o.follows)
+	}
+	if want := []string{"", "O1", "", ""}; !reflect.DeepEqual(got, want) {
+		t.Errorf("follows %v, want %v", got, want)
+	}
+}
