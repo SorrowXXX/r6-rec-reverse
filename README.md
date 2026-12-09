@@ -348,9 +348,10 @@ another season they can be wrong, or empty.
   646 rounds of competition (Y11S1 to Y11S3): gas 557 of 557 to Smoke, swarm 621 of
   623 to Grim, Volcan fires
   to Goyo, 12.8 s fires to Capitão, 6.8 s fires to Tachanka, and frag, stun, smoke and
-  impact grenades to their thrower. For a `laser` and for the short fires (1.8 s), the
-  object is the one that is burnt or destroyed there, not the cause, and often there is
-  none.
+  impact grenades to their thrower. The short fires (1.8 to 2 s) are the gas canisters
+  of the map that burst: the object is the canister and `player` is empty (617 of 617
+  start less than 1 m from one). For a `laser`, the object is the one burnt there, not
+  the cause, and often there is none.
 - **`plant_started` and `disable_started`** when the file has no plant start (Y11S1, Y11S2):
   the player of the right side, alive and less than 2 m from the defuser at the end,
   whose hand became empty (`slot_code` 0) 6 to 8 s before. Every plant and disabling

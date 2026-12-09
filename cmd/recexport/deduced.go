@@ -21,6 +21,11 @@ const deduced = "deduced"
 // objects of this type with an owner belong to Wamai in 725 Y11S1 to Y11S3 rounds.
 func isMagNet(typeID uint64) bool { return format.GadgetArchetypes[typeID].Name == "Mag-NET" }
 
+// gasCanisterType is a gas canister of the map (objects.type_id, no owner). The
+// short fires (1.8 to 2 s) are their bursts: in 725 Y11S1 to Y11S3 rounds all 617
+// of them start less than 1 m from one.
+const gasCanisterType uint64 = 0x5EF8AE4EE0
+
 // holeCauses gives the family of a RealBlast source (holes.csv source_id),
 // found by matching holes with shots, objects and players nearby on 11 Y11S1
 // rounds of Border. None of these is a name read in the file.
@@ -409,11 +414,12 @@ func (b *builder) effectSources() {
 				continue
 			}
 			// The nearest wins, but an object with an owner comes first (Grim's
-			// capsule before the swarm it releases) and a Mag-NET comes last: it
+			// capsule before the swarm it releases), except a gas canister of the
+			// map (its fire, not a drone near it), and a Mag-NET comes last: it
 			// pulls a grenade or Grim's capsule to it and both leave the world
 			// there, but the cause is the projectile.
 			d := q.dist(p)
-			if o.owner == "" {
+			if o.owner == "" && o.typeID != gasCanisterType {
 				d += 10
 			}
 			if isMagNet(o.typeID) {
