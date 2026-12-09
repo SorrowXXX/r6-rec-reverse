@@ -85,6 +85,7 @@ func (b *builder) deduce() {
 	b.defuserStarts()
 	b.gasDamage()
 	b.selmaStages()
+	b.droppedGadgets()
 	for i, s := range b.soundRows {
 		if k := stepSounds[s.id]; k != "" && s.category == 4 {
 			b.soundRows[i].kind = k
@@ -644,6 +645,44 @@ func (b *builder) selmaStages() {
 			o.follows, taken[j] = b.objectRows[q.i].label, true
 			b.info.Confidence["objects.follows"] = deduced
 			break
+		}
+	}
+}
+
+// droppedGadgets fills objects.dropped_by for the gadgets an eliminated player
+// leaves on the ground (kind loot), which other players can pick up: the player
+// whose death (events.csv) is less than 1 s from the moment the object appears,
+// less than 0.5 m from it. On 725 Y11S1 to Y11S3 rounds, 1 335 of the 1 345
+// placed ones appear at a death, 0.10 m from the player (0.22 m for 90 %);
+// objects.owner is empty for 556 of them.
+func (b *builder) droppedGadgets() {
+	tracks := b.objectTracks()
+	pos := map[string][]posRow{}
+	for _, p := range b.positions {
+		pos[p.label] = append(pos[p.label], p)
+	}
+	for i := range b.objectRows {
+		o := &b.objectRows[i]
+		tr := tracks[o.label]
+		if o.kind != "loot" || tr == nil || len(tr.t) == 0 {
+			continue
+		}
+		best := 0.5
+		for _, e := range b.events {
+			if e.kind != "death" || math.Abs(e.t-tr.t[0]) > 1 {
+				continue
+			}
+			ps := pos[e.player]
+			k := sort.Search(len(ps), func(k int) bool { return ps[k].t > e.t }) - 1
+			if k < 0 {
+				continue
+			}
+			if d := (dvec{ps[k].x, ps[k].y, ps[k].z}).dist(tr.p[0]); d < best {
+				o.droppedBy, best = e.player, d
+			}
+		}
+		if o.droppedBy != "" {
+			b.info.Confidence["objects.dropped_by"] = deduced
 		}
 	}
 }

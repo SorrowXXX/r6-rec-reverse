@@ -263,7 +263,7 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
-| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` (deduced, see below) |
+| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
 | `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
 | `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
@@ -289,10 +289,15 @@ out, except its cameras. The sounds are ids, not names.
 
 `kind` of an object: `defuser`, `reinforcement`, `barricade`, `drone` (anything a player
 drives), `camera` (can be watched), `character` (Iana's hologram, Skopós's second body),
-`loot` (what Solid Snake can pick up from an eliminated player), `phone` (ringing phone of Dokkaebi's call),
+`loot` (the gadgets an eliminated player leaves on the ground, which other players can pick
+up), `phone` (ringing phone of Dokkaebi's call),
 `thrown` (thrown or launched: grenades, and gadgets that fly before they stick), `gadget`
 (placed), `weapon` (in hand), `dropped_weapon`, `held_item`, `map_camera`, or empty when
 unknown. Some gadgets are two objects: the one that is thrown and the one that opens.
+A `reinforcement` appears in `object_states.csv` as `world` when its owner starts to put it
+up, about 0.5 m from them, and gets `placed` `true` when it is up: 4.0 to 4.4 s later for
+96 % of the 6 432 of the 725 rounds tested (the game gives 4.5 s from the key press). One
+that goes to `reserve` before `placed` was stopped (135).
 
 The cameras of the map (`map_camera`, 7 to 10 per map) are all listed, watched or not.
 Their label is the same for the same camera in every round of a map. Their row in
@@ -365,6 +370,11 @@ another season they can be wrong, or empty.
   within 0.1 m, is 0.45 to 0.6 m lower, comes 3 to 4.5 s later, and gives the one it
   follows. A S.E.L.M.A. that nothing follows stopped after one opening at most (for example
   because it was destroyed). On the 725 rounds: 368 went down, 116 did not.
+- **`objects.dropped_by`**: for the gadgets left on the ground (`loot`), the player whose
+  `death` is less than 1 s from the moment they appear, less than 0.5 m from them. On
+  the 725 rounds: 1 335 of the 1 345 that reach the ground appear at a death, 0.10 m
+  from the player; `dropped_by` is the `owner` each time the file gives one (778), and
+  it is found for 549 that have no `owner`.
 - **`plant_started` and `disable_started`** when the file has no plant start (Y11S1, Y11S2):
   the player of the right side, alive and less than 2 m from the defuser at the end,
   whose hand became empty (`slot_code` 0) 6 to 8 s before. Every plant and disabling

@@ -154,3 +154,19 @@ func TestSelmaStages(t *testing.T) {
 		t.Errorf("follows %v, want %v", got, want)
 	}
 }
+
+func TestDroppedGadgets(t *testing.T) {
+	b := deducedBuilder()
+	b.objectRows = []objectRow{{label: "O1", kind: "loot"}, {label: "O2", kind: "loot"}, {label: "O3", kind: "drone"}}
+	b.worldRows["object_states.csv"] = [][]string{
+		{"20.3", "O1", inWorld, "", "1.1", "0", "0"},
+		{"20.3", "O2", inWorld, "", "5", "0", "0"}, // nobody died there
+		{"20.3", "O3", inWorld, "", "1", "0", "0"},
+	}
+	b.positions = []posRow{{t: 19.9, label: "P3", x: 1}, {t: 19.9, label: "P7", x: 3}}
+	b.events = []event{{t: 20, kind: "death", player: "P3"}, {t: 20.1, kind: "death", player: "P7"}}
+	b.droppedGadgets()
+	if got := []string{b.objectRows[0].droppedBy, b.objectRows[1].droppedBy, b.objectRows[2].droppedBy}; !reflect.DeepEqual(got, []string{"P3", "", ""}) {
+		t.Errorf("dropped_by %v", got)
+	}
+}
