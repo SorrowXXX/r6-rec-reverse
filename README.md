@@ -364,10 +364,14 @@ another season they can be wrong, or empty.
   start to 0.5 s after its end), every 0.6 s in the gas; `by` is the player of the gas.
   `fire`: a loss of 12 or 14 less than 5 m from a fire, every 0.3 s in it; `by` is the
   player of the fire, empty for a gas canister of the map. `overheal`: a loss of 1 while
-  the player is above normal health (Finka's boost), every second; `by` is empty. On the
-  725 rounds: 183 gas (177 on the other side than Smoke), 480 fire (79 % of the losses
-  of 12 or 14 without impact; 1 % of the other such losses are that near a fire), 1 430
-  overheal.
+  the player is above normal health (Finka's boost), every second; `by` is empty.
+  `barbed_wire`: a loss of exactly 5 less than 2 m from a barbed wire on the ground; `by`
+  is its owner. `frag`: any other loss 0 to 0.2 s after a frag grenade bursts, less than
+  6 m from it; `by` is the thrower. On the 725 rounds: 183 gas (177 on the other side
+  than Smoke), 480 fire (79 % of the losses of 12 or 14 without impact; 1 % of the other
+  such losses are that near a fire), 1 430 overheal, 227 barbed_wire (49 % of the losses
+  of 5 without impact; 4 % of the other such losses are that near a barbed wire), 60
+  frag. A loss of 40 at once, mostly on defenders, is not explained yet.
 - **`objects.follows`**: Ace's S.E.L.M.A. opens the wall once, goes down and opens it a
   second time; a player can go through only after the second opening. Each step is a new
   object (`type_id` 388352500293): the next one has the same owner, the same place

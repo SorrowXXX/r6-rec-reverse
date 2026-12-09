@@ -544,17 +544,23 @@ func (b *builder) defuserStarts() {
 //   - overheal: a loss of exactly 1 while the player has health above the
 //     normal (state overheal before it), Finka's boost or another that goes down
 //     by 1 every second; by is empty.
+//   - barbed_wire: a loss of exactly 5 less than 2 m from a barbed wire on the
+//     ground (format.GadgetArchetypes "Barbed Wire"); by is its owner.
+//   - frag: any other loss 0 to 0.2 s after a frag grenade bursts (effects kind
+//     frag), less than 6 m from it; by is the player of the grenade.
 //
 // On 725 Y11S1 to Y11S3 rounds: 183 gas (177 on the side that did not throw
 // it), 480 fire (79 % of the losses of 12 or 14 without impact; 1 % of the
-// other losses without impact are that near a fire), 1 430 overheal.
+// other losses without impact are that near a fire), 1 430 overheal, 227
+// barbed_wire (49 % of the losses of 5 without impact; 4 % of the other such
+// losses are that near a barbed wire), 60 frag (53 on the other side).
 func (b *builder) damageCauses() {
 	type area struct {
 		t, end float64
 		p      dvec
 		by     string
 	}
-	var gas, fire []area
+	var gas, fire, frag []area
 	for _, r := range b.worldRows["effects.csv"] {
 		if (r[4] != "gas" && r[4] != "fire") || r[5] == "" {
 			continue
@@ -570,6 +576,22 @@ func (b *builder) damageCauses() {
 			fire = append(fire, a)
 		}
 	}
+	for _, r := range b.worldRows["effects.csv"] {
+		if r[4] == "frag" && r[5] != "" {
+			frag = append(frag, area{fnum(r[0]), fnum(r[0]), rowVec(r, 5), r[9]})
+		}
+	}
+	type wire struct {
+		owner string
+		tr    *objectTrack
+	}
+	var wires []wire
+	tracks := b.objectTracks()
+	for _, o := range b.objectRows {
+		if tr := tracks[o.label]; tr != nil && len(tr.t) > 0 && format.GadgetArchetypes[o.typeID].Name == "Barbed Wire" {
+			wires = append(wires, wire{o.owner, tr})
+		}
+	}
 	hitAt := map[string][]float64{}
 	for _, r := range b.worldRows["impacts.csv"] {
 		if r[4] != "" {
@@ -580,10 +602,10 @@ func (b *builder) damageCauses() {
 	for _, p := range b.positions {
 		pos[p.label] = append(pos[p.label], p)
 	}
-	near := func(as []area, at dvec, t, max float64) (string, bool) {
+	near := func(as []area, at dvec, t, max, after float64) (string, bool) {
 		by, ok := "", false
 		for _, a := range as {
-			if d := at.dist(a.p); a.t <= t && t <= a.end+0.5 && d < max {
+			if d := at.dist(a.p); a.t <= t && t <= a.end+after && d < max {
 				by, ok, max = a.by, true, d
 			}
 		}
@@ -618,13 +640,29 @@ func (b *builder) damageCauses() {
 		}
 		at := dvec{ps[k].x, ps[k].y, ps[k].z}
 		if loss == 15 {
-			if by, ok := near(gas, at, h.t, 4); ok {
+			if by, ok := near(gas, at, h.t, 4, 0.5); ok {
 				h.cause, h.by = "gas", by
 			}
 		}
 		if loss == 12 || loss == 14 {
-			if by, ok := near(fire, at, h.t, 5); ok {
+			if by, ok := near(fire, at, h.t, 5, 0.5); ok {
 				h.cause, h.by = "fire", by
+			}
+		}
+		if loss == 5 {
+			best := 2.0
+			for _, w := range wires {
+				if w.tr.t[0] > h.t || (w.tr.left && w.tr.end < h.t) {
+					continue
+				}
+				if p, ok := w.tr.at(h.t); ok && p.dist(at) < best {
+					h.cause, h.by, best = "barbed_wire", w.owner, p.dist(at)
+				}
+			}
+		}
+		if h.cause == "" {
+			if by, ok := near(frag, at, h.t, 6, 0.2); ok {
+				h.cause, h.by = "frag", by
 			}
 		}
 	}

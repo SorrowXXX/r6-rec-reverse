@@ -149,6 +149,28 @@ func TestFireAndOverheal(t *testing.T) {
 	}
 }
 
+func TestBarbedWireAndFrag(t *testing.T) {
+	b := deducedBuilder()
+	b.objectRows = []objectRow{{label: "O1", typeID: 0x37802D1FFA, owner: "P9"}}
+	b.worldRows["object_states.csv"] = [][]string{{"5", "O1", inWorld, "true", "0", "0", "0"}}
+	b.worldRows["effects.csv"] = [][]string{{"30", "", "E1", "1", "frag", "20", "0", "0", "", "P8"}}
+	b.positions = []posRow{{t: 9, label: "P1", x: 1}, {t: 9, label: "P2", x: 23}}
+	b.healths = []healthRow{
+		{t: 9, label: "P1", health: 100}, {t: 10, label: "P1", health: 95}, // in the wire
+		{t: 11, label: "P1", health: 93},                                     // not 5
+		{t: 9, label: "P2", health: 100}, {t: 30.1, label: "P2", health: 60}, // frag, 3 m
+		{t: 31, label: "P2", health: 50}, // too late
+	}
+	b.damageCauses()
+	var got []string
+	for _, h := range b.healths {
+		got = append(got, h.cause+"/"+h.by)
+	}
+	if want := []string{"/", "barbed_wire/P9", "/", "/", "frag/P8", "/"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("health causes %v, want %v", got, want)
+	}
+}
+
 func TestSelmaStages(t *testing.T) {
 	b := deducedBuilder()
 	strip := uint64(0x5A6B9CE245)
