@@ -41,6 +41,8 @@ type objectRow struct {
 	width      float64
 	follows    string // deduced, see deduced.go
 	droppedBy  string // deduced, see deduced.go
+	endCause   string // deduced, see deduced.go
+	endedBy    string // deduced, see deduced.go
 }
 
 type soundRow struct {
@@ -411,13 +413,13 @@ func (r *round) extraTables() map[string][][]string {
 	for _, s := range r.spectates {
 		spect = append(spect, []string{num(s.t), s.player, s.target})
 	}
-	objs := [][]string{{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by"}}
+	objs := [][]string{{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by", "end_cause", "ended_by"}}
 	for _, o := range r.objectRows {
 		width := ""
 		if o.width > 0 {
 			width = num(o.width)
 		}
-		objs = append(objs, []string{num(o.t), o.end, o.label, contentID(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy})
+		objs = append(objs, []string{num(o.t), o.end, o.label, contentID(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
 	}
 	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}}
 	for _, s := range r.soundRows {

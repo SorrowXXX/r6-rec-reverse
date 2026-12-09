@@ -87,6 +87,7 @@ func (b *builder) deduce() {
 	b.healCauses()
 	b.selmaStages()
 	b.droppedGadgets()
+	b.objectEnds()
 	for i, s := range b.soundRows {
 		if k := stepSounds[s.id]; k != "" && s.category == 4 {
 			b.soundRows[i].kind = k
@@ -1023,6 +1024,102 @@ func (b *builder) healCauses() {
 		if h.cause != "" {
 			b.info.Confidence["health.cause"] = deduced
 			b.info.Confidence["health.by"] = deduced
+		}
+	}
+}
+
+// objectEnds fills objects.end_cause and objects.ended_by for a gadget or a
+// camera that goes away while it is on the ground (t_end, or a state other
+// than world), in this order:
+//   - shot: a shot (shots.csv) that ends less than 0.6 m from it, 0.6 s before
+//     to 0.05 s after; ended_by is the shooter, of either side (Goyo's team
+//     sets off its own Volcan by shooting it).
+//   - frag, impact, ...: an effect of a known kind less than 4 m from it, 0.6 s
+//     before to 0.1 s after; ended_by is the player of the effect.
+//   - picked_up: it goes back to reserve with its owner less than 2 m away.
+//
+// Only the last time it goes away counts: a gadget picked up and put down again
+// is judged on its last end. On 725 Y11S1 to Y11S3 rounds, of the 1 458
+// defender gadgets that go away: 542 shot (339 by an attacker), 124 by an
+// explosion (115 frag), 12 picked up. The attackers' gadgets mostly go away
+// when used (a charge set off), and get no cause.
+func (b *builder) objectEnds() {
+	tracks := b.objectTracks()
+	type shot struct {
+		t  float64
+		p  dvec
+		by string
+	}
+	var shots []shot
+	for _, r := range b.worldRows["shots.csv"] {
+		shots = append(shots, shot{fnum(r[0]), rowVec(r, 6), r[1]})
+	}
+	sort.SliceStable(shots, func(i, j int) bool { return shots[i].t < shots[j].t })
+	type blast struct {
+		t        float64
+		p        dvec
+		kind, by string
+	}
+	var blasts []blast
+	for _, r := range b.worldRows["effects.csv"] {
+		if r[4] != "" && r[5] != "" {
+			blasts = append(blasts, blast{fnum(r[0]), rowVec(r, 5), r[4], r[9]})
+		}
+	}
+	reserve := map[string]float64{}
+	for _, r := range b.worldRows["object_states.csv"] {
+		if r[2] == "reserve" {
+			if tr := tracks[r[1]]; tr != nil && tr.left && math.Abs(tr.end-fnum(r[0])) < 1e-6 {
+				reserve[r[1]] = fnum(r[0])
+			}
+		}
+	}
+	pos := map[string][]posRow{}
+	for _, p := range b.positions {
+		pos[p.label] = append(pos[p.label], p)
+	}
+	for i := range b.objectRows {
+		o := &b.objectRows[i]
+		tr := tracks[o.label]
+		if (o.kind != "gadget" && o.kind != "camera") || tr == nil || len(tr.t) == 0 {
+			continue
+		}
+		end := math.NaN()
+		switch {
+		case tr.left:
+			end = tr.end
+		case o.end != "":
+			end = fnum(o.end)
+		}
+		if math.IsNaN(end) {
+			continue
+		}
+		p := tr.p[len(tr.p)-1]
+		best := 0.6
+		k := sort.Search(len(shots), func(k int) bool { return shots[k].t >= end-0.6 })
+		for ; k < len(shots) && shots[k].t <= end+0.05; k++ {
+			if d := shots[k].p.dist(p); d < best {
+				o.endCause, o.endedBy, best = "shot", shots[k].by, d
+			}
+		}
+		if o.endCause == "" {
+			best = 4
+			for _, x := range blasts {
+				if d := x.p.dist(p); x.t >= end-0.6 && x.t <= end+0.1 && d < best {
+					o.endCause, o.endedBy, best = x.kind, x.by, d
+				}
+			}
+		}
+		if _, ok := reserve[o.label]; ok && o.endCause == "" && o.owner != "" {
+			ps := pos[o.owner]
+			k := sort.Search(len(ps), func(k int) bool { return ps[k].t > end }) - 1
+			if k >= 0 && (dvec{ps[k].x, ps[k].y, ps[k].z}).dist(p) < 2 {
+				o.endCause, o.endedBy = "picked_up", o.owner
+			}
+		}
+		if o.endCause != "" {
+			b.info.Confidence["objects.end_cause"] = deduced
+			b.info.Confidence["objects.ended_by"] = deduced
 		}
 	}
 }

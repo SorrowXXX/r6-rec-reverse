@@ -418,6 +418,16 @@ another season they can be wrong, or empty.
   the 725 rounds: 1 335 of the 1 345 that reach the ground appear at a death, 0.10 m
   from the player; `dropped_by` is the `owner` each time the file gives one (778), and
   it is found for 549 that have no `owner`.
+- **`objects.end_cause` and `objects.ended_by`**: for a gadget or a camera that goes away
+  while on the ground (its last end): `shot` when a shot ends less than 0.6 m from it,
+  0.6 s before to 0.05 s after (`ended_by` is the shooter, of either side: Goyo's team
+  sets off its own Volcan by shooting it); the `kind` of an effect less than 4 m from it,
+  0.6 s before to 0.1 s after (`frag`, `impact`, ..., `ended_by` is the player of the
+  effect); `picked_up` when it goes back to `reserve` with its owner less than 2 m away.
+  On the 725 rounds, of the 1 458 defender gadgets that go away: 542 shot (339 by an
+  attacker), 124 by an explosion (115 frag), 12 picked up. A gadget of the attackers
+  mostly goes away when it is used (a charge set off) and gets no cause; the cameras of
+  the defenders get none either.
 - **`plant_started` and `disable_started`** when the file has no plant start (Y11S1, Y11S2):
   the player of the right side, alive and less than 2 m from the defuser at the end,
   whose hand became empty (`slot_code` 0) 6 to 8 s before. Every plant and disabling

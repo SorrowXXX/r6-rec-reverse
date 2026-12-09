@@ -271,6 +271,33 @@ func TestHealCauses(t *testing.T) {
 	}
 }
 
+func TestObjectEnds(t *testing.T) {
+	b := deducedBuilder()
+	b.objectRows = []objectRow{
+		{label: "O1", kind: "gadget", owner: "P6", end: "20"}, // shot
+		{label: "O2", kind: "gadget", owner: "P6", end: "30"}, // frag
+		{label: "O3", kind: "gadget", owner: "P6"},            // picked up
+		{label: "O4", kind: "gadget", owner: "P6", end: "50"}, // nothing seen
+	}
+	b.worldRows["object_states.csv"] = [][]string{
+		{"5", "O1", inWorld, "true", "0", "0", "1"},
+		{"5", "O2", inWorld, "true", "10", "0", "1"},
+		{"5", "O3", inWorld, "true", "20", "0", "1"}, {"40", "O3", "reserve", "", "", "", ""},
+		{"5", "O4", inWorld, "true", "30", "0", "1"},
+	}
+	b.worldRows["shots.csv"] = [][]string{{"19.8", "P1", "O9", "5", "0", "1", "0.2", "0", "1"}}
+	b.worldRows["effects.csv"] = [][]string{{"29.9", "", "E1", "1", "frag", "12", "0", "1", "", "P2"}}
+	b.positions = []posRow{{t: 39, label: "P6", x: 20.5}}
+	b.objectEnds()
+	var got []string
+	for _, o := range b.objectRows {
+		got = append(got, o.endCause+"/"+o.endedBy)
+	}
+	if want := []string{"shot/P1", "frag/P2", "picked_up/P6", "/"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ends %v, want %v", got, want)
+	}
+}
+
 func TestSelmaStages(t *testing.T) {
 	b := deducedBuilder()
 	strip := uint64(0x5A6B9CE245)
