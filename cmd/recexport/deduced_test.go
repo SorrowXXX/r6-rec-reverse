@@ -244,6 +244,33 @@ func TestBulletAndImpactGrenade(t *testing.T) {
 	}
 }
 
+func TestHealCauses(t *testing.T) {
+	b := deducedBuilder()
+	for _, p := range []playerRow{{label: "P1", side: "attack", operator: "FINKA"}, {label: "P2", side: "attack"}, {label: "P3", side: "attack"},
+		{label: "P6", side: "defense", operator: "THUNDERBIRD"}, {label: "P7", side: "defense"}} {
+		b.players = append(b.players, &player{playerRow: p})
+	}
+	b.objectRows = []objectRow{{label: "O1", typeID: 0x532A0CC9B9, owner: "P6"}}
+	b.worldRows["object_states.csv"] = [][]string{{"5", "O1", inWorld, "true", "10", "0", "0"}}
+	b.positions = []posRow{{t: 1, label: "P1", x: -20}, {t: 1, label: "P2"}, {t: 1, label: "P3", x: 0.5}, {t: 1, label: "P7", x: 11}}
+	b.healths = []healthRow{
+		{t: 1, label: "P2", health: 100, max: 100}, {t: 1, label: "P3", health: 50, max: 100},
+		{t: 10, label: "P2", health: 120, max: 100, state: "overheal"}, {t: 10.02, label: "P3", health: 70, max: 100}, // boost
+		{t: 20, label: "P2", health: 0, max: 100, state: "dbno"}, {t: 30, label: "P2", health: 20, max: 100, state: "wounded"}, // P3 revives
+		{t: 1, label: "P7", health: 60, max: 100}, {t: 40, label: "P7", health: 80, max: 100}, {t: 40.3, label: "P7", health: 81, max: 100},
+		{t: 50, label: "P7", health: 82, max: 100}, // too late for the Kona
+	}
+	b.healCauses()
+	var got []string
+	for _, h := range b.healths {
+		got = append(got, h.cause+"/"+h.by)
+	}
+	want := []string{"/", "/", "finka/P1", "finka/P1", "/", "revive/P3", "/", "kona/P6", "kona/P6", "/"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("heal causes %v, want %v", got, want)
+	}
+}
+
 func TestSelmaStages(t *testing.T) {
 	b := deducedBuilder()
 	strip := uint64(0x5A6B9CE245)

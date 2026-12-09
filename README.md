@@ -389,8 +389,23 @@ another season they can be wrong, or empty.
   on the other side than Smoke), 501 fire, 1 430 overheal, 263 barbed_wire, 72 phone (of
   132 losses of 40), 20 laser, 133 razorbloom (132 on attackers), 60 frag, 60
   impact_grenade, 1 002 bullet. Losses of exactly 5 that are not near a barbed wire (192)
-  are not explained: they are not Smoke's gas (always 15 in the files), and Clash or
-  Capitão is in the other team for only 19 of them. Near a fire, a barbed wire or a phone, the
+  are not explained: they are not Smoke's gas (always 15 in the files), not a fall (none
+  of 9 200 drops of more than 1.5 m is followed by a loss), and Clash or Capitão is in
+  the other team for only 19 of them.
+
+  For a gain of health:
+  - `revive`: the first row after a down; `by` is the nearest living teammate less than
+    2 m away (0.7 m in the middle), or else Finka, who can revive from afar. The
+    `revive` event gives no reviver.
+  - `finka`: Finka's boost, a gain of more than 1 on two players or more of her side less
+    than 0.1 s apart.
+  - `kona`: a gain of 20 less than 2.5 m from a Kona Station, then the gains of 1 that
+    follow every 0.3 s.
+  - `doc`: a gain up to `max_health` + 20 that is none of these, with Doc in the side
+    (his stim before Y11S4).
+
+  On the 725 rounds, 693 of the 724 gains get a cause: 54 revive, 128 finka, 509 kona,
+  2 doc. Near a fire, a barbed wire or a phone, the
   losses of other amounts are rare (1 to 4 %).
 - **`objects.follows`**: Ace's S.E.L.M.A. opens the wall once, goes down and opens it a
   second time; a player can go through only after the second opening. Each step is a new

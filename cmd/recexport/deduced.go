@@ -84,6 +84,7 @@ func (b *builder) deduce() {
 	b.effectSources()
 	b.defuserStarts()
 	b.damageCauses()
+	b.healCauses()
 	b.selmaStages()
 	b.droppedGadgets()
 	for i, s := range b.soundRows {
@@ -898,3 +899,130 @@ func segDist(p, a, c dvec) float64 {
 // on 725 Y11S1 to Y11S3 rounds its 303 effects are all in rounds with Thorn,
 // 0.2 m from a Razorbloom Shell that leaves the world 3.0 to 3.1 s later.
 const razorbloomBurst uint64 = 0x577C5B714E
+
+// healCauses fills health.cause and health.by for a gain of health:
+//   - revive: the first row after a down (state dbno before); by is the
+//     nearest living teammate less than 2 m away, or else Finka of that side,
+//     who can revive from afar. The event revive gives no reviver.
+//   - finka: Finka's boost, a gain of more than 1 on two players or more of
+//     Finka's side less than 0.1 s apart; by is Finka.
+//   - kona: a gain of 20 less than 2.5 m from a Kona Station on the ground, then
+//     the gains of 1 that follow it every 0.5 s at most; by is its owner.
+//   - doc: a gain up to max_health + 20 that is none of these, with Doc in the
+//     player's side; by is Doc. His stim before Y11S4.
+//
+// On 725 Y11S1 to Y11S3 rounds, 693 of the 724 gains: 54 revive (51 with a
+// teammate 0.7 m away in the middle), 128 finka, 509 kona, 2 doc.
+func (b *builder) healCauses() {
+	side := map[string]string{}
+	byOp := map[string]map[string]string{} // side -> operator -> player
+	for _, p := range b.players {
+		side[p.label] = p.side
+		if byOp[p.side] == nil {
+			byOp[p.side] = map[string]string{}
+		}
+		byOp[p.side][p.operator] = p.label
+	}
+	dead := map[string]float64{}
+	for _, e := range b.events {
+		if e.kind == "death" {
+			dead[e.player] = e.t
+		}
+	}
+	pos := map[string][]posRow{}
+	for _, p := range b.positions {
+		pos[p.label] = append(pos[p.label], p)
+	}
+	at := func(label string, t float64) (dvec, bool) {
+		ps := pos[label]
+		k := sort.Search(len(ps), func(k int) bool { return ps[k].t > t }) - 1
+		if k < 0 {
+			return dvec{}, false
+		}
+		return dvec{ps[k].x, ps[k].y, ps[k].z}, true
+	}
+	tracks := b.objectTracks()
+	type station struct {
+		p     dvec
+		t     float64
+		owner string
+	}
+	var konas []station
+	for _, o := range b.objectRows {
+		if tr := tracks[o.label]; tr != nil && len(tr.t) > 0 && format.GadgetArchetypes[o.typeID].Name == "Kona Station" {
+			konas = append(konas, station{tr.p[0], tr.t[0], o.owner})
+		}
+	}
+	type gain struct {
+		i    int
+		g    int
+		prev *healthRow
+	}
+	var gains []gain
+	last := map[string]int{}
+	for i := range b.healths {
+		h := &b.healths[i]
+		prev, ok := last[h.label]
+		last[h.label] = i
+		if ok && h.health >= 0 && b.healths[prev].health >= 0 && h.health > b.healths[prev].health {
+			gains = append(gains, gain{i, h.health - b.healths[prev].health, &b.healths[prev]})
+		}
+	}
+	konaAt := map[string]float64{} // last kona gain of a player
+	for _, x := range gains {
+		h := &b.healths[x.i]
+		s := side[h.label]
+		switch {
+		case x.prev.state == "dbno":
+			h.cause = "revive"
+			best := 2.0
+			if p, ok := at(h.label, h.t); ok {
+				for q, qs := range side {
+					if q == h.label || qs != s {
+						continue
+					}
+					if d, ok := dead[q]; ok && d < h.t {
+						continue
+					}
+					if c, ok := at(q, h.t); ok && c.dist(p) < best {
+						h.by, best = q, c.dist(p)
+					}
+				}
+			}
+			if h.by == "" {
+				h.by = byOp[s]["FINKA"]
+			}
+		case x.g > 1 && byOp[s]["FINKA"] != "" && func() bool {
+			n := 0
+			for _, y := range gains {
+				if y.g > 1 && y.prev.state != "dbno" && side[b.healths[y.i].label] == s && math.Abs(b.healths[y.i].t-h.t) < 0.1 {
+					n++
+				}
+			}
+			return n >= 2
+		}():
+			h.cause, h.by = "finka", byOp[s]["FINKA"]
+		case x.g == 20:
+			if p, ok := at(h.label, h.t); ok {
+				for _, k := range konas {
+					if k.t <= h.t && k.p.dist(p) < 2.5 {
+						h.cause, h.by = "kona", k.owner
+						konaAt[h.label] = h.t
+					}
+				}
+			}
+		case x.g == 1:
+			if t, ok := konaAt[h.label]; ok && h.t-t <= 0.5 {
+				h.cause, h.by = "kona", byOp[s]["THUNDERBIRD"]
+				konaAt[h.label] = h.t
+			}
+		}
+		if h.cause == "" && h.max > 0 && h.health == h.max+20 && byOp[s]["DOC"] != "" {
+			h.cause, h.by = "doc", byOp[s]["DOC"]
+		}
+		if h.cause != "" {
+			b.info.Confidence["health.cause"] = deduced
+			b.info.Confidence["health.by"] = deduced
+		}
+	}
+}
