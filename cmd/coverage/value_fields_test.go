@@ -211,3 +211,60 @@ func TestPass4PlayerWords(t *testing.T) {
 		}
 	}
 }
+
+// TestPass5PlayerWords: the pass entity-5 player words at the offsets the
+// validator checked in both seasons (H-1225..H-1227).
+func TestPass5PlayerWords(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		fs                 []valueField
+		swap, vault, flags int
+	}{
+		{"Y11S1", playerBlockValueFields, 0x0AC, 0x0A0, 0x234},
+		{"Y11S3", playerBlockValueFieldsY11S3, 0x080, 0x078, 0x234},
+	} {
+		want := map[int][]uint32{tc.swap: {0, 1, 2}, tc.vault: {0, 1, 2, 3}, tc.flags: {0, 1}}
+		for off, vals := range want {
+			found := false
+			for _, f := range tc.fs {
+				if f.Off == off {
+					found = len(f.Vals) == len(vals)
+					for _, v := range vals {
+						found = found && inU32(v, f.Vals)
+					}
+				}
+			}
+			if !found {
+				t.Errorf("%s +%#x: want values %v", tc.name, off, vals)
+			}
+		}
+	}
+}
+
+// TestWeaponBlockY11S3Zero: the Y11S3 weapon block +0x00C is constant when
+// 0 (H-1202); a Y11S4 file keeps the probable duration label.
+func TestWeaponBlockY11S3Zero(t *testing.T) {
+	b := make([]byte, 4+88)
+	binary.LittleEndian.PutUint32(b[4:], 32)    // n1
+	binary.LittleEndian.PutUint32(b[4+36:], 48) // n2
+	for _, tc := range []struct {
+		code int
+		v    uint32
+		want level
+	}{
+		{9966156, 0, levelConstant},
+		{9966156, 7, levelUnknown},
+		{10100000, 0, levelProbable},
+	} {
+		binary.LittleEndian.PutUint32(b[4+12:], tc.v)
+		c := &cur{b: b, p: 4, e: len(b), o: &out{}, code: tc.code}
+		scorePBlock(c, weaponBlockHashY11S4, 92)
+		if c.bad {
+			t.Fatal("block not read")
+		}
+		lv := spanLevels(len(b), c.o)
+		if lv[4+12] != tc.want {
+			t.Errorf("code %d value %d: +0x00C %v, want %v", tc.code, tc.v, lv[4+12], tc.want)
+		}
+	}
+}

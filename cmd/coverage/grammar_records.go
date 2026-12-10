@@ -1589,13 +1589,18 @@ func scorePBlock(c *cur, h uint32, l int) {
 	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
 			span{start + 4, start + 8, levelDecoded},    // weapon state (0 idle, 4<->5 fire 99.95%)
-			span{start + 12, start + 16, levelProbable}, // state duration (r=0.970)
 			span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
 			span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
 			span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
 			span{start + 40, start + 88, levelProbable}, // 6 x u64 animation clip UIDs (84.99% catalog)
 		)
 		markWeaponTuple(c, start+40) // H-860
+		if c.code >= format.CodeY11S3 && c.code < format.CodeY11S4 {
+			// +0x00C is 0 on every Y11S3 block: not a state duration (H-1202).
+			c.constAt(start+12, 0, 0, 0, 0)
+		} else {
+			c.o.spans = append(c.o.spans, span{start + 12, start + 16, levelProbable}) // state duration (r=0.970, Y11S4)
+		}
 	}
 	if !c.bad && h == 0xF288B395 && sz == 24 && hasTwoSub && n1 == 8 && n2 == 8 {
 		c.o.spans = append(c.o.spans,

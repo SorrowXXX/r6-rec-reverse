@@ -934,7 +934,6 @@ var playerBlockFields = []struct {
 	{0x054, "shield out = 1 (H-826)", levelProbable},
 	{0x068, "device use phase 1 take out, 2 in use, 3 put away (H-803)", levelProbable},
 	{0x084, "gait (6 airborne, 2 / 7 moving, 0 still; H-801)", levelProbable},
-	{0x0A0, "vault type, non-zero only when loco = 4 (H-844)", levelProbable},
 	{0x0C4, "revive in progress 0xC6493518 / none 0xCAE0F1B7 (H-840)", levelDecoded},
 	{0x190, "body turn request NotRequested / Requested (H-843)", levelProbable},
 	{0x19C, "foot ahead in the movement direction 1 left, 2 right (H-800)", levelProbable},
@@ -1015,6 +1014,10 @@ var playerBlockValueFields = []valueField{
 	{Off: 0x12C, Vals: []uint32{0, 1}, Name: "0 = the pawn whose eyes the recorded camera uses (H-1042)"},
 	{Off: 0x254, Vals: []uint32{f32One}, ValsIfZero: []uint32{0}, ZeroAt: 0x0BC, Name: "1.0 not dead, 0.0 dead when not a hand shield bearer (H-1043)"},
 	{Off: 0x044, Vals: []uint32{7}, Name: "7 = drone in hand (H-1045)"},
+	// Pass entity-5 (H-1225..H-1227), same held-out rounds.
+	{Off: 0x0AC, Vals: []uint32{0, 1, 2}, Name: "weapon change 0 none, 2 held item put away (and after death), 1 new weapon out (H-1225)"},
+	{Off: 0x0A0, Vals: []uint32{0, 1, 2, 3}, Name: "vault 0 none, 1 / 2 over an obstacle, 3 up onto a ledge (H-1226)"},
+	{Off: 0x234, Vals: []uint32{0, 1}, Name: "1 = vault over with a drop of 1 m or more beyond (H-1227)"},
 }
 
 // playerBlockValueFieldsY11S3: Y11S3 player block 0x2405010A.
@@ -1069,6 +1072,10 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	{Off: 0x134, Vals: []uint32{0, 1}, Name: "0 = the pawn whose eyes the recorded camera uses (H-1042)"},
 	{Off: 0x258, Vals: []uint32{f32One}, ValsIfZero: []uint32{0}, ZeroAt: 0x090, Name: "1.0 not dead, 0.0 dead when not a hand shield bearer (H-1043)"},
 	{Off: 0x040, Vals: []uint32{7}, Name: "7 = drone in hand (H-1045)"},
+	// Pass entity-5 (H-1225..H-1227).
+	{Off: 0x080, Vals: []uint32{0, 1, 2}, Name: "weapon change 0 none, 2 held item put away (and after death), 1 new weapon out (H-1225)"},
+	{Off: 0x078, Vals: []uint32{0, 1, 2, 3}, Name: "vault 0 none, 1 / 2 over an obstacle, 3 up onto a ledge (H-1226)"},
+	{Off: 0x234, Vals: []uint32{0, 1}, Name: "1 = vault over with a drop of 1 m or more beyond (H-1227)"},
 }
 
 // f32 bit patterns of the lean angles (H-921).
@@ -1241,7 +1248,6 @@ var playerBlockFieldsY11S3 = []struct {
 	{104, "observation tool phase (2 = in use)", levelProbable},
 	{112, "hands action (2 reload, 3 fire, 4 weapon swap; H-710)", levelProbable},
 	{116, "mounted gadget phase (4 put away, 1 take out, 3 in hand, 2 put back; H-824)", levelProbable},
-	{120, "vault kind", levelProbable},
 	{128, "weapon swap phase", levelProbable},
 	{132, "lean angle {-90, 0, 90}", levelProbable},
 	{140, "gait", levelProbable},
