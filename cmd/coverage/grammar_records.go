@@ -1517,6 +1517,9 @@ func scorePBlock(c *cur, h uint32, l int) {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level})
 		}
 		markValueFields(c, start, 0x064, playerBlockValueFields)
+		// Bytes 1..3 of the H-1252 words never change in Y11S1 (79 rounds).
+		c.constAt(start+0x1ED, 0x9D, 0x3A, 0xAF)
+		c.constAt(start+0x211, 0xFF, 0xFF, 0xFF)
 		if loco := binary.LittleEndian.Uint32(c.b[start+0x064:]); loco != 6 && loco != 12 {
 			c.o.spans = append(c.o.spans, span{start + 0x0D4, start + 0x0D8, levelDecoded}) // aim pitch, except dead / rappel (H-720)
 		}

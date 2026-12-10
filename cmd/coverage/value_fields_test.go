@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/binary"
+	"math"
 	"testing"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
@@ -266,5 +267,39 @@ func TestWeaponBlockY11S3Zero(t *testing.T) {
 		if lv[4+12] != tc.want {
 			t.Errorf("code %d value %d: +0x00C %v, want %v", tc.code, tc.v, lv[4+12], tc.want)
 		}
+	}
+}
+
+// TestPass5RopeWords: on a Y11S1 player block, the rope words of pass
+// entity-5 (H-1250..H-1253): non-zero distance and angle decoded, the
+// deployed flag byte decoded with its three fixed bytes constant, the
+// rappel state decoded for -1, 1 and 2 but not for 3.
+func TestPass5RopeWords(t *testing.T) {
+	b := make([]byte, 4+717)
+	s := 4
+	binary.LittleEndian.PutUint32(b[s:], 693)
+	binary.LittleEndian.PutUint32(b[s+4+693:], 16)
+	put := func(off int, v uint32) { binary.LittleEndian.PutUint32(b[s+off:], v) }
+	put(0x220, math.Float32bits(1.32))
+	put(0x230, math.Float32bits(-12.5))
+	put(0x1EC, 0xAF3A9D01)
+	put(0x210, 0xFFFFFF01)
+	for _, tc := range []struct {
+		state uint32
+		want  level
+	}{{0xFFFFFFFF, levelDecoded}, {2, levelDecoded}, {1, levelDecoded}, {3, levelProbable}} {
+		put(0x1C8, tc.state)
+		c := &cur{b: b, p: s, e: len(b), o: &out{}}
+		scorePBlock(c, playerBlockHash, 721)
+		if c.bad {
+			t.Fatal("block not read")
+		}
+		lv := spanLevels(len(b), c.o)
+		wantLevels(t, "rope words", lv, s, map[[2]int]level{
+			{0x220, 0x224}: levelDecoded, {0x230, 0x234}: levelDecoded,
+			{0x1EC, 0x1ED}: levelDecoded, {0x1ED, 0x1F0}: levelConstant,
+			{0x210, 0x211}: levelDecoded, {0x211, 0x214}: levelConstant,
+			{0x1C8, 0x1CC}: tc.want,
+		})
 	}
 }

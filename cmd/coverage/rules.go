@@ -976,9 +976,9 @@ var playerBlockValueFields = []valueField{
 	{Off: 0x0A4, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 0x0A8, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 0x19C, Vals: []uint32{1, 2}, Name: "foot ahead 1 left, 2 right (H-800)"},
-	{Off: 0x1C8, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
-	{Off: 0x220, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
-	{Off: 0x230, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x1C8, Vals: []uint32{0, 0xFFFFFFFF, 1, 2}, Name: "rappel word, 0 no rappel yet (H-820); -1 after the first rappel, 2 hooked below the anchor or leaving downwards, 1 at the anchor level or leaving upwards (H-1253)"},
+	{Off: 0x220, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else plan distance m from the pawn to the rope anchor, written at deployment (H-1250)"},
+	{Off: 0x230, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else anchor direction minus the wall normal quarter turn, deg (H-1251)"},
 	{Off: 0x298, Any: true, Name: "mounted gadget take out / put back progress, 0 = none yet (H-825, H-986)"},
 	{Off: 0x29C, Any: true, Name: "mounted gadget take out / put back duration, 0 = none yet (H-825, H-986)"},
 	// Pass entity-3 (H-900..H-926), validated on 24 held-out Y11S1 rounds
@@ -1018,6 +1018,9 @@ var playerBlockValueFields = []valueField{
 	{Off: 0x0AC, Vals: []uint32{0, 1, 2}, Name: "weapon change 0 none, 2 held item put away (and after death), 1 new weapon out (H-1225)"},
 	{Off: 0x0A0, Vals: []uint32{0, 1, 2, 3}, Name: "vault 0 none, 1 / 2 over an obstacle, 3 up onto a ledge (H-1226)"},
 	{Off: 0x234, Vals: []uint32{0, 1}, Name: "1 = vault over with a drop of 1 m or more beyond (H-1227)"},
+	// Pass entity-5 (H-1250..H-1253): rope deployment words.
+	{Off: 0x1EC, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round (H-1252)"},
+	{Off: 0x210, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round, copy (H-1252)"},
 }
 
 // playerBlockValueFieldsY11S3: Y11S3 player block 0x2405010A.
@@ -1032,9 +1035,9 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	{Off: 124, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 136, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
 	{Off: 188, Vals: []uint32{0x7C2DB2EC, 0x7B2BAF46, 0x5F39C96A}, Name: "Logic Bomb cycle Undefined / Started / Finished (H-842)"},
-	{Off: 484, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
-	{Off: 552, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
-	{Off: 560, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 484, Vals: []uint32{0, 0xFFFFFFFF, 1, 2}, Name: "rappel word, 0 no rappel yet (H-820); -1 off the rope after the first rappel, 2 on the rope below the anchor, 1 on the rope at the anchor level (H-1253)"},
+	{Off: 552, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else plan distance m from the pawn to the rope anchor, written at deployment (H-1250)"},
+	{Off: 560, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else anchor direction minus the wall normal quarter turn, deg (H-1251)"},
 	{Off: 668, Any: true, Name: "mounted gadget take out / put back progress, 0 = none yet (H-825, H-986)"},
 	{Off: 672, Any: true, Name: "mounted gadget take out / put back duration, 0 = none yet (H-825, H-986)"},
 	// Pass entity-3 (H-900..H-926).
@@ -1076,6 +1079,9 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	{Off: 0x080, Vals: []uint32{0, 1, 2}, Name: "weapon change 0 none, 2 held item put away (and after death), 1 new weapon out (H-1225)"},
 	{Off: 0x078, Vals: []uint32{0, 1, 2, 3}, Name: "vault 0 none, 1 / 2 over an obstacle, 3 up onto a ledge (H-1226)"},
 	{Off: 0x234, Vals: []uint32{0, 1}, Name: "1 = vault over with a drop of 1 m or more beyond (H-1227)"},
+	// Pass entity-5 (H-1250..H-1253): rope deployment words.
+	{Off: 0x208, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round (H-1252)"},
+	{Off: 0x214, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round, copy (H-1252)"},
 }
 
 // f32 bit patterns of the lean angles (H-921).
