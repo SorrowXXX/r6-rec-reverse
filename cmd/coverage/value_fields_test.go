@@ -56,6 +56,9 @@ func TestValueFieldTables(t *testing.T) {
 			if f.Off < 4 || f.Off+4 > tc.size || kinds != 1 {
 				t.Errorf("%s: bad field %+v", tc.name, f)
 			}
+			if len(f.ValsIfZero) > 0 && (f.ZeroAt < 4 || f.ZeroAt >= tc.size || f.ZeroAt == f.Off) {
+				t.Errorf("%s: bad ZeroAt %+v", tc.name, f)
+			}
 			if seen[f.Off] {
 				t.Errorf("%s: duplicate offset %#x", tc.name, f.Off)
 			}
@@ -138,5 +141,73 @@ func TestMarkValueFieldsLoco(t *testing.T) {
 	markValueFields(c, 0, -1, fs)
 	if len(c.o.spans) != 0 {
 		t.Fatalf("no loco word: spans = %v, want none", c.o.spans)
+	}
+}
+
+// TestMarkValueFieldsIfZero: ValsIfZero values are decoded only when the
+// byte at ZeroAt is 0; Vals stay unconditional (pass entity-4, H-1043).
+func TestMarkValueFieldsIfZero(t *testing.T) {
+	fs := []valueField{{Off: 4, Vals: []uint32{f32One}, ValsIfZero: []uint32{0}, ZeroAt: 0}}
+	for _, tc := range []struct {
+		name   string
+		shield byte
+		v      uint32
+		want   int
+	}{
+		{"1.0, no shield", 0, f32One, 1},
+		{"1.0, shield", 1, f32One, 1},
+		{"0.0, no shield", 0, 0, 1},
+		{"0.0, shield", 1, 0, 0},
+		{"0.5, no shield", 0, f32Half, 0},
+	} {
+		b := make([]byte, 8)
+		b[0] = tc.shield
+		binary.LittleEndian.PutUint32(b[4:], tc.v)
+		c := &cur{b: b, e: len(b), o: &out{}}
+		markValueFields(c, 0, -1, fs)
+		if len(c.o.spans) != tc.want || (tc.want == 1 && c.o.spans[0] != (span{4, 8, levelDecoded})) {
+			t.Errorf("%s: spans = %v, want %d decoded", tc.name, c.o.spans, tc.want)
+		}
+	}
+}
+
+// TestPass4PlayerWords: the pass entity-4 player words sit at the offsets
+// the validator checked in both seasons, H-1043 keyed on the shield byte.
+func TestPass4PlayerWords(t *testing.T) {
+	find := func(fs []valueField, off int) *valueField {
+		for i := range fs {
+			if fs[i].Off == off {
+				return &fs[i]
+			}
+		}
+		return nil
+	}
+	for _, tc := range []struct {
+		name               string
+		fs                 []valueField
+		stance, hurt, cam  int
+		dead, shield, item int
+	}{
+		{"Y11S1", playerBlockValueFields, 0x0E8, 0x1F8, 0x12C, 0x254, 0x0BC, 0x044},
+		{"Y11S3", playerBlockValueFieldsY11S3, 0x0F4, 0x1F0, 0x134, 0x258, 0x090, 0x040},
+	} {
+		if f := find(tc.fs, tc.stance); f == nil || !f.Any {
+			t.Errorf("%s: H-1040 stance blend missing", tc.name)
+		}
+		if f := find(tc.fs, tc.hurt); f == nil || len(f.Vals) != 2 || !inU32(f32Half, f.Vals) || !inU32(f32One, f.Vals) {
+			t.Errorf("%s: H-1041 missing", tc.name)
+		}
+		if f := find(tc.fs, tc.cam); f == nil || len(f.Vals) != 2 {
+			t.Errorf("%s: H-1042 missing", tc.name)
+		}
+		if f := find(tc.fs, tc.dead); f == nil || f.ZeroAt != tc.shield || len(f.Vals) != 1 || f.Vals[0] != f32One {
+			t.Errorf("%s: H-1043 missing", tc.name)
+		}
+		if f := find(tc.fs, tc.shield); f == nil || !f.Byte {
+			t.Errorf("%s: H-1043 shield byte is not the H-982 byte", tc.name)
+		}
+		if f := find(tc.fs, tc.item); f == nil || len(f.Vals) != 1 || f.Vals[0] != 7 {
+			t.Errorf("%s: H-1045 missing", tc.name)
+		}
 	}
 }

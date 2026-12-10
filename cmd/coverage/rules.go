@@ -891,11 +891,9 @@ var playerBlockFields = []struct {
 	{0x064, "locomotion state (6 = dead, 7 = DBNO: H-700)", levelProbable},
 	{0x0AC, "0 -> 2 at the death", levelProbable},
 	{0x0B4, "-> 5 at the death", levelProbable},
-	{0x254, "f32 1.0 -> 0.0 at the death", levelProbable},
 	{0x03C, "last hit zone ({1, 17} = head, H-701)", levelDecoded},
 	{0x02C, "last hit damage type = weapon class (H-702)", levelProbable},
 	{0x038, "last hit side (1=front, 2=back, 3=left, 4=right; H-703)", levelProbable},
-	{0x1F8, "last hit (damage type?)", levelProbable},
 	{0x150, "ADS state {1, 2}", levelProbable},
 	{0x10C, "ADS (f32 1.0)", levelProbable},
 	{0x154, "ADS flag", levelProbable},
@@ -923,6 +921,7 @@ var playerBlockFields = []struct {
 	// Pass entity-1 (H-711..H-747, validated on 144 held-out Y11S3 rounds
 	// from 10 matches and on the Y11S1 rounds).
 	{0x040, "id of the item being handled (H-712)", levelDecoded},
+	{0x044, "family of the item being handled (7 = drone in hand: H-1045)", levelProbable},
 	{0x048, "item action phase (3 release, 12 place; H-711)", levelProbable},
 	{0x180, "slope of the movement deg (H-724)", levelProbable},
 	{0x1A4, "weapon class, fixed per held weapon model (H-745)", levelProbable},
@@ -957,6 +956,10 @@ type valueField struct {
 	// word (H-700, H-925) is in / not in the set (pass entity-3).
 	LocoIn  []uint32
 	LocoNot []uint32
+	// ValsIfZero are decoded only when the byte at offset ZeroAt of the
+	// block is 0 (pass entity-4).
+	ValsIfZero []uint32
+	ZeroAt     int
 }
 
 // playerBlockValueFields: Y11S1 player block 0x42D554AB (offsets after the
@@ -1006,6 +1009,12 @@ var playerBlockValueFields = []valueField{
 	{Off: 0x05C, Vals: []uint32{0, 1}, Name: "Solis device in hand (H-981)"},
 	{Off: 0x0BC, Vals: []uint32{0, 1}, Byte: true, Name: "hand shield bearer (H-982)"},
 	{Off: 0x050, Vals: []uint32{0, 1, 3, 8, 10}, Name: "active mounted gadget code (H-985)"},
+	// Pass entity-4 (H-1040..H-1045), same held-out rounds.
+	{Off: 0x0E8, Any: true, Name: "stance blend 1 stand, 0 crouch, -1 prone, between = transition (H-1040)"},
+	{Off: 0x1F8, Vals: []uint32{f32One, f32Half}, Name: "1.0 = no damage taken in the round, 0.5 = damage already taken (H-1041)"},
+	{Off: 0x12C, Vals: []uint32{0, 1}, Name: "0 = the pawn whose eyes the recorded camera uses (H-1042)"},
+	{Off: 0x254, Vals: []uint32{f32One}, ValsIfZero: []uint32{0}, ZeroAt: 0x0BC, Name: "1.0 not dead, 0.0 dead when not a hand shield bearer (H-1043)"},
+	{Off: 0x044, Vals: []uint32{7}, Name: "7 = drone in hand (H-1045)"},
 }
 
 // playerBlockValueFieldsY11S3: Y11S3 player block 0x2405010A.
@@ -1054,6 +1063,12 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	{Off: 0x054, Vals: []uint32{0, 1}, Byte: true, Name: "Solis device in hand (H-981)"},
 	{Off: 0x090, Vals: []uint32{0, 1}, Byte: true, Name: "hand shield bearer (H-982)"},
 	{Off: 0x04C, Vals: []uint32{0, 1, 3, 8, 10}, Name: "active mounted gadget code (H-985)"},
+	// Pass entity-4 (H-1040..H-1045).
+	{Off: 0x0F4, Any: true, Name: "stance blend 1 stand, 0 crouch, -1 prone, between = transition (H-1040)"},
+	{Off: 0x1F0, Vals: []uint32{f32One, f32Half}, Name: "1.0 = no damage taken in the round, 0.5 = damage already taken (H-1041)"},
+	{Off: 0x134, Vals: []uint32{0, 1}, Name: "0 = the pawn whose eyes the recorded camera uses (H-1042)"},
+	{Off: 0x258, Vals: []uint32{f32One}, ValsIfZero: []uint32{0}, ZeroAt: 0x090, Name: "1.0 not dead, 0.0 dead when not a hand shield bearer (H-1043)"},
+	{Off: 0x040, Vals: []uint32{7}, Name: "7 = drone in hand (H-1045)"},
 }
 
 // f32 bit patterns of the lean angles (H-921).
@@ -1061,6 +1076,9 @@ const (
 	f32Plus90  = 0x42B40000
 	f32Minus90 = 0xC2B40000
 )
+
+// f32Half is the bit pattern of f32 0.5 (H-1041).
+const f32Half = 0x3F000000
 
 // weaponStateDecoded: values of the Y11S1 weapon block +0x04 state word
 // checked against the HUD (H-740): reload 2 / 3 / 30 / 31, put away 13 / 33,

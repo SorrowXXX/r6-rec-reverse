@@ -2218,7 +2218,8 @@ func markValueFields(c *cur, start, locoOff int, fs []valueField) {
 		if f.Byte {
 			v, w = uint32(c.b[start+f.Off]), 1
 		}
-		if f.Any || (f.NonZero && v != 0) || inU32(v, f.Vals) {
+		if f.Any || (f.NonZero && v != 0) || inU32(v, f.Vals) ||
+			(inU32(v, f.ValsIfZero) && c.b[start+f.ZeroAt] == 0) {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, levelDecoded})
 		}
 	}
