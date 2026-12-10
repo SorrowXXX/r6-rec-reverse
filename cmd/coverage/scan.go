@@ -236,8 +236,11 @@ type cur struct {
 	// listX / listA: X and a of the list key being read (Y10S3+, H-610).
 	listX, listA int
 	// listsChecked: the file is of a season where the list frame flag and
-	// the Gun3rd position were checked (H-760, H-761).
+	// the Gun3rd position were checked (H-760, H-761); it also gates the
+	// pass entity-4 rules, validated on Y11S1 and Y11S3.
 	listsChecked bool
+	// code is the header code of the file (0 if unknown).
+	code int
 	// listItems: type, hash and payload offset of the items of the list
 	// being read, for the rules that need the whole list (pass entity-4).
 	listItems []listItemAt

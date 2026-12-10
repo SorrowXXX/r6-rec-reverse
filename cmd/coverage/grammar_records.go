@@ -84,7 +84,7 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		c.o.spans = append(c.o.spans, span{q, body, levelDecoded}) // ref8 + size + archetype (H-001)
 		var key string
 		parsed := false
-		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref), ref: ref, listsChecked: listsCheckedCode(s.codeVer)}
+		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref), ref: ref, listsChecked: listsCheckedCode(s.codeVer), code: s.codeVer}
 		sp := rc.save()
 		switch arch {
 		case archUpdate:
@@ -1702,7 +1702,13 @@ func gPacketProps(c *cur) {
 				return
 			}
 			if h == cameraItemHash {
-				c.take(4, levelProbable) // aim pitch angular velocity (-d(pitch)/dt, Pass B r=-0.8113)
+				// Aim pitch rate -(pitch(n) - pitch(n-1)) / frame time, deg/s,
+				// whole word (-0.0 = aim still): decoded where checked (H-1020).
+				if c.listsChecked {
+					c.take(4, levelDecoded)
+				} else {
+					c.take(4, levelProbable)
+				}
 			} else {
 				c.take(4, levelFramed)
 			}
@@ -1813,6 +1819,14 @@ func gPolyline(c *cur) {
 		if w == 3 {
 			c.take(12, levelDecoded) // operator harness vertex (Pass B validated)
 			c.take(4, levelDecoded)
+		} else if c.listsChecked && (w == 0 || w == 1) {
+			// w = 1: top point of the rope above the pawn (H-1021); w = 0:
+			// anchor at the start of the rappel (H-1022).
+			c.take(16, levelDecoded)
+		} else if c.listsChecked && (w == 2 || w == 4) {
+			// End of the rappel (H-1022): the XYZ is 0 on every such vertex.
+			c.takeZero(12)
+			c.take(4, levelDecoded)
 		} else if w == 0 || w == 1 || w == 2 || w == 4 {
 			c.take(12, levelProbable)
 			c.take(4, levelProbable)
@@ -1843,6 +1857,14 @@ func gPlayerD(c *cur, mode playerDMode) {
 	listBit, speedBit, historyBit := 19, 20, -1
 	stanceBit, leanBit, dmgBit := 15, 16, 10
 	aimCopyBit := -1
+	// Pass entity-4 (H-1023, H-1024): hit timer and hit amplitude bits.
+	timerBit, ampBit := -1, -1
+	p4 := pass4DMode(c.code, mode)
+	if p4 && mode == playerModeY11S1 {
+		timerBit, ampBit = 8, 7
+	} else if p4 {
+		timerBit, ampBit = 7, 6
+	}
 	switch mode {
 	case playerModeY10S3, playerModeY9S2:
 		ly := format.PlayerDY10S3
@@ -1887,6 +1909,10 @@ func gPlayerD(c *cur, mode playerDMode) {
 			gHistoryList(c, 4)
 		case 5:
 			c.take(8, levelProbable) // observed entity ref (389/396 = 98.23% Controller match)
+		case timerBit:
+			c.take(4, levelDecoded) // 2.5 - seconds since the last damage taken, floor 0 (H-1023)
+		case ampBit:
+			c.take(4, levelDecoded) // 0.25 * 0.99^(240 t) since the last damage taken (H-1024)
 		case dmgBit:
 			c.take(4, levelProbable) // health ratio f32 (exact int(f0*MaxHP) 1,688/1,688)
 			c.take(20, levelFramed)
@@ -1919,8 +1945,13 @@ func gPlayerD(c *cur, mode playerDMode) {
 				c.bad = true
 				return
 			}
-			c.take(4, levelProbable) // 0xA644FE30 gp_f_characterspeed
-			c.take(4, levelProbable)
+			if p4 {
+				c.take(4, levelConstant) // 0xA644FE30 on every value (H-1025)
+				c.take(4, levelDecoded)  // 3D pawn speed over one frame, m/s (H-1025)
+			} else {
+				c.take(4, levelProbable) // 0xA644FE30 gp_f_characterspeed
+				c.take(4, levelProbable)
+			}
 		default:
 			c.take(szMap[bit], levelFramed)
 		}
@@ -2046,8 +2077,13 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 			if c.need(6) && c.b[c.p] == 0 && c.b[c.p+1] <= 1 {
 				fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+2:]))
 				if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
-					c.takeZero(1)            // u8 0: required above (H-441)
-					c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
+					c.takeZero(1) // u8 0: required above (H-441)
+					if c.listsChecked {
+						c.take(1, levelDecoded)  // 1 = the carrier aims (IsAiming, H-1026)
+						c.take(4, levelProbable) // aim fraction 0..1 (H-1026)
+					} else {
+						c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
+					}
 					continue
 				}
 			}
@@ -2067,7 +2103,13 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 				// [u16]: the high byte is 0 on 1 375 978 / 1 375 978 values
 				// (H-600). Tag 0x03 low byte 0x10 / 0 = weapon active, as
 				// the tag 0x04 active flag of the same record (H-611).
-				c.take(1, levelIf(tag == 0x03 && (c.b[c.p] == 0 || c.b[c.p] == 0x10), levelProbable))
+				// Where checked, bit 4 = aim established (H-1027): the
+				// byte is decoded when its other bits are 0.
+				lv := levelIf(tag == 0x03 && (c.b[c.p] == 0 || c.b[c.p] == 0x10), levelProbable)
+				if lv != levelFramed && c.listsChecked {
+					lv = levelDecoded
+				}
+				c.take(1, lv)
 				c.takeZero(1)
 			} else {
 				c.take(sz, levelFramed)
@@ -2231,6 +2273,20 @@ func inU32(v uint32, vs []uint32) bool {
 		if v == w {
 			return true
 		}
+	}
+	return false
+}
+
+// pass4DMode reports whether a Player D mode is the one the pass entity-4
+// words were checked in for a file of this header code: the Y11S1 mode on
+// Y10S4-Y11S1 files, the shifted Y11S2 / Y11S4 modes (same bits 6, 7 and
+// 19) on Y11S3 files.
+func pass4DMode(code int, mode playerDMode) bool {
+	switch mode {
+	case playerModeY11S1:
+		return code >= format.CodeY10S4 && code < format.CodeY11S2
+	case playerModeY11S2, playerModeY11S4:
+		return code >= format.CodeY11S3 && code < format.CodeY11S4
 	}
 	return false
 }
