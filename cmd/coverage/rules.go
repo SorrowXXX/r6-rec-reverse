@@ -1469,6 +1469,13 @@ const (
 	weaponBlockHashY11S4 = 0x3D215B63 // Y11S3-Y11S4 (88 B)
 )
 
+// weaponClipless / weaponCliplessY11S3: weapon models (SPAWN asset ids) whose
+// 6 x u64 tuple is zero in hand too, so a zero tuple says nothing (H-1200).
+var (
+	weaponClipless      = map[uint64]bool{0x37802D1E9C: true, 0x62BFAA4817: true}
+	weaponCliplessY11S3 = map[uint64]bool{0x65DAE478EB: true, 0x67B5E740A0: true}
+)
+
 // Entity class hashes (last hash of the SPAWN class chain).
 const (
 	classPlayerHash = 0x8FC28A7A // players (SPAWN 494 Y11S1-Y11S2 / 478 Y11S3-Y11S4)

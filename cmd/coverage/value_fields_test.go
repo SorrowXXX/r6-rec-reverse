@@ -303,3 +303,105 @@ func TestPass5RopeWords(t *testing.T) {
 		})
 	}
 }
+
+// TestWeaponPass5: the weapon block rules of pass entity-5 (H-1200,
+// H-1201): the duration word is decoded for the nominal states only, the
+// zero tuple is decoded unless the weapon model is a clipless one, and in
+// Y11S3 the words +0x008 and +0x010 are constant 0.
+func TestWeaponPass5(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		hash          uint32
+		size, n1      int
+		code          int
+		cls           uint64
+		state         uint32
+		dur, tuple    int
+		wantDur, want level
+	}{
+		{"S1 fire", weaponBlockHash, 72, 16, 9636829, 0x651F0E8749, 5, 8, 24, levelDecoded, levelDecoded},
+		{"S1 state 7, clipless", weaponBlockHash, 72, 16, 9636829, 0x37802D1E9C, 7, 8, 24, levelProbable, levelProbable},
+		{"S1 old season", weaponBlockHash, 72, 16, 9000000, 0x651F0E8749, 5, 8, 24, levelProbable, levelProbable},
+		{"S3 state 33", weaponBlockHashY11S4, 88, 32, 9966156, 0x6A0F4309FB, 33, 20, 40, levelDecoded, levelDecoded},
+		{"S3 reload, clipless", weaponBlockHashY11S4, 88, 32, 9966156, 0x65DAE478EB, 2, 20, 40, levelUnknown, levelProbable},
+		{"S4", weaponBlockHashY11S4, 88, 32, 10100000, 0x6A0F4309FB, 5, 20, 40, levelUnknown, levelProbable},
+	} {
+		b := make([]byte, 4+tc.size)
+		s := 4
+		binary.LittleEndian.PutUint32(b[s:], uint32(tc.n1))
+		binary.LittleEndian.PutUint32(b[s+4+tc.n1:], 48)
+		binary.LittleEndian.PutUint32(b[s+4:], tc.state)
+		binary.LittleEndian.PutUint32(b[s+tc.dur:], math.Float32bits(0.1))
+		c := &cur{b: b, p: s, e: len(b), o: &out{}, code: tc.code, cls: tc.cls, listsChecked: listsCheckedCode(tc.code)}
+		scorePBlock(c, tc.hash, tc.size+4)
+		if c.bad {
+			t.Fatalf("%s: block not read", tc.name)
+		}
+		lv := spanLevels(len(b), c.o)
+		if lv[s+tc.dur] != tc.wantDur {
+			t.Errorf("%s: duration %v, want %v", tc.name, lv[s+tc.dur], tc.wantDur)
+		}
+		if lv[s+tc.tuple] != tc.want || lv[s+tc.tuple+47] != tc.want {
+			t.Errorf("%s: zero tuple %v, want %v", tc.name, lv[s+tc.tuple], tc.want)
+		}
+		if tc.code == 9966156 {
+			for _, o := range []int{8, 12, 16} {
+				if lv[s+o] != levelConstant {
+					t.Errorf("%s: +%d %v, want constant", tc.name, o, lv[s+o])
+				}
+			}
+		}
+	}
+}
+
+// TestCameraSlotNames: the camera tail slots of H-1276 are decoded for the
+// listed values only; the zero triple of slots 5..7 only in Y11S3.
+func TestCameraSlotNames(t *testing.T) {
+	tail := func(vals [9]uint64) []byte {
+		b := make([]byte, 104)
+		for i, v := range vals {
+			binary.LittleEndian.PutUint64(b[8*i:], v)
+		}
+		return b
+	}
+	slotLv := func(b []byte, code int) [9]level {
+		c := &cur{b: b, e: len(b), o: &out{}, code: code, listsChecked: listsCheckedCode(code)}
+		gCameraTail(c)
+		if c.bad {
+			t.Fatal("tail not read")
+		}
+		lv := spanLevels(len(b), c.o)
+		var r [9]level
+		for i := range r {
+			r[i] = lv[8*i]
+		}
+		return r
+	}
+	named := [9]uint64{7, 7, camFXHoneyCombSupport, camFXHoneyComb, camGFXValkyrieDigital,
+		camFXJammerInsideArea, camFXJammerWarningArea, camFXDeadScreen, camFXDeadScreen}
+	for _, code := range []int{9636829, 9966156} {
+		got := slotLv(tail(named), code)
+		for i := 2; i < 9; i++ {
+			if got[i] != levelDecoded {
+				t.Errorf("code %d named slot %d: %v", code, i, got[i])
+			}
+		}
+	}
+	other := [9]uint64{7, 7, 0, 0, 0x5C2304EB5F, 0, 0, 0, 0}
+	for _, tc := range []struct {
+		code int
+		want [9]level
+	}{
+		{9636829, [9]level{2: levelUnknown, 3: levelUnknown, 4: levelUnknown, 5: levelUnknown, 6: levelUnknown, 7: levelUnknown, 8: levelDecoded}},
+		{9966156, [9]level{2: levelUnknown, 3: levelUnknown, 4: levelUnknown, 5: levelDecoded, 6: levelDecoded, 7: levelDecoded, 8: levelDecoded}},
+		{10100000, [9]level{2: levelUnknown, 3: levelUnknown, 4: levelUnknown, 5: levelUnknown, 6: levelUnknown, 7: levelUnknown, 8: levelUnknown}},
+	} {
+		got := slotLv(tail(other), tc.code)
+		for i := 2; i < 9; i++ {
+			// Slots not decoded keep the round-constant level of gCameraSlots.
+			if (got[i] == levelDecoded) != (tc.want[i] == levelDecoded) {
+				t.Errorf("code %d other slot %d: %v, want %v", tc.code, i, got[i], tc.want[i])
+			}
+		}
+	}
+}

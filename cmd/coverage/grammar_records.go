@@ -469,6 +469,9 @@ func gCamera725AY9S2(c *cur) {
 // the low five bytes of the slots hold one value per camera class (H-475,
 // scored by gCameraSlots). Of the last 13 B, bytes 0..4 and 9..12 are 0.
 func gCameraTail(c *cur) {
+	if c.listsChecked && c.need(72) {
+		markCameraSlotNames(c, c.p)
+	}
 	gCameraSlots(c, 9)
 	c.take(3, levelFramed)
 	c.takeZero(1)
@@ -490,6 +493,54 @@ func gCameraSlots(c *cur, n int) {
 		}
 		c.p += 5
 		c.takeZero(3)
+	}
+}
+
+// Named camera tail slot values (H-1276): view effect asset ids.
+const (
+	camFXHoneyCombSupport  = 0x35C93BE9E2 // FX_GAD_DroneCatcher_HoneyComb_Support_PE
+	camFXHoneyComb         = 0x2B5661C06E // FX_GAD_DroneCatcher_HoneyComb_PE
+	camGFXGlitch           = 0x063B34303C // GFX_Glitch_Transition
+	camGFXValkyrieDigital  = 0x08172E494F // GFX_Valkyrie_Digital_Transition
+	camFXJammerInsideArea  = 0x0144542116 // Jammer InsideArea
+	camFXJammerWarningArea = 0x0144546392 // Jammer WarningArea
+	camFXDeadScreen        = 0x0109361347 // Camera DeadScreen
+)
+
+// markCameraSlotNames marks decoded the camera tail slots 2..8 (u40 at
+// a + 8 x i) that hold one of the values checked on held-out rounds
+// (H-1276): HoneyComb in 2 and 3 (drone), Glitch or Valkyrie transition in
+// 4, Jammer InsideArea, Jammer WarningArea and DeadScreen in 5, 6 and 7
+// (or all three 0 in Y11S3: the spectator camera), DeadScreen or 0 in 8.
+func markCameraSlotNames(c *cur, a int) {
+	slot := func(i int) uint64 {
+		b := c.b[a+8*i:]
+		return uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 | uint64(b[4])<<32
+	}
+	mark := func(i int) { c.o.spans = append(c.o.spans, span{a + 8*i, a + 8*i + 5, levelDecoded}) }
+	if slot(2) == camFXHoneyCombSupport {
+		mark(2)
+	}
+	if slot(3) == camFXHoneyComb {
+		mark(3)
+	}
+	if v := slot(4); v == camGFXGlitch || v == camGFXValkyrieDigital {
+		mark(4)
+	}
+	y11s3 := c.code >= format.CodeY11S3 && c.code < format.CodeY11S4
+	if y11s3 && slot(5) == 0 && slot(6) == 0 && slot(7) == 0 {
+		mark(5)
+		mark(6)
+		mark(7)
+	} else {
+		for i, v := range [3]uint64{camFXJammerInsideArea, camFXJammerWarningArea, camFXDeadScreen} {
+			if slot(5+i) == v {
+				mark(5 + i)
+			}
+		}
+	}
+	if v := slot(8); v == camFXDeadScreen || v == 0 {
+		mark(8)
 	}
 }
 
@@ -1588,6 +1639,12 @@ func scorePBlock(c *cur, h uint32, l int) {
 		)
 		markValueFields(c, start, -1, []valueField{{Off: 4, Vals: weaponStateDecoded, Name: "weapon state (H-740)"}})
 		markWeaponTuple(c, start+24) // H-860
+		if c.listsChecked {
+			if weaponNominalState(binary.LittleEndian.Uint32(c.b[start+4:])) {
+				c.o.spans = append(c.o.spans, span{start + 8, start + 12, levelDecoded}) // nominal state duration (H-1201)
+			}
+			markStowedWeapon(c, start+24, weaponClipless) // H-1200
+		}
 	}
 	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
@@ -1599,8 +1656,15 @@ func scorePBlock(c *cur, h uint32, l int) {
 		)
 		markWeaponTuple(c, start+40) // H-860
 		if c.code >= format.CodeY11S3 && c.code < format.CodeY11S4 {
-			// +0x00C is 0 on every Y11S3 block: not a state duration (H-1202).
+			// +0x008, +0x00C and +0x010 are 0 on every Y11S3 block; the
+			// state duration is at +0x014 (H-1201, H-1202).
+			c.constAt(start+8, 0, 0, 0, 0)
 			c.constAt(start+12, 0, 0, 0, 0)
+			c.constAt(start+16, 0, 0, 0, 0)
+			if weaponNominalState(binary.LittleEndian.Uint32(c.b[start+4:])) {
+				c.o.spans = append(c.o.spans, span{start + 20, start + 24, levelDecoded}) // nominal state duration (H-1201)
+			}
+			markStowedWeapon(c, start+40, weaponCliplessY11S3) // H-1200
 		} else {
 			c.o.spans = append(c.o.spans, span{start + 12, start + 16, levelProbable}) // state duration (r=0.970, Y11S4)
 		}
@@ -2313,10 +2377,37 @@ func listsCheckedCode(code int) bool {
 // weapon name, the same for every operator; H-860, H-861). All zero = the
 // weapon is not the one in hand (H-747).
 func markWeaponTuple(c *cur, a int) {
-	for i := 0; i < 48; i++ {
-		if c.b[a+i] != 0 {
-			c.o.spans = append(c.o.spans, span{a, a + 48, levelDecoded})
-			return
+	if allZero(c.b[a : a+48]) {
+		return
+	}
+	c.o.spans = append(c.o.spans, span{a, a + 48, levelDecoded})
+}
+
+// markStowedWeapon marks decoded the 6 x u64 of a weapon block when they are
+// all zero and the weapon model (c.cls, the SPAWN asset id of the weapon
+// entity) is not one of the models whose tuple is zero in hand too: the
+// weapon is stowed, not the one in hand (H-1200).
+func markStowedWeapon(c *cur, a int, clipless map[uint64]bool) {
+	if allZero(c.b[a:a+48]) && !clipless[c.cls] {
+		c.o.spans = append(c.o.spans, span{a, a + 48, levelDecoded})
+	}
+}
+
+// weaponNominalState: weapon states whose duration word is the nominal
+// duration of the state, never exceeded (H-1201).
+func weaponNominalState(v uint32) bool {
+	switch v {
+	case 4, 5, 6, 12, 13, 33:
+		return true
+	}
+	return false
+}
+
+func allZero(b []byte) bool {
+	for _, x := range b {
+		if x != 0 {
+			return false
 		}
 	}
+	return true
 }
