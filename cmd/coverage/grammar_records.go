@@ -200,6 +200,7 @@ func (s *scanner) gUpdateECS(c *cur, ref uint64, chain []uint32) {
 		c.bad = true
 		return
 	}
+	c.chain = chain
 	m := byte(c.u8())
 	c.markBack(c.p-1, levelDecoded) // ECS component mask (H-500, 7,517,131/7,517,131 chain-exact)
 	if c.bad {
@@ -1050,6 +1051,7 @@ func gLists(c *cur) {
 		// List key (H-610): Y10S3+ [X u8][u8 0][a u8], Y9S2 [X u8][b u8][u8 0][a u8].
 		// (X, a), and in Y9S2 (X, b), name the list: each key carries one
 		// bone / socket set. The Y9S2 a does not change the set: open.
+		keyAt := -1
 		if c.era == format.UpdateEraY9S2 {
 			c.listKey = listKeyOf(c.cls, c.b[c.p:c.p+4])
 			c.take(2, levelProbable) // X, b
@@ -1058,6 +1060,7 @@ func gLists(c *cur) {
 		} else {
 			c.listKey = 0
 			if c.need(3) {
+				keyAt = c.p
 				c.listX, c.listA = int(c.b[c.p]), int(c.b[c.p+2])
 			}
 			c.take(1, levelProbable) // X
@@ -1066,6 +1069,7 @@ func gLists(c *cur) {
 		}
 		cnt := c.u8()
 		c.markBack(c.p-1, structLevel) // number of items (H-203)
+		c.listItems = c.listItems[:0]
 		for k := 0; k < cnt && !c.bad; k++ {
 			t := byte(c.u8())
 			h := c.u32()
@@ -1076,6 +1080,7 @@ func gLists(c *cur) {
 			}
 			c.markAt(c.p-5, c.p-4, structLevel) // item type: payload layout (H-204)
 			c.listItem = k
+			c.listItems = append(c.listItems, listItemAt{t, h, c.p})
 			scoreListItem(c, t, h, n, levelProbable)
 		}
 		// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 = world /
@@ -1090,8 +1095,113 @@ func gLists(c *cur) {
 				lv = levelDecoded
 			}
 			c.markBack(c.p-2, lv)
+			if c.listsChecked && keyAt >= 0 {
+				scoreWholeList(c, keyAt, y)
+			}
 		}
 	}
+}
+
+// scoreWholeList marks the words of a Lists L list whose meaning depends on
+// the whole list: its key, its items and its trailer Y (pass entity-4,
+// validated on Y11S1 and Y11S3). keyAt is the offset of the key byte X; the
+// items are in c.listItems.
+func scoreWholeList(c *cur, keyAt, y int) {
+	x, a := c.b[keyAt], c.b[keyAt+2]
+	it := c.listItems
+	// H-1000: a of the hand lists and of the world-frame feet list = 3 when the
+	// pawn is near the recorded point of view, 0 when it is far.
+	if (a == 0 || a == 3) &&
+		((x == 2 && listItemsAre(it, 0x07, boneRightHand, boneLeftHand)) ||
+			(x == 1 && listItemsAre(it, 0x07, boneLeftHand, boneRightHand)) ||
+			(x == 0 && y == 0 && listItemsAre(it, 0x00, boneLeftFoot, boneRightFoot))) {
+		c.markAt(keyAt+2, keyAt+3, levelDecoded)
+	}
+	// H-1002 / H-1003: weight of the world-frame feet and toes = fade in
+	// sin(pi/2 t / 0.30 s) on the key (0, 3) and on the toes (0, 1), fade
+	// out 1 - sin(pi/2 t / 0.20 s) on the key (0, 0).
+	if x == 0 && y == 0 {
+		for _, i := range it {
+			if i.t != 0x00 {
+				continue
+			}
+			feet := (a == 3 || a == 0) && (i.h == boneLeftFoot || i.h == boneRightFoot)
+			toes := a == 1 && (i.h == boneLeftToeBase || i.h == boneRightToeBase)
+			if feet || toes {
+				markUnitWeight(c, i.pay+32)
+			}
+		}
+	}
+	// H-1006: the 36 bones Bone036..Bone001 of the placed gadget with the
+	// Kiba chain: XYZ on a ray at 10 deg * (k - 1) in the plane of the
+	// Transform, then u32 0, quaternion = q_Transform * Rz(10 deg * (k - 1) -
+	// 90 deg), weight = linear ramp 0 -> 1 in 1.30 s.
+	if x == 1 && a == 1 && y == 0 && len(it) == len(kibaBones) && chainIs(c.chain, kibaChain) {
+		for k, i := range it {
+			if i.t != 0x00 || i.h != kibaBones[k] {
+				return
+			}
+		}
+		for _, i := range it {
+			c.markAt(i.pay, i.pay+12, levelDecoded)
+			c.constAt(i.pay+12, 0, 0, 0, 0)
+			c.markAt(i.pay+16, i.pay+32, levelDecoded)
+			markUnitWeight(c, i.pay+32)
+		}
+	}
+}
+
+// listItemsAre reports whether the list holds exactly the items of type t
+// and hashes hs, in that order.
+func listItemsAre(it []listItemAt, t byte, hs ...uint32) bool {
+	if len(it) != len(hs) {
+		return false
+	}
+	for k, i := range it {
+		if i.t != t || i.h != hs[k] {
+			return false
+		}
+	}
+	return true
+}
+
+// markUnitWeight marks decoded the f32 at a when it is in [0, 1].
+func markUnitWeight(c *cur, a int) {
+	if c.bad || a < 0 || a+4 > c.e {
+		return
+	}
+	w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[a:]))
+	if w >= 0 && w <= 1 {
+		c.markAt(a, a+4, levelDecoded)
+	}
+}
+
+// chainIs reports whether chain equals want.
+func chainIs(chain, want []uint32) bool {
+	if len(chain) != len(want) {
+		return false
+	}
+	for i := range chain {
+		if chain[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// isGun3rdHeldOffset reports whether the XYZ b (12 B) of the Gun3rd item of
+// the key (2, 2), rounded to 1e-4, is one of the three offsets set by the
+// object held: (0, 0, 0), (0, 0.01, 0), (0, -0.05, 0.03) (H-1004).
+func isGun3rdHeldOffset(b []byte) bool {
+	var r [3]int
+	for i := range r {
+		f := math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:]))
+		if !isFiniteF32(f) || math.Abs(float64(f)) > 1 {
+			return false
+		}
+		r[i] = int(math.Round(float64(f) * 1e4))
+	}
+	return r == [3]int{0, 0, 0} || r == [3]int{0, 100, 0} || r == [3]int{0, -500, 300}
 }
 
 // scoreListItem marks one list item whose [type u8][hash u32] were just read
@@ -1137,8 +1247,13 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		// 0x04 items (H-610).
 		// On the key (X=2, a=1) the XYZ is the world position of the object
 		// the pawn interacts with (H-761); elsewhere it is open.
+		// On the key (X=2, a=2) it is a fixed offset set by the object held,
+		// decoded for its three values (H-1004).
 		gun3rdLevel := levelProbable
 		if c.listsChecked && c.listX == 2 && c.listA == 1 {
+			gun3rdLevel = levelDecoded
+		}
+		if c.listsChecked && c.listX == 2 && c.listA == 2 && c.p+12 <= c.e && isGun3rdHeldOffset(c.b[c.p:c.p+12]) {
 			gun3rdLevel = levelDecoded
 		}
 		c.take(12, gun3rdLevel)
@@ -1185,7 +1300,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 			c.take(8, levelFramed)
 		}
 	} else if t == 0x07 && n == 18 {
-		c.takeZero(4)     // u32 0 on every item (H-239, H-475)
+		c.takeZero(4)       // u32 0 on every item (H-239, H-475)
 		scoreListTail(c, h) // low byte of the tail word 0xFFFFFFxx (H-470, H-612)
 		c.takeConst(0xFF, 0xFF, 0xFF)
 	} else {

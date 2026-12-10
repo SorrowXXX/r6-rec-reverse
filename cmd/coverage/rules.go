@@ -1684,6 +1684,30 @@ var fxParamHashes = map[uint32]level{
 // listRootOriginHash: Lists L item 0x02325860 = SOCKET_ATT_Gun3rd (H-239, H-502).
 const listRootOriginHash uint32 = 0x02325860
 
+// Lists L hand, foot and toe item hashes (see boneHashes).
+const (
+	boneLeftFoot     uint32 = 0x58988870
+	boneRightFoot    uint32 = 0x9B14362C
+	boneLeftToeBase  uint32 = 0xB95094E1
+	boneRightToeBase uint32 = 0x42BE0FCB
+	boneLeftHand     uint32 = 0xB675F36C
+	boneRightHand    uint32 = 0x75F94D30
+)
+
+// kibaChain: SPAWN component chain of the placed gadget whose list (X=1,
+// a=1, Y=0) holds the 36 bones kibaBones (H-1006).
+var kibaChain = []uint32{0x9A86604C, 0xC09B72AE, 0x24A9CE56, 0x85637E76}
+
+// kibaBones: Bone036, Bone035, ..., Bone001, the item order of that list.
+var kibaBones = [36]uint32{
+	0x821ADD85, 0x1B138C3F, 0x6C14BCA9, 0xF270290A, 0x8577199C, 0x1C7E4826,
+	0x6B7978B0, 0x0BBEF155, 0x7CB9C1C3, 0xEC06DC52, 0x9B01ECC4, 0x0208BD7E,
+	0x750F8DE8, 0xEB6B184B, 0x9C6C28DD, 0x05657967, 0x726249F1, 0x2093A296,
+	0x57949200, 0xC72B8F91, 0xB02CBF07, 0x2925EEBD, 0x5E22DE2B, 0xC0464B88,
+	0xB7417B1E, 0x2E482AA4, 0x594F1A32, 0x398893D7, 0x4E8FA341, 0xDE30BED0,
+	0xA9378E46, 0x303EDFFC, 0x4739EF6A, 0xD95D7AC9, 0xAE5A4A5F, 0x37531BE5,
+}
+
 // ---- Other sections -------------------------------------------------------
 
 // d354Size: record size per list bit of 0xD354FE63 (H-307). Bit 0 is

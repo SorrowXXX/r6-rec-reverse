@@ -238,8 +238,22 @@ type cur struct {
 	// listsChecked: the file is of a season where the list frame flag and
 	// the Gun3rd position were checked (H-760, H-761).
 	listsChecked bool
+	// listItems: type, hash and payload offset of the items of the list
+	// being read, for the rules that need the whole list (pass entity-4).
+	listItems []listItemAt
 	// ref is the entity ref of the record being read (0 outside records).
 	ref uint64
+	// chain is the SPAWN component chain of the entity being updated, set
+	// by gUpdateECS (nil before).
+	chain []uint32
+}
+
+// listItemAt is one item of the list being read: type, hash and the offset of
+// its payload.
+type listItemAt struct {
+	t   byte
+	h   uint32
+	pay int
 }
 
 func (c *cur) need(n int) bool {

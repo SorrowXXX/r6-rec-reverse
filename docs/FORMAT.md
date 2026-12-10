@@ -434,6 +434,29 @@ carrier's own SPAWN (pawn: 4 593 428), or the parent of another entity, which
 is then unique (1 399 001 for pawns; hands → weapon `0xF8017953` or entity
 `0x24A9CE56`, i.e. the object held, probable).
 
+**Key byte a, weights and fixed offsets** (pass entity-4, H-1000..H-1006,
+Y11S1 and Y11S3, validated on held-out rounds; the key is `[X u8][0][a u8]`
+in both seasons):
+
+- `a` of the hand lists X = 2 `[07:RightHand 07:LeftHand]` and X = 1
+  `[07:LeftHand 07:RightHand]`, and of the world-frame feet list X = 0, Y = 0
+  `[00:LeftFoot 00:RightFoot]`: 3 = the pawn is closer than a distance T to
+  the recorded point of view, 0 = farther. T is a property of the recording
+  seat (about 15.7-15.95 m in Y11S1, 17.65-18.65 m for a Y11S3 player,
+  11.0 m for a Y11S3 spectator), not a constant of the format.
+- Weight (last f32) of the world-frame feet: key (0, 3) fade in
+  sin(π/2 · t / 0.30 s) then exactly 1.0; key (0, 0) with Y = 0 fade out
+  1 − sin(π/2 · t / 0.20 s). The toes `LeftToeBase` / `RightToeBase` of the
+  key (0, 1), Y = 0, carry the same weight as the feet of the same update.
+- `SOCKET_ATT_Gun3rd` (`0x02325860`) XYZ on the key (2, 2): one of three
+  fixed offsets set by the object held, (0, 0, 0), (0, 0.01, 0) or
+  (0, −0.05, 0.03).
+- Kiba Barrier (SPAWN chain `0x9A86604C, 0xC09B72AE, 0x24A9CE56,
+  0x85637E76`), list X = 1, a = 1, Y = 0 of 36 type `0x00` items `Bone036`
+  … `Bone001`: XYZ on the ray at 10° · (k − 1) in the plane of the entity's
+  Transform, u32 0 instead of f32 1.0, quaternion = q_Transform ⊗
+  Rz(10° · (k − 1) − 90°), weight = linear ramp 0 → 1 in 1.30 s.
+
 **P packet** (H-206, probable, 22 rounds / 12 matches):
 
 ```
