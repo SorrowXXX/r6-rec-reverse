@@ -193,6 +193,10 @@ sizes: bit0 36, bit2 12, bit3 12, bit4 24, bit5 24, bit1 7,
 81 491 458 / 81 491 458 bytes read (H-311). The pass-0 "41-byte fixed record"
 is kind 3 of bit 7.
 
+Before Y8S2 the payload has no mask byte: the lists 0, 2, 3, 4, 5, 1, 6
+are always present in that order with the same record sizes, and there
+is no list 7 (H-481, probable; `DecodeFXSpawnsVersioned` selects by code).
+
 List 7 is the life cycle of **effect instances** (pass 2, H-327, structure
 validated on 24 rounds; meaning "render effect" not tested):
 
@@ -357,6 +361,12 @@ is dropped when its victim already has a kill. Real DBNOs come from
 entry payload = [u16 n] n × record
 record        = [entity ref u64][size u32][archetype u32 0xFE8573xx][body: size-4 bytes]   (H-001)
 ```
+
+Before the u32 switch the size field is u16 (H-480, probable):
+`record = [entity ref u64][size u16][archetype u32][body: size-4 bytes]`.
+u16 is measured up to code 8211379 (Y9S1) and u32 from code 8365666
+(a Y9S2 beta build); `format.WalkEntitiesU16` and
+`EntityRecordsInEntryForCode` select the layout.
 
 Every entry is filled exactly (39 561 / 39 561 on 8 dumps; 100 % on 79 rounds
 with `cmd/coverage`). Archetypes: `0x60` FC-UPDATE, `0x61` SPAWN, `0x62`
@@ -550,6 +560,48 @@ Archetype `0x62` (H-211, probable): 127-byte body = SPAWN body (n = 1, class
 `0x351CA56E`, m = 0) + full transform `[S=0x1F][XYZ+pad][quat][u8 1][u16
 0x8000][u8 0]`. About 17 records per round (in the prelude block) have class
 `0x725A7F58` or `0x2959F6D0` instead (2 883 / 3 260 conforming).
+
+### Object UIDs (H-1100..H-1104)
+
+Many 64-bit little-endian values of the streams are UIDs of game objects:
+weapons, gadgets, weapon attachments, skins, FX, decals, destruction inputs,
+animations. `format.LookupUID` names them from `format/uids.csv`, built from
+the public list `uidToName.txt` of ArtemisDevGroup/Chisel (MIT, 2024, see
+`THIRD_PARTY_NOTICES.md`). Only UIDs seen in at least two matches of the
+reference replays are kept. The list dates from 2024: newer objects (for
+example PMR90A2, Reaper MK2, XK23) and many weapon-slot UIDs are missing.
+
+- **Identity (H-1100, validated on 52 held-out rounds, 14 matches):** the
+  values are real UIDs, not chance. A round holds 373 (Y11S1) and 400 (Y11S3)
+  distinct UIDs (median), against 0 to 17 with shuffled bytes or a
+  transformed UID list. 96 % of the occurrences are in `EntityChannel`, then
+  `FXChannel`, `DecalChannel`, the prelude and `HUDChannel`.
+- **Weapons (H-1101, validated):** the `PrimaryWeapon` / `SecondaryWeapon`
+  pair values of a player SPAWN are `InstanceOf-<weapon>` UIDs of the
+  operator's loadout (568 / 568). The kill-feed weapon is one of the killer's
+  two named weapons (219 / 227; the 8 others are weapons missing from the list).
+- **Attachments (H-1102, validated):** in the SPAWN pairs
+  `[value u64][key u32][category u32 = 0]`, the value of the keys `Sight`,
+  `Grip`, `Barrel`, `Magazine`, `Underbarrel`, `WeaponSkin` and
+  `WeaponAttachmentSkinSet` is a UID of the matching type
+  (`WeaponAttachmentSight`, …; 10 463 agreements, 0 disagreements). A value of
+  0 is probably an empty slot. `WeaponAttachmentSkin` UIDs are never pair values;
+  they sit 16 bytes after an attachment UID, probably in the 17-byte tail of
+  the attachment's own SPAWN (probable).
+- **Gadgets (H-1103, validated):** an operator's unique gadget UID only
+  appears in rounds where that operator is played (169 / 169; 0 of 2 468 in
+  the control).
+- **Impacts (H-1104, probable):** `FX_Impact_<Material>` (`FXChannel`) and
+  `DecalInfo_<Material>_DecalInfo-{Blocked,Penetrated,Exit}`
+  (`DecalChannel`) of the same position agree on the material in 81 to 88 %
+  of the cases (21 % at random). The meaning "material hit" has no ground
+  truth in the replay.
+
+Coverage: the SPAWN pairs above and the SPAWN asset ids that are named
+`Weapon` or `Gadget` UIDs are `decoded`. Any
+other named UID of at least 2^33 is `probable` (object known, role of the
+field not known). UIDs below 2^33 have the form `[u32][u32 1]` and are not
+marked, because they cannot be told apart from a 32-bit value followed by a 1.
 
 ## Movement Packets (analyzer view)
 
@@ -1409,6 +1461,8 @@ The uncompressed prefix before the zstd frames in Y8S4+ (Dissect v8) is a 6-sect
 ```
 
 Each Directory entry is 36 bytes (`[id u32][offset u64][size u64][size_copy u64][u32][u32]`). Each backing starts with `mode u32` (`0` = direct uncompressed range export; `1` = contiguous `200VRPMC` zstd envelopes). This explains the pass-1 file model (`H-300`): prelude blocks are registry `BasePayload`s with deterministic channel hashes in `registry_meta`; `(0, N, x, 0)` is `BlockPayload`'s `[first_frame u32][last_frame u32][stream_count u64]`; section `(a, b)` is `stream.key u64`; entry `flags=0` is the high u32 of `size u64`; and `frame` indexes the Frame Time Table (`seconds f64`).
+
+The Y6S1 files (code 6185636) use an earlier envelope, V4 (H-482, probable): the same concatenated 256 KiB zstd frames and trailer table, but a different trailer magic (`49 CC D5 76 F4 05 5A 22`), a frame time table of `(seconds f64, frame u32)` pairs, no history section, and per-entity streams under kind `0x97324344` instead of a merged EntityChannel; the V4 entity records themselves are H-483 (spawn, probable) and H-484 (updates, framed).
 
 ### `ControllerChannel` 3-season bit layouts (Y11S1 / Y11S3 / Y11S4, H-411)
 

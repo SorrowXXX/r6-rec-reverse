@@ -12,12 +12,39 @@ groundwork that such tools can build on (for example
 ## Where we are
 
 - We can split **the whole file** into its parts. No zone is unreadable any more.
-- We know for sure what about **19 %** of the data means, and we have a good idea
-  for another **24 %**.
-- For the remaining **56 %**, we know how it is cut up, but not yet what it is for.
+- We know for sure what about **23 %** of the data means, and we have a good idea
+  for another **26 %**.
+- For the remaining **51 %**, we know how it is cut up, but not yet what it is for.
 
-Measured on 79 rounds of Y11S1. On 144 rounds of Y11S3, the same figures are 20 %,
-26 % and 55 %. The detailed numbers are in [docs/STATUS.md](docs/STATUS.md).
+Measured on 79 rounds of Y11S1. On 144 rounds of Y11S3, the same figures are 25 %,
+27 % and 48 %. The detailed numbers are in [docs/STATUS.md](docs/STATUS.md).
+
+## News
+
+- **9 December 2026**
+  - `recdump` no longer stops on replays from before Y10: when the usual reading
+    fails, it lists the channels of the file and still reads every entity entry
+    (contributed by nezumi0627).
+  - The findings on the older seasons (Y6S1 file, Y8S1 effects, Y9S2 timeline,
+    pre-Y10 entity entries) are now in the register,
+    [data/HYPOTHESES.md](data/HYPOTHESES.md), H-480 to H-485, as `probable`.
+- **8 December 2026**
+  - `recexport.exe` for Windows: drag your `MatchReplay` folder onto it, nothing
+    to install. See [Export your replays](#export-your-replays).
+  - Each round now also gets a `round.xlsx` file, one sheet per table.
+  - The fixed cameras of the map are exported.
+  - Releases are built by GitHub from the public code and can be checked
+    ([Is it safe?](#is-it-safe)). Latest:
+    [v0.1.1](https://github.com/SorrowXXX/r6-rec-reverse/releases/latest).
+- **5 December 2026**: 13 pull requests merged, 11 of them from contributors
+  (zaesho, nezumi0627, tutlouise). Y6S1 replays open, Y8S1 and Y9S2 layouts are read,
+  bullet rays come from the weapon, Y11S4 player actions and 49 gadget names are
+  read, and full player trajectories are available. On Y11S1, the part known for
+  sure went from 19.4 % to 22.9 %.
+- **3 December 2026**: the `recexport` command (anonymous JSON and CSV). Everything
+  re-tested on 191 Y11S3 rounds; what a player is doing (item in hand, reload,
+  rope, plant, revive…) is read on Y11S3.
+- **2 December 2026**: the repository is public.
 
 ## What you can get from a replay
 
@@ -87,6 +114,7 @@ validated independently.
 | Y11S1 | measured here, on 79 rounds |
 | Y11S3 | measured here, on 191 rounds recorded by a spectator |
 | Y11S4 | reported by a contributor on 49 rounds from 7 matches, not re-checked by the maintainer |
+| Y6S1 | the file opens and its entity entries are cut up, reported by a contributor on 10 rounds; meaning not checked yet |
 | Y8S1 to Y11S3 | reported by a contributor on 38 rounds, not re-checked by the maintainer |
 
 ## Good to know
@@ -108,13 +136,57 @@ validated independently.
 ## Export your replays
 
 `recexport` reads a folder of `.rec` files and writes files you can open in a
-spreadsheet or load in a script. You need [Go](https://go.dev/dl/) 1.23 or later.
+spreadsheet or load in a script.
+
+### Without installing anything (Windows)
+
+1. Download `recexport-windows-amd64.zip` from the
+   [latest release](https://github.com/SorrowXXX/r6-rec-reverse/releases/latest) and unzip it.
+2. Find your replays: the `MatchReplay` folder in the game folder, for example
+   `C:\Program Files (x86)\Ubisoft\Ubisoft Game Launcher\games\Tom Clancy's Rainbow Six Siege\MatchReplay`,
+   or `…\steamapps\common\Tom Clancy's Rainbow Six Siege\MatchReplay` with Steam.
+3. Drag the `MatchReplay` folder (or one match folder) onto `recexport.exe`.
+4. The result is written next to it, in `MatchReplay-export`, or in your
+   `Documents` folder when the game folder cannot be written (the window says where).
+   Open `round.xlsx` in each round folder with Excel, LibreOffice or Google Sheets:
+   one sheet per table.
+
+Windows may show "Windows protected your PC", because the program is not signed
+with a paid certificate. Click "More info", then "Run anyway", only if you
+downloaded it from the release page above. See [Is it safe?](#is-it-safe).
+
+Binaries for macOS and Linux are in the same release.
+
+### Is it safe?
+
+- **It only reads.** It opens your `.rec` files read-only and writes one new folder.
+  It never changes or deletes a replay and never needs administrator rights.
+- **It does not connect to the internet.** The program does not contain Go's network
+  code at all. Check it with `go list -deps ./cmd/recexport`: there is no `net` package.
+- **It is built by GitHub, not on someone's PC.** The release files are built from
+  the public source by [a workflow](.github/workflows/release.yml) you can read, and
+  each one has a signed record of the commit it was built from. To check a file:
+  `gh attestation verify recexport.exe --repo SorrowXXX/r6-rec-reverse`
+- **You can rebuild it and compare.** `scripts/build-release.sh` with the Go version
+  named in the release notes gives files with the same SHA-256 as `SHA256SUMS.txt`.
+  On Windows, `certutil -hashfile recexport.exe SHA256` prints the hash of yours.
+- **It writes no player name** unless you ask for it with `-with-identity`
+  (see [Privacy](#privacy)).
+
+Only download it from this repository. A copy sent by someone else is not this program.
+
+### With Go
+
+You need [Go](https://go.dev/dl/) 1.23 or later.
 
 ```bash
 go run ./cmd/recexport my-replays/ -o result/
 ```
 
-The output folder must be empty or not exist yet. There is one folder per match
+Without `-o`, the result goes to `<folder>-export` next to the first folder given,
+or in your `Documents` folder when that place cannot be written.
+
+With `-o`, the output folder must be empty or not exist yet. There is one folder per match
 and per round, for example `result/match-01/round-01/`. Rounds are grouped with
 the original file names (`Match-…-R01.rec`, or `<match uuid>-0.rec`) and their
 folder. Files with another name are grouped with the match id stored in the file,
@@ -125,6 +197,13 @@ which is never written. Keep the rounds of a match in the same folder.
 | `-o` | output folder |
 | `-with-identity` | also write `identity.json` in each round folder. Off by default, see [Privacy](#privacy) |
 | `-hz` | maximum position rows per second and per player, 10 by default; `0` keeps every update |
+
+**`round.xlsx`**: every table below in one workbook, one sheet per CSV file, with
+the same rows. Use it in Excel: a CSV file uses a comma, and Excel set to a region
+that writes `0,5` (most of Europe) puts each row of a CSV in one cell. Numbers are
+numbers and `true`/`false` are booleans; a number with more than 15 digits stays
+text, because Excel would round it. A sheet holds at most 1 048 575 rows: a longer
+table is cut in `round.xlsx` only, with a warning.
 
 **`round.json`**: season, game version and build, map, mode, match type, playlist,
 game settings, round number, planned rounds and overtime, score before and after
@@ -142,7 +221,8 @@ of the game; `null` means not in the file. We do not know what `match_result` me
 | `side` | `attack` or `defense` |
 | `operator` | operator name |
 | `portrait_id` | id of the operator portrait |
-| `primary_weapon_id`, `secondary_weapon_id`, `primary_gadget_id`, `secondary_gadget_id` | loadout, as ids of the game. We have no checked names for them. These ids are not the same as `weapon_id`. The primary gadget is the operator's own ability, the secondary one is a choice. Sentry and Striker have no ability: they choose two different secondary gadgets |
+| `primary_weapon_id`, `secondary_weapon_id`, `primary_gadget_id`, `secondary_gadget_id` | loadout, as ids of the game. These ids are not the same as `weapon_id`. The primary gadget is the operator's own ability, the secondary one is a choice. Sentry and Striker have no ability: they choose two different secondary gadgets |
+| `primary_weapon`, `secondary_weapon`, `primary_gadget`, `secondary_gadget` | the same loadout, named from the [public UID list](#names-from-the-public-uid-list). These are the game's own names, so a gadget can differ from the shop name (`SHEET CHARGE` is the breach charge, `SECONDARY HARD BREACHER` the hard breach charge). Empty when the id is not in the list |
 
 **`positions.csv`**
 
@@ -164,14 +244,16 @@ row means no change. The last position and the last aim known are repeated.
 | `t` | seconds since the start of the recording |
 | `type` | `kill`, `dbno` (down), `revive`, `death`, `phase` or `defuser` |
 | `player` | who does it: the killer, the player who downed someone (`dbno`), the player who revives a teammate (`revive`), the planter (`defuser`). For `death`, the player who dies. Empty if unknown |
-| `target` | the victim of a `kill` or `dbno`; the player who gets up for a `revive`; `prep`, `action` or `end` for a `phase`; `plant_started`, `planted`, `disabled` (the defense won) or `stopped` (winner unknown) for `defuser` |
+| `target` | the victim of a `kill` or `dbno`; the player who gets up for a `revive`; `prep`, `action` or `end` for a `phase`; `plant_started`, `planted`, `disable_started`, `disabled` (the defense won) or `stopped` (winner unknown) for `defuser` |
 | `weapon` | for a `kill`, empty if the weapon is unknown |
 | `weapon_id` | id of the weapon of a `kill`, also when it has no name |
 | `headshot` | `true` or `false`, for a `kill` |
-| `confidence` | `confirmed` or `probable` |
+| `confidence` | `confirmed`, `probable` or `deduced` |
 
 `confirmed` means that the [registry](data/HYPOTHESES.md) validates it **and** the
-replay is from Y11S1. Everything else is `probable`. In `events.csv` it is about
+replay is from Y11S1. `deduced` means that the value is not in the file: it is
+computed from other columns by a rule (see [Deduced columns](#deduced-columns)).
+Everything else is `probable`. In `events.csv` it is about
 the type, the players and the headshot. `t` and `weapon` are always `probable`. A
 kill is `confirmed` when the kill feed shows the same killer, victim and headshot.
 
@@ -179,38 +261,51 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 
 | File | Content |
 |---|---|
-| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health` |
+| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
-| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…), `type_id`, `kind` (see below), `name`, `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres |
-| `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z` |
-| `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
+| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
+| `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
+| `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
 | `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire |
-| `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`) |
+| `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`), `source`: name of `source_id` in the [public UID list](#names-from-the-public-uid-list), without its `DestructionInput_` prefix (`Shell_MidRadius_2m`, `Bullet_DMR`, `Falling`…) |
+| `hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object`, `source` (as in `holes.csv`, for the hole that gives the cause) |
 | `panels.csv` | fixed parts of the map that have a hole or a state: `panel`, centre `x`, `y`, `z`, and `normal_x`, `normal_y`, `normal_z`, the direction through the wall. Two panels hit by the same blast, back to back, make a hole through the wall |
 | `map_states.csv` | `t`, `x`, `y`, `z`, `yaw`, `state`, `panel`: raw state of fixed parts of the map such as hatches (`32768` = intact) |
 | `impacts.csv` | bullet and blast marks: `t`, `x`, `y`, `z`, `player_hit` |
-| `effects.csv` | `t`, `t_end`, `effect` (`E1`…), `effect_id`, `kind` (`frag`, `stun`, `impact`, `smoke`, `fire`, `gas`, `swarm`, `laser` or empty), `x`, `y`, `z` |
+| `effects.csv` | `t`, `t_end`, `effect` (`E1`…), `effect_id`, `kind` (`frag`, `stun`, `impact`, `smoke`, `fire`, `gas`, `swarm`, `laser` or empty), `x`, `y`, `z`, `object` and `player` (deduced: the object that disappears where the effect starts, and its owner) |
 | `effect_points.csv` | points of a cloud (gas, fire, swarm): `t`, `effect`, `x`, `y`, `z` |
 | `pings.csv` | `t`, `player`, `kind` (`yellow`, `red` or `smart`), `x`, `y`, `z` |
 | `posture.csv` | `t`, `player`, `stance`, `lean` (`-1`, `0`, `1`), `ads` (aims down sights), `gait`, `movement`. One row per change |
 | `actions.csv` | Y11S3 and Y11S4 (Y11S4 probable): `t`, `player`, `action` (`throw`, `deploy`, `drone`, `ability`, `none`), `phase` (`take_out`, `hold`, `release`, `placing`, `put_away`, or the game's number), `item_id`, `item` (gadget or ability name, empty if not named yet). One row per change |
-| `watching.csv` | camera or drone a living player looks at: `t`, `player`, `object`, or `x`, `y`, `z` for a camera of the map. All empty = back to the character |
+| `watching.csv` | camera or drone a living player looks at: `t`, `player`, `object`, and `x`, `y`, `z` for a camera of the map. All empty = back to the character |
 | `inventory.csv` | `t`, `player`, `slot`, `count` (rounds in the weapon, or gadgets left), `reserve`, `max` |
 | `reloads.csv` | `t`, `t_end`, `player`, `slot` |
 | `equipped.csv` | `t`, `player`, `slot` (`primary_weapon`, `secondary_weapon`, `gadget_launcher`, or empty for anything else), `slot_code` of the game |
 
 An object in `objects.csv` exists in the game, but it is not always visible or used:
 the game creates many of them in advance. Objects that are part of the map are left
-out. The sounds are ids, not names.
+out, except its cameras. The sounds are ids, not names.
 
 `kind` of an object: `defuser`, `reinforcement`, `barricade`, `drone` (anything a player
 drives), `camera` (can be watched), `character` (Iana's hologram, Skopós's second body),
-`loot` (what Solid Snake can pick up from an eliminated player), `phone` (ringing phone of Dokkaebi's call),
+`loot` (the gadgets an eliminated player leaves on the ground, which other players can pick
+up), `phone` (ringing phone of Dokkaebi's call),
 `thrown` (thrown or launched: grenades, and gadgets that fly before they stick), `gadget`
-(placed), `weapon` (in hand), `dropped_weapon`, `held_item`, or empty when unknown. Some
-gadgets are two objects: the one that is thrown and the one that opens.
+(placed), `weapon` (in hand), `dropped_weapon`, `held_item`, `map_camera`, or empty when
+unknown. Some gadgets are two objects: the one that is thrown and the one that opens.
+A `reinforcement` appears in `object_states.csv` as `world` when its owner starts to put it
+up, about 0.5 m from them, and gets `placed` `true` when it is up: 4.0 to 4.4 s later for
+96 % of the 6 432 of the 725 rounds tested (the game gives 4.5 s from the key press). One
+that goes to `reserve` before `placed` was stopped (135).
+
+The cameras of the map (`map_camera`, 7 to 10 per map) are all listed, watched or not.
+Their label is the same for the same camera in every round of a map. Their row in
+`object_states.csv` is `world` at the start, `broken` when destroyed, and `world` again if
+the camera works again: we saw this for 20 cameras in 4 rounds, always with Dokkaebi in the
+round and for several cameras at the same moment, but we do not know why. The free camera
+of a spectator who records the match is left out.
 
 `owner` comes from the player account in the updates of the object. It is empty for the
 defuser, which changes hands, for dropped weapons and for objects the game never links to
@@ -226,6 +321,176 @@ every 0.1 s, so do not count bullets with `shots.csv`, use `inventory.csv`. `-hz
 limits the rows of a moving object. Original damage of the map (first second) is left
 out of `holes.csv` and `impacts.csv`. An object that was created attached to another
 one has no row in `object_states.csv`, because its position is relative.
+
+### Names from the public UID list
+
+Many ids of the game are object UIDs. The export names some of them with the list
+`uidToName.txt` of [ArtemisDevGroup/Chisel](https://github.com/ArtemisDevGroup/Chisel)
+(MIT License, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)), kept in
+`format/uids.csv` (H-1100 to H-1104 in the [registry](data/HYPOTHESES.md)). Named this
+way: the loadout in `players.csv`, weapons, gadgets and weapon attachments in
+`objects.name`, and the source of the holes (`holes.source`, `hits.source`). `round.json`
+gives them the confidence `probable`. The list is from 2024 and keeps only objects seen
+in at least two matches: weapons and gadgets added later have no name. On 79 Y11S1 and
+30 Y11S3 rounds, 50 to 60 % of the weapons and 35 to 41 % of the gadgets of the loadout
+get a name, and 97 % of the holes.
+
+### Deduced columns
+
+These values are not in the game file. They are computed from the other tables by the
+rules below, and `round.json` gives them the confidence `deduced`. They were measured
+on 79 Y11S1 rounds and checked on 646 competition rounds of Y11S1, Y11S2 and Y11S3; on
+another season they can be wrong, or empty.
+
+- **`hits.csv` and `holes.hit`**: holes of the same cause less than 0.06 s, 1.2 m apart
+  and on aligned faces make one hit. A hit goes `through` when two panels 0.14 to 0.5 m
+  apart are hit together. A blast (grenade, charge) gives its centre on every panel it
+  reaches: it goes through a wall when both faces (0.14 to 0.3 m apart) are reached,
+  through a floor when both layers (0.3 to 0.45 m apart) are. On a barricade every hit
+  goes through. Holes on a reinforcement made by a charge, a Black Mirror or a flash
+  get no hit. Checked against the round-map viewer, which groups the holes in the game
+  file, on the 75 rounds both read: 26 662 of its 26 759 hits found at the same
+  place, with the same `through` for 26 660 and the same `cause` for 26 540 (before the
+  names below).
+- **`cause`** comes from `source_id`, matched on 11 rounds with shots, objects and
+  players nearby: `bullet`, `shotgun`, `punch` (Aruni,
+  Skopós: a punch breaks a wall), `vault` (a player jumping through a barricade), `sledgehammer`, `impact_grenade`, `frag_grenade`, `ash_charge`,
+  `bu_gi` (Ram, 87 % on floors), `exothermic_charge`, `ks79` (Zofia), `black_mirror`, `explosive` (C4,
+  Ratero), `blast` (flash grenade or Grzmot mine, no breach), `reinforcement`, `selma`
+  (the cut of Ace's S.E.L.M.A., 0.53 m under it) and `selma_charge` (its charge, given at
+  the S.E.L.M.A. itself, grouped like a blast). The names of the public UID list
+  (`source`) agree with these families, except two that were wrong and are now fixed:
+  `frame` was `Shotguns_Generic` and is written `shotgun` (on 79 Y11S1 rounds, 14 816
+  of its 17 494 holes come with shotgun shells, 15 with bullets); `melee` was
+  `VaultLarge` and is written `vault`. A source that is not in the list above gets its
+  family from its name when the name says it plainly: `Bullet_…` `bullet` (BOSG, DP28),
+  `Shell_…` `shotgun`, `Melee` `melee`, `Falling` `falling`, `Vault…` `vault`, `FragGrenade_…` `frag_grenade`, `BlowTorch` `blowtorch`
+  (Maverick). The hits that keep an empty cause fell from 12–14 % to 2–3 % of the hits
+  (79 Y11S1 rounds, 30 Y11S3 rounds); their `source` still names most of them
+  (`SecondaryHardBreacher_Conical`, `Slicer`, `Reeling`…).
+- **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
+  object that leaves the world from 1.5 s before to 2.5 s after the start of the
+  effect, less than 2 m from it, and the owner of that object. If there are several,
+  the nearest wins, an object with an owner first and Wamai's Mag-NET last: it pulls a
+  grenade or Grim's capsule to it, but the cause is the projectile. A grenade destroyed
+  by Jäger's ADS makes no effect, so it is the source of none. On 79 Y11S1 rounds and
+  646 rounds of competition (Y11S1 to Y11S3): gas 557 of 557 to Smoke, swarm 621 of
+  623 to Grim, Volcan fires
+  to Goyo, 12.8 s fires to Capitão, 6.8 s fires to Tachanka, and frag, stun, smoke and
+  impact grenades to their thrower. The short fires (1.8 to 2 s) are the gas canisters
+  of the map that burst: the object is the canister and `player` is empty (617 of 617
+  start less than 1 m from one). For a `laser`, the object is the one burnt there, not
+  the cause, and often there is none.
+- **`health.cause` and `health.by`**: for a loss of health with no impact on the player
+  0.3 s around. `by` is the player the damage comes from.
+  - `gas`: a loss of exactly 15 less than 4 m from Smoke's gas (from its start to 0.5 s
+    after its end), every 0.6 s in the gas.
+  - `fire`: a loss of 12 or 14 less than 5 m from a fire, every 0.3 s in it (`by` empty
+    for a gas canister of the map), or less than 4 m from a Dokkaebi phone that burst in
+    the 5 s before.
+  - `overheal`: a loss of 1 while the player is above normal health (Finka's boost),
+    every second; `by` is empty.
+  - `barbed_wire`: a loss of exactly 5 less than 2 m from a barbed wire on the ground,
+    including the ids Clash and Sentry carry; `by` is its owner.
+  - `phone`: a loss of exactly 40 less than 2 m from a phone of Dokkaebi's call that goes
+    away 0.1 s before to 0.7 s after: not reset in 7 s, it bursts. `by` is Dokkaebi.
+  - `laser`: a loss of exactly 20, the body (feet to 1.8 m above) less than 0.5 m from
+    the line between two of Denari's T.R.I.P. Connectors, less than 12 m apart.
+  - `razorbloom`: any other loss 0 to 0.5 s after one of Thorn's Razorblooms bursts,
+    less than 6 m from it; `by` is its owner. The burst is the effect `375748522318`,
+    0.2 m from the Razorbloom, which leaves the world 3 s later. The damage goes down
+    with the distance: 20 at the edge, 3 to 4.6 m away.
+  - `frag`: any other loss 0 to 0.2 s after a frag grenade bursts, less than 6 m from it.
+  - `impact_grenade`: the same, 0 to 0.15 s after an impact grenade.
+  - `bullet`: any other loss 0.3 s before to 0.05 s after a shot of the other side that
+    ends less than 1 m from the body (feet to 1.6 m above); `by` is the shooter. The file
+    gives no impact for these hits. The same test finds a shot for 74 % of the losses
+    with an impact, and for 2 % of the losses that have another cause.
+  - `nitro_cell`: any other loss 0.25 s before to 0.2 s after a thrown object of a
+    defender that has no name in the catalogue goes away, less than 4.5 m from it: the C4
+    (Nitro Cell) set off. Its id changes with the operator, and every owner of such a
+    blast in the files is a defender who can carry the C4. `by` is its owner. A loss
+    of all health is up to 3.3 m away.
+  - `impact_grenade` also covers Zofia's KS79: any other loss 0.3 s before to 0.6 s after
+    it goes away, less than 2.5 m from it.
+  - `gu`: a loss of exactly 3 less than 1 m from one of Lesion's Gu mines (its bite).
+  - `evil_eye`: a loss of exactly 5 less than 6 m from a camera of Maestro (its laser).
+  - `shock_drone`: a loss of exactly 5 less than 3.5 m from one of Twitch's drones.
+  - `airjab`: a loss of exactly 5 0.3 s before to 0.6 s after one of Nomad's Airjabs goes
+    off, less than 4 m from it.
+  - `trax`: a loss of exactly 15 less than 2 m from a thrown object of Gridlock (her Trax
+    Stingers).
+  - `surya_gate`: a loss of exactly 30 less than 1.5 m from one of Aruni's gates.
+  - `oryx_dash`: a loss of exactly 5 of Oryx himself, his dash through a soft wall.
+  - `fire` also covers the flames of Noor's lances: a loss of 12 or 14 less than 3 m
+    from a thrown object of Noor, in the 10 s after it lands.
+  - `bullet`, as a last test: any other loss 0.3 s before to 0.05 s after a shot of the
+    other side whose line, from its start to its end, passes less than 0.5 m from the
+    body. The shot went through the player, and its end is further. This test finds such
+    a shot for 47 of the 3 042 losses that have a cause other than `bullet`.
+
+  For these gadgets, the object must belong to the other side.
+
+  On the 725 rounds, 4 883 of the 5 466 losses without impact get a cause: 183 gas (177
+  on the other side than Smoke), 520 fire, 1 430 overheal, 263 barbed_wire, 72 phone (of
+  132 losses of 40, all in Y11S2 and Y11S3: Dokkaebi's call did no damage before), 20
+  laser, 133 razorbloom (132 on attackers), 60 frag, 97 impact_grenade, 1 815 bullet
+  (813 of them by the line of the shot), 227 nitro_cell (the same test finds a charge for
+  4 of the 2 432 losses that are bullet or overheal), 21 evil_eye, 11 shock_drone,
+  11 trax, 8 oryx_dash, 4 airjab, 4 gu, 3 surya_gate. Fire takes 12 per tick, then 14 from the Y11S3 mid-season update:
+  the files show 14 only in Y11S3. Still not explained: 139 losses of exactly 5 (not
+  Smoke's gas, always 15 in the files; not a fall, as none of 9 200 drops of more than
+  1.5 m is followed by a loss; not Clash, whose shield does no damage since Y10S2), and
+  42 losses of 12 away from any fire. No loss is given to Kapkan's traps: no Entry Denial
+  Device is near the player when one of 60 or 62 happens, and most of these (32 of 40)
+  are shots of a rifle that takes 60 a bullet.
+
+  For a gain of health:
+  - `revive`: the first row after a down; `by` is the nearest living teammate less than
+    2 m away (0.7 m in the middle), or else Finka, who can revive from afar. The
+    `revive` event gives no reviver.
+  - `finka`: Finka's boost, a gain of more than 1 on two players or more of her side less
+    than 0.1 s apart.
+  - `kona`: a gain of 20 less than 2.5 m from a Kona Station, then the gains of 1 that
+    follow every 0.3 s.
+  - `doc`: a gain up to `max_health` + 20 that is none of these, with Doc in the side
+    (his stim before Y11S4).
+
+  On the 725 rounds, 693 of the 724 gains get a cause: 54 revive, 128 finka, 509 kona,
+  2 doc. Near a fire, a barbed wire or a phone, the
+  losses of other amounts are rare (1 to 4 %).
+- **`objects.follows`**: Ace's S.E.L.M.A. opens the wall once, goes down and opens it a
+  second time; a player can go through only after the second opening. Each step is a new
+  object (`type_id` 388352500293): the next one has the same owner, the same place
+  within 0.1 m, is 0.45 to 0.6 m lower, comes 3 to 4.5 s later, and gives the one it
+  follows. A S.E.L.M.A. that nothing follows stopped after one opening at most (for example
+  because it was destroyed). On the 725 rounds: 368 went down, 116 did not.
+- **`objects.dropped_by`**: for the gadgets left on the ground (`loot`), the player whose
+  `death` is less than 1 s from the moment they appear, less than 0.5 m from them. On
+  the 725 rounds: 1 335 of the 1 345 that reach the ground appear at a death, 0.10 m
+  from the player; `dropped_by` is the `owner` each time the file gives one (778), and
+  it is found for 549 that have no `owner`.
+- **`objects.end_cause` and `objects.ended_by`**: for a gadget or a camera that goes away
+  while on the ground (its last end): `shot` when a shot ends less than 0.6 m from it,
+  0.6 s before to 0.05 s after (`ended_by` is the shooter, of either side: Goyo's team
+  sets off its own Volcan by shooting it); the `kind` of an effect less than 4 m from it,
+  0.6 s before to 0.1 s after (`frag`, `impact`, ..., `ended_by` is the player of the
+  effect); `picked_up` when it goes back to `reserve` with its owner less than 2 m away.
+  On the 725 rounds, of the 1 458 defender gadgets that go away: 542 shot (339 by an
+  attacker), 124 by an explosion (115 frag), 12 picked up. A gadget of the attackers
+  mostly goes away when it is used (a charge set off) and gets no cause; the cameras of
+  the defenders get none either.
+- **`plant_started` and `disable_started`** when the file has no plant start (Y11S1, Y11S2):
+  the player of the right side, alive and less than 2 m from the defuser at the end,
+  whose hand became empty (`slot_code` 0) 6 to 8 s before. Every plant and disabling
+  gets a start on 79 Y11S1 rounds and on the Y11S1 and Y11S2 competition rounds tested
+  (66 plants, 21 disablings). On 82 Y11S3 plants, where the file gives the start, the
+  same rule finds the same player, 0.03 s before to 0.15 s after the time read.
+- **`sounds.kind`**: 3 footstep sounds. On the Y11S1 to Y11S3 competition rounds, 88
+  to 92 % of `step_walk_run`, 89 to 96 % of `step_sprint` and 75 to 76 % of
+  `step_crouch` come while `posture.csv` gives that gait (19 to 37 % with the same
+  test 15 s later).
+- The `player` of a shot and the `kind` of an effect are deduced too (see above).
 
 ### Rebuild a round from these files
 
@@ -285,7 +550,8 @@ map, the score and the operators.
 - Y11S4 was only tested with synthetic data.
 - A file that cannot be read is skipped with a message, and the others continue.
 - Who downed a player, who revives, who plants the defuser and `plant_started` exist from Y11S3
-  only. Y11S1 files do not have them in the part we read.
+  only. Y11S1 files do not have them in the part we read: there, `plant_started` and
+  `disable_started` are deduced (see above).
 - A `revive` is a player who was down and is alive again. It is always `probable`.
   We found 7 in 79 Y11S1 rounds and 3 in 79 Y11S3 rounds. The 3 Y11S3 ones are also
   in the game's own event list, and the reviver stands less than 1 m away. Finka's
@@ -390,6 +656,9 @@ Do not commit `.rec` files.
   the original header and decompression logic, see `rec/LICENSE-r6-dissect`.
 - [wnc-replay/replay-tool](https://github.com/wnc-replay/replay-tool) and its
   contributors for the first version of the format reference.
+- [ArtemisDevGroup/Chisel](https://github.com/ArtemisDevGroup/Chisel) (MIT,
+  Copyright (c) 2024 Artemis Group) for the UID names of `format/uids.csv`, see
+  [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Independent fan project, not affiliated with or endorsed by Ubisoft. Rainbow Six
 Siege is a trademark of Ubisoft.
