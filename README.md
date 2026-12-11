@@ -54,6 +54,9 @@ The numbers: [docs/STATUS.md](docs/STATUS.md).
 
 ## News
 
+- **11 December 2026, v0.2.3**: hit zones, downs, melee blows, weapons and
+  ammunition, defuser carriers, rappels, blasts and openings in walls; the game's
+  names everywhere. [What changed](docs/NEWS.md).
 - **11 December 2026, v0.2.2**: weapons, gadgets and abilities named for almost
   every player (about 99 %, instead of 35 to 60 %).
 - **11 December 2026, v0.2.1**: the export is about 5 times faster, same files.
