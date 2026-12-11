@@ -54,9 +54,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fl.SetOutput(stderr)
 	out := fl.String("o", "", "output folder (must be empty or not exist yet)")
 	hz := fl.Float64("hz", 10, "maximum position rows per second and per player (0 = keep every update)")
+	noXLSX := fl.Bool("no-xlsx", false, "write no xlsx file (round.xlsx, "+summaryBook+"): faster, for scripts that read the CSV and JSON files")
 	withIdentity := fl.Bool("with-identity", false, "also write "+identityFile+": names, account ids, team names, date, match id (personal data, do not share)")
 	fl.Usage = func() {
-		fmt.Fprintln(stderr, "usage: recexport [-hz 10] [-with-identity] -o <output folder> <replay folder or .rec file>…")
+		fmt.Fprintln(stderr, "usage: recexport [-hz 10] [-no-xlsx] [-with-identity] -o <output folder> <replay folder or .rec file>…")
 		fl.PrintDefaults()
 	}
 	// The flag package stops at the first path; go on so that options can also
@@ -114,7 +115,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// rounds are written by other workers. Messages and tables keep the order
 	// of the matches.
 	workers := runtime.GOMAXPROCS(0)
-	w := newRoundWriter(workers)
+	w := newRoundWriter(workers, !*noXLSX)
 	results := make([]chan matchResult, len(matches))
 	for i := range results {
 		results[i] = make(chan matchResult, 1)
@@ -143,15 +144,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if tot.rounds > 0 {
-		if err := sum.write(*out); err != nil {
+		if err := sum.write(*out, !*noXLSX); err != nil {
 			fmt.Fprintln(stderr, "recexport: cannot write the tables of all rounds:", err)
 			return 1
 		}
 	}
 	if abs, err := filepath.Abs(*out); err == nil {
 		fmt.Fprintf(stdout, "Result: %s\n", abs)
-		if tot.rounds > 0 {
+		if tot.rounds > 0 && !*noXLSX {
 			fmt.Fprintf(stdout, "Start with %s: every round in one workbook.\n", filepath.Join(abs, summaryBook))
+		} else if tot.rounds > 0 {
+			fmt.Fprintf(stdout, "Start with %s: one row per round.\n", filepath.Join(abs, "rounds.csv"))
 		}
 	}
 	fmt.Fprintf(stdout, "%d matches, %d rounds exported, %d files skipped\n", len(matches), tot.rounds, skipped)
@@ -440,7 +443,7 @@ type roundJob struct {
 	r         *round
 }
 
-func newRoundWriter(workers int) *roundWriter {
+func newRoundWriter(workers int, xlsx bool) *roundWriter {
 	if workers < 1 {
 		workers = 1
 	}
@@ -453,7 +456,7 @@ func newRoundWriter(workers int) *roundWriter {
 				if w.failed() {
 					continue
 				}
-				if err := writeRound(j.dir, j.r); err != nil {
+				if err := writeRound(j.dir, j.r, xlsx); err != nil {
 					w.mu.Lock()
 					if w.err == nil {
 						w.err, w.name = err, j.name
