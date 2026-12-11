@@ -60,7 +60,9 @@ type roundInfo struct {
 	ScoreBefore      *score            `json:"score_before"`
 	ScoreAfter       *score            `json:"score_after"`
 	WinnerTeam       *int              `json:"winner_team"`
-	MatchResult      *uint64           `json:"match_result"` // raw value, meaning unknown
+	WinCondition     *string           `json:"win_condition"` // see outcome.go
+	Site             *string           `json:"site"`          // bomb site, two rooms
+	MatchResult      *uint64           `json:"match_result"`  // raw value, meaning unknown
 	Phases           []phase           `json:"phases"`
 	Bans             []ban             `json:"bans"`
 	Confidence       map[string]string `json:"confidence"`
@@ -88,6 +90,8 @@ type playerRow struct {
 	portrait                    string
 	loadout                     [4]string // primary, secondary, primary gadget, secondary gadget
 	loadoutNames                [4]string // the same, named from the UID list
+	scoreboard                  [8]string // score, kills, deaths, assists of the match, then of the round
+	spawn                       string    // attackers: chosen spawn point
 }
 
 type posRow struct {
@@ -119,6 +123,8 @@ type round struct {
 	spectates    []spectateRow
 	objectRows   []objectRow
 	soundRows    []soundRow
+	damageRows   []damageRow           // deduced, combat.go
+	tradeRows    []tradeRow            // deduced, combat.go
 	worldRows    map[string][][]string // see world.go
 	personal     *identity             // nil without -with-identity
 	rawPositions int                   // position updates read, before the -hz sampling
@@ -226,6 +232,10 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.bans()
 	b.timer()
 	b.lives()
+	b.scoreboard()
+	b.site()
+	b.spawns()
+	b.statusEvents()
 	b.kills()
 	b.spectating()
 	b.sounds()
@@ -236,10 +246,13 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.worldConfidence()
 	b.samples(hz)
 	b.deduce()
+	b.damages()
 	if b.noTime > 0 {
 		b.warn("%d items have no time in the time table and were left out", b.noTime)
 	}
 	sort.SliceStable(b.events, func(i, j int) bool { return b.events[i].t < b.events[j].t })
+	b.winCondition()
+	b.trades()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
 	}
@@ -954,9 +967,11 @@ func writeRound(dir string, r *round) error {
 	sheets = append(sheets, sheet{"events", rows})
 
 	rows = [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
-		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget"}}
+		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
+		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn"}}
 	for _, p := range r.players {
-		rows = append(rows, append(append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...), p.loadoutNames[:]...))
+		row := append(append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...), p.loadoutNames[:]...)
+		rows = append(rows, append(append(row, p.scoreboard[:]...), p.spawn))
 	}
 	sheets = append(sheets, sheet{"players", rows})
 
