@@ -1636,6 +1636,12 @@ Rows added by pass entity-6 (Y11S3 only; 357 held-out rounds from 28 matches in 
 | `+224` (`+0x0E0`) | f32 | 0 until the pawn takes part in an animated revive, then one float shared by the two pawns of the pair | 0 validated; non-zero not tested |
 | `+212` (`+0x0D4`) | u32 | `0x51BAC044` after a cancelled revive (one case in the set) | probable |
 | `+448` (`+0x1C0`) | u32 | non-zero while the pawn is pushed back (26 episodes, internal relations not exact) | probable |
+| `+640` (`+0x280`) or `+644` (`+0x284`) | f32 | progress 0 to 1 of the timed action of the weapon in hand (the same value as `+0x018` of the weapon block); at `+640` in the builds 9879602, 9883691, 9918362, at `+644` in 9950954 and 9966156. The other word is 0 (u32 1 for Kali in the old builds). Dead (`+60` = 6): last value kept | 0 validated outside death; non-zero validated when hands `+112` is 4 or 9; probable otherwise |
+| `+300` (`+0x12C`) byte 0 | u8 | 1 pulse when a hit is received (not every hit: 10 % cost no health) | probable |
+| `+172` (`+0x0AC`) byte 0 | u8 | 1 pulse, near a change of the equipped slot | framed (0 and 1) |
+| 46 bytes (list in H-1361) | | padding that depends on the recording client, one value per round and client | framed |
+| `+20`, `+216`, `+460` (byte 0 of each), `+476`, `+477` | u8 | always 0 | constant |
+| `+232` (`+0x0E8`) byte 0 | u8 | always 1 | constant |
 
 - The update rate is not constant: about 20 Hz in some rounds, 30 Hz in others.
   Use the frame time table, and do not assume a fixed delay between two blocks.
@@ -1655,6 +1661,7 @@ Offsets after the hash, the same in the five Y11S3 builds (held-out set of pass 
 | `+0x004` | u32 | weapon state: 0 idle, 2, 3, 30, 31 reload, 4, 5, 35 fire, 6 pump, 7, 9 shell by shell, 13, 33 put away | validated (H-740) |
 | `+0x008`, `+0x00C`, `+0x010` | u32 | always 0 (14 149 706 / 14 149 706 held-out blocks) | constant |
 | `+0x014` | f32 | nominal duration (s) of the state in progress for the states 4, 5, 6, 12, 13, 33 | validated for those states |
+| `+0x018` | f32 | progress 0 to 1 of the timed action, a copy of the player word (`+640` or `+644`) | probable (the copy has no truth of its own) |
 | `+0x01C` | f32 | duration (s) of the last reload, 0 when there is none (never reloaded, stowed or the carrier is dead); non-zero is the small or the large value of the model (H-1341) | 0 validated; non-zero probable |
 | `+0x020` | u32 | non-zero on 0.3 to 0.6 % of the blocks, meaning unknown | framed |
 | `+0x028`..`+0x057` | 6 x u64 | animation clip ids of the weapon in hand; all zero = stowed (except 4 models) | validated when non-zero (H-860), zero decoded by model (H-1200) |

@@ -512,7 +512,7 @@ func TestPass6DBNOPosture(t *testing.T) {
 
 // TestWeaponBlockY11S3Pass6: in Y11S3 the weapon block +0x01C is the retained
 // reload duration, decoded when 0 (H-1340) and probable otherwise; +0x018
-// is not changed here; +0x020 is left
+// only copies the player word (H-1360), so it is probable; +0x020 is left
 // framed. Y11S4 keeps its labels.
 func TestWeaponBlockY11S3Pass6(t *testing.T) {
 	for _, tc := range []struct {
@@ -521,8 +521,8 @@ func TestWeaponBlockY11S3Pass6(t *testing.T) {
 		v1C                    uint32
 		want18, want1C, want20 level
 	}{
-		{"Y11S3 zero", 9966156, 0, levelDecoded, levelDecoded, levelUnknown},
-		{"Y11S3 reload duration", 9879602, 0x40400000, levelDecoded, levelProbable, levelUnknown},
+		{"Y11S3 zero", 9966156, 0, levelProbable, levelDecoded, levelUnknown},
+		{"Y11S3 reload duration", 9879602, 0x40400000, levelProbable, levelProbable, levelUnknown},
 		{"Y11S4 zero", 10100000, 0, levelDecoded, levelProbable, levelProbable},
 		{"Y11S4 value", 10100000, 0x40400000, levelDecoded, levelProbable, levelProbable},
 	} {
@@ -545,6 +545,145 @@ func TestWeaponBlockY11S3Pass6(t *testing.T) {
 			if lv[4+w.off] != w.want || lv[4+w.off+3] != w.want {
 				t.Errorf("%s: +%#x %v, want %v", tc.name, w.off, lv[4+w.off], w.want)
 			}
+		}
+	}
+}
+
+// TestPass6WeaponProgress: H-1360, the weapon action progress word of the
+// player block: +0x280 up to build 9918362, +0x284 from 9950954, the one
+// holding a normal float in between; 0 decoded when not dead, non-zero
+// decoded in hands 4 and 9, probable in the other hands, framed when dead.
+func TestPass6WeaponProgress(t *testing.T) {
+	prog := math.Float32bits(0.4)
+	for _, tc := range []struct {
+		name      string
+		code      int
+		at, other int
+	}{
+		{"9879602", 9879602, 0x280, 0x284},
+		{"9883691", 9883691, 0x280, 0x284},
+		{"9918362", 9918362, 0x280, 0x284},
+		{"9950954", 9950954, 0x284, 0x280},
+		{"9966156", 9966156, 0x284, 0x280},
+	} {
+		for _, st := range []struct {
+			name        string
+			loco, hands uint32
+			v           uint32
+			want        level
+		}{
+			{"zero", 0, 1, 0, levelDecoded},
+			{"zero in reload", 0, 2, 0, levelDecoded},
+			{"swap", 0, 4, prog, levelDecoded},
+			{"pump", 12, 9, prog, levelDecoded},
+			{"reload", 0, 2, prog, levelProbable},
+			{"rest", 7, 1, prog, levelProbable},
+			{"dead zero", 6, 1, 0, levelUnknown},
+			{"dead", 6, 4, prog, levelUnknown},
+		} {
+			b, s, put := y11s3Player(0)
+			put(60, st.loco)
+			put(112, st.hands)
+			put(tc.at, st.v)
+			// The other word holds 1 (Kali, old builds): never the progress.
+			put(tc.other, 1)
+			lv := y11s3Levels(t, b, tc.code)
+			if lv[s+tc.at] != st.want || lv[s+tc.at+3] != st.want {
+				t.Errorf("%s %s: progress %v, want %v", tc.name, st.name, lv[s+tc.at], st.want)
+			}
+			if lv[s+tc.other] > levelFramed {
+				t.Errorf("%s %s: other word %v, want at most framed", tc.name, st.name, lv[s+tc.other])
+			}
+		}
+	}
+	// A build between the two: the word with a normal float is the progress;
+	// when the block does not single one out the former level stays.
+	for _, tc := range []struct {
+		name       string
+		w280, w284 uint32
+		off        int // progress offset, or 0 when ambiguous
+		want       level
+	}{
+		{"old layout", prog, 0, 0x280, levelDecoded},
+		{"new layout", 0, prog, 0x284, levelDecoded},
+		{"new layout, Kali", 1, prog, 0x284, levelDecoded},
+		{"both zero", 0, 0, 0, levelProbable},
+		{"both normal", prog, prog, 0, levelProbable},
+	} {
+		for _, code := range []int{9930000, 0} {
+			b, s, put := y11s3Player(0)
+			put(112, 4)
+			put(0x280, tc.w280)
+			put(0x284, tc.w284)
+			lv := y11s3Levels(t, b, code)
+			if tc.off != 0 {
+				if lv[s+tc.off] != tc.want {
+					t.Errorf("code %d %s: progress %v, want %v", code, tc.name, lv[s+tc.off], tc.want)
+				}
+				other := 0x280 + 0x284 - tc.off
+				if lv[s+other] > levelFramed {
+					t.Errorf("code %d %s: other word %v", code, tc.name, lv[s+other])
+				}
+			} else if lv[s+0x284] != levelProbable || lv[s+0x280] > levelFramed {
+				t.Errorf("code %d %s: former level not kept (%v, %v)", code, tc.name, lv[s+0x280], lv[s+0x284])
+			}
+		}
+	}
+}
+
+// TestPass6PaddingAndConstants: H-1361 and H-1364 bytes are framed whatever
+// they hold, never constant nor decoded; H-1363 bytes are constant at their
+// value; H-1362 is probable for 0 and 1.
+func TestPass6PaddingAndConstants(t *testing.T) {
+	var padding []int
+	for _, r := range [][2]int{{0x015, 0x018}, {0x055, 0x058}, {0x05D, 0x060}, {0x091, 0x094}, {0x099, 0x09C},
+		{0x0AD, 0x0B0}, {0x0D9, 0x0DC}, {0x0E9, 0x0EC}, {0x12D, 0x130}, {0x161, 0x164}, {0x18D, 0x190},
+		{0x1CD, 0x1D0}, {0x1DE, 0x1E0}, {0x201, 0x204}, {0x20A, 0x20C}, {0x215, 0x218}, {0x0AC, 0x0AD}} {
+		for i := r[0]; i < r[1]; i++ {
+			padding = append(padding, i)
+		}
+	}
+	for _, fill := range []byte{0x00, 0x01, 0xFF, 0xA5} {
+		b, s, _ := y11s3Player(fill)
+		for _, code := range []int{9879602, 9966156} {
+			lv := y11s3Levels(t, b, code)
+			for _, i := range padding {
+				if lv[s+i] > levelFramed {
+					t.Errorf("fill %#x code %d: +%#x level %v, want at most framed", fill, code, i, lv[s+i])
+				}
+			}
+		}
+	}
+	b, s, put := y11s3Player(0xA5)
+	put(0x014, 0)
+	put(0x0D8, 0)
+	put(0x1CC, 0)
+	put(0x0E8, 1)
+	put(0x1DC, 0)
+	lv := y11s3Levels(t, b, 9966156)
+	for _, off := range []int{0x014, 0x0D8, 0x1CC, 0x0E8, 0x1DC, 0x1DD} {
+		if lv[s+off] != levelConstant {
+			t.Errorf("+%#x level %v, want constant", off, lv[s+off])
+		}
+	}
+	// A different value is not constant.
+	put(0x014, 1)
+	put(0x0E8, 0)
+	put(0x1DC, 0x100)
+	lv = y11s3Levels(t, b, 9966156)
+	for _, off := range []int{0x014, 0x0E8, 0x1DD} {
+		if lv[s+off] == levelConstant {
+			t.Errorf("+%#x constant with another value", off)
+		}
+	}
+	for _, tc := range []struct {
+		v    byte
+		want level
+	}{{0, levelProbable}, {1, levelProbable}, {2, levelUnknown}} {
+		b, s, _ := y11s3Player(0)
+		b[s+0x12C] = tc.v
+		if lv := y11s3Levels(t, b, 9966156); lv[s+0x12C] != tc.want {
+			t.Errorf("H-1362 byte %d: %v, want %v", tc.v, lv[s+0x12C], tc.want)
 		}
 	}
 }

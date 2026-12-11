@@ -1304,7 +1304,7 @@ var playerBlockFieldsY11S3 = []struct {
 	{584, "weapon action duration", levelProbable},
 	{604, "shot phase (1, 2 = firing; H-744)", levelProbable},
 	{608, "fire mode", levelProbable},
-	{644, "weapon action progress", levelProbable},
+	// +644 / +640 weapon action progress: by build, see y11s3ProgressOffset (H-1360).
 	{648, "reload phase (0 = not reloading, 99.92 %)", levelDecoded},
 	{668, "mounted gadget take out / put back progress (H-825)", levelProbable},
 	{672, "mounted gadget take out / put back duration s (H-825)", levelProbable},

@@ -1593,6 +1593,7 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
 			span{start + 532, start + 533, levelProbable}) // same
 		markValueFields(c, start, 60, playerBlockValueFieldsY11S3)
+		markY11S3Pass6(c, start)
 		if loco := binary.LittleEndian.Uint32(c.b[start+60:]); loco != 6 && loco != 12 {
 			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, except dead / rappel (H-401, H-720)
 		}
@@ -1649,21 +1650,23 @@ func scorePBlock(c *cur, h uint32, l int) {
 	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
 			span{start + 4, start + 8, levelDecoded},    // weapon state (0 idle, 4<->5 fire 99.95%)
-			span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
 			span{start + 40, start + 88, levelProbable}, // 6 x u64 animation clip UIDs (84.99% catalog)
 		)
 		y11s3 := c.code >= format.CodeY11S3 && c.code < format.CodeY11S4
 		if !y11s3 {
 			c.o.spans = append(c.o.spans,
+				span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
 				span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
 				span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
 			)
 		}
 		markWeaponTuple(c, start+40) // H-860
 		if y11s3 {
-			// +0x01C is the retained reload duration, 0 when there is
-			// none (H-1340, H-1341); +0x020 is left framed (non-zero on
-			// 0.3 to 0.6 % of the blocks).
+			// +0x018 only copies the player progress word (H-1360), so it
+			// has no truth of its own: probable. +0x01C is the retained
+			// reload duration, 0 when there is none (H-1340, H-1341);
+			// +0x020 is left framed (non-zero on 0.3 to 0.6 % of the blocks).
+			c.o.spans = append(c.o.spans, span{start + 24, start + 28, levelProbable})
 			if binary.LittleEndian.Uint32(c.b[start+28:]) == 0 {
 				c.o.spans = append(c.o.spans, span{start + 28, start + 32, levelDecoded})
 			} else {
@@ -2425,4 +2428,60 @@ func allZero(b []byte) bool {
 		}
 	}
 	return true
+}
+
+// y11s3ProgressOffset returns the offset (after the hash) of the weapon
+// action progress word of a Y11S3 player block: +0x280 in the builds up to
+// 9918362, +0x284 from 9950954 (H-1360). For a build between the two, or an
+// unknown one, it is the one of the two words that holds a normal float in
+// this block; ok is false when that does not single out one of them.
+func y11s3ProgressOffset(code int, b []byte) (off int, ok bool) {
+	switch {
+	case code >= format.CodeY11S3 && code <= 9918362:
+		return 0x280, true
+	case code >= 9950954:
+		return 0x284, true
+	}
+	normal := func(v uint32) bool { e := v >> 23 & 0xFF; return e != 0 && e != 0xFF }
+	n0, n1 := normal(binary.LittleEndian.Uint32(b[0x280:])), normal(binary.LittleEndian.Uint32(b[0x284:]))
+	switch {
+	case n0 && !n1:
+		return 0x280, true
+	case n1 && !n0:
+		return 0x284, true
+	}
+	return 0, false
+}
+
+// markY11S3Pass6 marks the Y11S3 player block words of pass entity-6 that
+// the value table cannot express (H-1360, H-1362, H-1363); b is the block
+// body at start. H-1361 and H-1364 bytes are left framed on purpose.
+func markY11S3Pass6(c *cur, start int) {
+	b := c.b[start : start+718]
+	loco := binary.LittleEndian.Uint32(b[60:])
+	hands := binary.LittleEndian.Uint32(b[112:])
+	off, ok := y11s3ProgressOffset(c.code, b)
+	switch {
+	case !ok:
+		// Cannot tell which of the two words is the progress: the former
+		// level of +644 stays.
+		c.o.spans = append(c.o.spans, span{start + 644, start + 648, levelProbable})
+	case loco == 6:
+		// The word keeps its last value after the death: framed.
+	default:
+		v := binary.LittleEndian.Uint32(b[off:])
+		lv := levelProbable
+		if v == 0 || hands == 4 || hands == 9 {
+			lv = levelDecoded
+		}
+		c.o.spans = append(c.o.spans, span{start + off, start + off + 4, lv})
+	}
+	if b[0x12C] <= 1 {
+		c.o.spans = append(c.o.spans, span{start + 0x12C, start + 0x12D, levelProbable}) // hit received pulse (H-1362)
+	}
+	c.constAt(start+0x014, 0)
+	c.constAt(start+0x0D8, 0)
+	c.constAt(start+0x1CC, 0)
+	c.constAt(start+0x0E8, 1)
+	c.constAt(start+0x1DC, 0, 0)
 }
