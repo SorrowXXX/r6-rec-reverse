@@ -1036,6 +1036,8 @@ func writeRound(dir string, r *round, xlsx bool) error {
 	}
 	sort.SliceStable(sheets, func(i, j int) bool { return tableRank(sheets[i].name) < tableRank(sheets[j].name) })
 
+	useGameNames(sheets)
+
 	// An Excel sheet has at most 1 048 576 rows: a longer table is cut in
 	// round.xlsx only, the CSV file keeps every row.
 	book := make([]sheet, len(sheets))

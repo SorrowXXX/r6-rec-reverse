@@ -11,7 +11,7 @@ func TestFixLoadout(t *testing.T) {
 		loadout: [4]string{"", "1", "2", "3"}, loadoutNames: [4]string{"", "MK17 CQB", "H.U.L.L.", "SHEET CHARGE"},
 		loadoutLevels: [4]string{"", "list", "deduced", "list"}}}
 	bb.fixLoadout()
-	if bb.loadout != [4]string{"1", "", "2", "3"} || bb.loadoutNames != [4]string{"MK17 CQB", "", "H.U.L.L.", "Breach Charge"} ||
+	if bb.loadout != [4]string{"1", "", "2", "3"} || bb.loadoutNames != [4]string{"Mk17 CQB", "", "H.U.L.L.", "Breach Charge"} ||
 		bb.loadoutLevels[0] != "list" || bb.slotName("secondary_weapon") != "primary_weapon" {
 		t.Errorf("Blackbeard: %+v", bb.playerRow)
 	}

@@ -8,8 +8,8 @@ func TestUIDName(t *testing.T) {
 		types []string
 		want  string
 	}{
-		{0x0037802D1E3A, contentTypes, "SIGNAL DISRUPTOR"},
-		{0x0037802D1E3A, []string{"Weapon"}, ""}, // a gadget, not a weapon
+		{0x0037802D1E3A, contentTypes, "Signal Disruptor"}, // "SIGNAL DISRUPTOR" in the list
+		{0x0037802D1E3A, []string{"Weapon"}, ""},           // a gadget, not a weapon
 		{0, contentTypes, ""},
 	} {
 		if got := uidName(c.v, c.types...); got != c.want {

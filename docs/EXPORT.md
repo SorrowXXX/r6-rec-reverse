@@ -166,7 +166,7 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 
 | File | Content |
 |---|---|
-| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
+| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kóna Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `rappels.csv` | one row per stay on a rope (H-1664): `t`, `t_end` (from the player's stance `rappel`, empty if the round ends first), `player`, `rope` (object of `objects.csv`), `anchor_x`, `anchor_y`, `anchor_z` (the hook on the roof), `outward_x`, `outward_y` (out of the building), `min_z`, `max_z` of the player, `head_down_s` (seconds head down), `end` (`top`: over the edge, `window`: inside lower down, `released`: let go outside, `death`, empty if unknown), `rope_distance` (median distance in metres between the player and the bottom of the rope) |
 | `blasts.csv` | deduced (H-1665): explosions of gadgets that break walls. `t`, `effect` (row of `technique/effects.csv`), `gadget`, `destroys` (`soft`: soft walls, floors and hatches; `hard`: reinforced ones too; `gadgets`: gadgets behind a wall; game knowledge, not read in the file), `player`, `player_by` (`operator`: the only player with the operator of this gadget; `object`: owner of the grenade or charge that leaves the world there; for Mag-NET, the attacker whose projectile it caught), `x`, `y`, `z`, `surface` (`wall` or `floor`, from the hits around it) and `hits` (rows of `technique/hits.csv` less than 3 m and 1 s after) |
@@ -265,7 +265,18 @@ gives them the confidence `probable`. Where the list has an internal name, every
 writes the name the game shows instead (H-1641): `SHEET CHARGE` → `Breach Charge`,
 `SECONDARY HARD BREACHER` → `Hard Breach Charge`, `EXTENDABLE SHIELD` → `Le Roc Shield`,
 `NAV BOOST` → `Remah Dash`, `DP28` → `DP27`, `57 USG` → `5.7 USG`, `KULAKOV` →
-`Shumikha Launcher`. The list is from 2024 and keeps only objects seen
+`Shumikha Launcher`.
+
+**One name per object.** A weapon, gadget or item has one name in the whole export,
+the name the game shows with its writing (`Bearing 9`, `Volcán Canister`,
+`S.E.L.M.A. Aqua Breacher`, `Mag-NET System`, `Nitro Cell`), whether the name comes
+from the list (`BEARING 9`, `Selma`, `NITRO CELL (MUTE)`), from a catalogue of this
+project (`Volcan Canister`, `Mag-NET`, `Surya Laser Gate`) or from the deduced names.
+The table of the writings and their game name is `cmd/recexport/game_names.csv`; it
+applies to the columns that name a weapon, a gadget or an item (`weapon`, `item`,
+`gadget`, the loadout columns of `players.csv`, `objects.name`). Dokkaebi's ability keeps
+its name by season (`Logic Bomb` until Y11S1, `Jegeo Payload` from Y11S2), as does Doc's.
+The list is from 2024 and keeps only objects seen
 in at least two matches: weapons and gadgets added later have no name. On 79 Y11S1 and
 30 Y11S3 rounds, 50 to 60 % of the weapons and 35 to 41 % of the gadgets of the loadout
 get a name, and 97 % of the holes.
@@ -324,7 +335,7 @@ another season they can be wrong, or empty.
 - **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
   object that leaves the world from 1.5 s before to 2.5 s after the start of the
   effect, less than 2 m from it, and the owner of that object. If there are several,
-  the nearest wins, an object with an owner first and Wamai's Mag-NET last: it pulls a
+  the nearest wins, an object with an owner first and Wamai's Mag-NET System last: it pulls a
   grenade or Grim's capsule to it, but the cause is the projectile. A grenade destroyed
   by Jäger's ADS makes no effect, so it is the source of none. On 79 Y11S1 rounds and
   646 rounds of competition (Y11S1 to Y11S3): gas 557 of 557 to Smoke, swarm 621 of
@@ -404,7 +415,7 @@ another season they can be wrong, or empty.
     `revive` event gives no reviver.
   - `finka`: Finka's boost, a gain of more than 1 on two players or more of her side less
     than 0.1 s apart.
-  - `kona`: a gain of 20 less than 2.5 m from a Kona Station, then the gains of 1 that
+  - `kona`: a gain of 20 less than 2.5 m from a Kóna Station, then the gains of 1 that
     follow every 0.3 s.
   - `doc`: a gain up to `max_health` + 20 that is none of these, with Doc in the side
     (his stim before Y11S4).

@@ -2,10 +2,13 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/binary"
+	"encoding/csv"
 	"math"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
@@ -15,17 +18,66 @@ import (
 // the weapon of each shot, and one row per weapon in hand (weapons.csv) with its
 // states (weapon_states.csv).
 
-// gameNames replaces names of the public UID list that are not the names the
-// game shows (H-1641), in every file that names an object. The game names are
-// from the official operator pages.
-var gameNames = map[string]string{
-	"DP28":                    "DP27",
-	"SECONDARY HARD BREACHER": "Hard Breach Charge",
-	"EXTENDABLE SHIELD":       "Le Roc Shield",
-	"SHEET CHARGE":            "Breach Charge",
-	"NAV BOOST":               "Remah Dash",
-	"57 USG":                  "5.7 USG",
-	"KULAKOV":                 "Shumikha Launcher", // gadget weapon of Tachanka only (H-1639)
+// gameNames gives the name the game shows for a writing of an object in the
+// sources of the export (game_names.csv, H-1641): a name of the public UID list
+// that the game does not show ("SHEET CHARGE"), the capitals of the list
+// ("BEARING 9"), or another writing of a catalogue ("Mag-NET", "Volcan
+// Canister"). The game names are from the official operator and weapon pages.
+var gameNames = loadGameNames()
+
+//go:embed game_names.csv
+var gameNamesCSV string
+
+func loadGameNames() map[string]string {
+	m := map[string]string{}
+	rd := csv.NewReader(strings.NewReader(gameNamesCSV))
+	rd.Comment = '#'
+	rows, err := rd.ReadAll()
+	if err != nil {
+		panic(err)
+	}
+	for _, r := range rows[1:] {
+		m[r[0]] = r[1]
+	}
+	return m
+}
+
+// gameName returns the name the game shows for n, or n.
+func gameName(n string) string {
+	if g, ok := gameNames[n]; ok {
+		return g
+	}
+	return n
+}
+
+// nameColumns are the columns that name a weapon, a gadget or an item, in every
+// table; objects.csv names its objects in "name".
+var nameColumns = map[string]bool{
+	"weapon": true, "item": true, "gadget": true, "primary_weapon": true, "secondary_weapon": true,
+	"primary_gadget": true, "secondary_gadget": true, "gadget_weapon": true,
+}
+
+// useGameNames puts the game's name in every cell that names an object, so that
+// an object has one name in the whole export, whatever source gave it.
+func useGameNames(sheets []sheet) {
+	for _, sh := range sheets {
+		if len(sh.rows) == 0 {
+			continue
+		}
+		var cols []int
+		for i, h := range sh.rows[0] {
+			if nameColumns[h] || h == "name" && sh.name == "objects" {
+				cols = append(cols, i)
+			}
+		}
+		for _, r := range sh.rows[1:] {
+			for _, i := range cols {
+				if i < len(r) {
+					r[i] = gameName(r[i])
+				}
+			}
+		}
+	}
 }
 
 // shieldOperators hold their shield in place of a primary weapon: the replay

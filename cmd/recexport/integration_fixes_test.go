@@ -82,3 +82,17 @@ func TestUIDNameUsesGameNames(t *testing.T) {
 		}
 	}
 }
+
+func TestUseGameNames(t *testing.T) {
+	sheets := []sheet{
+		{"objects", [][]string{{"type_id", "name", "kind"}, {"1", "Volcan Canister", "BARBED WIRE"}}},
+		{"players", [][]string{{"name", "primary_gadget"}, {"BEARING 9", "MAG-NET SYSTEM"}}},
+	}
+	useGameNames(sheets)
+	if r := sheets[0].rows[1]; r[1] != "Volcán Canister" || r[2] != "BARBED WIRE" {
+		t.Errorf("objects: %q", r)
+	}
+	if r := sheets[1].rows[1]; r[0] != "BEARING 9" || r[1] != "Mag-NET System" {
+		t.Errorf("players: %q", r)
+	}
+}
