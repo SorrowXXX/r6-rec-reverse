@@ -1620,6 +1620,18 @@ by `DetectAnimBlob`.
 | `+648` | u32 | reload: 0 none, 1 empty magazine, 2 rounds left, 3 shell by shell, 5 end of the shell loop | "not 0" and 2 validated; 1, 3 and 5 follow the weapon state, names probable |
 | `+702`..`+717` | | always zero | validated |
 
+Rows added by pass entity-6 (Y11S3 only; 357 held-out rounds from 28 matches in five builds, offsets after the hash, the same in every build unless said; hex offsets in brackets; evidence: "H-1300..H-1307" in `data/HYPOTHESES.md`):
+
+| Offset | Type | Meaning | Level |
+|---|---|---|---|
+| `+160` (`+0x0A0`) | u32 | ladder: 0 none yet in the round, 1 mounting (about 0.41 s), 7 climbing, 6 ladder left (kept to the next one); 2 and 5 are rarer | 0, 1, 6, 7 validated; 2 and 5 probable |
+| `+316` (`+0x13C`) | u32 | 0 until the first ladder and during the exit by the top (about 1.0 s); 1, 3, 4, 6 are mounting or exit states | 0 validated (double meaning); others probable |
+| `+320` (`+0x140`) | f32 | ladder angle, 0 until the first ladder | 0 validated; non-zero not tested |
+| `+424` (`+0x1A8`) | u32 | 0 until an ability charge is used (Blackbeard, Oryx); 1, 2, 4, 6, 7, 9, 10 = an action episode after a charge was used (8 never seen) | 0 and the set validated; each value alone probable |
+| `+508` (`+0x1FC`) | u32 | ladder: 1 the last one was mounted from the bottom, 0 none yet (or mounted from the top, probable) | 0 and 1 validated |
+| `+636` (`+0x27C`) | u32 | ability ammunition of Zofia and Capitão: `0xC2C7460E` no change yet, 1 secondary, 0 primary again; sentinel for the other operators | validated for the three values |
+| `+664` (`+0x298`) byte 0 | u8 | 1 for 0.5 s from the entry of the Dokkaebi tablet state 3 in the HUD, 0 otherwise. Bytes 1 to 3 not tested | validated for byte 0 |
+
 - The update rate is not constant: about 20 Hz in some rounds, 30 Hz in others.
   Use the frame time table, and do not assume a fixed delay between two blocks.
 - **Revive**: both players switch to `+60` = 14 at the same time. The timeline event

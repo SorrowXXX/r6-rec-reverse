@@ -405,3 +405,83 @@ func TestCameraSlotNames(t *testing.T) {
 		}
 	}
 }
+
+// y11s3Player returns a Y11S3 player block (hash 0x2405010A, 718 B after the
+// hash) preceded by 4 bytes, and the offset of the body; put writes a u32 at
+// an offset after the hash.
+func y11s3Player(fill byte) (b []byte, s int, put func(off int, v uint32)) {
+	b = make([]byte, 4+718)
+	for i := range b {
+		b[i] = fill
+	}
+	s = 4
+	binary.LittleEndian.PutUint32(b[s:], 694)
+	binary.LittleEndian.PutUint32(b[s+4+694:], 16)
+	put = func(off int, v uint32) { binary.LittleEndian.PutUint32(b[s+off:], v) }
+	return
+}
+
+// y11s3Levels reads the block with the header code and returns the level of
+// every byte.
+func y11s3Levels(t *testing.T, b []byte, code int) []level {
+	t.Helper()
+	c := &cur{b: b, p: 4, e: len(b), o: &out{}, code: code, listsChecked: listsCheckedCode(code)}
+	scorePBlock(c, playerBlockHashY11S3, 722)
+	if c.bad {
+		t.Fatal("block not read")
+	}
+	return spanLevels(len(b), c.o)
+}
+
+// TestPass6PlayerWords: the whole-word values of pass entity-6
+// (H-1300..H-1307) are decoded for the listed values only.
+func TestPass6PlayerWords(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		off      int
+		yes, not []uint32
+	}{
+		{"H-1300", 0x27C, []uint32{0xC2C7460E, 1, 0}, []uint32{2, 0x3F800000}},
+		{"H-1302", 0x1A8, []uint32{0, 1, 2, 4, 6, 7, 9, 10}, []uint32{3, 5, 8, 11}},
+		{"H-1304", 0x0A0, []uint32{0, 1, 6, 7}, []uint32{2, 3, 4, 5}},
+		{"H-1305", 0x1FC, []uint32{0, 1}, []uint32{2, 0xFFFFFFFF}},
+		{"H-1306", 0x140, []uint32{0}, []uint32{1, 0x41200000}},
+		{"H-1307", 0x13C, []uint32{0}, []uint32{1, 3, 4, 6}},
+	} {
+		for _, v := range tc.yes {
+			b, s, put := y11s3Player(0)
+			put(tc.off, v)
+			if lv := y11s3Levels(t, b, 9966156); lv[s+tc.off] != levelDecoded || lv[s+tc.off+3] != levelDecoded {
+				t.Errorf("%s value %#x: level %v, want decoded", tc.name, v, lv[s+tc.off])
+			}
+		}
+		for _, v := range tc.not {
+			b, s, put := y11s3Player(0)
+			put(tc.off, v)
+			if lv := y11s3Levels(t, b, 9966156); lv[s+tc.off] == levelDecoded {
+				t.Errorf("%s value %#x: decoded, want not", tc.name, v)
+			}
+		}
+	}
+}
+
+// TestPass6TabletByte: H-1301 decodes byte 0 of +0x298 for 0 and 1; the three
+// upper bytes stay framed.
+func TestPass6TabletByte(t *testing.T) {
+	for _, tc := range []struct {
+		v    uint32
+		want level
+	}{{0, levelDecoded}, {1, levelDecoded}, {2, levelUnknown}, {0x10000, levelDecoded}} {
+		b, s, put := y11s3Player(0)
+		put(0x298, tc.v)
+		lv := y11s3Levels(t, b, 9966156)
+		if lv[s+0x298] != tc.want && !(tc.v == 0x10000 && lv[s+0x298] == levelDecoded) {
+			t.Errorf("value %#x: byte 0 %v, want %v", tc.v, lv[s+0x298], tc.want)
+		}
+		for i := 1; i < 4; i++ {
+			if lv[s+0x298+i] > levelFramed {
+				t.Errorf("value %#x: byte %d %v, want at most framed", tc.v, i, lv[s+0x298+i])
+			}
+		}
+	}
+}

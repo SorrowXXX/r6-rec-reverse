@@ -1082,6 +1082,15 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	// Pass entity-5 (H-1250..H-1253): rope deployment words.
 	{Off: 0x208, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round (H-1252)"},
 	{Off: 0x214, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round, copy (H-1252)"},
+	// Pass entity-6 (H-1300..H-1307), validated on 357 held-out Y11S3 rounds
+	// of 28 matches in five builds (the offsets are the same in all five).
+	{Off: 0x27C, Vals: []uint32{0xC2C7460E, 1, 0}, Name: "capacity ammunition choice: 0xC2C7460E no change yet or none, 1 secondary, 0 primary again (H-1300)"},
+	{Off: 0x298, Vals: []uint32{0, 1}, Byte: true, Name: "1 for 0.5 s from the Dokkaebi tablet state 3 entry (H-1301)"},
+	{Off: 0x1A8, Vals: []uint32{0, 1, 2, 4, 6, 7, 9, 10}, Name: "0 no ability charge used yet, else an action episode after a charge was used (H-1302)"},
+	{Off: 0x0A0, Vals: []uint32{0, 1, 6, 7}, Name: "ladder 0 none yet, 1 mounting, 7 climbing, 6 left (H-1304)"},
+	{Off: 0x1FC, Vals: []uint32{0, 1}, Name: "ladder: 1 last one mounted from the bottom, 0 none yet (H-1305)"},
+	{Off: 0x140, Vals: []uint32{0}, Name: "ladder word, no ladder yet (H-1306)"},
+	{Off: 0x13C, Vals: []uint32{0}, Name: "ladder word, no ladder yet or leaving by the top (H-1307)"},
 }
 
 // f32 bit patterns of the lean angles (H-921).
