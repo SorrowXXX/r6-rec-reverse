@@ -117,10 +117,11 @@ of the game; `null` means not in the file. We do not know what `match_result` me
 | `operator` | operator name |
 | `portrait_id` | id of the operator portrait |
 | `primary_weapon_id`, `secondary_weapon_id`, `primary_gadget_id`, `secondary_gadget_id` | loadout, as ids of the game. These ids are not the same as `weapon_id`. The primary gadget is the operator's own ability, the secondary one is a choice. Sentry and Striker have no ability: they choose two different secondary gadgets |
-| `primary_weapon`, `secondary_weapon`, `primary_gadget`, `secondary_gadget` | the same loadout, named from the [public UID list](#names-from-the-public-uid-list). These are the game's own names, so a gadget can differ from the shop name (`SHEET CHARGE` is the breach charge, `SECONDARY HARD BREACHER` the hard breach charge). Empty when the id is not in the list |
+| `primary_weapon`, `secondary_weapon`, `primary_gadget`, `secondary_gadget` | the same loadout, named from the [public UID list](#names-from-the-public-uid-list), else from the [deduced names](#deduced-loadout-names). The list gives the game's own names, so a gadget can differ from the shop name (`SHEET CHARGE` is the breach charge, `SECONDARY HARD BREACHER` the hard breach charge). Empty when no name is known |
 | `score`, `kills`, `deaths`, `assists` | the game's scoreboard: totals of the match at the end of the round (H-1501). Empty when the file does not link the player to the scoreboard |
 | `round_score`, `round_kills`, `round_deaths`, `round_assists` | what this round added to the scoreboard. It is the game's count, so `round_kills` can differ from the kills of `events.csv`, which follow the kill feed: since Y6S3 the game gives the kill of a downed player to the one who downed him, and the kill feed shows the one who finished him |
 | `spawn` | attackers only: the spawn point chosen at the start of the action phase, as the game names it (`Helipad`…) (H-1505). Empty for the defense: it defends the bomb site of `round.json` |
+| `primary_weapon_level`, `secondary_weapon_level`, `primary_gadget_level`, `secondary_gadget_level` | where each name comes from: `list` (public UID list), `validated` (deduced, then confirmed blind on other rounds), `deduced` (deduced, not confirmed blind), `probable` (one option left, weak measure). Empty when the name is empty |
 
 **`positions.csv`**
 
@@ -236,6 +237,24 @@ gives them the confidence `probable`. The list is from 2024 and keeps only objec
 in at least two matches: weapons and gadgets added later have no name. On 79 Y11S1 and
 30 Y11S3 rounds, 50 to 60 % of the weapons and 35 to 41 % of the gadgets of the loadout
 get a name, and 97 % of the holes.
+
+## Deduced loadout names
+
+The ids of the loadout that the list does not name are named from
+`cmd/recexport/loadout_names.csv` (H-1510 to H-1512 in the [registry](../data/HYPOTHESES.md)).
+These names were deduced from replays, not read from the game files: the
+operator's loadout for the season, then a measure that separates the options
+left. Weapons: the magazine and the total ammunition at the start of the round,
+and the kill feed, which names the weapon of a kill. Gadgets: the action the
+player uses, the count per loadout and the effect (smoke, stun, explosion…).
+Primary gadgets: the operator's own ability. The `*_level` columns of
+`players.csv` say how sure each name is. A few names depend on the season
+(Dokkaebi's ability is Logic Bomb in Y11S1, Jegeo Payload from Y11S2).
+
+With both sources, on 357 Y11S3 rounds that the deduction did not use: 99.8 % of
+the primary weapons, 99.9 % of the secondary weapons, 99.3 % of the primary
+gadgets and 98.6 % of the secondary gadgets of the loadout have a name (58.6 %,
+49.8 %, 34.4 % and 40.7 % with the list alone).
 
 ## Deduced columns
 

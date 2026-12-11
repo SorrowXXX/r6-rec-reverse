@@ -539,11 +539,13 @@ func TestExportContent(t *testing.T) {
 		if board == nil {
 			board = make([]string, 9)
 		}
-		return append(append(head, loadout...), board...)
+		levels := []string{"", "", "", ""} // no name, so no level
+		return append(append(append(head, loadout...), board...), levels...)
 	}
 	wantPlayers := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
 		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
-		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn"},
+		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn",
+		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level"},
 		row([]string{"P1", "0", "attack", "ASH", "6000000006"}, "300", "3", "0", "2", "200", "2", "0", "0", "Helipad"),
 		row([]string{"P2", "1", "defense", "MIRA", "6000000006"}, "50", "0", "2", "0", "0", "0", "1", "0", ""),
 		row([]string{"P3", "1", "defense", "DOC", "6000000006"}), row([]string{"P4", "", "", "", ""})}
