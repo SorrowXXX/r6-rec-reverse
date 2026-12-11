@@ -2,7 +2,10 @@ package main
 
 import (
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
 func combatBuilder() *builder {
@@ -32,7 +35,7 @@ func TestDamages(t *testing.T) {
 		{"20.0", "P2", "O3", "0", "9", "1", "10", "9", "1"}, // 6 m from the impact
 	}
 	b.damages()
-	want := []damageRow{{t: 10, player: "P1", target: "P3", damage: 30, health: 70, at: vec{5, 0, 1}}}
+	want := []damageRow{{t: 10, player: "P1", target: "P3", damage: 30, health: 70, at: vec{5, 0, 1}, weapon: "O2"}}
 	if !reflect.DeepEqual(b.damageRows, want) {
 		t.Errorf("damage = %+v", b.damageRows)
 	}
@@ -53,5 +56,85 @@ func TestTrades(t *testing.T) {
 	b.trades()
 	if want := []tradeRow{{13, "P2", "P3", "P1", 3}}; !reflect.DeepEqual(b.tradeRows, want) {
 		t.Errorf("trades = %+v", b.tradeRows)
+	}
+}
+
+func TestWoundsAndKillDetails(t *testing.T) {
+	b := combatBuilder()
+	b.players[0].loadoutNames = [4]string{"R4-C", "P12", "", ""}
+	chest := format.HitInfo{DamageType: 0, HitSide: 1, HitZone: 8}
+	arm := format.HitInfo{DamageType: 0, HitSide: 3, HitZone: 3}
+	b.hitWords = map[string][]hitSample{"P3": {
+		{t: 9.9, hit: chest, has: true},
+		{t: 15.05, hit: arm, has: true},
+		{t: 20, hit: arm, has: true, dead: true, death: format.DeathReaction{HitSide: 2, HitZone: 17}},
+	}}
+	b.healths = []healthRow{
+		{t: 1, label: "P3", health: 100, state: "alive"},
+		{t: 10, label: "P3", health: 70, state: "alive"},   // chest, changed 0.1 s before
+		{t: 11, label: "P3", health: 40, state: "alive"},   // no change: same as the last hit
+		{t: 15, label: "P3", health: 20, state: "wounded"}, // arm
+		{t: 20, label: "P3", health: 0, state: "wounded"},  // the kill
+		{t: 20.04, label: "P3", health: 0, state: "dead"},
+	}
+	b.events = []event{
+		{t: 20, kind: "kill", player: "P1", target: "P3", weapon: "R4-C"},
+		{t: 20.04, kind: "death", player: "P3"},
+	}
+	b.scoreRows = []scoreRow{{t: 20.01, player: "P1", stat: "kills", value: 1, change: 1}}
+	b.worldRows["posture.csv"] = [][]string{{"19", "P3", "standing", "0", "false", "idle", "rappel"}}
+	b.wounds()
+	got := []string{}
+	for _, w := range b.woundRows {
+		got = append(got, w.player+" "+strings.Join(w.hit, "/")+" "+w.words+" "+w.by)
+	}
+	want := []string{"P3 8/upper_torso/front/ar new ", "P3 8/upper_torso/front/ar same ", "P3 3/right_arm/left/ar new ", "P3 17/head/back/ar death P1"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("wounds = %q", got)
+	}
+	b.killDetails()
+	if len(b.killRows) != 1 {
+		t.Fatalf("kill details = %+v", b.killRows)
+	}
+	k := b.killRows[0]
+	if k.slot != "primary" || k.credited != "P1" || k.hit[1] != "head" || k.words != "death" || k.victimRappel != "true" || k.killerRappel != "" {
+		t.Errorf("kill detail = %+v", k)
+	}
+}
+
+func TestDownEnds(t *testing.T) {
+	b := combatBuilder()
+	b.events = []event{
+		{t: 10, kind: "dbno", target: "P3"},               // finished by P2, downed by P1 (scoreboard)
+		{t: 12, kind: "kill", player: "P2", target: "P3"}, // the feed names the finisher
+		{t: 12, kind: "death", player: "P3"},
+		{t: 20, kind: "dbno", player: "P3", target: "P1"},
+		{t: 25, kind: "revive", player: "P2", target: "P1"},
+		{t: 30, kind: "dbno", player: "P1", target: "P4"},
+	}
+	b.killRows = []killDetail{{t: 12, player: "P2", target: "P3", credited: "P1"}}
+	b.downEnds()
+	got := []string{}
+	for _, d := range b.downRows {
+		got = append(got, strings.Join([]string{d.player, d.target, d.source, d.end, d.finishedBy, d.revivedBy, d.credited}, " "))
+	}
+	want := []string{"P1 P3 scoreboard finished P2  P1", "P3 P1 timeline revived  P2 ", "P1 P4 timeline round_end   "}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("downs = %q", got)
+	}
+}
+
+func TestClutches(t *testing.T) {
+	b := combatBuilder()
+	w := 1
+	b.info.WinnerTeam = &w
+	b.events = []event{
+		{t: 10, kind: "death", player: "P4"}, // team 1: P3 left alone against 2
+		{t: 20, kind: "death", player: "P1"}, // team 0: P2 alone against 1
+	}
+	b.clutches()
+	want := []clutchRow{{10, "P3", 2, "true"}, {20, "P2", 1, "false"}}
+	if !reflect.DeepEqual(b.clutchRows, want) {
+		t.Errorf("clutches = %+v", b.clutchRows)
 	}
 }

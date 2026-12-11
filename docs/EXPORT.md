@@ -105,7 +105,8 @@ of the game; `null` means not in the file. We do not know what `match_result` me
   `defuser_disabled`, `defuser_detonated` (the defuser timer ran out), `time` or
   `unknown`. It comes from the winner, the deaths, the defuser events and the phases;
   the end phase must start less than 3 s after the event that ends the round, or the
-  condition is `unknown`. `null` for another mode.
+  condition is `unknown`. When the file gives no duration for the action phase, its
+  end is the time the timer shown on screen reaches 0. `null` for another mode.
 
 **`players.csv`**
 
@@ -114,14 +115,17 @@ of the game; `null` means not in the file. We do not know what `match_result` me
 | `player` | `P1` to `P10`, the same player during the whole match (`P11` and more for substitutes). It starts again at `P1` in each match |
 | `team` | `0` or `1` |
 | `side` | `attack` or `defense` |
-| `operator` | operator name |
+| `operator` | operator name. A player who is in the round but not in the file header (a substitute?) has no operator, team or side in the file: they are deduced (`players.not_in_header` = `deduced` in `round.json`, and a warning) from his ability, which one operator only carries; the side is the operator's, the team the one of the header players of that side |
 | `portrait_id` | id of the operator portrait |
 | `primary_weapon_id`, `secondary_weapon_id`, `primary_gadget_id`, `secondary_gadget_id` | loadout, as ids of the game. These ids are not the same as `weapon_id`. The primary gadget is the operator's own ability, the secondary one is a choice. Sentry and Striker have no ability: they choose two different secondary gadgets |
-| `primary_weapon`, `secondary_weapon`, `primary_gadget`, `secondary_gadget` | the same loadout, named from the [public UID list](#names-from-the-public-uid-list), else from the [deduced names](#deduced-loadout-names). The list gives the game's own names, so a gadget can differ from the shop name (`SHEET CHARGE` is the breach charge, `SECONDARY HARD BREACHER` the hard breach charge). Empty when no name is known |
+| `primary_weapon`, `secondary_weapon`, `primary_gadget`, `secondary_gadget` | the same loadout, named from the [public UID list](#names-from-the-public-uid-list), else from the [deduced names](#deduced-loadout-names). Internal names of the list are replaced by the names the game shows (`Breach Charge`, `Hard Breach Charge`, `Le Roc Shield`, `Remah Dash`, `DP27`, `5.7 USG`, H-1641). Blitz, Montagne and Clash have no primary weapon in the file: `primary_weapon` gives their shield, as the game does, with an empty id. The file keeps Blackbeard's rifle in the secondary slot; it is written as his primary weapon, and he has no secondary weapon (H-1641). Empty when no name is known |
 | `score`, `kills`, `deaths`, `assists` | the game's scoreboard: totals of the match at the end of the round (H-1501). Empty when the file does not link the player to the scoreboard |
 | `round_score`, `round_kills`, `round_deaths`, `round_assists` | what this round added to the scoreboard. It is the game's count, so `round_kills` can differ from the kills of `events.csv`, which follow the kill feed: since Y6S3 the game gives the kill of a downed player to the one who downed him, and the kill feed shows the one who finished him |
 | `spawn` | attackers only: the spawn point chosen at the start of the action phase, as the game names it (`Helipad`…) (H-1505). Empty for the defense: it defends the bomb site of `round.json` |
 | `primary_weapon_level`, `secondary_weapon_level`, `primary_gadget_level`, `secondary_gadget_level` | where each name comes from: `list` (public UID list), `validated` (deduced, then confirmed blind on other rounds), `deduced` (deduced, not confirmed blind), `probable` (one option left, weak measure). Empty when the name is empty |
+| `primary_weapon_magazine`, `primary_weapon_loaded`, `primary_weapon_reserve`, and the same for `secondary_weapon` | ammunition when the loadout is given: magazine size, rounds in the weapon (one more with a round chambered) and rounds outside it. First HUD values of the slot (H-1633). Empty for a shield |
+| `primary_gadget_count`, `primary_gadget_max`, `secondary_gadget_count`, `secondary_gadget_max` | gadgets when the loadout is given, and the maximum (H-1633). Empty when the HUD has no count. The maximum is also empty when the HUD gives 99, a placeholder (Azami, Blackbeard, Blitz, Deimos, Finka, Kali, Lesion, Lion, Wamai) |
+| `gadget_weapon_id`, `gadget_weapon`, `gadget_weapon_level` | the weapon that fires the operator's ability (launcher, crossbow, torch…), held like a weapon; empty for the others (H-1639). Level `list` (public UID list) or `ability` (no name in the list: named after the ability it fires) |
 
 **`positions.csv`**
 
@@ -162,30 +166,53 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 
 | File | Content |
 |---|---|
-| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
+| `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kóna Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
+| `rappels.csv` | one row per stay on a rope (H-1664): `t`, `t_end` (from the player's stance `rappel`, empty if the round ends first), `player`, `rope` (object of `objects.csv`), `anchor_x`, `anchor_y`, `anchor_z` (the hook on the roof), `outward_x`, `outward_y` (out of the building), `min_z`, `max_z` of the player, `head_down_s` (seconds head down), `end` (`top`: over the edge, `window`: inside lower down, `released`: let go outside, `death`, empty if unknown), `rope_distance` (median distance in metres between the player and the bottom of the rope) |
+| `blasts.csv` | deduced (H-1665): explosions of gadgets that break walls. `t`, `effect` (row of `technique/effects.csv`), `gadget`, `destroys` (`soft`: soft walls, floors and hatches; `hard`: reinforced ones too; `gadgets`: gadgets behind a wall; game knowledge, not read in the file), `player`, `player_by` (`operator`: the only player with the operator of this gadget; `object`: owner of the grenade or charge that leaves the world there; for Mag-NET, the attacker whose projectile it caught), `x`, `y`, `z`, `surface` (`wall` or `floor`, from the hits around it) and `hits` (rows of `technique/hits.csv` less than 3 m and 1 s after) |
+| `crossings.csv` | deduced (H-1667): a player passing through an opening made in a wall (hits on the map or a reinforced wall, chained less than 0.8 m apart), after its first hit and where its holes meet the body (feet + 0.3 m to feet + 1 m). `t`, `player`, `hit` (first hit of the opening, `technique/hits.csv`), `x`, `y`, `z` (feet where they cross the wall), `rise` (feet above the floor beside the opening, the most common feet height of the players there), `stance` and `way` (`walk`, `crouch`, `prone`, or `vault` when `posture.csv` shows a vault less than 0.6 s away). A place crossed before the opening existed is a door or a window: left out. The kinds of `way` seen for one opening give what it lets through |
+| `openings.csv` | deduced (H-1670, H-1671): an estimate of the size and shape of each opening of `crossings.csv` (wall hits chained less than 0.8 m apart). The file stores no hole size: each hole is a disc whose radius comes from the family of its source (pellets 0.24 to 0.34 m, slugs and the DP27 0.4 m, charges 1.12 m, grenades 0.94 m; bullets and frame breaks 0) times `holes.scale` for bullets and pellets. `opening` (`W1`…), `hit` (its first hit), `t`, `t_end` (first and last hole), `x`, `y`, `z` (centre), `holes`, `floor` (feet height beside it; empty when no player came near), `width`, `height` and `area` of the union of the discs on a 5 cm grid, `bottom` and `top` above the floor, `class` and `crossed` (rows of `crossings.csv`). `class`: `stand` (a column 0.3 m wide from the floor + 0.15 m up to + 1.5 m is 90 % open somewhere), `crouch` (up to + 1 m), `vault` (the same above a sill 0.3 to 1.4 m high), `head` (open between 0.6 and 1.75 m only), `foot` (open lower only), `none`. The shape is the one at the end of the round, both faces of the wall together. `width`, `height`, `area` and `class` are estimates: on 357 recent rounds the class fits the way players cross for 80.7 % of the crossings, and 11.1 % cross an opening classed `head`, `foot` or `none` |
+| `defuser_carriers.csv` | who carries the defuser (H-1660): `t` (taken), `t_end` (empty = still carried at the end), `player`, `end` (`dropped` by choice, `dbno` or `death` of the carrier, `passed` to a teammate standing next to him, `planted`, empty if still carried), `x`, `y`, `z` where it left the carrier (the plant spot for `planted`), and `rest_x`, `rest_y`, `rest_z` where it came to rest after a drop. A plant that stops does not end the carry: the defuser goes back to the hand |
+| `defuser_actions.csv` | every attempt to plant or disable the defuser (H-1661): `t` (start), `t_end`, `player`, `action` (`plant` or `disable`), `result` (`done`, `stopped`, or `done_after_end`: the plant ended after the end of the round, which was already won; the game's scoreboard still counts it as a plant (`plants` of `score_changes.csv`), but there is no `planted` in `events.csv` and the win condition does not change), `seconds_left` (last value shown to the player, about 0 when done), `x`, `y`, `z` of the defuser |
 | `damage.csv` | deduced (H-1506): who hit whom. `t`, `clock`, `player` (the shooter), `target`, `damage` (health lost), `health` (health left), `x`, `y`, `z` of the impact. A loss of health with no other cause is linked to an impact on that player less than 0.15 s away, and the impact to a shot of another player whose line of fire passes less than 0.5 m from it. Losses with no such shot (explosions, gadgets, falls) are left out |
 | `trades.csv` | deduced (H-1507): a kill back less than 5 s after a teammate's death. `t` of the trade kill, `clock`, `player` (who trades), `target` (the killer, killed back), `traded` (the teammate killed first), `delay` in seconds |
+| `kill_details.csv` | one row per `kill` of `events.csv`, same order: `t`, `clock`, `player` (killer), `target`, `weapon_slot` (`primary`, `secondary`, `gadget` or `melee`: the kill's weapon found in the killer's loadout, H-1605), `credited_to` (the player whose scoreboard kills rise at the kill: the downer when someone else finishes, H-1604), `zone`, `region`, `side`, `damage_class` (the killing hit, H-1601..H-1603), `hit_words` (`death`: read on the death update; `latched`: that update had no hit, the last hit before the kill is used), `killer_rappel`, `victim_rappel` (`true` when on a rope at the kill, from `posture.csv`) |
+| `downs.csv` | one row per `dbno`: `t`, `clock`, `player` (who downed), `target`, `player_source` (`timeline`, `scoreboard`: the player credited with the kill, or `damage`: deduced from `damage.csv`), `end` (`revived`, `finished`, `bled_out` or `round_end`), `t_end`, `finished_by` (the kill feed's killer), `revived_by`, `credited_to`, `bleed_progress` (the game's bleed-out progress, 0 to 1, at the end) (H-1606, H-1607) |
+| `wounds.csv` | one row per loss of health: `t`, `clock`, `player` (who is hit), `by` and `weapon` (deduced: the shooter of `damage.csv` and the weapon object of his shot; for a kill, the kill feed), `damage`, `health` (left), `lethal` (the loss that kills), `zone`, `region`, `side`, `damage_class`, `hit_words` (`new`: the hit words changed less than 0.15 s from the loss; `same`: they did not change, the previous hit is repeated; `death`, `latched`: as in `kill_details.csv`; empty: no hit) (H-1600) |
+| `melee.csv` | one row per melee blow, whether it hit something or not: `t` (start of the blow), `clock`, `player`, `kind` (`knife`, `punch` for Aruni, `skopos_punch`, `kunai` for Azami, `shield` for Montagne, Blitz and Clash, `hammer` for Sledge; deduced from the operator and the length of the blow), `t_hit` (time of the contact: the contact found below, else a default of 0.25 s after `t`, 0.55 s for the hammer, not measured; `hit` is then empty), `x`, `y`, `z`, `yaw`, `pitch` (the player at `t_hit`, from `positions.csv`; for Skopós's second body, its own position and no aim), `target` (deduced: `player`, `wall`, `floor`, `barricade`, `reinforcement`, `gadget`, `drone`, `camera`, `map_camera`, or `unknown`: a blow with no known contact, not an unknown target: a missed blow, a surface or a gadget that keeps no hole, or a body; about a third of the blows), `target_player`, `object`, `hit` (the row of `hits.csv`), `hit_x`, `hit_y`, `hit_z` (contact point), `holes`, `through` (as in `hits.csv`). Y11S1, Y11S2, Y11S3 (H-1620 to H-1622) |
+| `clutches.csv` | deduced (H-1610): the last player alive of a team while opponents are alive. `t` (the death that leaves him alone), `clock`, `player`, `opponents` (alive at that time: 1vX), `won` |
+| `score_changes.csv` | each change of the game's scoreboard during the round: `t`, `clock`, `player`, `stat` (`score`, `kills`, `deaths`, `assists`, `plants`), `value` (match total), `change` (H-1608, H-1609) |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
-| `technique/objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
+| `technique/objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id` (empty for a weapon charm, see [Privacy](#privacy)), `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
 | `technique/sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
 | `technique/object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `technique/owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
-| `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire |
-| `technique/holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`), `source`: name of `source_id` in the [public UID list](#names-from-the-public-uid-list), without its `DestructionInput_` prefix (`Shell_MidRadius_2m`, `Bullet_DMR`, `Falling`…) |
-| `technique/hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object`, `source` (as in `holes.csv`, for the hole that gives the cause) |
+| `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire, unit direction `dir_x`, `dir_y`, `dir_z`, `range` (metres from the start to the end), `weapon_id`, `weapon` and `slot` of the weapon, from the loadout of the player who holds it (H-1635) |
+| `weapons.csv` | one row per weapon in hand: `weapon_object`, `player` who holds it, `slot` (`primary_weapon`, `secondary_weapon` or `gadget_weapon`), `weapon_id`, `weapon`, `rounds_fired` (one per round the weapon fires), `ammo_spent` (falls of the HUD count, as `bullets_fired` of the summary), `fire_interval` (seconds between two rounds; for a weapon not fired in automatic mode, the shortest time the game allows between two shots), `rate_of_fire` (rounds per minute, only when `fire_mode` is `automatic`, else empty), `weapon_class_id` (raw code of the player block, meaning unknown, not one value per weapon) and `fire_mode` (`automatic`, `single`, or the code; the mode selected by the player, empty when it is not read), Y11S3 and later; attachment ids `sight_id`, `barrel_id`, `grip_id`, `underbarrel_id`, `magazine_id` with their name in the [public UID list](#names-from-the-public-uid-list) when it gives one of the right type (H-1631, H-1632, H-1637, H-1638). The skin, attachment finish and charm ids are only in `identity.json` (`weapon_cosmetics`), see [Privacy](#privacy) |
+| `technique/weapon_states.csv` | `t`, `player`, `weapon_object`, `state` (`idle`, `firing`, `reloading`, `drawing`, `putting_away`, or empty for the other codes), `code` of the game. One row per change; the two firing codes that alternate shot after shot are one `firing` state (`code` 4) (H-1636) |
+| `technique/holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`), `source`: name of `source_id` in the [public UID list](#names-from-the-public-uid-list), without its `DestructionInput_` prefix (`Shell_MidRadius_2m`, `Bullet_DMR`, `Falling`…), `player` who made the hole and `by`, the object that made it (a grenade, a charge, Ram's BU-GI; empty for a weapon or a blow), both read in the hole (probable, H-1666); empty when the source is not a player or an object, as for a fall; then the cut as the file gives it (H-1668): `type` (u32; its low 10 bits index a piece of decor attached to the hole, 4294967295: none), `scale` (0 to 1: falls in steps with the shooter's distance, H-1669; the file stores no hole size) and `flag` (0 or 1) |
+| `technique/collapses.csv` | probable (H-1668): a part of a map panel, a barricade or a reinforcement that falls whole (a destruction group with the code 0xFE). `t`, `on`, `object`, `panel`, `x`, `y`, `z` (the object, or the panel for the map). For a barricade the first one is its break |
+| `technique/hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object`, `source` (as in `holes.csv`, for the hole that gives the cause), `player` (the first of its holes with a player) |
 | `technique/panels.csv` | fixed parts of the map that have a hole or a state: `panel`, centre `x`, `y`, `z`, and `normal_x`, `normal_y`, `normal_z`, the direction through the wall. Two panels hit by the same blast, back to back, make a hole through the wall |
 | `technique/map_states.csv` | `t`, `x`, `y`, `z`, `yaw`, `state`, `panel`: raw state of fixed parts of the map such as hatches (`32768` = intact) |
-| `impacts.csv` | bullet and blast marks: `t`, `x`, `y`, `z`, `target` (the player hit) |
+| `impacts.csv` | marks painted on surfaces: `t`, `x`, `y`, `z`, `target` (the player hit), `type_code` of the game, `kind` (H-1662: `bullet`, `blood`, `blood_trail`, empty for the other codes), `normal_x`, `normal_y`, `normal_z` of the surface and `surface` (`wall`, `floor` or `ceiling`, from the normal). The game sends some marks again: a mark can have several rows |
 | `technique/effects.csv` | `t`, `t_end`, `effect` (`E1`…), `effect_id`, `kind` (`frag`, `stun`, `impact`, `smoke`, `fire`, `gas`, `swarm`, `laser` or empty), `x`, `y`, `z`, `object` and `player` (deduced: the object that disappears where the effect starts, and its owner) |
 | `technique/effect_points.csv` | points of a cloud (gas, fire, swarm): `t`, `effect`, `x`, `y`, `z` |
-| `pings.csv` | `t`, `player`, `kind` (`yellow`, `red` or `smart`), `x`, `y`, `z` |
+| `pings.csv` | `t`, `player`, `kind` (`yellow`, `red` or `smart`), `x`, `y`, `z`, `target` (H-1663: the player a `red` mark is on; the mark follows him, one row per new position) and `t_cleared` (when the game removes the mark on that player; empty for the other pings, which the game replaces without a record) |
 | `posture.csv` | `t`, `player`, `stance`, `lean` (`-1`, `0`, `1`), `ads` (aims down sights), `gait`, `movement`, then two Y11S3 columns (empty for other seasons): `ladder` (`mounting`, `climbing`, or the game's number `2` or `5` for rarer states; empty off a ladder, H-1304) and `crawling` (while down: `true` crawling, `false` lying still; empty otherwise, H-1333). One row per change |
-| `actions.csv` | Y11S3 and Y11S4 (Y11S4 probable): `t`, `player`, `action` (`throw`, `deploy`, `drone`, `ability`, `none`), `phase` (`take_out`, `hold`, `release`, `placing`, `put_away`, or the game's number), `item_id`, `item` (gadget or ability name, empty if not named yet), then three Y11S3 columns (empty for other seasons): `ability_ammo` (Zofia and Capitão: `primary` or `secondary`; empty before the first change in the round, H-1300), `ability_charge` (`true` for about 2.4 s after Blackbeard or Oryx uses a charge, H-1302), `tablet` (`true` for 0.5 s when Dokkaebi takes out her tablet, H-1301). One row per change |
+| `actions.csv` | Y11S3 and Y11S4 (Y11S4 probable): `t`, `player`, `action` (`throw`, `deploy`, `drone`, `ability`, `none`), `phase` (`take_out`, `hold`, `release`, `placing`, `put_away`, or the game's number), `item_id`, `item` (gadget or ability name, empty if not named yet; H-448, H-1640), then three Y11S3 columns (empty for other seasons): `ability_ammo` (Zofia and Capitão: `primary` or `secondary`; empty before the first change in the round, H-1300), `ability_charge` (`true` for about 2.4 s after Blackbeard or Oryx uses a charge, H-1302), `tablet` (`true` for 0.5 s when Dokkaebi takes out her tablet, H-1301). One row per change |
 | `watching.csv` | camera or drone a living player looks at: `t`, `player`, `object`, and `x`, `y`, `z` for a camera of the map. All empty = back to the character |
 | `inventory.csv` | `t`, `player`, `slot`, `count` (rounds in the weapon, or gadgets left), `reserve`, `max` |
-| `reloads.csv` | `t`, `t_end`, `player`, `slot` |
+| `reloads.csv` | `t`, `t_end`, `player`, `slot`, `before` (rounds in the weapon before), `after` (highest count from the start to 0.5 s after the end), `magazine`, `refilled` (`after` reaches the magazine size), `weapon_id`, `weapon` (H-1634) |
 | `equipped.csv` | `t`, `player`, `slot` (`primary_weapon`, `secondary_weapon`, `gadget_launcher`, or empty for anything else), `slot_code` of the game |
+
+The hit of `wounds.csv` and `kill_details.csv` is what the game keeps in the
+animation of the player who is hit (Y11S1, Y11S2, Y11S3). `zone`: `1` and `17` head,
+`2` to `7` arms, `8` upper torso, `9` lower torso, `10` pelvis, `11` and `12` thighs,
+`13` and `14` lower legs, `15` and `16` feet; `region` names it. `side`: where the hit
+comes from, seen from the player hit: `front`, `back`, `left`, `right`, or
+`gadget_blast`. `damage_class`: `ar`, `smg`, `lmg`, `dmr`, `pistol`, `shotgun`,
+`machine_pistol`, `explosive`, `melee` (a melee kill) or `other`.
 
 An object in `objects.csv` exists in the game, but it is not always visible or used:
 the game creates many of them in advance. Objects that are part of the map are left
@@ -218,7 +245,9 @@ to Brava. `owners.csv` has the first owner and the time of the change. Most name
 The tables from `object_states.csv` down are `probable`. They start from what the game
 file says, but three things are deduced: the `player` of a shot is the nearest living
 player to its start (less than 2.5 m, otherwise empty), the `kind` of an effect comes
-from the events seen at the same time, and `broken` comes from the shape of the update.
+from the events seen at the same time, and `broken` comes from the shape of the update:
+a barricade is `broken` when it falls whole (a row of `technique/collapses.csv`), also when
+the same update makes holes.
 The game writes traces while a weapon fires, not one per bullet: we keep one per weapon
 every 0.1 s, so do not count bullets with `shots.csv`, use `inventory.csv`. `-hz` also
 limits the rows of a moving object. Original damage of the map (first second) is left
@@ -233,7 +262,22 @@ Many ids of the game are object UIDs. The export names some of them with the lis
 `format/uids.csv` (H-1100 to H-1104 in the [registry](../data/HYPOTHESES.md)). Named this
 way: the loadout in `players.csv`, weapons, gadgets and weapon attachments in
 `objects.name`, and the source of the holes (`holes.source`, `hits.source`). `round.json`
-gives them the confidence `probable`. The list is from 2024 and keeps only objects seen
+gives them the confidence `probable`. Where the list has an internal name, every file
+writes the name the game shows instead (H-1641): `SHEET CHARGE` → `Breach Charge`,
+`SECONDARY HARD BREACHER` → `Hard Breach Charge`, `EXTENDABLE SHIELD` → `Le Roc Shield`,
+`NAV BOOST` → `Remah Dash`, `DP28` → `DP27`, `57 USG` → `5.7 USG`, `KULAKOV` →
+`Shumikha Launcher`.
+
+**One name per object.** A weapon, gadget or item has one name in the whole export,
+the name the game shows with its writing (`Bearing 9`, `Volcán Canister`,
+`S.E.L.M.A. Aqua Breacher`, `Mag-NET System`, `Nitro Cell`), whether the name comes
+from the list (`BEARING 9`, `Selma`, `NITRO CELL (MUTE)`), from a catalogue of this
+project (`Volcan Canister`, `Mag-NET`, `Surya Laser Gate`) or from the deduced names.
+The table of the writings and their game name is `cmd/recexport/game_names.csv`; it
+applies to the columns that name a weapon, a gadget or an item (`weapon`, `item`,
+`gadget`, the loadout columns of `players.csv`, `objects.name`). Dokkaebi's ability keeps
+its name by season (`Logic Bomb` until Y11S1, `Jegeo Payload` from Y11S2), as does Doc's.
+The list is from 2024 and keeps only objects seen
 in at least two matches: weapons and gadgets added later have no name. On 79 Y11S1 and
 30 Y11S3 rounds, 50 to 60 % of the weapons and 35 to 41 % of the gadgets of the loadout
 get a name, and 97 % of the holes.
@@ -292,7 +336,7 @@ another season they can be wrong, or empty.
 - **`effects.object` and `effects.player`**: for an effect of a known `kind`, the
   object that leaves the world from 1.5 s before to 2.5 s after the start of the
   effect, less than 2 m from it, and the owner of that object. If there are several,
-  the nearest wins, an object with an owner first and Wamai's Mag-NET last: it pulls a
+  the nearest wins, an object with an owner first and Wamai's Mag-NET System last: it pulls a
   grenade or Grim's capsule to it, but the cause is the projectile. A grenade destroyed
   by Jäger's ADS makes no effect, so it is the source of none. On 79 Y11S1 rounds and
   646 rounds of competition (Y11S1 to Y11S3): gas 557 of 557 to Smoke, swarm 621 of
@@ -372,7 +416,7 @@ another season they can be wrong, or empty.
     `revive` event gives no reviver.
   - `finka`: Finka's boost, a gain of more than 1 on two players or more of her side less
     than 0.1 s apart.
-  - `kona`: a gain of 20 less than 2.5 m from a Kona Station, then the gains of 1 that
+  - `kona`: a gain of 20 less than 2.5 m from a Kóna Station, then the gains of 1 that
     follow every 0.3 s.
   - `doc`: a gain up to `max_health` + 20 that is none of these, with Doc in the side
     (his stim before Y11S4).
@@ -450,8 +494,15 @@ saw in the game at that time. If you know the right name of an id, tell us too.
 By default, the files contain no player name, account id, team name, date or source
 file name. With `-with-identity`, each round folder also gets `identity.json`: the
 name, account id and profile id of `P1`…, the team names, the date, the match id and
-who recorded the replay. The other files do not change. This is personal data of
-every player: keep it for yourself, and delete these files before you share.
+who recorded the replay, and the skin, attachment finish and charm of each weapon
+(`weapon_cosmetics`: `weapon_object` of `weapons.csv`, `player`, `weapon_id`,
+`skin_id`, `attachment_skin_id`, `charm_id`). The look of a player's weapons is
+almost always a combination of his own and stays the same from match to match, so
+it would let anyone follow a player across matches: it is never in the CSV files. A
+weapon charm is also an object of its own in `technique/objects.csv`; its `type_id` is
+left empty there.
+The other files do not change. This is personal data of every player: keep it for
+yourself, and delete these files before you share.
 
 The terminal does show file names, which contain the date, so be careful when you
 share a screenshot. Someone who was in the match can still recognise it from the

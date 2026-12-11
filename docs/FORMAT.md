@@ -468,6 +468,7 @@ Pass 2:
 | `+0x050`, `+0x088`, `+0x298`, `+0x29C` | ≠ 0 only for Blackbeard, Blitz, Buck, IQ, Nomad | probable (H-226) |
 | `+0x0A4`, `+0x0A8`, `+0x220`, `+0x230` | ≠ 0 only in attack (28 operators) | probable (H-226) |
 | `+0x078` | object in hand (1, 2, 3, 4, 9, 0xB) | probable (H-226) |
+| `+0x118` | melee word: 0 outside a blow; 5, 6 or 7 during a knife, punch, kunai, shield or hammer blow (0.84 s; hammer 1.5 s), contact 0.25 s after it turns non-zero (hammer 0.55 s). Same word at `+0x114` in Y11S2 (`0x93FD52AC`) and `+0x120` in Y11S3 (`0x2405010A`). 4 557 / 4 570 blows of the destruction data (melee, punch, sledgehammer causes) and 12 / 12 melee kills on 725 Y11S1 to Y11S3 rounds; blind (357 Y11S3 rounds): 2 191 / 2 192 melee hits explained by a blow | validated (H-1620, H-1621) |
 | `+0x08C`, `+0x098`, `+0x0CC` | name hashes `Undefined`, `Started`, `Finished` `0x5F39C96A`, `Intro`, `Outro` `0xD39CCF1A` | names probable (H-116); **not a round state**: `+0x098` cycles Undefined → Started → Finished → Undefined in ≈ 5 s mid-round (63 changes) |
 
 - Weapon block `0xAA075363` (H-228, probable, strong): `+0x00` = 0x10 and
@@ -1605,3 +1606,58 @@ by `DetectAnimBlob`.
   interrupted revive writes no event. `PlayerLifeState` 3 → 2 alone is not a revive: it
   was also seen once 0.03 s before a death.
 - **SPAWN of a player**: the asset id identifies the operator (`OperatorSpawnAssets`).
+
+## Combat, weapons and world for `recexport` (H-1600..H-1671)
+
+Parsers changed in `format/` by this pass. Evidence and blind checks: H-1600..H-1611,
+H-1630..H-1641 and H-1660..H-1671 in `data/HYPOTHESES.md`.
+
+**Last hit in the player animation table** (`DecodeLastHit`, `DecodeDeathReaction`).
+Y11S2 (`0x93FD52AC`) now reads like Y11S3: damage class `+44`, side `+56`, zone `+60`
+(Y11S1 and Y11S4: `+48`, `+60`, `+64`). Y11S2 death marker: `+16` = 256 with the
+locomotion word `+68` = 6. The words change at a loss of health; a loss with no change
+repeats the previous hit. Zones: 1 and 17 head, 2 to 7 arms, 8 to 10 torso and pelvis,
+11 to 16 legs. Side: 1 front, 2 back, 3 left, 4 right, 6 blast.
+
+**Correction to Pass 6**: the class word `+428` is not one value per weapon (84 of 105
+weapons have several values on the blind rounds). Its meaning is unknown; `recexport`
+writes it as a raw code.
+
+**Weapon in hand** (`IsWeaponChain`, `DecodeWeaponUpdate`, `format/weapons.go`). An
+entity whose SPAWN chain ends with `ClassWeapon`, with only `F7D56BD9` (12 B),
+`24A9CE56` (lists) and `B2133B51` (P packet) before it. A `0x60` update reads with the
+H-500 dispatch: transform, the 12-byte group, the lists, the P packet (weapon block),
+then the weapon D group (`F8017953`), which ends the record. The D group is tried with
+the Y11S3+ tag sizes first, then with the older ones. Tag `0x0A` of the D group:
+
+| Field | Type | Meaning |
+|---|---|---|
+| flags | u16 | `0x1000`: four u64 ids follow |
+| ids | 4 × u64 | only when `flags & 0x1000` |
+| code | u32 | 0 = one round fired |
+| | u32 | unknown |
+| seconds | f32 | with code 0: time between two rounds (60 / rate of fire); the shortest time allowed for a weapon not fired in automatic mode |
+
+The holder of a weapon is the player whose pawn reference is followed by the weapon's
+own reference in one of its updates (H-1632).
+
+**Player SPAWN table**: key `0x3FAFE46C` (category `0x0A`) is the weapon that fires
+the operator's ability (`SlotGadgetWeapon`), 0 for operators without one (H-1639).
+
+**RealBlast hole group** (`RealBlastHole.SourceRef`). At `+33` of each group header
+(68 bytes before the hole-count sentinel) is the entity reference of what dealt the
+damage: a player's pawn, or a grenade, charge or BU-GI, which may have just left the
+world. A u32 0 follows 8 bytes later, then the source UID at `+49` (H-1666). A group
+whose first byte is `0xFE` instead of a header (`Collapsed`) is a part of the entity
+that falls whole: a piece of a map panel, a barricade or a reinforcement (H-1668).
+
+**No hole size.** The FXChannel parameter `0x4AB8E3F1` (kind 3) on the debris effect of
+an impact is a vector of 4 bytes on a 1/255 lattice, constant for a class of material,
+whatever the weapon and the distance: it is not a size. A hole has only its source
+class and its `scale`, which falls in steps with the shooter's distance (H-1669).
+
+**Animation lists of a player update** (`PlayerAnimLists`, `format/anim.go`): the lists
+group L (H-203) of player updates holds the animation graph states. A melee blow shows
+as state `07 75F94D30` in slot `0x0B`, or two nodes `0B 75FC5A8B` with state
+`07 B675F36C` in slot `0x02` (0.80 s). It misses many blows (Skopós, shields, some
+players): `recexport` uses the melee word above instead (H-1624, not exported).

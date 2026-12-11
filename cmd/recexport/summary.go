@@ -168,6 +168,7 @@ func (s *summary) sheets() []sheet {
 
 // write puts the tables, their workbook (if xlsx) and README.txt in dir.
 func (s *summary) write(dir string, xlsx bool) error {
+	useGameNames(s.sheets())
 	for _, sh := range s.sheets() {
 		if err := writeCSV(filepath.Join(dir, sh.name+".csv"), sh.rows); err != nil {
 			return err

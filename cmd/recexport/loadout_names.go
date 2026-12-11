@@ -27,6 +27,7 @@ const levelList = "list"
 
 type loadoutName struct {
 	name, level string
+	operator    string // the operator the id was deduced for
 	from, to    string // seasons, "" = no limit
 }
 
@@ -49,7 +50,7 @@ func loadLoadoutNames() {
 	}
 	for _, r := range rows[1:] {
 		k := r[0] + "/" + r[1]
-		loadoutNames[k] = append(loadoutNames[k], loadoutName{name: r[2], level: r[3], from: r[5], to: r[6]})
+		loadoutNames[k] = append(loadoutNames[k], loadoutName{name: r[2], level: r[3], operator: r[4], from: r[5], to: r[6]})
 	}
 }
 

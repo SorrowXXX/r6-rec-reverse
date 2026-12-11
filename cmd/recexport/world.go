@@ -93,6 +93,7 @@ type entity struct {
 	mapCam  *mapCamera
 	from    float64 // creation and removal times
 	to      float64
+	weapon  *weaponTrack // a weapon in hand, equipment.go
 }
 
 func (e *entity) state() string {
@@ -160,6 +161,7 @@ func (b *builder) world(hz float64) {
 			byPawn[p.pawn] = p
 		}
 	}
+	b.bodyFrames = map[string][]bodyFrame{}
 	deadAt := map[string]float64{}
 	for _, e := range b.events {
 		if e.kind == "death" {
@@ -205,7 +207,11 @@ func (b *builder) world(hz float64) {
 	playerPos := map[string]vec{}
 	posture := map[string]string{}
 	actions := map[string]string{}
+	mode := map[*player][2]uint32{} // weapon class and fire mode of the player block
 	created := 0
+	// The character of each player's pawn: Skopós's second body has the same
+	// character and the player class, and is no pawn.
+	characters := map[uint64][]string{}
 
 	flush := func(e *entity) {
 		if e.pending {
@@ -273,12 +279,26 @@ func (b *builder) world(hz float64) {
 			}
 			if p := byPawn[r.Ref]; p != nil {
 				playerPos[p.label] = e.pos
+				characters[e.uid] = append(characters[e.uid], p.label)
 				return
+			}
+			if a, ok := format.DecodeWeaponAttachments(r.Payload); ok {
+				for _, c := range []uint64{a.WeaponSkinUID, a.AttachmentFinishUID, a.CharmUID} {
+					if c != 0 {
+						b.cosmeticIDs[c] = true
+					}
+				}
 			}
 			if contentID(e.uid) != "" {
 				// Same order as objects().
 				created++
 				e.label = fmt.Sprintf("O%d", created)
+				if format.IsWeaponChain(h.Components) {
+					w := &weaponTrack{label: e.label, ref: r.Ref, uid: e.uid, from: t, state: -1, intervals: map[float32]int{}, modes: map[[2]uint32]int{}}
+					w.att, w.hasAtt = format.DecodeWeaponAttachments(r.Payload)
+					e.weapon = w
+					b.weapons = append(b.weapons, w)
+				}
 			}
 			track(e, t)
 			return
@@ -308,6 +328,12 @@ func (b *builder) world(hz float64) {
 			if okX && x.HasPos {
 				playerPos[p.label] = toVec(x.Pos)
 			}
+			if okX && x.HasQuat {
+				fs := b.bodyFrames[p.label]
+				if f := frameOf(x.Quat); len(fs) == 0 || fs[len(fs)-1].frame != f {
+					b.bodyFrames[p.label] = append(fs, bodyFrame{t, f})
+				}
+			}
 			blob, _, hasBlob := format.DetectAnimBlob(r.Payload)
 			var st *format.PlayerStates
 			if hasBlob {
@@ -324,7 +350,13 @@ func (b *builder) world(hz float64) {
 				}
 			}
 			if hasBlob {
+				b.recordHit(p.label, t, blob)
+				pp, has := playerPos[p.label]
+				b.recordMelee(p.label, t, blob, pp, has, false)
 				if a, ok := format.DecodePlayerActions(blob); ok {
+					if a.WeaponClass != 0 {
+						mode[p] = [2]uint32{a.WeaponClass, a.FireMode}
+					}
 					row := append(actionRow(p.label, a), actionStates(st)...)
 					if k := fmt.Sprint(row); actions[p.label] != k {
 						actions[p.label] = k
@@ -333,6 +365,17 @@ func (b *builder) world(hz float64) {
 				}
 			}
 			return
+		}
+		if e.class == format.ClassPlayerHash {
+			if c := characters[e.uid]; len(c) == 1 {
+				if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
+					pos, has := e.pos, e.hasPos
+					if okX && x.HasPos {
+						pos, has = toVec(x.Pos), true
+					}
+					b.recordMelee(c[0], t, blob, pos, has, true)
+				}
+			}
 		}
 		if okX {
 			if x.Attach {
@@ -358,11 +401,26 @@ func (b *builder) world(hz float64) {
 		if barricade && t > originalDamage && isPanelRemoved(r.Payload) {
 			e.broken = true
 		}
+		if e.uid == format.RappelRopeArchetype && e.label != "" {
+			b.readRope(t, e.label, r.Payload)
+		}
+		if e.uid == format.DefuserArchetype && e.free && e.label != "" {
+			u := defuserUpdate{t: t, object: e.label, carrier: findOwner(r.Payload)}
+			if okX {
+				u.detach, u.hasPos, u.pos, u.flag = x.Detach, x.HasPos, toVec(x.Pos), x.HasFlag && x.Flag == 1
+			}
+			if u.carrier != "" || u.detach || u.hasPos {
+				b.defuserLog = append(b.defuserLog, u)
+			}
+		}
 		if e.label != "" && e.uid != format.DefuserArchetype {
 			if l := findOwner(r.Payload); l != "" && l != e.owner {
 				e.owner = l
 				add("owners.csv", num(t), e.label, l)
 			}
+		}
+		if e.weapon != nil {
+			b.weaponUpdate(e.weapon, t, r.Payload, e.base.Components, byPawn, mode)
 		}
 		if e.class == format.ClassWeapon {
 			for _, ray := range format.DecodeBulletRays(r.Payload) {
@@ -387,7 +445,8 @@ func (b *builder) world(hz float64) {
 						who, best = l, d
 					}
 				}
-				add("shots.csv", append(append([]string{num(t), who, e.label}, o.cells()...), end.cells()...)...)
+				row := append(append([]string{num(t), who, e.label}, o.cells()...), end.cells()...)
+				add("shots.csv", append(row, b.shotCells(e.weapon, e.uid, who, ray)...)...)
 			}
 		}
 		if t > originalDamage {
@@ -406,10 +465,23 @@ func (b *builder) world(hz float64) {
 				if e.uid == 0 {
 					q, at = e.base.Quat, toVec(e.base.Pos)
 				}
-				hs, _ := format.DecodeRealBlastHoles(r.Payload)
+				u, _ := format.DecodeRealBlast(r.Payload)
+				hs := u.Holes
 				panel := ""
-				if e.uid == 0 && len(hs) > 0 {
+				if e.uid == 0 && (len(hs) > 0 || u.Collapsed) {
 					panel = panelOf(e)
+				}
+				if u.Collapsed {
+					// A part of the panel or the whole object falls (H-1668).
+					where := at
+					if e.uid == 0 {
+						where = toVec(e.base.Pos)
+					}
+					add("collapses.csv", append([]string{num(t), on, e.label, panel}, where.cells()...)...)
+					if barricade {
+						// The barricade falls, also when the update has holes too.
+						e.broken = true
+					}
 				}
 				for _, h := range hs {
 					p, d := rotate(q, h.Pos), rotate(q, h.Dir)
@@ -417,6 +489,15 @@ func (b *builder) world(hz float64) {
 						p[i] += at[i]
 					}
 					add("holes.csv", append(append(append([]string{num(t)}, p.cells()...), d.cells()...), on, e.label, contentID(h.SrcUID), panel)...)
+					who, by := "", ""
+					if p := byPawn[h.SourceRef]; p != nil {
+						who = p.label
+					} else if hs := history[h.SourceRef]; len(hs) > 0 && hs[len(hs)-1].label != "" {
+						// The grenade or charge can leave the world just before.
+						s := hs[len(hs)-1]
+						who, by = s.owner, s.label
+					}
+					b.holeExtra = append(b.holeExtra, []string{who, by, strconv.FormatUint(uint64(h.HoleType), 10), num(roundTo(float64(h.Scale), 1000)), num(float64(h.RBFlag))})
 				}
 			}
 		}
@@ -530,6 +611,28 @@ func (b *builder) effects() {
 	}
 }
 
+// decalKinds names the decal types (H-1662) from what is near them on 126
+// Y11S1 and Y11S3 rounds: 2 is a bullet hole (49 % less than 0.3 m from the end
+// of a shot), 3 blood (65 % less than 4 m from a player who loses health 0 to
+// 0.5 s before, 9 % for type 2), 6 a trail of blood (on the floor, 88 % less
+// than 1 m from a downed player). Types 88, 92, 93 and 104 are not named.
+var decalKinds = map[uint32]string{2: "bullet", 3: "blood", 6: "blood_trail"}
+
+// surfaceOf names the surface of a mark from its normal: floor when it points
+// up, ceiling when it points down, else wall; empty when it is not a unit vector.
+func surfaceOf(n vec) string {
+	l := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])
+	switch {
+	case math.Abs(l-1) > 0.01:
+		return ""
+	case n[2] > 0.7:
+		return "floor"
+	case n[2] < -0.7:
+		return "ceiling"
+	}
+	return "wall"
+}
+
 func (b *builder) pingsAndImpacts() {
 	byPawn := map[uint64]string{}
 	for _, p := range b.players {
@@ -544,6 +647,8 @@ func (b *builder) pingsAndImpacts() {
 			pos   [3]float32
 		}
 		seen := map[key]bool{}
+		marked := map[uint64][]int{} // marked entity -> rows of pings.csv
+		cleared := map[uint64][]float64{}
 		for _, en := range s.Entries {
 			if en.Len == 0 {
 				continue
@@ -555,9 +660,33 @@ func (b *builder) pingsAndImpacts() {
 				continue
 			}
 			for _, p := range m.Pings { // the list is sent again at each change
+				if p.Flag != 0 && p.TargetRef != 0 && p.Cleared {
+					cleared[p.TargetRef] = append(cleared[p.TargetRef], t)
+				}
 				if k := (key{p.OwnerID, p.Pos}); !p.Cleared && !seen[k] {
 					seen[k] = true
-					b.table("pings.csv", append([]string{num(t), b.labelOf(p.OwnerID), p.KindName()}, toVec(p.Pos).cells()...))
+					target := ""
+					if p.Flag != 0 {
+						target = byPawn[p.TargetRef]
+						if target != "" {
+							marked[p.TargetRef] = append(marked[p.TargetRef], len(b.worldRows["pings.csv"]))
+						}
+					}
+					b.table("pings.csv", append(append([]string{num(t), b.labelOf(p.OwnerID), p.KindName()}, toVec(p.Pos).cells()...), target, ""))
+				}
+			}
+		}
+		// A mark on a player is removed by a record of the same entity at (0, 0, 0)
+		// (H-1663).
+		rows := b.worldRows["pings.csv"]
+		for ref, idx := range marked {
+			for _, i := range idx {
+				t := fnum(rows[i][0])
+				for _, c := range cleared[ref] {
+					if c >= t {
+						rows[i][7] = num(c)
+						break
+					}
 				}
 			}
 		}
@@ -577,7 +706,9 @@ func (b *builder) pingsAndImpacts() {
 				continue
 			}
 			for _, x := range d.Decals {
-				b.table("impacts.csv", append(append([]string{num(t)}, toVec(x.Pos).cells()...), byPawn[x.SurfaceUID]))
+				n := toVec(x.Normal)
+				row := append(append([]string{num(t)}, toVec(x.Pos).cells()...), byPawn[x.SurfaceUID], strconv.FormatUint(uint64(x.DecalType), 10), decalKinds[x.DecalType])
+				b.table("impacts.csv", append(append(row, num(roundTo(n[0], 1000)), num(roundTo(n[1], 1000)), num(roundTo(n[2], 1000))), surfaceOf(n)))
 			}
 		}
 	}
@@ -611,21 +742,27 @@ func (b *builder) inventory() {
 			continue
 		}
 		found++
+		p := b.playerByLabel(l)
 		for _, s := range v.Stocks {
+			slot := p.slotName(s.Slot)
+			if p != nil {
+				p.noteStart(slot, s)
+			}
 			if t, ok := b.seconds(s.Tick); ok {
-				b.table("inventory.csv", []string{num(t), l, s.Slot, count(s.Count), count(s.Reserve), count(s.Max)})
+				b.table("inventory.csv", []string{num(t), l, slot, count(s.Count), count(s.Reserve), count(s.Max)})
 			}
 		}
 		for _, r := range v.Reloads {
 			t0, ok0 := b.seconds(r.StartTick)
 			t1, ok1 := b.seconds(r.EndTick)
 			if ok0 && ok1 {
-				b.table("reloads.csv", []string{num(t0), num(t1), l, r.Slot})
+				slot := p.slotName(r.Slot)
+				b.table("reloads.csv", append([]string{num(t0), num(t1), l, slot}, b.reloadCells(p, slot, r, v.Stocks)...))
 			}
 		}
 		for _, e := range v.Equipped {
 			if t, ok := b.seconds(e.Tick); ok {
-				b.table("equipped.csv", []string{num(t), l, slots[e.Slot], strconv.Itoa(e.Slot)})
+				b.table("equipped.csv", []string{num(t), l, p.slotName(slots[e.Slot]), strconv.Itoa(e.Slot)})
 			}
 		}
 	}
@@ -636,23 +773,34 @@ func (b *builder) inventory() {
 
 // worldHeaders lists the tables of this file. Each one is written even if empty.
 var worldHeaders = map[string][]string{
-	"object_states.csv": {"t", "object", "state", "placed", "x", "y", "z", "yaw"},
-	"shots.csv":         {"t", "player", "weapon_object", "x", "y", "z", "end_x", "end_y", "end_z"},
-	"holes.csv":         {"t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "on", "object", "source_id", "panel", "hit", "source"},
-	"hits.csv":          {"hit", "t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "surface", "through", "cause", "holes", "width", "on", "object", "source"},
-	"owners.csv":        {"t", "object", "player"},
-	"panels.csv":        {"panel", "x", "y", "z", "normal_x", "normal_y", "normal_z"},
-	"map_states.csv":    {"t", "x", "y", "z", "yaw", "state", "panel"},
-	"posture.csv":       {"t", "player", "stance", "lean", "ads", "gait", "movement", "ladder", "crawling"},
-	"actions.csv":       {"t", "player", "action", "phase", "item_id", "item", "ability_ammo", "ability_charge", "tablet"},
-	"watching.csv":      {"t", "player", "object", "x", "y", "z"},
-	"effects.csv":       {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player"},
-	"effect_points.csv": {"t", "effect", "x", "y", "z"},
-	"pings.csv":         {"t", "player", "kind", "x", "y", "z"},
-	"impacts.csv":       {"t", "x", "y", "z", "target"},
-	"inventory.csv":     {"t", "player", "slot", "count", "reserve", "max"},
-	"reloads.csv":       {"t", "t_end", "player", "slot"},
-	"equipped.csv":      {"t", "player", "slot", "slot_code"},
+	"object_states.csv":    {"t", "object", "state", "placed", "x", "y", "z", "yaw"},
+	"shots.csv":            {"t", "player", "weapon_object", "x", "y", "z", "end_x", "end_y", "end_z", "dir_x", "dir_y", "dir_z", "range", "weapon_id", "weapon", "slot"},
+	"holes.csv":            {"t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "on", "object", "source_id", "panel", "hit", "source", "player", "by", "type", "scale", "flag"},
+	"hits.csv":             {"hit", "t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "surface", "through", "cause", "holes", "width", "on", "object", "source", "player"},
+	"owners.csv":           {"t", "object", "player"},
+	"panels.csv":           {"panel", "x", "y", "z", "normal_x", "normal_y", "normal_z"},
+	"map_states.csv":       {"t", "x", "y", "z", "yaw", "state", "panel"},
+	"posture.csv":          {"t", "player", "stance", "lean", "ads", "gait", "movement", "ladder", "crawling"},
+	"actions.csv":          {"t", "player", "action", "phase", "item_id", "item", "ability_ammo", "ability_charge", "tablet"},
+	"watching.csv":         {"t", "player", "object", "x", "y", "z"},
+	"effects.csv":          {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player"},
+	"effect_points.csv":    {"t", "effect", "x", "y", "z"},
+	"pings.csv":            {"t", "player", "kind", "x", "y", "z", "target", "t_cleared"},
+	"impacts.csv":          {"t", "x", "y", "z", "target", "type_code", "kind", "normal_x", "normal_y", "normal_z", "surface"},
+	"inventory.csv":        {"t", "player", "slot", "count", "reserve", "max"},
+	"reloads.csv":          {"t", "t_end", "player", "slot", "before", "after", "magazine", "refilled", "weapon_id", "weapon"},
+	"equipped.csv":         {"t", "player", "slot", "slot_code"},
+	"weapons.csv":          weaponHeader,
+	"weapon_states.csv":    {"t", "player", "weapon_object", "state", "code"},
+	"defuser_carriers.csv": {"t", "t_end", "player", "end", "x", "y", "z", "rest_x", "rest_y", "rest_z"},
+	"rappels.csv":          {"t", "t_end", "player", "rope", "anchor_x", "anchor_y", "anchor_z", "outward_x", "outward_y", "min_z", "max_z", "head_down_s", "end", "rope_distance"},
+	"blasts.csv":           {"t", "effect", "gadget", "destroys", "player", "player_by", "x", "y", "z", "surface", "hits"},
+	"collapses.csv":        {"t", "on", "object", "panel", "x", "y", "z"},
+	"openings.csv":         {"opening", "hit", "t", "t_end", "x", "y", "z", "holes", "floor", "width", "height", "area", "bottom", "top", "class", "crossed"},
+	"crossings.csv":        {"t", "player", "hit", "x", "y", "z", "rise", "stance", "way"},
+	"defuser_actions.csv":  {"t", "t_end", "player", "action", "result", "seconds_left", "x", "y", "z"},
+	"melee.csv": {"t", "clock", "player", "kind", "t_hit", "x", "y", "z", "yaw", "pitch",
+		"target", "target_player", "object", "hit", "hit_x", "hit_y", "hit_z", "holes", "through"},
 }
 
 // table adds a row to a table of worldHeaders.
@@ -694,7 +842,11 @@ func actionRow(player string, a format.PlayerActions) []string {
 	if a.ItemID != 0 {
 		id = strconv.Itoa(int(a.ItemID))
 	}
-	return []string{player, action, phase, id, format.ItemNames[a.ItemID].Name}
+	name := format.ItemNames[a.ItemID].Name
+	if name == "" {
+		name = abilityItems[a.ItemID]
+	}
+	return []string{player, action, phase, id, name}
 }
 
 // postureStates gives the ladder and crawling columns of posture.csv from the

@@ -196,8 +196,11 @@ func DetectAnimBlob(pay []byte) (blob []byte, schema AnimSchema, ok bool) {
 }
 
 // HitInfo holds the last-hit telemetry latched in a player animation blob on
-// both non-lethal hits and fatal hits (Y11S1 0x42D554AB, Y11S3 0x2405010A,
-// Y11S4 0x1DA01F18).
+// both non-lethal hits and fatal hits (Y11S1 0x42D554AB, Y11S2 0x93FD52AC,
+// Y11S3 0x2405010A, Y11S4 0x1DA01F18). The words change at a loss of health:
+// within 0.15 s of 1 344 of 1 427 losses (Y11S1) and 906 of 977 (Y11S3) that
+// have a change within 1 s; most other losses repeat the previous hit (same
+// damage less than 2 s after it: 255 of 349 Y11S1, 213 of 268 Y11S3).
 //
 // DamageType: 0=ar, 1=smg, 2=lmg, 3=dmr, 4=pistol, 5=shotgun, 6=machine_pistol, 9=explosive.
 // HitSide: 1=front, 2=back, 3=left, 4=right, 6=gadget_blast (verified against incoming bullet rays).
@@ -289,7 +292,7 @@ func (h HitInfo) IsHead() bool { return h.HitZone == 1 || h.HitZone == 17 }
 
 // DecodeLastHit extracts the latched last-hit words (DamageType, HitSide, HitZone)
 // from a player animation blob starting at schemaHash. Supports Y11S1 (0x42D554AB),
-// Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18). Returns ok=false when no hit has
+// Y11S2 (0x93FD52AC), Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18). Returns ok=false when no hit has
 // been recorded yet (HitZone == 0 && HitSide == 0).
 func DecodeLastHit(blob []byte) (HitInfo, bool) {
 	if len(blob) < 68 {
@@ -299,7 +302,7 @@ func DecodeLastHit(blob []byte) (HitInfo, bool) {
 	switch binary.LittleEndian.Uint32(blob[:4]) {
 	case 0x42D554AB, 0x1DA01F18:
 		offDmg, offSide, offZone = 48, 60, 64
-	case 0x2405010A:
+	case 0x2405010A, 0x93FD52AC:
 		offDmg, offSide, offZone = 44, 56, 60
 	default:
 		return HitInfo{}, false
@@ -345,7 +348,12 @@ func DecodeY11S3DeathReaction(blob []byte) (DeathReaction, bool) {
 }
 
 // DecodeDeathReaction extracts death-graph hit inputs across Y11S1 (0x42D554AB),
-// Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18) when the death marker is set.
+// Y11S2 (0x93FD52AC), Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18) when the death
+// marker is set. The marker is set on the update of the kill tick (564 of 567
+// Y11S1, 396 of 396 Y11S2 and 335 of 336 Y11S3 kills; the others 0.1 s later),
+// and HitZone in {1, 17} matches the kill's headshot flag 562 of 567 (Y11S1),
+// 392 of 396 (Y11S2) and 334 of 336 (Y11S3); the misses are shotgun and
+// explosive kills.
 func DecodeDeathReaction(blob []byte) (DeathReaction, bool) {
 	if len(blob) < 68 {
 		return DeathReaction{}, false
@@ -353,6 +361,17 @@ func DecodeDeathReaction(blob []byte) (DeathReaction, bool) {
 	switch binary.LittleEndian.Uint32(blob[:4]) {
 	case 0x2405010A:
 		return DecodeY11S3DeathReaction(blob)
+	case 0x93FD52AC:
+		// Same words as Y11S3; locomotion at +68 (6 = dead).
+		if len(blob) < 72 || binary.LittleEndian.Uint32(blob[68:]) != 6 || binary.LittleEndian.Uint32(blob[16:]) != 256 {
+			return DeathReaction{}, false
+		}
+		return DeathReaction{
+			Posture:    binary.LittleEndian.Uint32(blob[32:]),
+			DamageType: binary.LittleEndian.Uint32(blob[44:]),
+			HitSide:    binary.LittleEndian.Uint32(blob[56:]),
+			HitZone:    binary.LittleEndian.Uint32(blob[60:]),
+		}, true
 	case 0x42D554AB, 0x1DA01F18:
 		if binary.LittleEndian.Uint32(blob[8:]) == 0 {
 			return DeathReaction{}, false
@@ -416,14 +435,17 @@ func IsReinforcing(blob []byte) (durSec float32, ok bool) {
 // RealBlastHole is one 40-byte node-local destruction hole record inside a
 // multi-group RealBlast update packet.
 type RealBlastHole struct {
-	SrcUID   uint64     // Forge destruction-input UID (+49 in group header)
-	Pos      [3]float32 // node-local XYZ
-	RBFlag   float32    // 0.0 or 1.0
-	Dir      [3]float32 // unit ray / normal direction
-	HoleType uint32     // low 10 bits (& 0x3FF) index attached decor piece
-	Scale    float32
-	HasRot   bool
-	CutRot   [9]float32 // non-identity 3x3 cut orientation matrix (+65 in group header)
+	SrcUID uint64 // Forge destruction-input UID (+49 in group header)
+	// SourceRef is the entity reference of what dealt the damage (+33 in the
+	// group header, H-1666): a character (the player) or a gadget; 0 when none.
+	SourceRef uint64
+	Pos       [3]float32 // node-local XYZ
+	RBFlag    float32    // 0.0 or 1.0
+	Dir       [3]float32 // unit ray / normal direction
+	HoleType  uint32     // low 10 bits (& 0x3FF) index attached decor piece
+	Scale     float32
+	HasRot    bool
+	CutRot    [9]float32 // non-identity 3x3 cut orientation matrix (+65 in group header)
 }
 
 // RealBlastUpdate holds all decoded holes and full-destruction collapse flags
@@ -489,6 +511,7 @@ func DecodeRealBlast(pay []byte) (RealBlastUpdate, bool) {
 				}
 				n := int(nU)
 				srcUID := binary.LittleEndian.Uint64(pay[s-52:])
+				srcRef := binary.LittleEndian.Uint64(pay[s-68:])
 				if srcUID < 0x10000 || srcUID >= (1<<40) {
 					ok = false
 					break
@@ -525,13 +548,14 @@ func DecodeRealBlast(pay []byte) (RealBlastUpdate, bool) {
 					}
 					if math.Abs(float64(hx)) <= 60 && math.Abs(float64(hy)) <= 60 && math.Abs(float64(hz)) <= 60 {
 						h := RealBlastHole{
-							SrcUID:   srcUID,
-							Pos:      [3]float32{hx, hy, hz},
-							RBFlag:   rbFlag,
-							Dir:      [3]float32{rdx, rdy, rdz},
-							HoleType: htype,
-							Scale:    hscale,
-							HasRot:   hasRot,
+							SrcUID:    srcUID,
+							SourceRef: srcRef,
+							Pos:       [3]float32{hx, hy, hz},
+							RBFlag:    rbFlag,
+							Dir:       [3]float32{rdx, rdy, rdz},
+							HoleType:  htype,
+							Scale:     hscale,
+							HasRot:    hasRot,
 						}
 						if hasRot {
 							h.CutRot = rot

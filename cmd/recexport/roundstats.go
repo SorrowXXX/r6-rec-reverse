@@ -76,7 +76,16 @@ const maxShotDrop = 10
 // the falls of the count of inventory.csv, except during a reload (taking the
 // magazine out also lowers the count) and except falls of more than 10 (H-1508).
 func (r *round) bulletsFired() map[string]int {
-	type key struct{ player, slot string }
+	out := map[string]int{}
+	for k, n := range r.ammoSpentBySlot() {
+		out[k[0]] += n
+	}
+	return out
+}
+
+// ammoSpentBySlot is bulletsFired for each player and weapon slot.
+func (r *round) ammoSpentBySlot() map[[2]string]int {
+	type key = [2]string // player, slot
 	reloads := map[key][][2]float64{}
 	for _, x := range r.worldRows["reloads.csv"] { // t, t_end, player, slot
 		end := math.Inf(1)
@@ -86,7 +95,7 @@ func (r *round) bulletsFired() map[string]int {
 		k := key{x[2], x[3]}
 		reloads[k] = append(reloads[k], [2]float64{fnum(x[0]), end})
 	}
-	out := map[string]int{}
+	out := map[key]int{}
 	last := map[key]int{}
 	for _, x := range r.worldRows["inventory.csv"] { // t, player, slot, count, reserve, max
 		if x[2] != "primary_weapon" && x[2] != "secondary_weapon" {
@@ -111,7 +120,7 @@ func (r *round) bulletsFired() map[string]int {
 			}
 		}
 		if !reloading {
-			out[x[1]] += prev - n
+			out[k] += prev - n
 		}
 	}
 	return out

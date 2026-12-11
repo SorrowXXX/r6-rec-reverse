@@ -11,7 +11,8 @@ type damageRow struct {
 	t              float64
 	player, target string // shooter, player hit
 	damage, health int
-	at             vec // impact on the player
+	at             vec    // impact on the player
+	weapon         string // object of the shot (objects.csv), not written in damage.csv
 }
 
 // tradeRow is a row of trades.csv (deduced, H-1507).
@@ -48,10 +49,11 @@ func (b *builder) damages() {
 		t    float64
 		a, c vec
 		by   string
+		obj  string
 	}
 	var lines []line
 	for _, r := range b.worldRows["shots.csv"] {
-		lines = append(lines, line{fnum(r[0]), rowVec(r, 3), rowVec(r, 6), r[1]})
+		lines = append(lines, line{fnum(r[0]), rowVec(r, 3), rowVec(r, 6), r[1], r[2]})
 	}
 	sort.SliceStable(lines, func(i, j int) bool { return lines[i].t < lines[j].t })
 	rows := append([]healthRow(nil), b.healths...)
@@ -78,7 +80,7 @@ func (b *builder) damages() {
 			continue
 		}
 		from := sort.Search(len(lines), func(i int) bool { return lines[i].t >= hit.t-damageWindow })
-		shooter, best := "", damageReach
+		shooter, obj, best := "", "", damageReach
 		for _, l := range lines[from:] {
 			if l.t > hit.t+shotLeadAfter {
 				break
@@ -87,13 +89,13 @@ func (b *builder) damages() {
 				continue
 			}
 			if d := segmentDist(hit.at, l.a, l.c); d < best {
-				shooter, best = l.by, d
+				shooter, obj, best = l.by, l.obj, d
 			}
 		}
 		if shooter == "" {
 			continue
 		}
-		row := damageRow{t: h.t, player: shooter, target: h.label, damage: prev - h.health, health: h.health, at: hit.at}
+		row := damageRow{t: h.t, player: shooter, target: h.label, damage: prev - h.health, health: h.health, at: hit.at, weapon: obj}
 		b.damageRows = append(b.damageRows, row)
 	}
 	sort.SliceStable(b.damageRows, func(i, j int) bool { return b.damageRows[i].t < b.damageRows[j].t })
