@@ -1,9 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 )
 
@@ -72,4 +75,51 @@ func TestClockAt(t *testing.T) {
 			t.Errorf("clockAt(%v) = %q, want %q", c.t, got, c.want)
 		}
 	}
+}
+
+// The matches are read at the same time: the result and the messages must not
+// depend on which one finishes first.
+func TestParallelExportIsStable(t *testing.T) {
+	in, out, stderr := exportFixture(t)
+	rounds := readCSV(t, filepath.Join(out, "rounds.csv"))
+	for i := 2; i < len(rounds); i++ {
+		a, _ := strconv.Atoi(rounds[i-1][0])
+		b, _ := strconv.Atoi(rounds[i][0])
+		if b < a {
+			t.Fatalf("rounds.csv not in match order: %v then %v", rounds[i-1][:3], rounds[i][:3])
+		}
+	}
+	want := snapshot(t, out)
+	for k := range 5 {
+		o := filepath.Join(t.TempDir(), "result")
+		var so, se bytes.Buffer
+		if code := run([]string{in, "-o", o}, &so, &se); code != 0 {
+			t.Fatalf("exit code %d", code)
+		}
+		if se.String() != stderr {
+			t.Fatalf("run %d: messages differ:\n%s\n---\n%s", k, se.String(), stderr)
+		}
+		if got := snapshot(t, o); !reflect.DeepEqual(got, want) {
+			t.Fatalf("run %d: files differ", k)
+		}
+	}
+}
+
+// snapshot maps each file of dir to its content.
+func snapshot(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	m := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(dir, p)
+		m[rel] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
 }

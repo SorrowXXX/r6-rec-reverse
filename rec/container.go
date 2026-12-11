@@ -482,10 +482,11 @@ func decodeV8Backing(b []byte, dec *zstd.Decoder, decodedBudget *int) ([]byte, e
 		copy(out, b[4:])
 		return out, nil
 	case 1:
-		// Chunked 200VRPMC ZSTD backing.
-		cur := 4
-		var out []byte
-		for cur < len(b) {
+		// Chunked 200VRPMC ZSTD backing. A first pass checks the envelopes and
+		// adds up the decoded sizes, so that the chunks are decoded straight into
+		// one buffer of the right size.
+		total := 0
+		for cur := 4; cur < len(b); {
 			if cur+16 > len(b) || !bytes.Equal(b[cur:cur+8], cmprV002) {
 				return nil, fmt.Errorf("invalid 200VRPMC envelope at offset %d", cur)
 			}
@@ -498,21 +499,29 @@ func decodeV8Backing(b []byte, dec *zstd.Decoder, decodedBudget *int) ([]byte, e
 			if cur+int(packedSz) > len(b) {
 				return nil, errors.New("truncated 200VRPMC chunk")
 			}
-			if *decodedBudget+int(rawSz) > MaxDecodedBytes {
+			if *decodedBudget+total+int(rawSz) > MaxDecodedBytes {
 				return nil, errors.New("decoded payload budget exceeded")
 			}
-			frame := b[cur : cur+int(packedSz)]
-			part, err := dec.DecodeAll(frame, make([]byte, 0, rawSz))
+			total += int(rawSz)
+			cur += int(packedSz)
+		}
+		out := make([]byte, 0, total)
+		for cur := 4; cur < len(b); {
+			rawSz := binary.LittleEndian.Uint32(b[cur+8:])
+			packedSz := binary.LittleEndian.Uint32(b[cur+12:])
+			cur += 16
+			before := len(out)
+			var err error
+			out, err = dec.DecodeAll(b[cur:cur+int(packedSz)], out)
 			if err != nil {
 				return nil, err
 			}
-			if uint32(len(part)) != rawSz {
-				return nil, fmt.Errorf("200VRPMC decoded size %d != header %d", len(part), rawSz)
+			if uint32(len(out)-before) != rawSz {
+				return nil, fmt.Errorf("200VRPMC decoded size %d != header %d", len(out)-before, rawSz)
 			}
-			*decodedBudget += int(rawSz)
-			out = append(out, part...)
 			cur += int(packedSz)
 		}
+		*decodedBudget += total
 		return out, nil
 	default:
 		return nil, fmt.Errorf("unsupported V8 backing codec mode %d", mode)
@@ -728,9 +737,38 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+
+	// Reconstruct the flat decompressed stream (registry BasePayloads in physical file order,
+	// followed by BlockPayloads in physical file order) so format.Frame and cmd/coverage work
+	// identically on both compressed (mode 1) and direct uncompressed (mode 0) V8 files.
+	sort.Slice(regEntries, func(i, j int) bool { return regEntries[i].Offset < regEntries[j].Offset })
+	sort.Slice(blkEntries, func(i, j int) bool { return blkEntries[i].Offset < blkEntries[j].Offset })
+
+	size := 0
+	for _, e := range regEntries {
+		size += len(regBackings[e.ID])
+	}
+	for _, e := range blkEntries {
+		size += len(blkBackings[e.ID])
+	}
+	streamBuf := make([]byte, 0, size)
+	c.PreludeKinds = make([]uint32, 0, len(regEntries))
+	for _, e := range regEntries {
+		streamBuf = append(streamBuf, regBackings[e.ID]...)
+		c.PreludeKinds = append(c.PreludeKinds, regByID[e.ID])
+	}
+	blkAt := make(map[uint32][]byte, len(blkEntries))
+	for _, e := range blkEntries {
+		at := len(streamBuf)
+		streamBuf = append(streamBuf, blkBackings[e.ID]...)
+		blkAt[e.ID] = streamBuf[at:len(streamBuf):len(streamBuf)]
+	}
+
+	// The records of the blocks point into streamBuf, the copy that is kept,
+	// so that the decoded backings are freed when this returns.
 	totalRecords := 0
 	for i := range c.Blocks {
-		raw, ok := blkBackings[c.Blocks[i].BackingID]
+		raw, ok := blkAt[c.Blocks[i].BackingID]
 		if !ok {
 			return nil, nil, fmt.Errorf("rec: missing block backing %d", c.Blocks[i].BackingID)
 		}
@@ -741,22 +779,6 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 		c.Blocks[i].FirstFrame = first
 		c.Blocks[i].LastFrame = last
 		c.Blocks[i].Streams = streams
-	}
-
-	// Reconstruct the flat decompressed stream (registry BasePayloads in physical file order,
-	// followed by BlockPayloads in physical file order) so format.Frame and cmd/coverage work
-	// identically on both compressed (mode 1) and direct uncompressed (mode 0) V8 files.
-	sort.Slice(regEntries, func(i, j int) bool { return regEntries[i].Offset < regEntries[j].Offset })
-	sort.Slice(blkEntries, func(i, j int) bool { return blkEntries[i].Offset < blkEntries[j].Offset })
-
-	var streamBuf []byte
-	c.PreludeKinds = make([]uint32, 0, len(regEntries))
-	for _, e := range regEntries {
-		streamBuf = append(streamBuf, regBackings[e.ID]...)
-		c.PreludeKinds = append(c.PreludeKinds, regByID[e.ID])
-	}
-	for _, e := range blkEntries {
-		streamBuf = append(streamBuf, blkBackings[e.ID]...)
 	}
 	return c, streamBuf, nil
 }
