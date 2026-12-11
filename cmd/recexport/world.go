@@ -209,6 +209,9 @@ func (b *builder) world(hz float64) {
 	actions := map[string]string{}
 	mode := map[*player][2]uint32{} // weapon class and fire mode of the player block
 	created := 0
+	// The character of each player's pawn: Skopós's second body has the same
+	// character and the player class, and is no pawn.
+	characters := map[uint64][]string{}
 
 	flush := func(e *entity) {
 		if e.pending {
@@ -276,6 +279,7 @@ func (b *builder) world(hz float64) {
 			}
 			if p := byPawn[r.Ref]; p != nil {
 				playerPos[p.label] = e.pos
+				characters[e.uid] = append(characters[e.uid], p.label)
 				return
 			}
 			if a, ok := format.DecodeWeaponAttachments(r.Payload); ok {
@@ -339,6 +343,8 @@ func (b *builder) world(hz float64) {
 			}
 			if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
 				b.recordHit(p.label, t, blob)
+				pp, has := playerPos[p.label]
+				b.recordMelee(p.label, t, blob, pp, has, false)
 				if a, ok := format.DecodePlayerActions(blob); ok {
 					if a.WeaponClass != 0 {
 						mode[p] = [2]uint32{a.WeaponClass, a.FireMode}
@@ -351,6 +357,17 @@ func (b *builder) world(hz float64) {
 				}
 			}
 			return
+		}
+		if e.class == format.ClassPlayerHash {
+			if c := characters[e.uid]; len(c) == 1 {
+				if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
+					pos, has := e.pos, e.hasPos
+					if okX && x.HasPos {
+						pos, has = toVec(x.Pos), true
+					}
+					b.recordMelee(c[0], t, blob, pos, has, true)
+				}
+			}
 		}
 		if okX {
 			if x.Attach {
@@ -773,6 +790,8 @@ var worldHeaders = map[string][]string{
 	"collapses.csv":        {"t", "on", "object", "panel", "x", "y", "z"},
 	"crossings.csv":        {"t", "player", "hit", "x", "y", "z", "rise", "stance", "way"},
 	"defuser_actions.csv":  {"t", "t_end", "player", "action", "result", "seconds_left", "x", "y", "z"},
+	"melee.csv": {"t", "clock", "player", "kind", "t_hit", "x", "y", "z", "yaw", "pitch",
+		"target", "target_player", "object", "hit", "hit_x", "hit_y", "hit_z", "holes", "through"},
 }
 
 // table adds a row to a table of worldHeaders.

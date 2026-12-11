@@ -1,8 +1,8 @@
 # News
 
 - **Unreleased.** New tables in each round: combat (`kill_details`, `downs`,
-  `wounds`, `clutches`, `score_changes`: hit zone, side and damage class, who gets
-  the kill on the scoreboard, how each down ends), weapons (`weapons`,
+  `wounds`, `melee`, `clutches`, `score_changes`: hit zone, side and damage class,
+  who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,
   `technique/weapon_states`: holder, ammunition at the start, rounds fired, fire
   mode, attachments) and world (`defuser_carriers`, `defuser_actions`, `rappels`,
   `blasts`, `crossings`, `technique/collapses`). New columns at the end of

@@ -203,6 +203,8 @@ type builder struct {
 	hitWords  map[string][]hitSample // last hit of each player's animation table, see wounds.go
 	cosmetics []weaponCosmetic       // identity.json only, see equipment.go
 
+	meleeTrack meleeTrack // melee blows, see melee.go
+
 	defuserLog []defuserUpdate // updates of the defuser in the world, objective.go
 	ropeLog    []ropeSample    // rope polylines, rappel.go
 	ropeAnchor map[string]vec  // last anchor of each rope
@@ -284,6 +286,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.killDetails()
 	b.downEnds()
 	b.clutches()
+	b.melee()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
 	}

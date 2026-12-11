@@ -468,6 +468,7 @@ Pass 2:
 | `+0x050`, `+0x088`, `+0x298`, `+0x29C` | ≠ 0 only for Blackbeard, Blitz, Buck, IQ, Nomad | probable (H-226) |
 | `+0x0A4`, `+0x0A8`, `+0x220`, `+0x230` | ≠ 0 only in attack (28 operators) | probable (H-226) |
 | `+0x078` | object in hand (1, 2, 3, 4, 9, 0xB) | probable (H-226) |
+| `+0x118` | melee word: 0 outside a blow; 5, 6 or 7 during a knife, punch, kunai, shield or hammer blow (0.84 s; hammer 1.5 s), contact 0.25 s after it turns non-zero (hammer 0.55 s). Same word at `+0x114` in Y11S2 (`0x93FD52AC`) and `+0x120` in Y11S3 (`0x2405010A`). 4 557 / 4 570 blows of the destruction data (melee, punch, sledgehammer causes) and 12 / 12 melee kills on 725 Y11S1 to Y11S3 rounds; blind (357 Y11S3 rounds): 2 191 / 2 192 melee hits explained by a blow | validated (H-1620, H-1621) |
 | `+0x08C`, `+0x098`, `+0x0CC` | name hashes `Undefined`, `Started`, `Finished` `0x5F39C96A`, `Intro`, `Outro` `0xD39CCF1A` | names probable (H-116); **not a round state**: `+0x098` cycles Undefined → Started → Finished → Undefined in ≈ 5 s mid-round (63 changes) |
 
 - Weapon block `0xAA075363` (H-228, probable, strong): `+0x00` = 0x10 and
@@ -1649,3 +1650,9 @@ damage: a player's pawn, or a grenade, charge or BU-GI, which may have just left
 world. A u32 0 follows 8 bytes later, then the source UID at `+49` (H-1666). A group
 whose first byte is `0xFE` instead of a header (`Collapsed`) is a part of the entity
 that falls whole: a piece of a map panel, a barricade or a reinforcement (H-1668).
+
+**Animation lists of a player update** (`PlayerAnimLists`, `format/anim.go`): the lists
+group L (H-203) of player updates holds the animation graph states. A melee blow shows
+as state `07 75F94D30` in slot `0x0B`, or two nodes `0B 75FC5A8B` with state
+`07 B675F36C` in slot `0x02` (0.80 s). It misses many blows (Skopós, shields, some
+players): `recexport` uses the melee word above instead (H-1624, not exported).
