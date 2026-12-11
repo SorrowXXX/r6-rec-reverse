@@ -1,0 +1,48 @@
+# News
+
+- **Next release** (on `main`, not released yet): `recexport` is about 5 times
+  faster (79 rounds: 22 s → 3 s), with the same files. New option `-no-xlsx` for
+  scripts that only read the CSV and JSON files.
+- **11 December 2026: recexport v0.2.0.** The export is easier to read,
+  and some names change, so a script written for v0.1 needs these changes:
+  - the top of the output folder has tables of every round (`rounds.csv`,
+    `players.csv`, `kills.csv`, `damage.csv`, `trades.csv`), `all-rounds.xlsx` and
+    `README.txt`;
+  - a match folder has the name of its map: `match-01-oregon/round-03/`;
+  - the raw tables of the map and of the objects (`objects`, `object_states`,
+    `owners`, `effects`, `effect_points`, `sounds`, `holes`, `hits`, `panels`,
+    `map_states`) are in the sub-folder `technique/` of each round;
+  - `events.csv`: new columns `clock` and `detail`. `player` is always who acts and
+    `target` always a player: a `death` and a `spotted` player are now in `target`,
+    the phase (`prep`…) and the defuser state (`planted`…) in `detail`;
+  - `impacts.csv`: `player_hit` is now `target`;
+  - `damage.csv` and `trades.csv` get `clock`;
+  - `round.json` starts with `format_version` (`"0.2"`);
+  - the sheets of `round.xlsx` come in order of use: `events`, `players`, `damage`…
+  - new data: bomb site, win condition, scoreboard, attackers' spawn, `spotted`,
+    `player_left`, `objective_located`, `damage.csv`, `trades.csv`, kill distance,
+    place of the plant, bullets fired and hits per player.
+- **9 December 2026**
+  - `recdump` no longer stops on replays from before Y10: when the usual reading
+    fails, it lists the channels of the file and still reads every entity entry
+    (contributed by nezumi0627).
+  - The findings on the older seasons (Y6S1 file, Y8S1 effects, Y9S2 timeline,
+    pre-Y10 entity entries) are now in the register,
+    [data/HYPOTHESES.md](../data/HYPOTHESES.md), H-480 to H-485, as `probable`.
+- **8 December 2026**
+  - `recexport.exe` for Windows: drag your `MatchReplay` folder onto it, nothing
+    to install. See [Export your replays](EXPORT.md).
+  - Each round now also gets a `round.xlsx` file, one sheet per table.
+  - The fixed cameras of the map are exported.
+  - Releases are built by GitHub from the public code and can be checked
+    ([Is it safe?](EXPORT.md#is-it-safe)). Latest:
+    [v0.1.1](https://github.com/SorrowXXX/r6-rec-reverse/releases/latest).
+- **5 December 2026**: 13 pull requests merged, 11 of them from contributors
+  (zaesho, nezumi0627, tutlouise). Y6S1 replays open, Y8S1 and Y9S2 layouts are read,
+  bullet rays come from the weapon, Y11S4 player actions and 49 gadget names are
+  read, and full player trajectories are available. On Y11S1, the part known for
+  sure went from 19.4 % to 22.9 %.
+- **3 December 2026**: the `recexport` command (anonymous JSON and CSV). Everything
+  re-tested on 191 Y11S3 rounds; what a player is doing (item in hand, reload,
+  rope, plant, revive…) is read on Y11S3.
+- **2 December 2026**: the repository is public.
