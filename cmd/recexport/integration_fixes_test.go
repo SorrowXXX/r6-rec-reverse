@@ -60,3 +60,25 @@ func TestObjectTypeHidesCosmetics(t *testing.T) {
 		t.Error("weapon id hidden")
 	}
 }
+
+// A name from the public UID list is the game's name in every file.
+func TestUIDNameUsesGameNames(t *testing.T) {
+	for _, c := range []struct {
+		uid  uint64
+		kind string
+		want string
+	}{
+		{0x0037802D177B, "Gadget", "Breach Charge"},
+		{0x003CDA37BACA, "Weapon", "DP27"},
+		{0x003CDA37DE46, "Weapon", "Shumikha Launcher"},
+	} {
+		if got := uidName(c.uid, c.kind); got != c.want {
+			t.Errorf("uidName(%#x) = %q, want %q", c.uid, got, c.want)
+		}
+	}
+	for _, n := range gameNames {
+		if _, ok := gameNames[n]; ok {
+			t.Errorf("game name %q is itself replaced", n)
+		}
+	}
+}

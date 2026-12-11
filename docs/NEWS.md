@@ -9,7 +9,7 @@
   `players.csv`, `shots.csv`, `reloads.csv`, `actions.csv`, `holes.csv`, `hits.csv`,
   `pings.csv` and `impacts.csv`. Changes to existing data: Blackbeard's rifle is his
   primary weapon and the shields of Blitz, Montagne and Clash are written as primary
-  weapons; game names for six items (DP27, Breach Charge…); 17 ability names in
+  weapons; game names for seven items (DP27, Breach Charge…) in every file; 17 ability names in
   `actions.csv`; barricades broken in an update with holes are now `broken` in
   `object_states.csv`; a round won on time with no action-phase duration in the file
   is no longer `unknown`; a player missing from the file header gets a deduced

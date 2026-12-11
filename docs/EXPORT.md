@@ -261,7 +261,11 @@ Many ids of the game are object UIDs. The export names some of them with the lis
 `format/uids.csv` (H-1100 to H-1104 in the [registry](../data/HYPOTHESES.md)). Named this
 way: the loadout in `players.csv`, weapons, gadgets and weapon attachments in
 `objects.name`, and the source of the holes (`holes.source`, `hits.source`). `round.json`
-gives them the confidence `probable`. The list is from 2024 and keeps only objects seen
+gives them the confidence `probable`. Where the list has an internal name, every file
+writes the name the game shows instead (H-1641): `SHEET CHARGE` → `Breach Charge`,
+`SECONDARY HARD BREACHER` → `Hard Breach Charge`, `EXTENDABLE SHIELD` → `Le Roc Shield`,
+`NAV BOOST` → `Remah Dash`, `DP28` → `DP27`, `57 USG` → `5.7 USG`, `KULAKOV` →
+`Shumikha Launcher`. The list is from 2024 and keeps only objects seen
 in at least two matches: weapons and gadgets added later have no name. On 79 Y11S1 and
 30 Y11S3 rounds, 50 to 60 % of the weapons and 35 to 41 % of the gadgets of the loadout
 get a name, and 97 % of the holes.

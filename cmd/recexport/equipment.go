@@ -16,7 +16,8 @@ import (
 // states (weapon_states.csv).
 
 // gameNames replaces names of the public UID list that are not the names the
-// game shows (H-1641). The game names are from the official operator pages.
+// game shows (H-1641), in every file that names an object. The game names are
+// from the official operator pages.
 var gameNames = map[string]string{
 	"DP28":                    "DP27",
 	"SECONDARY HARD BREACHER": "Hard Breach Charge",
