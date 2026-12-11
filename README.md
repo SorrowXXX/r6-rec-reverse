@@ -21,6 +21,25 @@ Measured on 79 rounds of Y11S1. On 144 rounds of Y11S3, the same figures are 25 
 
 ## News
 
+- **11 December 2026: recexport v0.2.0.** The export is easier to read,
+  and some names change, so a script written for v0.1 needs these changes:
+  - the top of the output folder has tables of every round (`rounds.csv`,
+    `players.csv`, `kills.csv`, `damage.csv`, `trades.csv`), `all-rounds.xlsx` and
+    `README.txt`;
+  - a match folder has the name of its map: `match-01-oregon/round-03/`;
+  - the raw tables of the map and of the objects (`objects`, `object_states`,
+    `owners`, `effects`, `effect_points`, `sounds`, `holes`, `hits`, `panels`,
+    `map_states`) are in the sub-folder `technique/` of each round;
+  - `events.csv`: new columns `clock` and `detail`. `player` is always who acts and
+    `target` always a player: a `death` and a `spotted` player are now in `target`,
+    the phase (`prep`…) and the defuser state (`planted`…) in `detail`;
+  - `impacts.csv`: `player_hit` is now `target`;
+  - `damage.csv` and `trades.csv` get `clock`;
+  - `round.json` starts with `format_version` (`"0.2"`);
+  - the sheets of `round.xlsx` come in order of use: `events`, `players`, `damage`…
+  - new data: bomb site, win condition, scoreboard, attackers' spawn, `spotted`,
+    `player_left`, `objective_located`, `damage.csv`, `trades.csv`, kill distance,
+    place of the plant, bullets fired and hits per player.
 - **9 December 2026**
   - `recdump` no longer stops on replays from before Y10: when the usual reading
     fails, it lists the channels of the file and still reads every entity entry
@@ -187,7 +206,8 @@ Without `-o`, the result goes to `<folder>-export` next to the first folder give
 or in your `Documents` folder when that place cannot be written.
 
 With `-o`, the output folder must be empty or not exist yet. There is one folder per match
-and per round, for example `result/match-01/round-01/`. Rounds are grouped with
+and per round, named after the map: `result/match-01-oregon/round-01/`. The
+raw tables of the map and of the objects are in its sub-folder `technique/`. Rounds are grouped with
 the original file names (`Match-…-R01.rec`, or `<match uuid>-0.rec`) and their
 folder. Files with another name are grouped with the match id stored in the file,
 which is never written. Keep the rounds of a match in the same folder.
@@ -205,9 +225,9 @@ explains them in a few lines.
 
 | File | One row per | Columns |
 |---|---|---|
-| `rounds.csv` | round | `match`, `round`, `folder` (the round folder), `season`, `map`, `mode`, `match_type`, `site`, `attack_team`, `winner_team`, `winner_side`, `win_condition`, `score_team0`, `score_team1` (after the round), `action_seconds` (length of the action phase), `kills`, `planted` |
-| `players.csv` | player and round | `match`, `round`, `player`, `team`, `side`, `operator`, `spawn`, `kills` and `headshots` (kill feed), `deaths`, `downs` (players he downed), `damage_dealt` and `damage_taken` (from `damage.csv`), `trades` (kills back he made), `traded` (his death was traded), `round_score`, `round_kills`, `round_deaths`, `round_assists` (the game's scoreboard), `primary_weapon`, `secondary_weapon` |
-| `kills.csv` | kill | `match`, `round`, `t`, `clock` (timer on screen), `player` and `player_operator` (killer), `target` and `target_operator`, `weapon`, `headshot`, `confidence` |
+| `rounds.csv` | round | `match`, `round`, `folder` (the round folder), `season`, `map`, `mode`, `match_type`, `site`, `attack_team`, `winner_team`, `winner_side`, `win_condition`, `score_team0`, `score_team1` (after the round), `action_seconds` (length of the action phase), `kills`, `planted`, `plant_t`, `plant_clock` and `plant_x`, `plant_y`, `plant_z`: when and where the defuser was planted (where it was put down, H-1509) |
+| `players.csv` | player and round | `match`, `round`, `player`, `team`, `side`, `operator`, `spawn`, `kills` and `headshots` (kill feed), `deaths`, `downs` (players he downed), `bullets_fired` (rounds that left his weapons, deduced, H-1508), `hits` (rows of `damage.csv` where he is the shooter), `damage_dealt` and `damage_taken` (from `damage.csv`), `trades` (kills back he made), `traded` (his death was traded), `round_score`, `round_kills`, `round_deaths`, `round_assists` (the game's scoreboard), `primary_weapon`, `secondary_weapon` |
+| `kills.csv` | kill | `match`, `round`, `t`, `clock` (timer on screen), `player` and `player_operator` (killer), `target` and `target_operator`, `weapon`, `headshot`, `confidence`, `distance` in metres between the two players, and their positions `player_x`, `player_y`, `player_z`, `target_x`, `target_y`, `target_z` (last row of `positions.csv` at or before `t`; empty if unknown) |
 | `damage.csv` | hit | `match`, `round`, `t`, `clock`, then the columns of the round's `damage.csv` |
 | `trades.csv` | trade | `match`, `round`, `t`, `clock`, then the columns of the round's `trades.csv` |
 
@@ -221,7 +241,8 @@ numbers and `true`/`false` are booleans; a number with more than 15 digits stays
 text, because Excel would round it. A sheet holds at most 1 048 575 rows: a longer
 table is cut in `round.xlsx` only, with a warning.
 
-**`round.json`**: season, game version and build, map, mode, match type, playlist,
+**`round.json`**: `format_version` (`"0.2"`: it changes when a file, a column or
+the meaning of a value changes), season, game version and build, map, mode, match type, playlist,
 game settings, round number, planned rounds and overtime, score before and after
 the round, winning team, `win_condition`, bomb `site`, phases with their duration,
 operator bans, `confidence` of each field and column, and `warnings`. Read the warnings: they say what is missing.
@@ -270,9 +291,11 @@ row means no change. The last position and the last aim known are repeated.
 | Column | Content |
 |---|---|
 | `t` | seconds since the start of the recording |
+| `clock` | the timer shown on screen at `t`, as `m:ss`. Empty before the first value |
 | `type` | `kill`, `dbno` (down), `revive`, `death`, `phase`, `defuser`, `spotted`, `player_left` or `objective_located` |
-| `player` | who does it: the killer, the player who downed someone (`dbno`), the player who revives a teammate (`revive`), the planter (`defuser`). For `death`, the player who dies. For `spotted`, the player who is spotted by the other team; for `player_left`, the player who leaves the match (H-1503). Empty for `objective_located`: the attackers found the bomb site (H-1504) |
-| `target` | the victim of a `kill` or `dbno`; the player who gets up for a `revive`; `prep`, `action` or `end` for a `phase`; `plant_started`, `planted`, `disable_started`, `disabled` (the defense won) or `stopped` (winner unknown) for `defuser` |
+| `player` | who acts: the killer, the player who downed someone (`dbno`), the player who revives a teammate (`revive`), the planter (`defuser`), the player who leaves the match (`player_left`, H-1503). Empty if unknown, and for `death`, `spotted`, `phase` and `objective_located` (the attackers found the bomb site, H-1504) |
+| `target` | always a player: the victim of a `kill` or `dbno`; the player who gets up for a `revive`; the player who dies (`death`) or who is spotted by the other team (`spotted`, H-1503) |
+| `detail` | `prep`, `action` or `end` for a `phase`; `plant_started`, `planted`, `disable_started`, `disabled` (the defense won) or `stopped` (winner unknown) for `defuser` |
 | `weapon` | for a `kill`, empty if the weapon is unknown |
 | `weapon_id` | id of the weapon of a `kill`, also when it has no name |
 | `headshot` | `true` or `false`, for a `kill` |
@@ -291,21 +314,21 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 |---|---|
 | `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
-| `damage.csv` | deduced (H-1506): who hit whom. `t`, `player` (the shooter), `target`, `damage` (health lost), `health` (health left), `x`, `y`, `z` of the impact. A loss of health with no other cause is linked to an impact on that player less than 0.15 s away, and the impact to a shot of another player whose line of fire passes less than 0.5 m from it. Losses with no such shot (explosions, gadgets, falls) are left out |
-| `trades.csv` | deduced (H-1507): a kill back less than 5 s after a teammate's death. `t` of the trade kill, `player` (who trades), `target` (the killer, killed back), `traded` (the teammate killed first), `delay` in seconds |
+| `damage.csv` | deduced (H-1506): who hit whom. `t`, `clock`, `player` (the shooter), `target`, `damage` (health lost), `health` (health left), `x`, `y`, `z` of the impact. A loss of health with no other cause is linked to an impact on that player less than 0.15 s away, and the impact to a shot of another player whose line of fire passes less than 0.5 m from it. Losses with no such shot (explosions, gadgets, falls) are left out |
+| `trades.csv` | deduced (H-1507): a kill back less than 5 s after a teammate's death. `t` of the trade kill, `clock`, `player` (who trades), `target` (the killer, killed back), `traded` (the teammate killed first), `delay` in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
-| `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
-| `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
-| `object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
-| `owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
+| `technique/objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
+| `technique/sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
+| `technique/object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
+| `technique/owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
 | `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire |
-| `holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`), `source`: name of `source_id` in the [public UID list](#names-from-the-public-uid-list), without its `DestructionInput_` prefix (`Shell_MidRadius_2m`, `Bullet_DMR`, `Falling`…) |
-| `hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object`, `source` (as in `holes.csv`, for the hole that gives the cause) |
-| `panels.csv` | fixed parts of the map that have a hole or a state: `panel`, centre `x`, `y`, `z`, and `normal_x`, `normal_y`, `normal_z`, the direction through the wall. Two panels hit by the same blast, back to back, make a hole through the wall |
-| `map_states.csv` | `t`, `x`, `y`, `z`, `yaw`, `state`, `panel`: raw state of fixed parts of the map such as hatches (`32768` = intact) |
-| `impacts.csv` | bullet and blast marks: `t`, `x`, `y`, `z`, `player_hit` |
-| `effects.csv` | `t`, `t_end`, `effect` (`E1`…), `effect_id`, `kind` (`frag`, `stun`, `impact`, `smoke`, `fire`, `gas`, `swarm`, `laser` or empty), `x`, `y`, `z`, `object` and `player` (deduced: the object that disappears where the effect starts, and its owner) |
-| `effect_points.csv` | points of a cloud (gas, fire, swarm): `t`, `effect`, `x`, `y`, `z` |
+| `technique/holes.csv` | `t`, `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `on` (`map`, `barricade` or `reinforcement`), `object`, `source_id` of what made the hole, `panel` hit (`MAP1`…, only for `map`), `hit` (deduced, see `hits.csv`), `source`: name of `source_id` in the [public UID list](#names-from-the-public-uid-list), without its `DestructionInput_` prefix (`Shell_MidRadius_2m`, `Bullet_DMR`, `Falling`…) |
+| `technique/hits.csv` | deduced: the holes of one shot, blow or blast. `hit` (`H1`…), `t`, centre `x`, `y`, `z`, direction `dir_x`, `dir_y`, `dir_z`, `surface` (`wall` or `floor`), `through` (`true` if it goes through), `cause`, `holes` (rows of `holes.csv`), `width` in metres along the wall (0 for one hole), `on`, `object`, `source` (as in `holes.csv`, for the hole that gives the cause) |
+| `technique/panels.csv` | fixed parts of the map that have a hole or a state: `panel`, centre `x`, `y`, `z`, and `normal_x`, `normal_y`, `normal_z`, the direction through the wall. Two panels hit by the same blast, back to back, make a hole through the wall |
+| `technique/map_states.csv` | `t`, `x`, `y`, `z`, `yaw`, `state`, `panel`: raw state of fixed parts of the map such as hatches (`32768` = intact) |
+| `impacts.csv` | bullet and blast marks: `t`, `x`, `y`, `z`, `target` (the player hit) |
+| `technique/effects.csv` | `t`, `t_end`, `effect` (`E1`…), `effect_id`, `kind` (`frag`, `stun`, `impact`, `smoke`, `fire`, `gas`, `swarm`, `laser` or empty), `x`, `y`, `z`, `object` and `player` (deduced: the object that disappears where the effect starts, and its owner) |
+| `technique/effect_points.csv` | points of a cloud (gas, fire, swarm): `t`, `effect`, `x`, `y`, `z` |
 | `pings.csv` | `t`, `player`, `kind` (`yellow`, `red` or `smart`), `x`, `y`, `z` |
 | `posture.csv` | `t`, `player`, `stance`, `lean` (`-1`, `0`, `1`), `ads` (aims down sights), `gait`, `movement`. One row per change |
 | `actions.csv` | Y11S3 and Y11S4 (Y11S4 probable): `t`, `player`, `action` (`throw`, `deploy`, `drone`, `ability`, `none`), `phase` (`take_out`, `hold`, `release`, `placing`, `put_away`, or the game's number), `item_id`, `item` (gadget or ability name, empty if not named yet). One row per change |
@@ -531,15 +554,14 @@ Everything is in metres and seconds, with `z` up, so you can draw a round from s
 3. For each player, take the rows of `positions.csv` in order of `t`. Between two rows,
    keep the last position: no row means the player did not move. Stop at the `death`.
 4. Draw `events.csv` (kills, downs, revives, defuser) and `health.csv` at their `t`.
-5. Add the objects: `objects.csv` says what they are, `object_states.csv` where they are.
+5. Add the objects: `technique/objects.csv` says what they are, `technique/object_states.csv` where they are.
    Link them with `object`.
-6. Add what you need: `shots.csv`, `holes.csv` and `panels.csv`, `effects.csv`,
-   `pings.csv`, `sounds.csv`, `inventory.csv`, `watching.csv`.
+6. Add what you need: `shots.csv`, `pings.csv`, `inventory.csv`, `watching.csv`, and in
+   `technique/`: `holes.csv` and `panels.csv`, `effects.csv`, `sounds.csv`.
 
 You must bring the map: the files have no floor plan, no walls, no room names and no
 floors, only the name of the map and positions. Line up your own plan with a few known
-positions. The bomb site is not in the files either: you can only deduce it when the
-defuser is planted.
+positions. The bomb site is in `round.json` (`site`), as the game names its two rooms.
 
 ### Report a bug
 

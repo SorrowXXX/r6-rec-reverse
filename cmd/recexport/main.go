@@ -108,7 +108,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	sum := newSummary()
 	skipped := 0
 	for i, m := range matches {
-		dir := filepath.Join(*out, fmt.Sprintf("match-%02d", i+1))
+		folder := ""       // named after the map of the first round read
 		lb := newLabeler() // labels start again at P1 in every match
 		for _, rf := range m {
 			name := filepath.Base(rf.path)
@@ -124,7 +124,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 			if r.info.Round > 0 {
 				n = r.info.Round
 			}
-			if err := writeRound(filepath.Join(dir, fmt.Sprintf("round-%02d", n)), r); errors.Is(err, errRoundExists) {
+			if folder == "" {
+				folder = matchFolder(i+1, r.info.Map)
+			}
+			roundDir := fmt.Sprintf("round-%02d", n)
+			if err := writeRound(filepath.Join(*out, folder, roundDir), r); errors.Is(err, errRoundExists) {
 				skipped++
 				fmt.Fprintf(stderr, "SKIPPED %s: %v\n", name, err)
 				continue
@@ -136,7 +140,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stderr, "warning %s: %s\n", name, w)
 			}
 			tot.add(r)
-			sum.add(i+1, n, r)
+			sum.add(i+1, n, folder+"/"+roundDir, r)
 		}
 	}
 	if tot.rounds > 0 {

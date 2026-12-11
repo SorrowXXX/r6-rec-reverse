@@ -43,6 +43,7 @@ const (
 )
 
 type roundInfo struct {
+	FormatVersion    string            `json:"format_version"` // see layout.go
 	Season           string            `json:"season"`
 	GameVersion      string            `json:"game_version"`
 	GameBuild        *uint64           `json:"game_build"`
@@ -301,6 +302,7 @@ func (b *builder) headerInt(key string) (int, bool) {
 // no row for it, except the round number (H-335).
 func (b *builder) header() {
 	in, c := &b.info, b.info.Confidence
+	in.FormatVersion = formatVersion
 	if in.Season = b.season; in.Season != "" {
 		c["season"] = probable
 	}
@@ -960,9 +962,9 @@ func writeRound(dir string, r *round) error {
 	}
 	// The tables, in the order of the sheets of round.xlsx.
 	sheets := []sheet{}
-	rows := [][]string{{"t", "type", "player", "target", "weapon", "weapon_id", "headshot", "confidence"}}
+	rows := [][]string{eventHeader}
 	for _, e := range r.events {
-		rows = append(rows, []string{num(e.t), e.kind, e.player, e.target, e.weapon, e.weaponID, e.headshot, e.confidence})
+		rows = append(rows, eventRow(e, clockAt(r.timers, e.t)))
 	}
 	sheets = append(sheets, sheet{"events", rows})
 
@@ -994,6 +996,7 @@ func writeRound(dir string, r *round) error {
 	for _, name := range names {
 		sheets = append(sheets, sheet{strings.TrimSuffix(name, ".csv"), extra[name]})
 	}
+	sort.SliceStable(sheets, func(i, j int) bool { return tableRank(sheets[i].name) < tableRank(sheets[j].name) })
 
 	// An Excel sheet has at most 1 048 576 rows: a longer table is cut in
 	// round.xlsx only, the CSV file keeps every row.
@@ -1018,8 +1021,11 @@ func writeRound(dir string, r *round) error {
 	if err := os.WriteFile(filepath.Join(dir, "round.json"), []byte(js.String()), 0o644); err != nil {
 		return err
 	}
+	if err := os.Mkdir(filepath.Join(dir, technicalDir), 0o755); err != nil {
+		return err
+	}
 	for _, sh := range sheets {
-		if err := writeCSV(filepath.Join(dir, sh.name+".csv"), sh.rows); err != nil {
+		if err := writeCSV(tablePath(dir, sh.name), sh.rows); err != nil {
 			return err
 		}
 	}
