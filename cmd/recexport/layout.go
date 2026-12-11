@@ -23,16 +23,17 @@ const technicalDir = "technique"
 var tableOrder = []string{
 	"events", "players", "damage", "trades", "kill_details", "downs", "wounds", "clutches",
 	"health", "score_changes", "timer",
+	"defuser_carriers", "defuser_actions", "rappels", "blasts", "crossings",
 	"positions", "shots", "weapons", "impacts", "pings", "watching", "spectating",
 	"posture", "reloads", "inventory", "equipped", "actions",
 	"objects", "object_states", "owners", "effects", "effect_points",
-	"sounds", "holes", "hits", "panels", "map_states", "weapon_states",
+	"sounds", "holes", "hits", "collapses", "panels", "map_states", "weapon_states",
 }
 
 // technical are the tables written in technicalDir.
 var technical = map[string]bool{
 	"objects": true, "object_states": true, "owners": true, "effects": true, "effect_points": true,
-	"sounds": true, "holes": true, "hits": true, "panels": true, "map_states": true,
+	"sounds": true, "holes": true, "hits": true, "collapses": true, "panels": true, "map_states": true,
 	"weapon_states": true,
 }
 

@@ -200,6 +200,15 @@ type builder struct {
 	plants   []format.TimelineEventY11S3 // Y11S3+: defuser actions
 
 	hitWords map[string][]hitSample // last hit of each player's animation table, see wounds.go
+
+	defuserLog []defuserUpdate // updates of the defuser in the world, objective.go
+	ropeLog    []ropeSample    // rope polylines, rappel.go
+	ropeAnchor map[string]vec  // last anchor of each rope
+	bodyFrames map[string][]bodyFrame
+	// holeExtra: for each row of holes.csv, the columns read in world() and
+	// written after the deduced ones: player and object that made the hole
+	// (H-1666), cut type, scale and flag (H-1668).
+	holeExtra [][]string
 }
 
 var seasonRe = regexp.MustCompile(`^Y\d{1,2}S\d`)
@@ -255,8 +264,10 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.pingsAndImpacts()
 	b.inventory()
 	b.weaponTables()
+	b.objective()
 	b.worldConfidence()
 	b.samples(hz)
+	b.rappels()
 	b.deduce()
 	b.damages()
 	if b.noTime > 0 {

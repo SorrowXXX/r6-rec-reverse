@@ -35,15 +35,20 @@ func TestHitsGroupAndThrough(t *testing.T) {
 		// a hole on a barricade always goes through
 		{"6", "1", "1", "1", "1", "0", "0", "barricade", "O7", bullet, ""},
 	}
+	// the player read in each hole: the second face of the wall, the frag's thrower
+	b.holeExtra = [][]string{{"", ""}, {"P2", ""}, {"P6", "O9"}, {"P6", "O9"}, {"", ""}, {"", ""}}
 	b.hits()
 	want := [][]string{
-		{"H1", "3", "0", "0.1", "1.2", "0", "1", "0", "wall", "true", "bullet", "2", "0", "map", "", "Bullet_LowRadius"},
-		{"H2", "4", "5", "5", "3.18", "0", "0", "1", "floor", "true", "frag_grenade", "2", "0", "map", "", "FragGrenade_Near"},
-		{"H3", "5", "10", "10", "1", "0", "1", "0", "wall", "false", "bullet", "1", "0", "map", "", "Bullet_LowRadius"},
-		{"H4", "6", "1", "1", "1", "1", "0", "0", "wall", "true", "bullet", "1", "0", "barricade", "O7", "Bullet_LowRadius"},
+		{"H1", "3", "0", "0.1", "1.2", "0", "1", "0", "wall", "true", "bullet", "2", "0", "map", "", "Bullet_LowRadius", "P2"},
+		{"H2", "4", "5", "5", "3.18", "0", "0", "1", "floor", "true", "frag_grenade", "2", "0", "map", "", "FragGrenade_Near", "P6"},
+		{"H3", "5", "10", "10", "1", "0", "1", "0", "wall", "false", "bullet", "1", "0", "map", "", "Bullet_LowRadius", ""},
+		{"H4", "6", "1", "1", "1", "1", "0", "0", "wall", "true", "bullet", "1", "0", "barricade", "O7", "Bullet_LowRadius", ""},
 	}
 	if got := b.worldRows["hits.csv"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("hits:\n got %v\nwant %v", got, want)
+	}
+	if got := b.worldRows["holes.csv"][2][13:]; !reflect.DeepEqual(got, []string{"P6", "O9"}) {
+		t.Errorf("holes player and object %v, want [P6 O9]", got)
 	}
 	for i, h := range []string{"H1", "H1", "H2", "H2", "H3", "H4"} {
 		if got := b.worldRows["holes.csv"][i][11]; got != h {

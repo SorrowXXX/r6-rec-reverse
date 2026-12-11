@@ -161,6 +161,7 @@ func (b *builder) world(hz float64) {
 			byPawn[p.pawn] = p
 		}
 	}
+	b.bodyFrames = map[string][]bodyFrame{}
 	deadAt := map[string]float64{}
 	for _, e := range b.events {
 		if e.kind == "death" {
@@ -316,6 +317,12 @@ func (b *builder) world(hz float64) {
 			if okX && x.HasPos {
 				playerPos[p.label] = toVec(x.Pos)
 			}
+			if okX && x.HasQuat {
+				fs := b.bodyFrames[p.label]
+				if f := frameOf(x.Quat); len(fs) == 0 || fs[len(fs)-1].frame != f {
+					b.bodyFrames[p.label] = append(fs, bodyFrame{t, f})
+				}
+			}
 			if a, ok := format.FindActorPosture(r.Payload); ok {
 				row := []string{p.label, stanceName(a.Stance), strconv.Itoa(a.Lean), strconv.FormatBool(a.ADSBlend > 0.5), a.GaitName(), a.LocoName()}
 				if k := fmt.Sprint(row); posture[p.label] != k {
@@ -361,6 +368,18 @@ func (b *builder) world(hz float64) {
 		_, barricade := format.BarricadeArchetypeWidths[e.uid]
 		if barricade && t > originalDamage && isPanelRemoved(r.Payload) {
 			e.broken = true
+		}
+		if e.uid == format.RappelRopeArchetype && e.label != "" {
+			b.readRope(t, e.label, r.Payload)
+		}
+		if e.uid == format.DefuserArchetype && e.free && e.label != "" {
+			u := defuserUpdate{t: t, object: e.label, carrier: findOwner(r.Payload)}
+			if okX {
+				u.detach, u.hasPos, u.pos, u.flag = x.Detach, x.HasPos, toVec(x.Pos), x.HasFlag && x.Flag == 1
+			}
+			if u.carrier != "" || u.detach || u.hasPos {
+				b.defuserLog = append(b.defuserLog, u)
+			}
 		}
 		if e.label != "" && e.uid != format.DefuserArchetype {
 			if l := findOwner(r.Payload); l != "" && l != e.owner {
@@ -414,10 +433,19 @@ func (b *builder) world(hz float64) {
 				if e.uid == 0 {
 					q, at = e.base.Quat, toVec(e.base.Pos)
 				}
-				hs, _ := format.DecodeRealBlastHoles(r.Payload)
+				u, _ := format.DecodeRealBlast(r.Payload)
+				hs := u.Holes
 				panel := ""
-				if e.uid == 0 && len(hs) > 0 {
+				if e.uid == 0 && (len(hs) > 0 || u.Collapsed) {
 					panel = panelOf(e)
+				}
+				if u.Collapsed {
+					// A part of the panel or the whole object falls (H-1668).
+					where := at
+					if e.uid == 0 {
+						where = toVec(e.base.Pos)
+					}
+					add("collapses.csv", append([]string{num(t), on, e.label, panel}, where.cells()...)...)
 				}
 				for _, h := range hs {
 					p, d := rotate(q, h.Pos), rotate(q, h.Dir)
@@ -425,6 +453,15 @@ func (b *builder) world(hz float64) {
 						p[i] += at[i]
 					}
 					add("holes.csv", append(append(append([]string{num(t)}, p.cells()...), d.cells()...), on, e.label, contentID(h.SrcUID), panel)...)
+					who, by := "", ""
+					if p := byPawn[h.SourceRef]; p != nil {
+						who = p.label
+					} else if hs := history[h.SourceRef]; len(hs) > 0 && hs[len(hs)-1].label != "" {
+						// The grenade or charge can leave the world just before.
+						s := hs[len(hs)-1]
+						who, by = s.owner, s.label
+					}
+					b.holeExtra = append(b.holeExtra, []string{who, by, strconv.FormatUint(uint64(h.HoleType), 10), num(roundTo(float64(h.Scale), 1000)), num(float64(h.RBFlag))})
 				}
 			}
 		}
@@ -538,6 +575,28 @@ func (b *builder) effects() {
 	}
 }
 
+// decalKinds names the decal types (H-1662) from what is near them on 126
+// Y11S1 and Y11S3 rounds: 2 is a bullet hole (49 % less than 0.3 m from the end
+// of a shot), 3 blood (65 % less than 4 m from a player who loses health 0 to
+// 0.5 s before, 9 % for type 2), 6 a trail of blood (on the floor, 88 % less
+// than 1 m from a downed player). Types 88, 92, 93 and 104 are not named.
+var decalKinds = map[uint32]string{2: "bullet", 3: "blood", 6: "blood_trail"}
+
+// surfaceOf names the surface of a mark from its normal: floor when it points
+// up, ceiling when it points down, else wall; empty when it is not a unit vector.
+func surfaceOf(n vec) string {
+	l := math.Sqrt(n[0]*n[0] + n[1]*n[1] + n[2]*n[2])
+	switch {
+	case math.Abs(l-1) > 0.01:
+		return ""
+	case n[2] > 0.7:
+		return "floor"
+	case n[2] < -0.7:
+		return "ceiling"
+	}
+	return "wall"
+}
+
 func (b *builder) pingsAndImpacts() {
 	byPawn := map[uint64]string{}
 	for _, p := range b.players {
@@ -552,6 +611,8 @@ func (b *builder) pingsAndImpacts() {
 			pos   [3]float32
 		}
 		seen := map[key]bool{}
+		marked := map[uint64][]int{} // marked entity -> rows of pings.csv
+		cleared := map[uint64][]float64{}
 		for _, en := range s.Entries {
 			if en.Len == 0 {
 				continue
@@ -563,9 +624,33 @@ func (b *builder) pingsAndImpacts() {
 				continue
 			}
 			for _, p := range m.Pings { // the list is sent again at each change
+				if p.Flag != 0 && p.TargetRef != 0 && p.Cleared {
+					cleared[p.TargetRef] = append(cleared[p.TargetRef], t)
+				}
 				if k := (key{p.OwnerID, p.Pos}); !p.Cleared && !seen[k] {
 					seen[k] = true
-					b.table("pings.csv", append([]string{num(t), b.labelOf(p.OwnerID), p.KindName()}, toVec(p.Pos).cells()...))
+					target := ""
+					if p.Flag != 0 {
+						target = byPawn[p.TargetRef]
+						if target != "" {
+							marked[p.TargetRef] = append(marked[p.TargetRef], len(b.worldRows["pings.csv"]))
+						}
+					}
+					b.table("pings.csv", append(append([]string{num(t), b.labelOf(p.OwnerID), p.KindName()}, toVec(p.Pos).cells()...), target, ""))
+				}
+			}
+		}
+		// A mark on a player is removed by a record of the same entity at (0, 0, 0)
+		// (H-1663).
+		rows := b.worldRows["pings.csv"]
+		for ref, idx := range marked {
+			for _, i := range idx {
+				t := fnum(rows[i][0])
+				for _, c := range cleared[ref] {
+					if c >= t {
+						rows[i][7] = num(c)
+						break
+					}
 				}
 			}
 		}
@@ -585,7 +670,9 @@ func (b *builder) pingsAndImpacts() {
 				continue
 			}
 			for _, x := range d.Decals {
-				b.table("impacts.csv", append(append([]string{num(t)}, toVec(x.Pos).cells()...), byPawn[x.SurfaceUID]))
+				n := toVec(x.Normal)
+				row := append(append([]string{num(t)}, toVec(x.Pos).cells()...), byPawn[x.SurfaceUID], strconv.FormatUint(uint64(x.DecalType), 10), decalKinds[x.DecalType])
+				b.table("impacts.csv", append(append(row, num(roundTo(n[0], 1000)), num(roundTo(n[1], 1000)), num(roundTo(n[2], 1000))), surfaceOf(n)))
 			}
 		}
 	}
@@ -650,25 +737,31 @@ func (b *builder) inventory() {
 
 // worldHeaders lists the tables of this file. Each one is written even if empty.
 var worldHeaders = map[string][]string{
-	"object_states.csv": {"t", "object", "state", "placed", "x", "y", "z", "yaw"},
-	"shots.csv":         {"t", "player", "weapon_object", "x", "y", "z", "end_x", "end_y", "end_z", "dir_x", "dir_y", "dir_z", "range", "weapon_id", "weapon", "slot"},
-	"holes.csv":         {"t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "on", "object", "source_id", "panel", "hit", "source"},
-	"hits.csv":          {"hit", "t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "surface", "through", "cause", "holes", "width", "on", "object", "source"},
-	"owners.csv":        {"t", "object", "player"},
-	"panels.csv":        {"panel", "x", "y", "z", "normal_x", "normal_y", "normal_z"},
-	"map_states.csv":    {"t", "x", "y", "z", "yaw", "state", "panel"},
-	"posture.csv":       {"t", "player", "stance", "lean", "ads", "gait", "movement"},
-	"actions.csv":       {"t", "player", "action", "phase", "item_id", "item"},
-	"watching.csv":      {"t", "player", "object", "x", "y", "z"},
-	"effects.csv":       {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player"},
-	"effect_points.csv": {"t", "effect", "x", "y", "z"},
-	"pings.csv":         {"t", "player", "kind", "x", "y", "z"},
-	"impacts.csv":       {"t", "x", "y", "z", "target"},
-	"inventory.csv":     {"t", "player", "slot", "count", "reserve", "max"},
-	"reloads.csv":       {"t", "t_end", "player", "slot", "before", "after", "magazine", "refilled", "weapon_id", "weapon"},
-	"equipped.csv":      {"t", "player", "slot", "slot_code"},
-	"weapons.csv":       weaponHeader,
-	"weapon_states.csv": {"t", "player", "weapon_object", "state", "code"},
+	"object_states.csv":    {"t", "object", "state", "placed", "x", "y", "z", "yaw"},
+	"shots.csv":            {"t", "player", "weapon_object", "x", "y", "z", "end_x", "end_y", "end_z", "dir_x", "dir_y", "dir_z", "range", "weapon_id", "weapon", "slot"},
+	"holes.csv":            {"t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "on", "object", "source_id", "panel", "hit", "source", "player", "by", "type", "scale", "flag"},
+	"hits.csv":             {"hit", "t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "surface", "through", "cause", "holes", "width", "on", "object", "source", "player"},
+	"owners.csv":           {"t", "object", "player"},
+	"panels.csv":           {"panel", "x", "y", "z", "normal_x", "normal_y", "normal_z"},
+	"map_states.csv":       {"t", "x", "y", "z", "yaw", "state", "panel"},
+	"posture.csv":          {"t", "player", "stance", "lean", "ads", "gait", "movement"},
+	"actions.csv":          {"t", "player", "action", "phase", "item_id", "item"},
+	"watching.csv":         {"t", "player", "object", "x", "y", "z"},
+	"effects.csv":          {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player"},
+	"effect_points.csv":    {"t", "effect", "x", "y", "z"},
+	"pings.csv":            {"t", "player", "kind", "x", "y", "z", "target", "t_cleared"},
+	"impacts.csv":          {"t", "x", "y", "z", "target", "type_code", "kind", "normal_x", "normal_y", "normal_z", "surface"},
+	"inventory.csv":        {"t", "player", "slot", "count", "reserve", "max"},
+	"reloads.csv":          {"t", "t_end", "player", "slot", "before", "after", "magazine", "refilled", "weapon_id", "weapon"},
+	"equipped.csv":         {"t", "player", "slot", "slot_code"},
+	"weapons.csv":          weaponHeader,
+	"weapon_states.csv":    {"t", "player", "weapon_object", "state", "code"},
+	"defuser_carriers.csv": {"t", "t_end", "player", "end", "x", "y", "z", "rest_x", "rest_y", "rest_z"},
+	"rappels.csv":          {"t", "t_end", "player", "rope", "anchor_x", "anchor_y", "anchor_z", "outward_x", "outward_y", "min_z", "max_z", "head_down_s", "end", "rope_distance"},
+	"blasts.csv":           {"t", "effect", "gadget", "destroys", "player", "player_by", "x", "y", "z", "surface", "hits"},
+	"collapses.csv":        {"t", "on", "object", "panel", "x", "y", "z"},
+	"crossings.csv":        {"t", "player", "hit", "x", "y", "z", "rise", "stance", "way"},
+	"defuser_actions.csv":  {"t", "t_end", "player", "action", "result", "seconds_left", "x", "y", "z"},
 }
 
 // table adds a row to a table of worldHeaders.

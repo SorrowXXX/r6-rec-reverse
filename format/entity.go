@@ -435,14 +435,17 @@ func IsReinforcing(blob []byte) (durSec float32, ok bool) {
 // RealBlastHole is one 40-byte node-local destruction hole record inside a
 // multi-group RealBlast update packet.
 type RealBlastHole struct {
-	SrcUID   uint64     // Forge destruction-input UID (+49 in group header)
-	Pos      [3]float32 // node-local XYZ
-	RBFlag   float32    // 0.0 or 1.0
-	Dir      [3]float32 // unit ray / normal direction
-	HoleType uint32     // low 10 bits (& 0x3FF) index attached decor piece
-	Scale    float32
-	HasRot   bool
-	CutRot   [9]float32 // non-identity 3x3 cut orientation matrix (+65 in group header)
+	SrcUID uint64 // Forge destruction-input UID (+49 in group header)
+	// SourceRef is the entity reference of what dealt the damage (+33 in the
+	// group header, H-1666): a character (the player) or a gadget; 0 when none.
+	SourceRef uint64
+	Pos       [3]float32 // node-local XYZ
+	RBFlag    float32    // 0.0 or 1.0
+	Dir       [3]float32 // unit ray / normal direction
+	HoleType  uint32     // low 10 bits (& 0x3FF) index attached decor piece
+	Scale     float32
+	HasRot    bool
+	CutRot    [9]float32 // non-identity 3x3 cut orientation matrix (+65 in group header)
 }
 
 // RealBlastUpdate holds all decoded holes and full-destruction collapse flags
@@ -508,6 +511,7 @@ func DecodeRealBlast(pay []byte) (RealBlastUpdate, bool) {
 				}
 				n := int(nU)
 				srcUID := binary.LittleEndian.Uint64(pay[s-52:])
+				srcRef := binary.LittleEndian.Uint64(pay[s-68:])
 				if srcUID < 0x10000 || srcUID >= (1<<40) {
 					ok = false
 					break
@@ -544,13 +548,14 @@ func DecodeRealBlast(pay []byte) (RealBlastUpdate, bool) {
 					}
 					if math.Abs(float64(hx)) <= 60 && math.Abs(float64(hy)) <= 60 && math.Abs(float64(hz)) <= 60 {
 						h := RealBlastHole{
-							SrcUID:   srcUID,
-							Pos:      [3]float32{hx, hy, hz},
-							RBFlag:   rbFlag,
-							Dir:      [3]float32{rdx, rdy, rdz},
-							HoleType: htype,
-							Scale:    hscale,
-							HasRot:   hasRot,
+							SrcUID:    srcUID,
+							SourceRef: srcRef,
+							Pos:       [3]float32{hx, hy, hz},
+							RBFlag:    rbFlag,
+							Dir:       [3]float32{rdx, rdy, rdz},
+							HoleType:  htype,
+							Scale:     hscale,
+							HasRot:    hasRot,
 						}
 						if hasRot {
 							h.CutRot = rot
