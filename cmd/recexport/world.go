@@ -334,14 +334,22 @@ func (b *builder) world(hz float64) {
 					b.bodyFrames[p.label] = append(fs, bodyFrame{t, f})
 				}
 			}
+			blob, _, hasBlob := format.DetectAnimBlob(r.Payload)
+			var st *format.PlayerStates
+			if hasBlob {
+				if s, ok := format.DecodeY11S3PlayerStates(blob); ok {
+					st = &s
+				}
+			}
 			if a, ok := format.FindActorPosture(r.Payload); ok {
 				row := []string{p.label, stanceName(a.Stance), strconv.Itoa(a.Lean), strconv.FormatBool(a.ADSBlend > 0.5), a.GaitName(), a.LocoName()}
+				row = append(row, postureStates(st)...)
 				if k := fmt.Sprint(row); posture[p.label] != k {
 					posture[p.label] = k
 					add("posture.csv", append([]string{num(t)}, row...)...)
 				}
 			}
-			if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
+			if hasBlob {
 				b.recordHit(p.label, t, blob)
 				pp, has := playerPos[p.label]
 				b.recordMelee(p.label, t, blob, pp, has, false)
@@ -349,7 +357,7 @@ func (b *builder) world(hz float64) {
 					if a.WeaponClass != 0 {
 						mode[p] = [2]uint32{a.WeaponClass, a.FireMode}
 					}
-					row := actionRow(p.label, a)
+					row := append(actionRow(p.label, a), actionStates(st)...)
 					if k := fmt.Sprint(row); actions[p.label] != k {
 						actions[p.label] = k
 						add("actions.csv", append([]string{num(t)}, row...)...)
@@ -772,8 +780,8 @@ var worldHeaders = map[string][]string{
 	"owners.csv":           {"t", "object", "player"},
 	"panels.csv":           {"panel", "x", "y", "z", "normal_x", "normal_y", "normal_z"},
 	"map_states.csv":       {"t", "x", "y", "z", "yaw", "state", "panel"},
-	"posture.csv":          {"t", "player", "stance", "lean", "ads", "gait", "movement"},
-	"actions.csv":          {"t", "player", "action", "phase", "item_id", "item"},
+	"posture.csv":          {"t", "player", "stance", "lean", "ads", "gait", "movement", "ladder", "crawling"},
+	"actions.csv":          {"t", "player", "action", "phase", "item_id", "item", "ability_ammo", "ability_charge", "tablet"},
 	"watching.csv":         {"t", "player", "object", "x", "y", "z"},
 	"effects.csv":          {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player"},
 	"effect_points.csv":    {"t", "effect", "x", "y", "z"},
@@ -839,4 +847,60 @@ func actionRow(player string, a format.PlayerActions) []string {
 		name = abilityItems[a.ItemID]
 	}
 	return []string{player, action, phase, id, name}
+}
+
+// postureStates gives the ladder and crawling columns of posture.csv from the
+// Y11S3 player block (H-1304, H-1333); empty for other seasons.
+//   - ladder: mounting, climbing, or the game's number for the rarer states 2
+//     and 5; empty when the player is not on a ladder;
+//   - crawling: while the player is down (DBNO), true when he crawls, false
+//     when he lies still; empty otherwise.
+func postureStates(s *format.PlayerStates) []string {
+	if s == nil {
+		return []string{"", ""}
+	}
+	ladder := ""
+	switch s.Ladder {
+	case format.LadderNone, format.LadderLeft:
+	case format.LadderMounting:
+		ladder = "mounting"
+	case format.LadderClimbing:
+		ladder = "climbing"
+	default:
+		ladder = strconv.Itoa(int(s.Ladder))
+	}
+	crawling := ""
+	if s.Locomotion == 7 {
+		switch s.DBNOMoving {
+		case 3:
+			crawling = "true"
+		case 4:
+			crawling = "false"
+		}
+	}
+	return []string{ladder, crawling}
+}
+
+// actionStates gives the ability columns of actions.csv from the Y11S3 player
+// block (H-1300 to H-1302); empty for other seasons.
+//   - ability_ammo: Zofia and Capitão, primary or secondary ammunition of the
+//     ability; empty before the first change in the round and for the others;
+//   - ability_charge: true during the action that follows the use of an
+//     ability charge (Blackbeard's shield, Oryx's dash), about 2.4 s;
+//   - tablet: true for 0.5 s when Dokkaebi takes out her tablet.
+func actionStates(s *format.PlayerStates) []string {
+	if s == nil {
+		return []string{"", "", ""}
+	}
+	ammo := ""
+	switch s.AbilityAmmo {
+	case format.AbilityAmmoNotChanged:
+	case 0:
+		ammo = "primary"
+	case 1:
+		ammo = "secondary"
+	default:
+		ammo = strconv.FormatUint(uint64(s.AbilityAmmo), 10)
+	}
+	return []string{ammo, strconv.FormatBool(s.ChargeEpisode != 0), strconv.FormatBool(s.Tablet)}
 }

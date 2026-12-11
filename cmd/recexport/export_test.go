@@ -594,7 +594,7 @@ func TestExportContent(t *testing.T) {
 		"map_states.csv":    {worldHeaders["map_states.csv"], {"2.124", "0", "0", "0", "0", "32768", "MAP1"}},
 		"owners.csv":        {worldHeaders["owners.csv"], {"2.1", "O2", "P1"}, {"2.104", "O2", "P2"}},
 		"panels.csv":        {worldHeaders["panels.csv"], {"MAP1", "0", "0", "0", "0", "1", "0"}},
-		"posture.csv":       {worldHeaders["posture.csv"], {"2.02", "P1", "crouching", "0", "false", "idle", "ground"}},
+		"posture.csv":       {worldHeaders["posture.csv"], {"2.02", "P1", "crouching", "0", "false", "idle", "ground", "", ""}},
 		"actions.csv":       {worldHeaders["actions.csv"]}, // the Y11S1 block has no action decoder
 		"pings.csv":         {worldHeaders["pings.csv"], {"2.08", "P1", "red", "1", "2", "3", "", ""}},
 		"impacts.csv":       {worldHeaders["impacts.csv"], {"2.08", "4", "5", "6", "P2", "0", "", "0", "0", "0", ""}},
