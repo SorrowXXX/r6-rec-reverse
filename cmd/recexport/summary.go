@@ -22,19 +22,19 @@ func newSummary() *summary {
 	return &summary{
 		rounds: [][]string{{"match", "round", "folder", "season", "map", "mode", "match_type", "site",
 			"attack_team", "winner_team", "winner_side", "win_condition", "score_team0", "score_team1",
-			"action_seconds", "kills", "planted"}},
+			"action_seconds", "kills", "planted", "plant_t", "plant_clock", "plant_x", "plant_y", "plant_z"}},
 		players: [][]string{{"match", "round", "player", "team", "side", "operator", "spawn",
-			"kills", "headshots", "deaths", "downs", "damage_dealt", "damage_taken", "trades", "traded",
+			"kills", "headshots", "deaths", "downs", "bullets_fired", "hits", "damage_dealt", "damage_taken", "trades", "traded",
 			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon"}},
 		kills: [][]string{{"match", "round", "t", "clock", "player", "player_operator", "target", "target_operator",
-			"weapon", "headshot", "confidence"}},
+			"weapon", "headshot", "confidence", "distance", "player_x", "player_y", "player_z", "target_x", "target_y", "target_z"}},
 		damage: [][]string{{"match", "round", "t", "clock", "player", "target", "damage", "health", "x", "y", "z"}},
 		trades: [][]string{{"match", "round", "t", "clock", "player", "target", "traded", "delay"}},
 	}
 }
 
-// add takes the rows of a round written in match-<m>/round-<n>.
-func (s *summary) add(m, n int, r *round) {
+// add takes the rows of the n-th round of match m, written in folder (with "/").
+func (s *summary) add(m, n int, folder string, r *round) {
 	match, rnd := strconv.Itoa(m), strconv.Itoa(n)
 	in := r.info
 	opt := func(p *string) string {
@@ -51,7 +51,8 @@ func (s *summary) add(m, n int, r *round) {
 			attack = p.team
 		}
 	}
-	type stats struct{ kills, headshots, deaths, downs, dealt, taken, trades, traded int }
+	type stats struct{ kills, headshots, deaths, downs, hits, dealt, taken, trades, traded int }
+	pos := indexPositions(r.positions)
 	st := map[string]*stats{}
 	for _, p := range r.players {
 		st[p.label] = &stats{}
@@ -73,8 +74,22 @@ func (s *summary) add(m, n int, r *round) {
 					get(e.player).headshots++
 				}
 			}
-			s.kills = append(s.kills, []string{match, rnd, num(e.t), clockAt(r.timers, e.t), e.player, op[e.player],
-				e.target, op[e.target], e.weapon, e.headshot, e.confidence})
+			row := []string{match, rnd, num(e.t), clockAt(r.timers, e.t), e.player, op[e.player],
+				e.target, op[e.target], e.weapon, e.headshot, e.confidence}
+			a, okA := pos.at(e.player, e.t)
+			v, okV := pos.at(e.target, e.t)
+			dist, pa, pv := "", []string{"", "", ""}, []string{"", "", ""}
+			if okA {
+				pa = a.cells()
+			}
+			if okV {
+				pv = v.cells()
+			}
+			if okA && okV {
+				dist = num(roundTo(a.dist(v), 100))
+			}
+			row = append(append(append(row, dist), pa...), pv...)
+			s.kills = append(s.kills, row)
 		case "death":
 			get(e.player).deaths++
 		case "dbno":
@@ -87,6 +102,7 @@ func (s *summary) add(m, n int, r *round) {
 	}
 	for _, d := range r.damageRows {
 		get(d.player).dealt += d.damage
+		get(d.player).hits++
 		get(d.target).taken += d.damage
 		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
 			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
@@ -114,14 +130,23 @@ func (s *summary) add(m, n int, r *round) {
 			action = num(*ph.Duration)
 		}
 	}
-	s.rounds = append(s.rounds, []string{match, rnd, fmt.Sprintf("match-%02d/round-%02d", m, n), in.Season, in.Map, in.Mode,
+	s.rounds = append(s.rounds, []string{match, rnd, folder, in.Season, in.Map, in.Mode,
 		in.MatchType, opt(in.Site), attack, winner, winnerSide, opt(in.WinCondition), s0, s1, action,
 		strconv.Itoa(kills), strconv.FormatBool(planted)})
+	if t, at, ok := r.plantPlace(); ok {
+		row := s.rounds[len(s.rounds)-1]
+		s.rounds[len(s.rounds)-1] = append(append(row, num(t), clockAt(r.timers, t)), at.cells()...)
+	} else {
+		row := s.rounds[len(s.rounds)-1]
+		s.rounds[len(s.rounds)-1] = append(row, "", "", "", "", "")
+	}
 
+	bullets := r.bulletsFired()
 	for _, p := range r.players {
 		x := st[p.label]
 		row := []string{match, rnd, p.label, p.team, p.side, p.operator, p.spawn,
 			strconv.Itoa(x.kills), strconv.Itoa(x.headshots), strconv.Itoa(x.deaths), strconv.Itoa(x.downs),
+			strconv.Itoa(bullets[p.label]), strconv.Itoa(x.hits),
 			strconv.Itoa(x.dealt), strconv.Itoa(x.taken), strconv.Itoa(x.trades), strconv.Itoa(x.traded)}
 		row = append(row, p.scoreboard[4:]...)
 		s.players = append(s.players, append(row, p.loadoutNames[0], p.loadoutNames[1]))
@@ -179,6 +204,9 @@ PLAYERS
   Players are P1, P2... with no name. A label is the same player for a whole
   match, but P1 of match 1 is not P1 of match 2.
 
+FORMAT
+  Export format 0.2 ("format_version" in round.json).
+
 TIME
   "t" is in seconds from the start of the recording of the round.
   "clock" is the timer shown on screen at that moment.
@@ -189,10 +217,14 @@ KILLS AND SCOREBOARD
   who downed him, so the two can differ.
 
 EVERY DETAIL
-  Each folder match-XX/round-YY has the full detail of the round: positions,
-  shots, health, gadgets, sounds... and round.xlsx with one sheet per table.
+  Each folder match-XX-<map>/round-YY has the full detail of the round:
+  events, positions, shots, health, pings... and round.xlsx with one sheet per
+  table. Its sub-folder "technique" has the raw tables of the map and of the
+  objects (gadgets, holes, sounds...).
   round.json says how sure each field is ("confirmed", "probable",
   "deduced") and lists the warnings of the round.
+  In every table, "player" is the player who acts and "target" a player the
+  row is about (the victim, the player hit, the player who dies).
 
   Description of every column:
   https://github.com/SorrowXXX/r6-rec-reverse#export-your-replays

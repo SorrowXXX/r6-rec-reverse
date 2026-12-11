@@ -553,7 +553,7 @@ func (b *builder) defuserStarts() {
 }
 
 // damageCauses fills health.cause and health.by for a loss of health that no
-// impact on the player (impacts.player_hit, 0.3 s around) explains:
+// impact on the player (impacts.target, 0.3 s around) explains:
 //   - gas: a loss of exactly 15 less than 4 m from Smoke's gas, from its start to
 //     0.5 s after its end; by is the player of the gas (effects.player). In the
 //     gas the losses come every 0.6 s.

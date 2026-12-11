@@ -641,7 +641,7 @@ var worldHeaders = map[string][]string{
 	"effects.csv":       {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player"},
 	"effect_points.csv": {"t", "effect", "x", "y", "z"},
 	"pings.csv":         {"t", "player", "kind", "x", "y", "z"},
-	"impacts.csv":       {"t", "x", "y", "z", "player_hit"},
+	"impacts.csv":       {"t", "x", "y", "z", "target"},
 	"inventory.csv":     {"t", "player", "slot", "count", "reserve", "max"},
 	"reloads.csv":       {"t", "t_end", "player", "slot"},
 	"equipped.csv":      {"t", "player", "slot", "slot_code"},

@@ -27,8 +27,8 @@ func TestSummaryTables(t *testing.T) {
 			t.Fatalf("folder %s: %v", r[2], err)
 		}
 		for _, e := range readCSV(t, filepath.Join(dir, "events.csv"))[1:] {
-			if e[1] == "kill" {
-				wantKills = append(wantKills, []string{r[0], r[1], e[0], e[2], e[3], e[4], e[6], e[7]})
+			if e[2] == "kill" {
+				wantKills = append(wantKills, []string{r[0], r[1], e[0], e[3], e[4], e[6], e[8], e[9]})
 			}
 		}
 	}
@@ -41,7 +41,7 @@ func TestSummaryTables(t *testing.T) {
 	}
 
 	r1 := rounds[1]
-	if want := []string{"1", "1", "match-01/round-01", "Y11S1", "Oregon", "Bomb", "Ranked", "1F Bar, 1F Gaming Room"}; !reflect.DeepEqual(r1[:8], want) {
+	if want := []string{"1", "1", "match-01-oregon/round-01", "Y11S1", "Oregon", "Bomb", "Ranked", "1F Bar, 1F Gaming Room"}; !reflect.DeepEqual(r1[:8], want) {
 		t.Errorf("rounds.csv row 1 = %v", r1)
 	}
 	// Round 1 of match 1: P1 killed P2 (headshot) and P3, P4 killed P1.
