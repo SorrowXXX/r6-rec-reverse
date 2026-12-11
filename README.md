@@ -198,6 +198,22 @@ which is never written. Keep the rounds of a match in the same folder.
 | `-with-identity` | also write `identity.json` in each round folder. Off by default, see [Privacy](#privacy) |
 | `-hz` | maximum position rows per second and per player, 10 by default; `0` keeps every update |
 
+**Start with the tables at the top of the output folder.** They gather every
+round of the export, one row per item, with the columns `match` and `round`; open
+`all-rounds.xlsx` in Excel or Google Sheets for all five at once. `README.txt`
+explains them in a few lines.
+
+| File | One row per | Columns |
+|---|---|---|
+| `rounds.csv` | round | `match`, `round`, `folder` (the round folder), `season`, `map`, `mode`, `match_type`, `site`, `attack_team`, `winner_team`, `winner_side`, `win_condition`, `score_team0`, `score_team1` (after the round), `action_seconds` (length of the action phase), `kills`, `planted` |
+| `players.csv` | player and round | `match`, `round`, `player`, `team`, `side`, `operator`, `spawn`, `kills` and `headshots` (kill feed), `deaths`, `downs` (players he downed), `damage_dealt` and `damage_taken` (from `damage.csv`), `trades` (kills back he made), `traded` (his death was traded), `round_score`, `round_kills`, `round_deaths`, `round_assists` (the game's scoreboard), `primary_weapon`, `secondary_weapon` |
+| `kills.csv` | kill | `match`, `round`, `t`, `clock` (timer on screen), `player` and `player_operator` (killer), `target` and `target_operator`, `weapon`, `headshot`, `confidence` |
+| `damage.csv` | hit | `match`, `round`, `t`, `clock`, then the columns of the round's `damage.csv` |
+| `trades.csv` | trade | `match`, `round`, `t`, `clock`, then the columns of the round's `trades.csv` |
+
+A label such as `P1` is the same player for a whole match only: `P1` of match 1 is
+not `P1` of match 2.
+
 **`round.xlsx`**: every table below in one workbook, one sheet per CSV file, with
 the same rows. Use it in Excel: a CSV file uses a comma, and Excel set to a region
 that writes `0,5` (most of Europe) puts each row of a CSV in one cell. Numbers are

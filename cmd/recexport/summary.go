@@ -1,0 +1,199 @@
+package main
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+)
+
+// The tables at the top of the output folder: every round of the export in one
+// file, one row per round, per player of a round, per kill, per hit and per
+// trade. The columns match and round say where a row comes from. They only gather
+// the rows of the round folders.
+
+const summaryBook = "all-rounds.xlsx"
+
+type summary struct {
+	rounds, players, kills, damage, trades [][]string
+}
+
+func newSummary() *summary {
+	return &summary{
+		rounds: [][]string{{"match", "round", "folder", "season", "map", "mode", "match_type", "site",
+			"attack_team", "winner_team", "winner_side", "win_condition", "score_team0", "score_team1",
+			"action_seconds", "kills", "planted"}},
+		players: [][]string{{"match", "round", "player", "team", "side", "operator", "spawn",
+			"kills", "headshots", "deaths", "downs", "damage_dealt", "damage_taken", "trades", "traded",
+			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon"}},
+		kills: [][]string{{"match", "round", "t", "clock", "player", "player_operator", "target", "target_operator",
+			"weapon", "headshot", "confidence"}},
+		damage: [][]string{{"match", "round", "t", "clock", "player", "target", "damage", "health", "x", "y", "z"}},
+		trades: [][]string{{"match", "round", "t", "clock", "player", "target", "traded", "delay"}},
+	}
+}
+
+// add takes the rows of a round written in match-<m>/round-<n>.
+func (s *summary) add(m, n int, r *round) {
+	match, rnd := strconv.Itoa(m), strconv.Itoa(n)
+	in := r.info
+	opt := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	team, side, op := map[string]string{}, map[string]string{}, map[string]string{}
+	attack := ""
+	for _, p := range r.players {
+		team[p.label], side[p.label], op[p.label] = p.team, p.side, p.operator
+		if p.side == "attack" && p.team != "" {
+			attack = p.team
+		}
+	}
+	type stats struct{ kills, headshots, deaths, downs, dealt, taken, trades, traded int }
+	st := map[string]*stats{}
+	for _, p := range r.players {
+		st[p.label] = &stats{}
+	}
+	get := func(l string) *stats {
+		if x := st[l]; x != nil {
+			return x
+		}
+		return &stats{} // a label with no row in players.csv
+	}
+	kills, planted := 0, false
+	for _, e := range r.events {
+		switch e.kind {
+		case "kill":
+			kills++
+			if e.player != "" {
+				get(e.player).kills++
+				if e.headshot == "true" {
+					get(e.player).headshots++
+				}
+			}
+			s.kills = append(s.kills, []string{match, rnd, num(e.t), clockAt(r.timers, e.t), e.player, op[e.player],
+				e.target, op[e.target], e.weapon, e.headshot, e.confidence})
+		case "death":
+			get(e.player).deaths++
+		case "dbno":
+			if e.player != "" {
+				get(e.player).downs++
+			}
+		case "defuser":
+			planted = planted || e.target == "planted"
+		}
+	}
+	for _, d := range r.damageRows {
+		get(d.player).dealt += d.damage
+		get(d.target).taken += d.damage
+		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
+			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+	}
+	for _, x := range r.tradeRows {
+		get(x.player).trades++
+		get(x.traded).traded++
+		s.trades = append(s.trades, []string{match, rnd, num(x.t), clockAt(r.timers, x.t), x.player, x.target, x.traded, num(x.delay)})
+	}
+
+	winner, winnerSide := "", ""
+	if in.WinnerTeam != nil {
+		winner = strconv.Itoa(*in.WinnerTeam)
+		if attack != "" {
+			winnerSide = map[bool]string{true: "attack", false: "defense"}[winner == attack]
+		}
+	}
+	s0, s1 := "", ""
+	if in.ScoreAfter != nil {
+		s0, s1 = strconv.Itoa(in.ScoreAfter.Team0), strconv.Itoa(in.ScoreAfter.Team1)
+	}
+	action := ""
+	for _, ph := range in.Phases {
+		if ph.Name == "action" && ph.Duration != nil {
+			action = num(*ph.Duration)
+		}
+	}
+	s.rounds = append(s.rounds, []string{match, rnd, fmt.Sprintf("match-%02d/round-%02d", m, n), in.Season, in.Map, in.Mode,
+		in.MatchType, opt(in.Site), attack, winner, winnerSide, opt(in.WinCondition), s0, s1, action,
+		strconv.Itoa(kills), strconv.FormatBool(planted)})
+
+	for _, p := range r.players {
+		x := st[p.label]
+		row := []string{match, rnd, p.label, p.team, p.side, p.operator, p.spawn,
+			strconv.Itoa(x.kills), strconv.Itoa(x.headshots), strconv.Itoa(x.deaths), strconv.Itoa(x.downs),
+			strconv.Itoa(x.dealt), strconv.Itoa(x.taken), strconv.Itoa(x.trades), strconv.Itoa(x.traded)}
+		row = append(row, p.scoreboard[4:]...)
+		s.players = append(s.players, append(row, p.loadoutNames[0], p.loadoutNames[1]))
+	}
+}
+
+func (s *summary) sheets() []sheet {
+	return []sheet{{"rounds", s.rounds}, {"players", s.players}, {"kills", s.kills}, {"damage", s.damage}, {"trades", s.trades}}
+}
+
+// write puts the tables, their workbook and README.txt in dir.
+func (s *summary) write(dir string) error {
+	for _, sh := range s.sheets() {
+		if err := writeCSV(filepath.Join(dir, sh.name+".csv"), sh.rows); err != nil {
+			return err
+		}
+	}
+	if err := writeXLSX(filepath.Join(dir, summaryBook), s.sheets()); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "README.txt"), []byte(exportReadme), 0o644)
+}
+
+// clockAt is the timer on screen at t, "m:ss", empty before the first value.
+func clockAt(timers []timerRow, t float64) string {
+	s, ok := 0, false
+	for _, x := range timers {
+		if x.t > t {
+			break
+		}
+		s, ok = x.seconds, true
+	}
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+const exportReadme = `Rainbow Six Siege replays exported by recexport
+https://github.com/SorrowXXX/r6-rec-reverse
+Independent fan project, not affiliated with Ubisoft.
+
+START HERE
+  all-rounds.xlsx   the five tables below in one workbook, for Excel or Google Sheets
+  rounds.csv        one row per round: map, bomb site, winner, how the round was won, score
+  players.csv       one row per player and per round: operator, kills, deaths, damage
+  kills.csv         every kill: who, whom, weapon, headshot, time on the clock
+  damage.csv        every hit linked to a shot: who hit whom, health lost (deduced)
+  trades.csv        every kill back less than 5 s after a teammate's death (deduced)
+
+  The columns "match" and "round" say where a row comes from. "folder" in
+  rounds.csv is the folder of the round.
+
+PLAYERS
+  Players are P1, P2... with no name. A label is the same player for a whole
+  match, but P1 of match 1 is not P1 of match 2.
+
+TIME
+  "t" is in seconds from the start of the recording of the round.
+  "clock" is the timer shown on screen at that moment.
+
+KILLS AND SCOREBOARD
+  "kills" in players.csv follows the kill feed. "round_kills" is the game's
+  scoreboard: since Y6S3 the game gives the kill of a downed player to the one
+  who downed him, so the two can differ.
+
+EVERY DETAIL
+  Each folder match-XX/round-YY has the full detail of the round: positions,
+  shots, health, gadgets, sounds... and round.xlsx with one sheet per table.
+  round.json says how sure each field is ("confirmed", "probable",
+  "deduced") and lists the warnings of the round.
+
+  Description of every column:
+  https://github.com/SorrowXXX/r6-rec-reverse#export-your-replays
+`
