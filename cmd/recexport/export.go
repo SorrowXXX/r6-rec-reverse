@@ -91,6 +91,7 @@ type playerRow struct {
 	portrait                    string
 	loadout                     [4]string // primary, secondary, primary gadget, secondary gadget
 	loadoutNames                [4]string // the same, named from the UID list
+	loadoutLevels               [4]string // where each name comes from: list, validated, deduced, probable
 	scoreboard                  [8]string // score, kills, deaths, assists of the match, then of the round
 	spawn                       string    // attackers: chosen spawn point
 }
@@ -971,10 +972,12 @@ func writeRound(dir string, r *round, xlsx bool) error {
 
 	rows = [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
 		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
-		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn"}}
+		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn",
+		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level"}}
 	for _, p := range r.players {
 		row := append(append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...), p.loadoutNames[:]...)
-		rows = append(rows, append(append(row, p.scoreboard[:]...), p.spawn))
+		row = append(append(row, p.scoreboard[:]...), p.spawn)
+		rows = append(rows, append(row, p.loadoutLevels[:]...))
 	}
 	sheets = append(sheets, sheet{"players", rows})
 

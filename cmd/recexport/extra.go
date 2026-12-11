@@ -228,6 +228,11 @@ func (b *builder) objects() {
 						kind = "Gadget"
 					}
 					p.loadoutNames[i] = uidName(s.Slots[slot], kind)
+					if p.loadoutNames[i] != "" {
+						p.loadoutLevels[i] = levelList
+					} else {
+						p.loadoutNames[i], p.loadoutLevels[i] = deducedLoadoutName(s.Slots[slot], i, b.season)
+					}
 				}
 				b.info.Confidence["players.loadout_names"] = probable // H-1101, H-1102
 			}
