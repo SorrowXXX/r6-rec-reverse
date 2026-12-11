@@ -1,6 +1,6 @@
 # News
 
-- **Unreleased.** New tables in each round: combat (`kill_details`, `downs`,
+- **11 December 2026: recexport v0.2.3.** New tables in each round: combat (`kill_details`, `downs`,
   `wounds`, `melee`, `clutches`, `score_changes`: hit zone, side and damage class,
   who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,
   `technique/weapon_states`: holder, ammunition at the start, rounds fired, fire
@@ -15,7 +15,9 @@
   `object_states.csv`; a round won on time with no action-phase duration in the file
   is no longer `unknown`; a player missing from the file header gets a deduced
   operator, team and side; the `type_id` of weapon charms is left empty in
-  `objects.csv`. Skins, finishes and charms are only in `identity.json`.
+  `objects.csv`. Skins, finishes and charms are only in `identity.json`. Y11S3
+  replays also get `ladder` and `crawling` in `posture.csv`, and `ability_ammo`,
+  `ability_charge` and `tablet` in `actions.csv`.
 - **11 December 2026: recexport v0.2.2.** `players.csv` names almost the whole
   loadout: on 357 recent rounds, 99.8 % of the primary weapons, 99.9 % of the
   secondary weapons, 99.3 % of the abilities and 98.6 % of the secondary gadgets,
