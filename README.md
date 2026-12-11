@@ -217,6 +217,7 @@ which is never written. Keep the rounds of a match in the same folder.
 | `-o` | output folder |
 | `-with-identity` | also write `identity.json` in each round folder. Off by default, see [Privacy](#privacy) |
 | `-hz` | maximum position rows per second and per player, 10 by default; `0` keeps every update |
+| `-no-xlsx` | write no `round.xlsx` and no `all-rounds.xlsx`, only the CSV and JSON files: about 30 % faster, for scripts |
 
 **Start with the tables at the top of the output folder.** They gather every
 round of the export, one row per item, with the columns `match` and `round`; open

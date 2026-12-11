@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bufio"
 	"fmt"
+	kflate "github.com/klauspost/compress/flate"
 	"io"
 	"os"
 	"regexp"
@@ -73,8 +74,15 @@ func writeXLSX(path string, sheets []sheet) error {
 	return f.Close()
 }
 
+// xlsxLevel is the compression of the xlsx files: the fast deflate of
+// klauspost/compress, already used to read the replays.
+const xlsxLevel = 3
+
 func encodeXLSX(w io.Writer, sheets []sheet) error {
 	z := zip.NewWriter(w)
+	z.RegisterCompressor(zip.Deflate, func(out io.Writer) (io.WriteCloser, error) {
+		return kflate.NewWriter(out, xlsxLevel)
+	})
 	add := func(name string, write func(io.Writer) error) error {
 		fw, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: zipTime})
 		if err != nil {

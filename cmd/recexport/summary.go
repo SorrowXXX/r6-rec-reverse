@@ -166,15 +166,17 @@ func (s *summary) sheets() []sheet {
 	return []sheet{{"rounds", s.rounds}, {"players", s.players}, {"kills", s.kills}, {"damage", s.damage}, {"trades", s.trades}}
 }
 
-// write puts the tables, their workbook and README.txt in dir.
-func (s *summary) write(dir string) error {
+// write puts the tables, their workbook (if xlsx) and README.txt in dir.
+func (s *summary) write(dir string, xlsx bool) error {
 	for _, sh := range s.sheets() {
 		if err := writeCSV(filepath.Join(dir, sh.name+".csv"), sh.rows); err != nil {
 			return err
 		}
 	}
-	if err := writeXLSX(filepath.Join(dir, summaryBook), s.sheets()); err != nil {
-		return err
+	if xlsx {
+		if err := writeXLSX(filepath.Join(dir, summaryBook), s.sheets()); err != nil {
+			return err
+		}
 	}
 	return os.WriteFile(filepath.Join(dir, "README.txt"), []byte(exportReadme), 0o644)
 }
@@ -200,6 +202,7 @@ Independent fan project, not affiliated with Ubisoft.
 
 START HERE
   all-rounds.xlsx   the five tables below in one workbook, for Excel or Google Sheets
+                    (not written with the option -no-xlsx)
   rounds.csv        one row per round: map, bomb site, winner, how the round was won, score
   players.csv       one row per player and per round: operator, kills, deaths, damage
   kills.csv         every kill: who, whom, weapon, headshot, time on the clock

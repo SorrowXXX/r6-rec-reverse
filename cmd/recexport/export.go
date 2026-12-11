@@ -950,7 +950,8 @@ func (b *builder) samples(hz float64) {
 
 var errRoundExists = errors.New("another file has the same match and round number")
 
-func writeRound(dir string, r *round) error {
+// writeRound writes the files of a round in dir; round.xlsx only if xlsx.
+func writeRound(dir string, r *round, xlsx bool) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
@@ -1033,6 +1034,9 @@ func writeRound(dir string, r *round) error {
 		if err := writeIdentity(dir, r.personal); err != nil {
 			return err
 		}
+	}
+	if !xlsx {
+		return nil
 	}
 	return writeXLSX(filepath.Join(dir, "round.xlsx"), book)
 }

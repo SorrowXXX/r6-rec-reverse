@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -122,4 +123,36 @@ func snapshot(t *testing.T, dir string) map[string]string {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// -no-xlsx writes every other file, the same.
+func TestNoXLSX(t *testing.T) {
+	in, out, _ := exportFixture(t)
+	o := filepath.Join(t.TempDir(), "result")
+	var so, se bytes.Buffer
+	if code := run([]string{"-no-xlsx", in, "-o", o}, &so, &se); code != 0 {
+		t.Fatalf("exit code %d\n%s", code, se.String())
+	}
+	want := snapshot(t, out)
+	got := snapshot(t, o)
+	for name := range want {
+		if filepath.Ext(name) == ".xlsx" {
+			delete(want, name)
+		}
+	}
+	if !reflect.DeepEqual(got, want) {
+		for name := range got {
+			if _, ok := want[name]; !ok {
+				t.Errorf("extra file %s", name)
+			}
+		}
+		for name := range want {
+			if got[name] != want[name] {
+				t.Errorf("file %s differs or is missing", name)
+			}
+		}
+	}
+	if !strings.Contains(so.String(), "rounds.csv: one row per round") {
+		t.Errorf("stdout: %s", so.String())
+	}
 }
