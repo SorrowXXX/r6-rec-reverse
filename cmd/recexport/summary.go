@@ -18,6 +18,15 @@ type summary struct {
 	rounds, players, kills, damage, trades [][]string
 }
 
+// merge adds the rows of o, a summary without headers, after those of s.
+func (s *summary) merge(o *summary) {
+	s.rounds = append(s.rounds, o.rounds...)
+	s.players = append(s.players, o.players...)
+	s.kills = append(s.kills, o.kills...)
+	s.damage = append(s.damage, o.damage...)
+	s.trades = append(s.trades, o.trades...)
+}
+
 func newSummary() *summary {
 	return &summary{
 		rounds: [][]string{{"match", "round", "folder", "season", "map", "mode", "match_type", "site",
