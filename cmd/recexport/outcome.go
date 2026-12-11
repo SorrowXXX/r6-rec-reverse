@@ -183,8 +183,16 @@ func (b *builder) winCondition() {
 		cond, at = winDetonated, plant[len(plant)-1]+defuserSeconds
 	case winSide == "defense" && len(plant) == 0:
 		for _, ph := range b.info.Phases {
-			if ph.Name == "action" && ph.Duration != nil {
+			switch {
+			case ph.Name != "action":
+			case ph.Duration != nil:
 				cond, at = winTime, ph.T+*ph.Duration
+			default:
+				// No duration in the file: the action phase ends when the timer
+				// shown on screen reaches 0.
+				if t, ok := b.timerZero(ph.T); ok {
+					cond, at = winTime, t
+				}
 			}
 		}
 	}
@@ -202,4 +210,14 @@ func (b *builder) winCondition() {
 	}
 	b.info.WinCondition = &cond
 	b.info.Confidence["win_condition"] = deduced
+}
+
+// timerZero is the first time from "from" when the timer shown on screen is 0.
+func (b *builder) timerZero(from float64) (float64, bool) {
+	for _, x := range b.timers {
+		if x.t >= from && x.seconds == 0 {
+			return x.t, true
+		}
+	}
+	return 0, false
 }

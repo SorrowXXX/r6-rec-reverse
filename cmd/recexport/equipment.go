@@ -119,10 +119,19 @@ func (p *playerRow) startCells() []string {
 	}
 	for i := 2; i < 4; i++ {
 		s := p.equip.start[i]
-		out = append(out, cell(s, s.count), cell(s, s.most))
+		most := s.most
+		if most == gadgetMaxPlaceholder {
+			most = -1
+		}
+		out = append(out, cell(s, s.count), cell(s, most))
 	}
 	return append(out, contentID(p.equip.gadgetWeapon), p.equip.gadgetName, p.equip.gadgetLevel)
 }
+
+// gadgetMaxPlaceholder is the HUD maximum of the gadget slot of some
+// operators (Azami, Blackbeard, Blitz, Deimos, Finka, Kali, Lesion, Lion,
+// Wamai): not a number of gadgets, so it is not written.
+const gadgetMaxPlaceholder = 99
 
 // noteStart keeps the first complete HUD values of each slot: the ammunition
 // when the loadout is given.
@@ -273,9 +282,9 @@ func (b *builder) weaponUpdate(w *weaponTrack, t float64, pay []byte, chain []ui
 
 // weaponHeader is the header of weapons.csv: one row per weapon in hand.
 var weaponHeader = []string{"weapon_object", "player", "slot", "weapon_id", "weapon", "rounds_fired", "ammo_spent",
-	"fire_interval", "rate_of_fire", "weapon_class", "fire_mode",
+	"fire_interval", "rate_of_fire", "weapon_class_id", "fire_mode",
 	"sight_id", "sight", "barrel_id", "barrel", "grip_id", "grip", "underbarrel_id", "underbarrel",
-	"magazine_id", "magazine", "skin_id", "attachment_skin_id", "charm_id"}
+	"magazine_id", "magazine"}
 
 // fireModes names the fire mode word of the player block (H-447, H-1637).
 var fireModes = map[uint32]string{0: "automatic", 3: "single"}
@@ -330,6 +339,12 @@ func (b *builder) weaponTables() {
 				row[10] = strconv.Itoa(int(best[1]))
 			}
 		}
+		if row[10] != "automatic" {
+			// Only a weapon fired in automatic mode gives its rate of fire; for the
+			// others fire_interval is the shortest time the game allows between two
+			// shots (H-1631).
+			row[8] = ""
+		}
 		a := w.att
 		for _, x := range []struct {
 			v uint64
@@ -338,7 +353,12 @@ func (b *builder) weaponTables() {
 			{a.UnderbarrelUID, "WeaponAttachmentUnderbarrel"}, {a.MagazineUID, "WeaponAttachmentMagazine"}} {
 			row = append(row, contentID(x.v), uidName(x.v, x.t))
 		}
-		row = append(row, contentID(a.WeaponSkinUID), contentID(a.AttachmentFinishUID), contentID(a.CharmUID))
+		if a.WeaponSkinUID != 0 || a.AttachmentFinishUID != 0 || a.CharmUID != 0 {
+			// The skin, finish and charm of a player's weapons are almost always a
+			// combination of his own, kept from match to match: identity.json only.
+			b.cosmetics = append(b.cosmetics, weaponCosmetic{w.label, label, id,
+				contentID(a.WeaponSkinUID), contentID(a.AttachmentFinishUID), contentID(a.CharmUID)})
+		}
 		b.table("weapons.csv", row)
 		for _, s := range w.states {
 			c, _ := strconv.Atoi(s[1])

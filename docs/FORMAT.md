@@ -1605,3 +1605,47 @@ by `DetectAnimBlob`.
   interrupted revive writes no event. `PlayerLifeState` 3 → 2 alone is not a revive: it
   was also seen once 0.03 s before a death.
 - **SPAWN of a player**: the asset id identifies the operator (`OperatorSpawnAssets`).
+
+## Combat, weapons and world for `recexport` (H-1600..H-1668)
+
+Parsers changed in `format/` by this pass. Evidence and blind checks: H-1600..H-1611,
+H-1630..H-1641 and H-1660..H-1668 in `data/HYPOTHESES.md`.
+
+**Last hit in the player animation table** (`DecodeLastHit`, `DecodeDeathReaction`).
+Y11S2 (`0x93FD52AC`) now reads like Y11S3: damage class `+44`, side `+56`, zone `+60`
+(Y11S1 and Y11S4: `+48`, `+60`, `+64`). Y11S2 death marker: `+16` = 256 with the
+locomotion word `+68` = 6. The words change at a loss of health; a loss with no change
+repeats the previous hit. Zones: 1 and 17 head, 2 to 7 arms, 8 to 10 torso and pelvis,
+11 to 16 legs. Side: 1 front, 2 back, 3 left, 4 right, 6 blast.
+
+**Correction to Pass 6**: the class word `+428` is not one value per weapon (84 of 105
+weapons have several values on the blind rounds). Its meaning is unknown; `recexport`
+writes it as a raw code.
+
+**Weapon in hand** (`IsWeaponChain`, `DecodeWeaponUpdate`, `format/weapons.go`). An
+entity whose SPAWN chain ends with `ClassWeapon`, with only `F7D56BD9` (12 B),
+`24A9CE56` (lists) and `B2133B51` (P packet) before it. A `0x60` update reads with the
+H-500 dispatch: transform, the 12-byte group, the lists, the P packet (weapon block),
+then the weapon D group (`F8017953`), which ends the record. The D group is tried with
+the Y11S3+ tag sizes first, then with the older ones. Tag `0x0A` of the D group:
+
+| Field | Type | Meaning |
+|---|---|---|
+| flags | u16 | `0x1000`: four u64 ids follow |
+| ids | 4 × u64 | only when `flags & 0x1000` |
+| code | u32 | 0 = one round fired |
+| | u32 | unknown |
+| seconds | f32 | with code 0: time between two rounds (60 / rate of fire); the shortest time allowed for a weapon not fired in automatic mode |
+
+The holder of a weapon is the player whose pawn reference is followed by the weapon's
+own reference in one of its updates (H-1632).
+
+**Player SPAWN table**: key `0x3FAFE46C` (category `0x0A`) is the weapon that fires
+the operator's ability (`SlotGadgetWeapon`), 0 for operators without one (H-1639).
+
+**RealBlast hole group** (`RealBlastHole.SourceRef`). At `+33` of each group header
+(68 bytes before the hole-count sentinel) is the entity reference of what dealt the
+damage: a player's pawn, or a grenade, charge or BU-GI, which may have just left the
+world. A u32 0 follows 8 bytes later, then the source UID at `+49` (H-1666). A group
+whose first byte is `0xFE` instead of a header (`Collapsed`) is a part of the entity
+that falls whole: a piece of a map panel, a barricade or a reinforcement (H-1668).

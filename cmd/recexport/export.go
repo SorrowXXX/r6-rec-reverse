@@ -135,6 +135,7 @@ type round struct {
 	clutchRows   []clutchRow           // deduced, wounds.go
 	worldRows    map[string][][]string // see world.go
 	personal     *identity             // nil without -with-identity
+	cosmeticIDs  map[uint64]bool       // skins, finishes and charms of the weapons: never written, see objectType
 	rawPositions int                   // position updates read, before the -hz sampling
 }
 
@@ -199,7 +200,8 @@ type builder struct {
 	revives  []format.TimelineEventY11S3 // Y11S3+: who revived whom
 	plants   []format.TimelineEventY11S3 // Y11S3+: defuser actions
 
-	hitWords map[string][]hitSample // last hit of each player's animation table, see wounds.go
+	hitWords  map[string][]hitSample // last hit of each player's animation table, see wounds.go
+	cosmetics []weaponCosmetic       // identity.json only, see equipment.go
 
 	defuserLog []defuserUpdate // updates of the defuser in the world, objective.go
 	ropeLog    []ropeSample    // rope polylines, rappel.go
@@ -222,7 +224,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 		return nil, errors.New("the content of this file does not have the known structure (unknown season, or damaged file)")
 	}
 	b := &builder{
-		round:     &round{},
+		round:     &round{cosmeticIDs: map[uint64]bool{}},
 		r:         r,
 		f:         f,
 		ops:       format.HUDOps(r.Data, f),
@@ -246,6 +248,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.settings()
 	b.participants(lb)
 	b.objects()
+	b.absentPlayers()
 	b.timeline()
 	b.phases()
 	b.defuser()

@@ -1,5 +1,20 @@
 # News
 
+- **Unreleased.** New tables in each round: combat (`kill_details`, `downs`,
+  `wounds`, `clutches`, `score_changes`: hit zone, side and damage class, who gets
+  the kill on the scoreboard, how each down ends), weapons (`weapons`,
+  `technique/weapon_states`: holder, ammunition at the start, rounds fired, fire
+  mode, attachments) and world (`defuser_carriers`, `defuser_actions`, `rappels`,
+  `blasts`, `crossings`, `technique/collapses`). New columns at the end of
+  `players.csv`, `shots.csv`, `reloads.csv`, `actions.csv`, `holes.csv`, `hits.csv`,
+  `pings.csv` and `impacts.csv`. Changes to existing data: Blackbeard's rifle is his
+  primary weapon and the shields of Blitz, Montagne and Clash are written as primary
+  weapons; game names for six items (DP27, Breach Charge…); 17 ability names in
+  `actions.csv`; barricades broken in an update with holes are now `broken` in
+  `object_states.csv`; a round won on time with no action-phase duration in the file
+  is no longer `unknown`; a player missing from the file header gets a deduced
+  operator, team and side; the `type_id` of weapon charms is left empty in
+  `objects.csv`. Skins, finishes and charms are only in `identity.json`.
 - **11 December 2026: recexport v0.2.2.** `players.csv` names almost the whole
   loadout: on 357 recent rounds, 99.8 % of the primary weapons, 99.9 % of the
   secondary weapons, 99.3 % of the abilities and 98.6 % of the secondary gadgets,

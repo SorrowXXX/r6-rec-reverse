@@ -236,6 +236,9 @@ func (b *builder) objects() {
 				}
 				b.info.Confidence["players.loadout_names"] = probable // H-1101, H-1102
 				p.equip.gadgetWeapon = s.Slots[format.SlotGadgetWeapon]
+				if !p.inHeader && p.operator == "" {
+					p.operator = operatorOfAbility(s.Slots[format.SlotPrimaryGadget])
+				}
 				p.fixLoadout()
 			}
 			continue
@@ -437,7 +440,7 @@ func (r *round) extraTables() map[string][][]string {
 		if o.width > 0 {
 			width = num(o.width)
 		}
-		objs = append(objs, []string{num(o.t), o.end, o.label, contentID(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
+		objs = append(objs, []string{num(o.t), o.end, o.label, r.objectType(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
 	}
 	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}}
 	for _, s := range r.soundRows {
@@ -458,4 +461,18 @@ func (r *round) extraTables() map[string][][]string {
 	}
 	r.writeCombatTables(out)
 	return out
+}
+
+// objectType is the type_id written in objects.csv. A weapon charm is an object
+// of its own whose type is the charm id; like the skins and finishes, it is
+// almost always a choice of one player kept from match to match, so it is left
+// empty (identity.json has these ids).
+func (r *round) objectType(uid uint64) string {
+	if r.cosmeticIDs[uid] {
+		return ""
+	}
+	if info, ok := format.LookupUID(uid); ok && (info.Type == "Charm" || info.Type == "WeaponSkin" || info.Type == "WeaponAttachmentSkin") {
+		return ""
+	}
+	return contentID(uid)
 }

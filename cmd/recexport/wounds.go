@@ -239,7 +239,7 @@ func (b *builder) scoreChanges() {
 		if name == "" || p == nil || !op.IsSet() || len(op.Val) != 4 {
 			continue
 		}
-		v := int64(binary.LittleEndian.Uint32(op.Val))
+		v := int64(int32(binary.LittleEndian.Uint32(op.Val))) // signed: the score can fall below 0
 		k := key{p, name}
 		prev, seen := last[k]
 		last[k] = v

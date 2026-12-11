@@ -278,6 +278,13 @@ func (b *builder) world(hz float64) {
 				playerPos[p.label] = e.pos
 				return
 			}
+			if a, ok := format.DecodeWeaponAttachments(r.Payload); ok {
+				for _, c := range []uint64{a.WeaponSkinUID, a.AttachmentFinishUID, a.CharmUID} {
+					if c != 0 {
+						b.cosmeticIDs[c] = true
+					}
+				}
+			}
 			if contentID(e.uid) != "" {
 				// Same order as objects().
 				created++
@@ -446,6 +453,10 @@ func (b *builder) world(hz float64) {
 						where = toVec(e.base.Pos)
 					}
 					add("collapses.csv", append([]string{num(t), on, e.label, panel}, where.cells()...)...)
+					if barricade {
+						// The barricade falls, also when the update has holes too.
+						e.broken = true
+					}
 				}
 				for _, h := range hs {
 					p, d := rotate(q, h.Pos), rotate(q, h.Dir)
