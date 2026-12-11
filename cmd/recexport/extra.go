@@ -235,6 +235,8 @@ func (b *builder) objects() {
 					}
 				}
 				b.info.Confidence["players.loadout_names"] = probable // H-1101, H-1102
+				p.equip.gadgetWeapon = s.Slots[format.SlotGadgetWeapon]
+				p.fixLoadout()
 			}
 			continue
 		}

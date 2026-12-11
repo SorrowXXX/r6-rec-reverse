@@ -535,20 +535,26 @@ func TestExportContent(t *testing.T) {
 	}
 
 	loadout := []string{"5000000001", "5000000002", "5000000003", "5000000004", "", "", "", ""} // ids, then names (not in the UID list)
+	noStart := make([]string, len(startHeader))
 	row := func(head []string, board ...string) []string {
 		if board == nil {
 			board = make([]string, 9)
 		}
 		levels := []string{"", "", "", ""} // no name, so no level
-		return append(append(append(head, loadout...), board...), levels...)
+		return append(append(append(append(head, loadout...), board...), levels...), noStart...)
 	}
 	wantPlayers := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
 		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
 		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn",
-		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level"},
+		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level",
+		"primary_weapon_magazine", "primary_weapon_loaded", "primary_weapon_reserve",
+		"secondary_weapon_magazine", "secondary_weapon_loaded", "secondary_weapon_reserve",
+		"primary_gadget_count", "primary_gadget_max", "secondary_gadget_count", "secondary_gadget_max",
+		"gadget_weapon_id", "gadget_weapon", "gadget_weapon_level"},
 		row([]string{"P1", "0", "attack", "ASH", "6000000006"}, "300", "3", "0", "2", "200", "2", "0", "0", "Helipad"),
 		row([]string{"P2", "1", "defense", "MIRA", "6000000006"}, "50", "0", "2", "0", "0", "0", "1", "0", ""),
 		row([]string{"P3", "1", "defense", "DOC", "6000000006"}), row([]string{"P4", "", "", "", ""})}
+	copy(wantPlayers[1][len(wantPlayers[1])-len(startHeader):], []string{"30", "30", "90"}) // the first HUD values of P1
 	if got := readCSV(t, filepath.Join(r1, "players.csv")); !reflect.DeepEqual(got, wantPlayers) {
 		t.Errorf("players = %v", got)
 	}
@@ -582,7 +588,7 @@ func TestExportContent(t *testing.T) {
 		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", ""},
 			{"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
-		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5"}},
+		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5", "0", "1", "0", "10", "7000000009", "", ""}},
 		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1", "H1", ""}},
 		"hits.csv":          {worldHeaders["hits.csv"], {"H1", "2.12", "1", "2", "3", "0", "0", "1", "floor", "false", "", "1", "0", "map", "", ""}},
 		"map_states.csv":    {worldHeaders["map_states.csv"], {"2.124", "0", "0", "0", "0", "32768", "MAP1"}},
@@ -595,7 +601,7 @@ func TestExportContent(t *testing.T) {
 		"effects.csv":       {worldHeaders["effects.csv"], {"2.08", "", "E1", "755139546", "frag", "7", "8", "9", "", ""}},
 		"effect_points.csv": {worldHeaders["effect_points.csv"]},
 		"watching.csv":      {worldHeaders["watching.csv"], {"1.6", "P1", "O2", "", "", ""}, {"2", "P1", "", "", "", ""}},
-		"reloads.csv":       {worldHeaders["reloads.csv"], {"0.52", "0.56", "P1", "primary_weapon"}},
+		"reloads.csv":       {worldHeaders["reloads.csv"], {"0.52", "0.56", "P1", "primary_weapon", "30", "30", "30", "true", "5000000001", ""}},
 		"equipped.csv":      {worldHeaders["equipped.csv"], {"0.48", "P1", "primary_weapon", "2"}},
 		"inventory.csv": {worldHeaders["inventory.csv"], {"0.48", "P1", "primary_weapon", "30", "90", "30"},
 			{"0.48", "P1", "secondary_gadget", "2", "", ""}},

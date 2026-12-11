@@ -93,6 +93,7 @@ type entity struct {
 	mapCam  *mapCamera
 	from    float64 // creation and removal times
 	to      float64
+	weapon  *weaponTrack // a weapon in hand, equipment.go
 }
 
 func (e *entity) state() string {
@@ -205,6 +206,7 @@ func (b *builder) world(hz float64) {
 	playerPos := map[string]vec{}
 	posture := map[string]string{}
 	actions := map[string]string{}
+	mode := map[*player][2]uint32{} // weapon class and fire mode of the player block
 	created := 0
 
 	flush := func(e *entity) {
@@ -279,6 +281,12 @@ func (b *builder) world(hz float64) {
 				// Same order as objects().
 				created++
 				e.label = fmt.Sprintf("O%d", created)
+				if format.IsWeaponChain(h.Components) {
+					w := &weaponTrack{label: e.label, ref: r.Ref, uid: e.uid, from: t, state: -1, intervals: map[float32]int{}, modes: map[[2]uint32]int{}}
+					w.att, w.hasAtt = format.DecodeWeaponAttachments(r.Payload)
+					e.weapon = w
+					b.weapons = append(b.weapons, w)
+				}
 			}
 			track(e, t)
 			return
@@ -318,6 +326,9 @@ func (b *builder) world(hz float64) {
 			if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
 				b.recordHit(p.label, t, blob)
 				if a, ok := format.DecodePlayerActions(blob); ok {
+					if a.WeaponClass != 0 {
+						mode[p] = [2]uint32{a.WeaponClass, a.FireMode}
+					}
 					row := actionRow(p.label, a)
 					if k := fmt.Sprint(row); actions[p.label] != k {
 						actions[p.label] = k
@@ -357,6 +368,9 @@ func (b *builder) world(hz float64) {
 				add("owners.csv", num(t), e.label, l)
 			}
 		}
+		if e.weapon != nil {
+			b.weaponUpdate(e.weapon, t, r.Payload, e.base.Components, byPawn, mode)
+		}
 		if e.class == format.ClassWeapon {
 			for _, ray := range format.DecodeBulletRays(r.Payload) {
 				if e.lastRay >= 0 && t-e.lastRay < sameShot {
@@ -380,7 +394,8 @@ func (b *builder) world(hz float64) {
 						who, best = l, d
 					}
 				}
-				add("shots.csv", append(append([]string{num(t), who, e.label}, o.cells()...), end.cells()...)...)
+				row := append(append([]string{num(t), who, e.label}, o.cells()...), end.cells()...)
+				add("shots.csv", append(row, b.shotCells(e.weapon, e.uid, who, ray)...)...)
 			}
 		}
 		if t > originalDamage {
@@ -604,21 +619,27 @@ func (b *builder) inventory() {
 			continue
 		}
 		found++
+		p := b.playerByLabel(l)
 		for _, s := range v.Stocks {
+			slot := p.slotName(s.Slot)
+			if p != nil {
+				p.noteStart(slot, s)
+			}
 			if t, ok := b.seconds(s.Tick); ok {
-				b.table("inventory.csv", []string{num(t), l, s.Slot, count(s.Count), count(s.Reserve), count(s.Max)})
+				b.table("inventory.csv", []string{num(t), l, slot, count(s.Count), count(s.Reserve), count(s.Max)})
 			}
 		}
 		for _, r := range v.Reloads {
 			t0, ok0 := b.seconds(r.StartTick)
 			t1, ok1 := b.seconds(r.EndTick)
 			if ok0 && ok1 {
-				b.table("reloads.csv", []string{num(t0), num(t1), l, r.Slot})
+				slot := p.slotName(r.Slot)
+				b.table("reloads.csv", append([]string{num(t0), num(t1), l, slot}, b.reloadCells(p, slot, r, v.Stocks)...))
 			}
 		}
 		for _, e := range v.Equipped {
 			if t, ok := b.seconds(e.Tick); ok {
-				b.table("equipped.csv", []string{num(t), l, slots[e.Slot], strconv.Itoa(e.Slot)})
+				b.table("equipped.csv", []string{num(t), l, p.slotName(slots[e.Slot]), strconv.Itoa(e.Slot)})
 			}
 		}
 	}
@@ -630,7 +651,7 @@ func (b *builder) inventory() {
 // worldHeaders lists the tables of this file. Each one is written even if empty.
 var worldHeaders = map[string][]string{
 	"object_states.csv": {"t", "object", "state", "placed", "x", "y", "z", "yaw"},
-	"shots.csv":         {"t", "player", "weapon_object", "x", "y", "z", "end_x", "end_y", "end_z"},
+	"shots.csv":         {"t", "player", "weapon_object", "x", "y", "z", "end_x", "end_y", "end_z", "dir_x", "dir_y", "dir_z", "range", "weapon_id", "weapon", "slot"},
 	"holes.csv":         {"t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "on", "object", "source_id", "panel", "hit", "source"},
 	"hits.csv":          {"hit", "t", "x", "y", "z", "dir_x", "dir_y", "dir_z", "surface", "through", "cause", "holes", "width", "on", "object", "source"},
 	"owners.csv":        {"t", "object", "player"},
@@ -644,8 +665,10 @@ var worldHeaders = map[string][]string{
 	"pings.csv":         {"t", "player", "kind", "x", "y", "z"},
 	"impacts.csv":       {"t", "x", "y", "z", "target"},
 	"inventory.csv":     {"t", "player", "slot", "count", "reserve", "max"},
-	"reloads.csv":       {"t", "t_end", "player", "slot"},
+	"reloads.csv":       {"t", "t_end", "player", "slot", "before", "after", "magazine", "refilled", "weapon_id", "weapon"},
 	"equipped.csv":      {"t", "player", "slot", "slot_code"},
+	"weapons.csv":       weaponHeader,
+	"weapon_states.csv": {"t", "player", "weapon_object", "state", "code"},
 }
 
 // table adds a row to a table of worldHeaders.
@@ -687,5 +710,9 @@ func actionRow(player string, a format.PlayerActions) []string {
 	if a.ItemID != 0 {
 		id = strconv.Itoa(int(a.ItemID))
 	}
-	return []string{player, action, phase, id, format.ItemNames[a.ItemID].Name}
+	name := format.ItemNames[a.ItemID].Name
+	if name == "" {
+		name = abilityItems[a.ItemID]
+	}
+	return []string{player, action, phase, id, name}
 }

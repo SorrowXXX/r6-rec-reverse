@@ -94,6 +94,7 @@ type playerRow struct {
 	loadoutLevels               [4]string // where each name comes from: list, validated, deduced, probable
 	scoreboard                  [8]string // score, kills, deaths, assists of the match, then of the round
 	spawn                       string    // attackers: chosen spawn point
+	equip                       playerEquip
 }
 
 type posRow struct {
@@ -188,6 +189,7 @@ type builder struct {
 	noTime    int
 	ctrl      []format.ControllerElem
 	refs      map[uint64]bool // entity references of the round
+	weapons   []*weaponTrack  // weapons in hand, equipment.go
 
 	endPhaseTick int // start of the end phase, -1 if unknown
 
@@ -252,6 +254,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.effects()
 	b.pingsAndImpacts()
 	b.inventory()
+	b.weaponTables()
 	b.worldConfidence()
 	b.samples(hz)
 	b.deduce()
@@ -986,10 +989,12 @@ func writeRound(dir string, r *round, xlsx bool) error {
 		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
 		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn",
 		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level"}}
+	rows[0] = append(rows[0], startHeader...)
 	for _, p := range r.players {
 		row := append(append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...), p.loadoutNames[:]...)
 		row = append(append(row, p.scoreboard[:]...), p.spawn)
-		rows = append(rows, append(row, p.loadoutLevels[:]...))
+		row = append(row, p.loadoutLevels[:]...)
+		rows = append(rows, append(row, p.startCells()...))
 	}
 	sheets = append(sheets, sheet{"players", rows})
 

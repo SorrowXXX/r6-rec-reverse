@@ -18,6 +18,9 @@ const (
 	SlotSecondaryWeapon uint32 = 0x70D8A5B4
 	SlotPrimaryGadget   uint32 = 0x1DA32C08
 	SlotSecondaryGadget uint32 = 0xAFB455D8
+	// SlotGadgetWeapon is the weapon that fires the operator's ability (a
+	// launcher, a crossbow, a torch), 0 for the other operators (H-1639).
+	SlotGadgetWeapon uint32 = 0x3FAFE46C
 )
 
 // EntitySpawn is one entity created by EntityChannel (0x61, or 0x62 for the
