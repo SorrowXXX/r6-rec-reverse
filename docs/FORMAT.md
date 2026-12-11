@@ -1607,10 +1607,10 @@ by `DetectAnimBlob`.
   was also seen once 0.03 s before a death.
 - **SPAWN of a player**: the asset id identifies the operator (`OperatorSpawnAssets`).
 
-## Combat, weapons and world for `recexport` (H-1600..H-1668)
+## Combat, weapons and world for `recexport` (H-1600..H-1671)
 
 Parsers changed in `format/` by this pass. Evidence and blind checks: H-1600..H-1611,
-H-1630..H-1641 and H-1660..H-1668 in `data/HYPOTHESES.md`.
+H-1630..H-1641 and H-1660..H-1671 in `data/HYPOTHESES.md`.
 
 **Last hit in the player animation table** (`DecodeLastHit`, `DecodeDeathReaction`).
 Y11S2 (`0x93FD52AC`) now reads like Y11S3: damage class `+44`, side `+56`, zone `+60`
@@ -1650,6 +1650,11 @@ damage: a player's pawn, or a grenade, charge or BU-GI, which may have just left
 world. A u32 0 follows 8 bytes later, then the source UID at `+49` (H-1666). A group
 whose first byte is `0xFE` instead of a header (`Collapsed`) is a part of the entity
 that falls whole: a piece of a map panel, a barricade or a reinforcement (H-1668).
+
+**No hole size.** The FXChannel parameter `0x4AB8E3F1` (kind 3) on the debris effect of
+an impact is a vector of 4 bytes on a 1/255 lattice, constant for a class of material,
+whatever the weapon and the distance: it is not a size. A hole has only its source
+class and its `scale`, which falls in steps with the shooter's distance (H-1669).
 
 **Animation lists of a player update** (`PlayerAnimLists`, `format/anim.go`): the lists
 group L (H-203) of player updates holds the animation graph states. A melee blow shows

@@ -23,7 +23,7 @@ const technicalDir = "technique"
 var tableOrder = []string{
 	"events", "players", "damage", "trades", "kill_details", "downs", "wounds", "melee", "clutches",
 	"health", "score_changes", "timer",
-	"defuser_carriers", "defuser_actions", "rappels", "blasts", "crossings",
+	"defuser_carriers", "defuser_actions", "rappels", "blasts", "crossings", "openings",
 	"positions", "shots", "weapons", "impacts", "pings", "watching", "spectating",
 	"posture", "reloads", "inventory", "equipped", "actions",
 	"objects", "object_states", "owners", "effects", "effect_points",

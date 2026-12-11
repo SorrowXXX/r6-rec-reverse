@@ -788,6 +788,7 @@ var worldHeaders = map[string][]string{
 	"rappels.csv":          {"t", "t_end", "player", "rope", "anchor_x", "anchor_y", "anchor_z", "outward_x", "outward_y", "min_z", "max_z", "head_down_s", "end", "rope_distance"},
 	"blasts.csv":           {"t", "effect", "gadget", "destroys", "player", "player_by", "x", "y", "z", "surface", "hits"},
 	"collapses.csv":        {"t", "on", "object", "panel", "x", "y", "z"},
+	"openings.csv":         {"opening", "hit", "t", "t_end", "x", "y", "z", "holes", "floor", "width", "height", "area", "bottom", "top", "class", "crossed"},
 	"crossings.csv":        {"t", "player", "hit", "x", "y", "z", "rise", "stance", "way"},
 	"defuser_actions.csv":  {"t", "t_end", "player", "action", "result", "seconds_left", "x", "y", "z"},
 	"melee.csv": {"t", "clock", "player", "kind", "t_hit", "x", "y", "z", "yaw", "pitch",

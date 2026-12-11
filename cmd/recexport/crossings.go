@@ -7,18 +7,17 @@ import (
 
 // Crossings (H-1667): the players who pass through an opening made in a wall
 // of the map, and how. An opening is a set of wall hits (hits.csv, on the map
-// or a reinforcement)
-// chained less than openingLink apart on the same plane. A player crosses it
-// when two of his positions less than 0.6 s apart lie on both sides of the
-// plane, after its first hit, at a place where the holes meet his body: holes
-// less than their reach along the wall, from at most feet + 0.3 m + reach up to
-// at least feet + 1 m - reach. The reach of a hole is openingReach, or
-// blastReach for a blast, a charge or a blow, whose one hole is the centre of
-// a large cut. The floor is the
-// most common feet height of the players near the opening; rise is the feet
-// above it at the crossing. A crossing at a place where someone crossed
-// before the opening existed is dropped (a door or a window). way: vault when posture.csv shows a vault less than
-// 0.6 s away, else prone, crouch or walk from the stance at the crossing.
+// or a reinforcement) chained less than openingLink apart on the same plane. A
+// player crosses it when two of his positions less than 0.6 s apart lie on
+// both sides of the plane, after its first hit, at a place where the holes
+// meet his body: holes less than their reach along the wall, from at most
+// feet + 0.3 m + reach up to at least feet + 1 m - reach. The reach of a hole
+// is openingReach, or blastReach for a blast, a charge or a blow, whose one
+// hole is the centre of a large cut. The floor is the most common feet height
+// of the players near the opening; rise is the feet above it at the crossing.
+// A crossing at a place where someone crossed before the opening existed is
+// dropped (a door or a window). way: vault when posture.csv shows a vault less
+// than 0.6 s away, else prone, crouch or walk from the stance at the crossing.
 const (
 	openingLink  = 0.8
 	openingReach = 0.4
@@ -48,6 +47,8 @@ type opening struct {
 	c          dvec
 	floor      float64
 	hasFloor   bool
+	holes      [][]string // its rows of holes.csv
+	crossed    int
 }
 
 func (b *builder) openings() []*opening {
@@ -61,10 +62,10 @@ func (b *builder) openings() []*opening {
 	if len(idx) == 0 {
 		return nil
 	}
-	holesOf := map[string][]dvec{}
+	holesOf := map[string][][]string{}
 	for _, r := range b.worldRows["holes.csv"] {
 		if len(r) > 11 && r[11] != "" {
-			holesOf[r[11]] = append(holesOf[r[11]], rowVec(r, 1))
+			holesOf[r[11]] = append(holesOf[r[11]], r)
 		}
 	}
 	par := make([]int, len(idx))
@@ -122,8 +123,10 @@ func (b *builder) openings() []*opening {
 			if blastCauses[h[10]] || bigCuts[h[10]] {
 				reach = blastReach
 			}
-			for _, p := range append(holesOf[h[0]], P[k]) {
-				o.pts = append(o.pts, cutPoint{p, reach})
+			o.pts = append(o.pts, cutPoint{P[k], reach})
+			for _, r := range holesOf[h[0]] {
+				o.pts = append(o.pts, cutPoint{rowVec(r, 1), reach})
+				o.holes = append(o.holes, r)
 			}
 			for i := range o.c {
 				o.c[i] += P[k][i] / float64(len(g))
@@ -161,11 +164,12 @@ func (o *opening) fits(u, z float64) bool {
 }
 
 // crossings writes crossings.csv: t, player, hit (the first hit of the
-// opening), x, y, z, rise, stance, way.
-func (b *builder) crossings() {
+// opening), x, y, z, rise, stance, way. It returns the openings, with their
+// floor and number of crossings.
+func (b *builder) crossings() []*opening {
 	ops := b.openings()
 	if len(ops) == 0 || len(b.positions) == 0 {
-		return
+		return ops
 	}
 	pos := map[string][]posRow{}
 	var players []string
@@ -209,6 +213,7 @@ func (b *builder) crossings() {
 			continue
 		}
 		floor := float64(best) / 10
+		o.floor, o.hasFloor = floor, true
 		var found []row
 		var us, natural []float64 // where each crossing passes, and the crossings before the opening
 		for _, l := range players {
@@ -272,6 +277,7 @@ func (b *builder) crossings() {
 				}
 			}
 			rows = append(rows, f)
+			o.crossed++
 		}
 	}
 	sort.SliceStable(rows, func(i, j int) bool {
@@ -286,4 +292,5 @@ func (b *builder) crossings() {
 	if len(rows) > 0 {
 		b.info.Confidence["crossings"] = deduced
 	}
+	return ops
 }

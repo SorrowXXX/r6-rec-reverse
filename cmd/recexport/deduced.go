@@ -88,7 +88,7 @@ func (b *builder) deduce() {
 	b.hits()
 	b.effectSources()
 	b.blasts()
-	b.crossings()
+	b.openingShapes(b.crossings())
 	b.defuserStarts()
 	b.damageCauses()
 	b.healCauses()

@@ -5,7 +5,8 @@
   who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,
   `technique/weapon_states`: holder, ammunition at the start, rounds fired, fire
   mode, attachments) and world (`defuser_carriers`, `defuser_actions`, `rappels`,
-  `blasts`, `crossings`, `technique/collapses`). New columns at the end of
+  `blasts`, `crossings`, `openings`: an estimate of the size and shape of each
+  opening made in a wall, `technique/collapses`). New columns at the end of
   `players.csv`, `shots.csv`, `reloads.csv`, `actions.csv`, `holes.csv`, `hits.csv`,
   `pings.csv` and `impacts.csv`. Changes to existing data: Blackbeard's rifle is his
   primary weapon and the shields of Blitz, Montagne and Clash are written as primary
