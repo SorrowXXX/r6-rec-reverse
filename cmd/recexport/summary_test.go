@@ -1,0 +1,75 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+func TestSummaryTables(t *testing.T) {
+	_, out, _ := exportFixture(t)
+	for _, f := range []string{"rounds.csv", "players.csv", "kills.csv", "damage.csv", "trades.csv", summaryBook, "README.txt"} {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+	rounds := readCSV(t, filepath.Join(out, "rounds.csv"))
+	if len(rounds) < 2 {
+		t.Fatalf("rounds.csv: %v", rounds)
+	}
+	// Each row points to a round folder, and the kills of all rounds are the kill
+	// events of these folders, in the same order.
+	var wantKills [][]string
+	for _, r := range rounds[1:] {
+		dir := filepath.Join(out, filepath.FromSlash(r[2]))
+		if _, err := os.Stat(dir); err != nil {
+			t.Fatalf("folder %s: %v", r[2], err)
+		}
+		for _, e := range readCSV(t, filepath.Join(dir, "events.csv"))[1:] {
+			if e[1] == "kill" {
+				wantKills = append(wantKills, []string{r[0], r[1], e[0], e[2], e[3], e[4], e[6], e[7]})
+			}
+		}
+	}
+	var gotKills [][]string
+	for _, k := range readCSV(t, filepath.Join(out, "kills.csv"))[1:] {
+		gotKills = append(gotKills, []string{k[0], k[1], k[2], k[4], k[6], k[8], k[9], k[10]})
+	}
+	if !reflect.DeepEqual(gotKills, wantKills) {
+		t.Errorf("kills.csv:\n got %v\nwant %v", gotKills, wantKills)
+	}
+
+	r1 := rounds[1]
+	if want := []string{"1", "1", "match-01/round-01", "Y11S1", "Oregon", "Bomb", "Ranked", "1F Bar, 1F Gaming Room"}; !reflect.DeepEqual(r1[:8], want) {
+		t.Errorf("rounds.csv row 1 = %v", r1)
+	}
+	// Round 1 of match 1: P1 killed P2 (headshot) and P3, P4 killed P1.
+	players := map[string][]string{}
+	for _, p := range readCSV(t, filepath.Join(out, "players.csv"))[1:] {
+		if p[0] == "1" && p[1] == "1" {
+			players[p[2]] = p
+		}
+	}
+	for _, c := range []struct {
+		player                   string
+		kills, headshots, deaths string
+	}{{"P1", "2", "1", "0"}, {"P2", "0", "0", "1"}, {"P3", "0", "0", "1"}} {
+		p := players[c.player]
+		if p == nil || p[7] != c.kills || p[8] != c.headshots || p[9] != c.deaths {
+			t.Errorf("players.csv %s = %v", c.player, p)
+		}
+	}
+}
+
+func TestClockAt(t *testing.T) {
+	timers := []timerRow{{10, 180}, {11, 179}, {70, 65}}
+	for _, c := range []struct {
+		t    float64
+		want string
+	}{{5, ""}, {10, "3:00"}, {30, "2:59"}, {80, "1:05"}} {
+		if got := clockAt(timers, c.t); got != c.want {
+			t.Errorf("clockAt(%v) = %q, want %q", c.t, got, c.want)
+		}
+	}
+}

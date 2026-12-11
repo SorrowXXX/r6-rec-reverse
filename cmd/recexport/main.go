@@ -105,6 +105,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	var tot totals
+	sum := newSummary()
 	skipped := 0
 	for i, m := range matches {
 		dir := filepath.Join(*out, fmt.Sprintf("match-%02d", i+1))
@@ -135,10 +136,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 				fmt.Fprintf(stderr, "warning %s: %s\n", name, w)
 			}
 			tot.add(r)
+			sum.add(i+1, n, r)
+		}
+	}
+	if tot.rounds > 0 {
+		if err := sum.write(*out); err != nil {
+			fmt.Fprintln(stderr, "recexport: cannot write the tables of all rounds:", err)
+			return 1
 		}
 	}
 	if abs, err := filepath.Abs(*out); err == nil {
 		fmt.Fprintf(stdout, "Result: %s\n", abs)
+		if tot.rounds > 0 {
+			fmt.Fprintf(stdout, "Start with %s: every round in one workbook.\n", filepath.Join(abs, summaryBook))
+		}
 	}
 	fmt.Fprintf(stdout, "%d matches, %d rounds exported, %d files skipped\n", len(matches), tot.rounds, skipped)
 	fmt.Fprintf(stdout, "%d positions read, %d position rows written\n", tot.positions, tot.rows)
