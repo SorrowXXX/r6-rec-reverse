@@ -127,6 +127,11 @@ type round struct {
 	soundRows    []soundRow
 	damageRows   []damageRow           // deduced, combat.go
 	tradeRows    []tradeRow            // deduced, combat.go
+	woundRows    []woundRow            // wounds.go
+	killRows     []killDetail          // wounds.go
+	downRows     []downRow             // wounds.go
+	scoreRows    []scoreRow            // wounds.go
+	clutchRows   []clutchRow           // deduced, wounds.go
 	worldRows    map[string][][]string // see world.go
 	personal     *identity             // nil without -with-identity
 	rawPositions int                   // position updates read, before the -hz sampling
@@ -191,6 +196,8 @@ type builder struct {
 	downs    []format.TimelineEventY11S3 // Y11S3+: who downed whom
 	revives  []format.TimelineEventY11S3 // Y11S3+: who revived whom
 	plants   []format.TimelineEventY11S3 // Y11S3+: defuser actions
+
+	hitWords map[string][]hitSample // last hit of each player's animation table, see wounds.go
 }
 
 var seasonRe = regexp.MustCompile(`^Y\d{1,2}S\d`)
@@ -255,6 +262,11 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	sort.SliceStable(b.events, func(i, j int) bool { return b.events[i].t < b.events[j].t })
 	b.winCondition()
 	b.trades()
+	b.scoreChanges()
+	b.wounds()
+	b.killDetails()
+	b.downEnds()
+	b.clutches()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
 	}
@@ -779,7 +791,7 @@ func (b *builder) timeline() {
 		case b.season == "Y11S2":
 			var fr format.TimelineY11S2Frame
 			fr, err = format.DecodeTimelineY11S2(p)
-			evs = fr.Kills
+			evs = append(append(fr.Kills, fr.Downs...), fr.Revives...)
 		default:
 			evs, err = format.DecodeTimelineY11S3(p)
 		}

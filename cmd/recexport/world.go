@@ -316,6 +316,7 @@ func (b *builder) world(hz float64) {
 				}
 			}
 			if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
+				b.recordHit(p.label, t, blob)
 				if a, ok := format.DecodePlayerActions(blob); ok {
 					row := actionRow(p.label, a)
 					if k := fmt.Sprint(row); actions[p.label] != k {

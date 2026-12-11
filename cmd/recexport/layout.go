@@ -21,7 +21,8 @@ const technicalDir = "technique"
 // then the analysis tables, then the technical ones. A table not listed here
 // comes last.
 var tableOrder = []string{
-	"events", "players", "damage", "trades", "health", "timer",
+	"events", "players", "damage", "trades", "kill_details", "downs", "wounds", "clutches",
+	"health", "score_changes", "timer",
 	"positions", "shots", "impacts", "pings", "watching", "spectating",
 	"posture", "reloads", "inventory", "equipped", "actions",
 	"objects", "object_states", "owners", "effects", "effect_points",

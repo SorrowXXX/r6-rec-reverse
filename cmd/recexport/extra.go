@@ -454,5 +454,6 @@ func (r *round) extraTables() map[string][][]string {
 	for name, h := range worldHeaders {
 		out[name] = append([][]string{h}, r.worldRows[name]...)
 	}
+	r.writeCombatTables(out)
 	return out
 }

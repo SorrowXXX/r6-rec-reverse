@@ -166,6 +166,11 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
 | `damage.csv` | deduced (H-1506): who hit whom. `t`, `clock`, `player` (the shooter), `target`, `damage` (health lost), `health` (health left), `x`, `y`, `z` of the impact. A loss of health with no other cause is linked to an impact on that player less than 0.15 s away, and the impact to a shot of another player whose line of fire passes less than 0.5 m from it. Losses with no such shot (explosions, gadgets, falls) are left out |
 | `trades.csv` | deduced (H-1507): a kill back less than 5 s after a teammate's death. `t` of the trade kill, `clock`, `player` (who trades), `target` (the killer, killed back), `traded` (the teammate killed first), `delay` in seconds |
+| `kill_details.csv` | one row per `kill` of `events.csv`, same order: `t`, `clock`, `player` (killer), `target`, `weapon_slot` (`primary`, `secondary`, `gadget` or `melee`: the kill's weapon found in the killer's loadout, H-1605), `credited_to` (the player whose scoreboard kills rise at the kill: the downer when someone else finishes, H-1604), `zone`, `region`, `side`, `damage_class` (the killing hit, H-1601..H-1603), `hit_words` (`death`: read on the death update; `latched`: that update had no hit, the last hit before the kill is used), `killer_rappel`, `victim_rappel` (`true` when on a rope at the kill, from `posture.csv`) |
+| `downs.csv` | one row per `dbno`: `t`, `clock`, `player` (who downed), `target`, `player_source` (`timeline`, `scoreboard`: the player credited with the kill, or `damage`: deduced from `damage.csv`), `end` (`revived`, `finished`, `bled_out` or `round_end`), `t_end`, `finished_by` (the kill feed's killer), `revived_by`, `credited_to`, `bleed_progress` (the game's bleed-out progress, 0 to 1, at the end) (H-1606, H-1607) |
+| `wounds.csv` | one row per loss of health: `t`, `clock`, `player` (who is hit), `by` and `weapon` (deduced: the shooter of `damage.csv` and the weapon object of his shot; for a kill, the kill feed), `damage`, `health` (left), `lethal` (the loss that kills), `zone`, `region`, `side`, `damage_class`, `hit_words` (`new`: the hit words changed less than 0.15 s from the loss; `same`: they did not change, the previous hit is repeated; `death`, `latched`: as in `kill_details.csv`; empty: no hit) (H-1600) |
+| `clutches.csv` | deduced (H-1610): the last player alive of a team while opponents are alive. `t` (the death that leaves him alone), `clock`, `player`, `opponents` (alive at that time: 1vX), `won` |
+| `score_changes.csv` | each change of the game's scoreboard during the round: `t`, `clock`, `player`, `stat` (`score`, `kills`, `deaths`, `assists`, `plants`), `value` (match total), `change` (H-1608, H-1609) |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
 | `technique/objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
 | `technique/sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
@@ -186,6 +191,14 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `inventory.csv` | `t`, `player`, `slot`, `count` (rounds in the weapon, or gadgets left), `reserve`, `max` |
 | `reloads.csv` | `t`, `t_end`, `player`, `slot` |
 | `equipped.csv` | `t`, `player`, `slot` (`primary_weapon`, `secondary_weapon`, `gadget_launcher`, or empty for anything else), `slot_code` of the game |
+
+The hit of `wounds.csv` and `kill_details.csv` is what the game keeps in the
+animation of the player who is hit (Y11S1, Y11S2, Y11S3). `zone`: `1` and `17` head,
+`2` to `7` arms, `8` upper torso, `9` lower torso, `10` pelvis, `11` and `12` thighs,
+`13` and `14` lower legs, `15` and `16` feet; `region` names it. `side`: where the hit
+comes from, seen from the player hit: `front`, `back`, `left`, `right`, or
+`gadget_blast`. `damage_class`: `ar`, `smg`, `lmg`, `dmr`, `pistol`, `shotgun`,
+`machine_pistol`, `explosive`, `melee` (a melee kill) or `other`.
 
 An object in `objects.csv` exists in the game, but it is not always visible or used:
 the game creates many of them in advance. Objects that are part of the map are left

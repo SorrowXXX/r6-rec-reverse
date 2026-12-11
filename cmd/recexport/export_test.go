@@ -761,7 +761,7 @@ func TestExportHasNoIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 4*(12+len(worldHeaders)) + 7; files != want { // + the tables of all rounds, their workbook and README.txt
+	if want := 4*(12+len(worldHeaders)+len(combatTables)) + 7; files != want { // + the tables of all rounds, their workbook and README.txt
 		t.Errorf("%d files written, want %d", files, want)
 	}
 	// Control: the secrets are in the input, so the search above can find them.
