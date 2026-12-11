@@ -434,7 +434,7 @@ func y11s3Levels(t *testing.T, b []byte, code int) []level {
 }
 
 // TestPass6PlayerWords: the whole-word values of pass entity-6
-// (H-1300..H-1307) are decoded for the listed values only.
+// (H-1300..H-1307, H-1330, H-1331) are decoded for the listed values only.
 func TestPass6PlayerWords(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
@@ -447,6 +447,8 @@ func TestPass6PlayerWords(t *testing.T) {
 		{"H-1305", 0x1FC, []uint32{0, 1}, []uint32{2, 0xFFFFFFFF}},
 		{"H-1306", 0x140, []uint32{0}, []uint32{1, 0x41200000}},
 		{"H-1307", 0x13C, []uint32{0}, []uint32{1, 3, 4, 6}},
+		{"H-1330", 0x0D0, []uint32{0, 1}, []uint32{2, 0xC6493518}},
+		{"H-1331", 0x0E0, []uint32{0}, []uint32{1, 0x3F800000}},
 	} {
 		for _, v := range tc.yes {
 			b, s, put := y11s3Player(0)
@@ -481,6 +483,67 @@ func TestPass6TabletByte(t *testing.T) {
 		for i := 1; i < 4; i++ {
 			if lv[s+0x298+i] > levelFramed {
 				t.Errorf("value %#x: byte %d %v, want at most framed", tc.v, i, lv[s+0x298+i])
+			}
+		}
+	}
+}
+
+// TestPass6DBNOPosture: H-1333 decodes 3 and 4 of +0x0A8 and +0x0C8 only
+// while the locomotion word is 7 (DBNO); 0 stays decoded in any state.
+func TestPass6DBNOPosture(t *testing.T) {
+	for _, tc := range []struct {
+		loco, v uint32
+		want    bool
+	}{
+		{7, 3, true}, {7, 4, true}, {7, 0, true}, {7, 5, false},
+		{14, 3, false}, {14, 4, false}, {14, 0, true}, {6, 3, false}, {0, 4, false},
+	} {
+		for _, off := range []int{0x0A8, 0x0C8} {
+			b, s, put := y11s3Player(0)
+			put(60, tc.loco)
+			put(off, tc.v)
+			lv := y11s3Levels(t, b, 9966156)
+			if got := lv[s+off] == levelDecoded; got != tc.want {
+				t.Errorf("loco %d +%#x value %d: decoded %v, want %v", tc.loco, off, tc.v, got, tc.want)
+			}
+		}
+	}
+}
+
+// TestWeaponBlockY11S3Pass6: in Y11S3 the weapon block +0x01C is the retained
+// reload duration, decoded when 0 (H-1340) and probable otherwise; +0x018
+// is not changed here; +0x020 is left
+// framed. Y11S4 keeps its labels.
+func TestWeaponBlockY11S3Pass6(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		code                   int
+		v1C                    uint32
+		want18, want1C, want20 level
+	}{
+		{"Y11S3 zero", 9966156, 0, levelDecoded, levelDecoded, levelUnknown},
+		{"Y11S3 reload duration", 9879602, 0x40400000, levelDecoded, levelProbable, levelUnknown},
+		{"Y11S4 zero", 10100000, 0, levelDecoded, levelProbable, levelProbable},
+		{"Y11S4 value", 10100000, 0x40400000, levelDecoded, levelProbable, levelProbable},
+	} {
+		b := make([]byte, 4+88)
+		binary.LittleEndian.PutUint32(b[4:], 32)
+		binary.LittleEndian.PutUint32(b[4+36:], 48)
+		binary.LittleEndian.PutUint32(b[4+24:], math.Float32bits(0.5))
+		binary.LittleEndian.PutUint32(b[4+28:], tc.v1C)
+		binary.LittleEndian.PutUint32(b[4+32:], math.Float32bits(2.5))
+		c := &cur{b: b, p: 4, e: len(b), o: &out{}, code: tc.code, listsChecked: listsCheckedCode(tc.code)}
+		scorePBlock(c, weaponBlockHashY11S4, 92)
+		if c.bad {
+			t.Fatalf("%s: block not read", tc.name)
+		}
+		lv := spanLevels(len(b), c.o)
+		for _, w := range []struct {
+			off  int
+			want level
+		}{{24, tc.want18}, {28, tc.want1C}, {32, tc.want20}} {
+			if lv[4+w.off] != w.want || lv[4+w.off+3] != w.want {
+				t.Errorf("%s: +%#x %v, want %v", tc.name, w.off, lv[4+w.off], w.want)
 			}
 		}
 	}

@@ -959,6 +959,10 @@ type valueField struct {
 	// block is 0 (pass entity-4).
 	ValsIfZero []uint32
 	ZeroAt     int
+	// ValsIfLoco are decoded only when the locomotion word is in LocoOf
+	// (pass entity-6); Vals stay unconditional.
+	ValsIfLoco []uint32
+	LocoOf     []uint32
 }
 
 // playerBlockValueFields: Y11S1 player block 0x42D554AB (offsets after the
@@ -1059,8 +1063,8 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	{Off: 0x1A0, Any: true, LocoIn: []uint32{0}, Name: "minus aim yaw rate rad/s (H-904)"},
 	{Off: 0x034, Vals: []uint32{0, 1, 2, 3, 4}, Name: "last hit side 0 none, 1 front, 2 back, 3 left, 4 right (H-960)"},
 	{Off: 0x024, Vals: []uint32{0, 2}, Name: "last hit damage 0 bullet or none, 2 explosion (H-962)"},
-	{Off: 0x0A8, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round (H-963)"},
-	{Off: 0x0C8, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round, copy (H-963)"},
+	{Off: 0x0A8, Vals: []uint32{0}, ValsIfLoco: []uint32{3, 4}, LocoOf: []uint32{7}, Name: "DBNO crawl not reached in the round (H-963); while DBNO (loco 7) 3 crawling, 4 still on the ground (H-1333)"},
+	{Off: 0x0C8, Vals: []uint32{0}, ValsIfLoco: []uint32{3, 4}, LocoOf: []uint32{7}, Name: "DBNO crawl not reached in the round, copy (H-963); while DBNO (loco 7) 3 crawling, 4 still on the ground (H-1333)"},
 	{Off: 0x130, Vals: []uint32{0, 5}, Name: "5 = killed by the first hit taken (H-964)"},
 	{Off: 0x260, Vals: []uint32{0, 3}, Name: "fire mode of the current weapon 0 auto, 3 single (H-941)"},
 	{Off: 0x1AC, Vals: []uint32{3, 4, 7, 8}, Name: "handling class 3 machine pistol, 4 handgun, 7 shotgun, 8 marksman (H-942)"},
@@ -1082,7 +1086,7 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	// Pass entity-5 (H-1250..H-1253): rope deployment words.
 	{Off: 0x208, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round (H-1252)"},
 	{Off: 0x214, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round, copy (H-1252)"},
-	// Pass entity-6 (H-1300..H-1307), validated on 357 held-out Y11S3 rounds
+	// Pass entity-6 (H-1300..H-1331), validated on 357 held-out Y11S3 rounds
 	// of 28 matches in five builds (the offsets are the same in all five).
 	{Off: 0x27C, Vals: []uint32{0xC2C7460E, 1, 0}, Name: "capacity ammunition choice: 0xC2C7460E no change yet or none, 1 secondary, 0 primary again (H-1300)"},
 	{Off: 0x298, Vals: []uint32{0, 1}, Byte: true, Name: "1 for 0.5 s from the Dokkaebi tablet state 3 entry (H-1301)"},
@@ -1091,6 +1095,8 @@ var playerBlockValueFieldsY11S3 = []valueField{
 	{Off: 0x1FC, Vals: []uint32{0, 1}, Name: "ladder: 1 last one mounted from the bottom, 0 none yet (H-1305)"},
 	{Off: 0x140, Vals: []uint32{0}, Name: "ladder word, no ladder yet (H-1306)"},
 	{Off: 0x13C, Vals: []uint32{0}, Name: "ladder word, no ladder yet or leaving by the top (H-1307)"},
+	{Off: 0x0D0, Vals: []uint32{0, 1}, Name: "1 = the pawn already started reviving a team mate in the round (H-1330)"},
+	{Off: 0x0E0, Vals: []uint32{0}, Name: "no revive animation taken part in yet (H-1331)"},
 }
 
 // f32 bit patterns of the lean angles (H-921).

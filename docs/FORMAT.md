@@ -1612,7 +1612,7 @@ by `DetectAnimBlob`.
 | `+128` | u32 | weapon swap: 1 putting away, 2 drawing | relation validated |
 | `+176` | u32 | rappel phase: 9 not on rappel, 3 moving, 1 still | 9 and 3 validated |
 | `+196`, `+228` | f32, u32 | duration (s) and phase of an interaction | probable |
-| `+200` | u32 | during a revive: 0 reviver, 3 or 4 revived player. Not specific: also 3 or 4 while crawling | probable |
+| `+200` | u32 | during a revive: 0 reviver, 3 or 4 revived player. Not specific: also 3 or 4 while crawling (see `+168` and `+200` below) | probable |
 | `+428`, `+608` | u32, u32 | weapon class; fire mode (0 automatic, 3 semi-automatic or pump) | fixed per weapon validated, names probable |
 | `+520`, `+532` | u8 | 1 from the first rappel on. The 3 upper bytes are not initialised | relation validated |
 | `+584` | f32 | duration (s) of the action of the held weapon, stale when its state is 0 | validated when the state is not 0 |
@@ -1631,6 +1631,11 @@ Rows added by pass entity-6 (Y11S3 only; 357 held-out rounds from 28 matches in 
 | `+508` (`+0x1FC`) | u32 | ladder: 1 the last one was mounted from the bottom, 0 none yet (or mounted from the top, probable) | 0 and 1 validated |
 | `+636` (`+0x27C`) | u32 | ability ammunition of Zofia and Capitão: `0xC2C7460E` no change yet, 1 secondary, 0 primary again; sentinel for the other operators | validated for the three values |
 | `+664` (`+0x298`) byte 0 | u8 | 1 for 0.5 s from the entry of the Dokkaebi tablet state 3 in the HUD, 0 otherwise. Bytes 1 to 3 not tested | validated for byte 0 |
+| `+168`, `+200` (`+0x0A8`, `+0x0C8`) | u32, u32 | equal. 0 until the DBNO crawl of the round; with locomotion `+60` = 7 (DBNO) 3 = crawling, 4 = lying still, no delay; with locomotion 14 (revive in progress) 3 is kept up to 2.7 s after the HUD flag changes | 0 validated (H-963); 3 and 4 validated for locomotion 7 only |
+| `+208` (`+0x0D0`) | u32 | 1 once the pawn has started a revive of a team mate as the reviver (completed or cancelled), kept to the end of the round; 0 before | validated |
+| `+224` (`+0x0E0`) | f32 | 0 until the pawn takes part in an animated revive, then one float shared by the two pawns of the pair | 0 validated; non-zero not tested |
+| `+212` (`+0x0D4`) | u32 | `0x51BAC044` after a cancelled revive (one case in the set) | probable |
+| `+448` (`+0x1C0`) | u32 | non-zero while the pawn is pushed back (26 episodes, internal relations not exact) | probable |
 
 - The update rate is not constant: about 20 Hz in some rounds, 30 Hz in others.
   Use the frame time table, and do not assume a fixed delay between two blocks.
@@ -1640,3 +1645,16 @@ Rows added by pass entity-6 (Y11S3 only; 357 held-out rounds from 28 matches in 
   interrupted revive writes no event. `PlayerLifeState` 3 → 2 alone is not a revive: it
   was also seen once 0.03 s before a death.
 - **SPAWN of a player**: the asset id identifies the operator (`OperatorSpawnAssets`).
+
+### Weapon block Y11S3 `0x3D215B63` (88 B after the hash, n1 = 32, n2 = 48)
+
+Offsets after the hash, the same in the five Y11S3 builds (held-out set of pass entity-6; evidence in `data/HYPOTHESES.md`, H-1200, H-1201, H-1202, H-1340, H-1341). The Y11S4 block has the same hash and its own labels.
+
+| Offset | Type | Meaning | Level |
+|---|---|---|---|
+| `+0x004` | u32 | weapon state: 0 idle, 2, 3, 30, 31 reload, 4, 5, 35 fire, 6 pump, 7, 9 shell by shell, 13, 33 put away | validated (H-740) |
+| `+0x008`, `+0x00C`, `+0x010` | u32 | always 0 (14 149 706 / 14 149 706 held-out blocks) | constant |
+| `+0x014` | f32 | nominal duration (s) of the state in progress for the states 4, 5, 6, 12, 13, 33 | validated for those states |
+| `+0x01C` | f32 | duration (s) of the last reload, 0 when there is none (never reloaded, stowed or the carrier is dead); non-zero is the small or the large value of the model (H-1341) | 0 validated; non-zero probable |
+| `+0x020` | u32 | non-zero on 0.3 to 0.6 % of the blocks, meaning unknown | framed |
+| `+0x028`..`+0x057` | 6 x u64 | animation clip ids of the weapon in hand; all zero = stowed (except 4 models) | validated when non-zero (H-860), zero decoded by model (H-1200) |

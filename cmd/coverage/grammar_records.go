@@ -1650,12 +1650,25 @@ func scorePBlock(c *cur, h uint32, l int) {
 		c.o.spans = append(c.o.spans,
 			span{start + 4, start + 8, levelDecoded},    // weapon state (0 idle, 4<->5 fire 99.95%)
 			span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
-			span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
-			span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
 			span{start + 40, start + 88, levelProbable}, // 6 x u64 animation clip UIDs (84.99% catalog)
 		)
+		y11s3 := c.code >= format.CodeY11S3 && c.code < format.CodeY11S4
+		if !y11s3 {
+			c.o.spans = append(c.o.spans,
+				span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
+				span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
+			)
+		}
 		markWeaponTuple(c, start+40) // H-860
-		if c.code >= format.CodeY11S3 && c.code < format.CodeY11S4 {
+		if y11s3 {
+			// +0x01C is the retained reload duration, 0 when there is
+			// none (H-1340, H-1341); +0x020 is left framed (non-zero on
+			// 0.3 to 0.6 % of the blocks).
+			if binary.LittleEndian.Uint32(c.b[start+28:]) == 0 {
+				c.o.spans = append(c.o.spans, span{start + 28, start + 32, levelDecoded})
+			} else {
+				c.o.spans = append(c.o.spans, span{start + 28, start + 32, levelProbable})
+			}
 			// +0x008, +0x00C and +0x010 are 0 on every Y11S3 block; the
 			// state duration is at +0x014 (H-1201, H-1202).
 			c.constAt(start+8, 0, 0, 0, 0)
@@ -2333,7 +2346,9 @@ func markValueFields(c *cur, start, locoOff int, fs []valueField) {
 			v, w = uint32(c.b[start+f.Off]), 1
 		}
 		if f.Any || (f.NonZero && v != 0) || inU32(v, f.Vals) ||
-			(inU32(v, f.ValsIfZero) && c.b[start+f.ZeroAt] == 0) {
+			(inU32(v, f.ValsIfZero) && c.b[start+f.ZeroAt] == 0) ||
+			(locoOff >= 0 && inU32(v, f.ValsIfLoco) &&
+				inU32(binary.LittleEndian.Uint32(c.b[start+locoOff:]), f.LocoOf)) {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, levelDecoded})
 		}
 	}
