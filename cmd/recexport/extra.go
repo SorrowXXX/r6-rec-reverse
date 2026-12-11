@@ -436,7 +436,16 @@ func (r *round) extraTables() map[string][][]string {
 	for _, s := range r.soundRows {
 		snd = append(snd, append(append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...), s.kind))
 	}
-	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd}
+	dmg := [][]string{{"t", "player", "target", "damage", "health", "x", "y", "z"}}
+	for _, d := range r.damageRows {
+		dmg = append(dmg, append([]string{num(d.t), d.player, d.target, strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+	}
+	trades := [][]string{{"t", "player", "target", "traded", "delay"}}
+	for _, x := range r.tradeRows {
+		trades = append(trades, []string{num(x.t), x.player, x.target, x.traded, num(x.delay)})
+	}
+	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd,
+		"damage.csv": dmg, "trades.csv": trades}
 	for name, h := range worldHeaders {
 		out[name] = append([][]string{h}, r.worldRows[name]...)
 	}

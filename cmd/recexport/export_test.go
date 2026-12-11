@@ -34,9 +34,10 @@ type testPlayer struct {
 	inHeader bool
 }
 
-func (p testPlayer) pawn() uint64 { return 0xF0000000 + p.account%1000 }
-func (p testPlayer) vm() uint64   { return 0xA1000000 + p.account%1000 }
-func (p testPlayer) life() uint64 { return 0xB2000000 + p.account%1000 }
+func (p testPlayer) pawn() uint64  { return 0xF0000000 + p.account%1000 }
+func (p testPlayer) vm() uint64    { return 0xA1000000 + p.account%1000 }
+func (p testPlayer) life() uint64  { return 0xB2000000 + p.account%1000 }
+func (p testPlayer) stats() uint64 { return 0xB3000000 + p.account%1000 }
 
 var (
 	alpha   = testPlayer{7711223344556601, "ZzAlphaSecret", "0", "3", "ASH", true}
@@ -265,6 +266,23 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		set(0xD3, format.PropIsAttacker, []byte{1}),
 		set(0xD3, format.PropOperatorPortraitSm, u64s(nil, portrait)))
 
+	// Scoreboard at the start of the round (alpha and bravo only), and two site
+	// votes: type 1 is the site of the round.
+	for _, p := range []struct {
+		tp                           testPlayer
+		score, kills, deaths, assist uint32
+	}{{alpha, 100, 1, 0, 2}, {bravo, 50, 0, 1, 0}} {
+		vmOps = append(vmOps, ref(p.tp.vm(), format.PropPlayerStatsVM, p.tp.stats(), 0xA191A518),
+			set(p.tp.stats(), propMatchScore, u32s(nil, p.score)), set(p.tp.stats(), propMatchKills, u32s(nil, p.kills)),
+			set(p.tp.stats(), format.PropMatchDeaths, u32s(nil, p.deaths)), set(p.tp.stats(), propMatchAssists, u32s(nil, p.assist)))
+	}
+	vmOps = append(vmOps,
+		ref(0xE5, 0x895EF590, 0xE6, 0x426A31A4), set(0xE6, propLocationName, []byte("2F Office<br/>2F Bedroom")), set(0xE6, propVotingType, u32s(nil, 2)),
+		ref(0xE7, 0x895EF590, 0xE8, 0x426A31A4), set(0xE8, propLocationName, []byte("1F Bar<br/>1F Gaming Room")), set(0xE8, propVotingType, u32s(nil, 1)),
+		set(0xE9, propLocationName, []byte("EXT Park")), // an attacker spawn, of nobody
+		ref(alpha.vm(), propSpawnLocationVM, 0xEA, 0x69642CED), set(0xEA, propLocationName, []byte("Helipad")),
+		ref(bravo.vm(), propSpawnLocationVM, 0xEB, 0x69642CED), set(0xEB, propLocationName, []byte("")))
+
 	// alpha has 30 rounds and 2 gadgets.
 	vmOps = append(vmOps,
 		ref(alpha.vm(), format.PropPlayerLoadoutVM, 0xC1, 0),
@@ -306,7 +324,11 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		rec.Record{Frame: 306, Data: lifeState(noName, 3)},
 		rec.Record{Frame: 308, Data: lifeHealth(noName, 0, 31)}, // dead 2 frames later: not revived
 		rec.Record{Frame: 310, Data: lifeState(noName, 4)},
-		rec.Record{Frame: 405, Data: feed(1, alpha.name, noName.name, 0)}, // 95 frames late
+		rec.Record{Frame: 320, Data: hud(0, set(alpha.stats(), propMatchScore, u32s(nil, 300)), set(alpha.stats(), propMatchKills, u32s(nil, 3)),
+			set(bravo.stats(), format.PropMatchDeaths, u32s(nil, 2)),
+			set(alpha.vm(), propHasBeenDiscovered, []byte{1}), set(bravo.vm(), propHasLeft, []byte{1}))},
+		rec.Record{Frame: 330, Data: hud(0, set(alpha.vm(), propHasBeenDiscovered, []byte{1}))}, // still spotted: no new event
+		rec.Record{Frame: 405, Data: feed(1, alpha.name, noName.name, 0)},                       // 95 frames late
 		rec.Record{Frame: 500, Data: lifeState(missing, 3)},
 		rec.Record{Frame: 700, Data: lifeHealth(missing, 2, 20)}) // revived
 	// bravo, dead, watches noName and then nobody.
@@ -477,7 +499,8 @@ func TestExportContent(t *testing.T) {
 		t.Errorf("bans = %v", in.Bans)
 	}
 	for k, want := range map[string]string{"round": confirmed, "phases": confirmed, "positions.xyz": confirmed, "bans.side": confirmed,
-		"bans.operator": probable, "t": probable, "events.weapon": probable, "map": probable} {
+		"bans.operator": probable, "t": probable, "events.weapon": probable, "map": probable,
+		"site": probable, "players.scoreboard": probable, "win_condition": deduced} {
 		if in.Confidence[k] != want {
 			t.Errorf("confidence of %s = %q, want %q", k, in.Confidence[k], want)
 		}
@@ -493,11 +516,27 @@ func TestExportContent(t *testing.T) {
 		t.Errorf("match fields: %+v", in)
 	}
 
+	if in.Site == nil || *in.Site != "1F Bar, 1F Gaming Room" {
+		t.Errorf("site = %v", in.Site)
+	}
+	// Defense won after a plant, with no disabled defuser: not a known condition.
+	if in.WinCondition == nil || *in.WinCondition != winUnknown {
+		t.Errorf("win condition = %v", in.WinCondition)
+	}
+
 	loadout := []string{"5000000001", "5000000002", "5000000003", "5000000004", "", "", "", ""} // ids, then names (not in the UID list)
+	row := func(head []string, board ...string) []string {
+		if board == nil {
+			board = make([]string, 9)
+		}
+		return append(append(head, loadout...), board...)
+	}
 	wantPlayers := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
-		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget"},
-		append([]string{"P1", "0", "attack", "ASH", "6000000006"}, loadout...), append([]string{"P2", "1", "defense", "MIRA", "6000000006"}, loadout...),
-		append([]string{"P3", "1", "defense", "DOC", "6000000006"}, loadout...), append([]string{"P4", "", "", "", ""}, loadout...)}
+		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
+		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn"},
+		row([]string{"P1", "0", "attack", "ASH", "6000000006"}, "300", "3", "0", "2", "200", "2", "0", "0", "Helipad"),
+		row([]string{"P2", "1", "defense", "MIRA", "6000000006"}, "50", "0", "2", "0", "0", "0", "1", "0", ""),
+		row([]string{"P3", "1", "defense", "DOC", "6000000006"}), row([]string{"P4", "", "", "", ""})}
 	if got := readCSV(t, filepath.Join(r1, "players.csv")); !reflect.DeepEqual(got, wantPlayers) {
 		t.Errorf("players = %v", got)
 	}
@@ -512,6 +551,8 @@ func TestExportContent(t *testing.T) {
 		{"1.224", "dbno", "", "P3", "", "", "", confirmed},
 		{"1.24", "death", "P3", "", "", "", "", confirmed}, // player without a name
 		{"1.24", "kill", "P1", "P3", "AK-12", "1366019220", "false", confirmed},
+		{"1.28", "spotted", "P1", "", "", "", "", probable},
+		{"1.28", "player_left", "P2", "", "", "", "", probable},
 		{"2", "dbno", "", "P4", "", "", "", confirmed},
 		{"2.4", "kill", "P4", "P1", "", "", "false", probable}, // not in the killfeed
 		{"2.8", "revive", "", "P4", "", "", "", probable},
@@ -707,7 +748,7 @@ func TestExportHasNoIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 4 * (10 + len(worldHeaders)); files != want {
+	if want := 4 * (12 + len(worldHeaders)); files != want {
 		t.Errorf("%d files written, want %d", files, want)
 	}
 	// Control: the secrets are in the input, so the search above can find them.

@@ -207,10 +207,19 @@ table is cut in `round.xlsx` only, with a warning.
 
 **`round.json`**: season, game version and build, map, mode, match type, playlist,
 game settings, round number, planned rounds and overtime, score before and after
-the round, winning team, phases with their duration, operator bans, `confidence` of
-each field and column, and `warnings`. Read the warnings: they say what is missing.
+the round, winning team, `win_condition`, bomb `site`, phases with their duration,
+operator bans, `confidence` of each field and column, and `warnings`. Read the warnings: they say what is missing.
 `map_id`, `mode_id`, `playlist_category`, `settings` and `match_result` are raw values
 of the game; `null` means not in the file. We do not know what `match_result` means.
+
+- **`site`**: the bomb site of the round, as the game names it: two rooms, for example
+  `1F Bar, 1F Gaming Room`. It is the site of the defenders' vote of type 1 (H-1500).
+  `null` when the file has none.
+- **`win_condition`** (Bomb rounds, `deduced`, H-1502): `opponents_eliminated`,
+  `defuser_disabled`, `defuser_detonated` (the defuser timer ran out), `time` or
+  `unknown`. It comes from the winner, the deaths, the defuser events and the phases;
+  the end phase must start less than 3 s after the event that ends the round, or the
+  condition is `unknown`. `null` for another mode.
 
 **`players.csv`**
 
@@ -223,6 +232,9 @@ of the game; `null` means not in the file. We do not know what `match_result` me
 | `portrait_id` | id of the operator portrait |
 | `primary_weapon_id`, `secondary_weapon_id`, `primary_gadget_id`, `secondary_gadget_id` | loadout, as ids of the game. These ids are not the same as `weapon_id`. The primary gadget is the operator's own ability, the secondary one is a choice. Sentry and Striker have no ability: they choose two different secondary gadgets |
 | `primary_weapon`, `secondary_weapon`, `primary_gadget`, `secondary_gadget` | the same loadout, named from the [public UID list](#names-from-the-public-uid-list). These are the game's own names, so a gadget can differ from the shop name (`SHEET CHARGE` is the breach charge, `SECONDARY HARD BREACHER` the hard breach charge). Empty when the id is not in the list |
+| `score`, `kills`, `deaths`, `assists` | the game's scoreboard: totals of the match at the end of the round (H-1501). Empty when the file does not link the player to the scoreboard |
+| `round_score`, `round_kills`, `round_deaths`, `round_assists` | what this round added to the scoreboard. It is the game's count, so `round_kills` can differ from the kills of `events.csv`, which follow the kill feed: since Y6S3 the game gives the kill of a downed player to the one who downed him, and the kill feed shows the one who finished him |
+| `spawn` | attackers only: the spawn point chosen at the start of the action phase, as the game names it (`Helipad`…) (H-1505). Empty for the defense: it defends the bomb site of `round.json` |
 
 **`positions.csv`**
 
@@ -242,8 +254,8 @@ row means no change. The last position and the last aim known are repeated.
 | Column | Content |
 |---|---|
 | `t` | seconds since the start of the recording |
-| `type` | `kill`, `dbno` (down), `revive`, `death`, `phase` or `defuser` |
-| `player` | who does it: the killer, the player who downed someone (`dbno`), the player who revives a teammate (`revive`), the planter (`defuser`). For `death`, the player who dies. Empty if unknown |
+| `type` | `kill`, `dbno` (down), `revive`, `death`, `phase`, `defuser`, `spotted`, `player_left` or `objective_located` |
+| `player` | who does it: the killer, the player who downed someone (`dbno`), the player who revives a teammate (`revive`), the planter (`defuser`). For `death`, the player who dies. For `spotted`, the player who is spotted by the other team; for `player_left`, the player who leaves the match (H-1503). Empty for `objective_located`: the attackers found the bomb site (H-1504) |
 | `target` | the victim of a `kill` or `dbno`; the player who gets up for a `revive`; `prep`, `action` or `end` for a `phase`; `plant_started`, `planted`, `disable_started`, `disabled` (the defense won) or `stopped` (winner unknown) for `defuser` |
 | `weapon` | for a `kill`, empty if the weapon is unknown |
 | `weapon_id` | id of the weapon of a `kill`, also when it has no name |
@@ -263,6 +275,8 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 |---|---|
 | `health.csv` | `t`, `player`, `health`, `max_health`, `state` (`alive`, `overheal`, `wounded`, `dbno`, `dead`). From the start of the action phase, one row per change. `overheal` was seen with Finka and with Thunderbird's Kona Station. Rook's armour adds 25 to `max_health`. `cause` and `by` are deduced (see below) |
 | `timer.csv` | `t` and the timer shown on screen, in seconds |
+| `damage.csv` | deduced (H-1506): who hit whom. `t`, `player` (the shooter), `target`, `damage` (health lost), `health` (health left), `x`, `y`, `z` of the impact. A loss of health with no other cause is linked to an impact on that player less than 0.15 s away, and the impact to a shot of another player whose line of fire passes less than 0.5 m from it. Losses with no such shot (explosions, gadgets, falls) are left out |
+| `trades.csv` | deduced (H-1507): a kill back less than 5 s after a teammate's death. `t` of the trade kill, `player` (who trades), `target` (the killer, killed back), `traded` (the teammate killed first), `delay` in seconds |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
 | `objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id`, `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
 | `sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
