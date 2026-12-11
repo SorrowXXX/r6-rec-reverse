@@ -1,6 +1,6 @@
 # News
 
-- **Next release** (on `main`, not released yet): `recexport` is about 5 times
+- **11 December 2026: recexport v0.2.1.** `recexport` is about 5 times
   faster (79 rounds: 22 s → 3 s), with the same files. New option `-no-xlsx` for
   scripts that only read the CSV and JSON files.
 - **11 December 2026: recexport v0.2.0.** The export is easier to read,

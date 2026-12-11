@@ -2,20 +2,15 @@
 without any player name. Windows: unzip, then drag your `MatchReplay` folder onto
 `recexport.exe`. Instructions: [Export your replays](https://github.com/SorrowXXX/r6-rec-reverse#export-your-replays).
 
-**What is new in v0.2.0**
+**What is new in v0.2.1**
 
-- Start with `all-rounds.xlsx` at the top of the result: every round in one
-  workbook (rounds, players, kills, damage, trades), with a short `README.txt`.
-- More data: bomb site, win condition, the game's scoreboard, attackers' spawn,
-  who was spotted, who left, when the objective was found, who hit whom and for
-  how much, trades, kill distance, place of the plant, bullets fired and hits.
-- A match folder has the name of its map (`match-01-oregon`), and the raw tables
-  of the map and of the objects are in the sub-folder `technique/` of each round.
+- About 5 times faster, with the same files: 79 rounds in about 3 s instead of
+  22 s on a recent PC. Several matches are read at the same time and the files
+  are written on every core; the export takes up to about 2 GB of memory.
+- New option `-no-xlsx` for scripts that only read the CSV and JSON files.
+- The `.xlsx` files are compressed faster (same sheets, files about 15 % bigger).
 
-**Scripts written for v0.1 need changes**: the folder names, `events.csv` (new
-columns `clock` and `detail`; a death is now in `target`), `impacts.csv`
-(`player_hit` is now `target`). The list is in the
-[News](https://github.com/SorrowXXX/r6-rec-reverse#news).
+The folders, files and columns are the same as in v0.2.0.
 
 **Checking the files**
 
