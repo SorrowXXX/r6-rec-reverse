@@ -2,15 +2,18 @@
 without any player name. Windows: unzip, then drag your `MatchReplay` folder onto
 `recexport.exe`. Instructions: [Export your replays](https://github.com/SorrowXXX/r6-rec-reverse#export-your-replays).
 
-**What is new in v0.2.1**
+**What is new in v0.2.2**
 
-- About 5 times faster, with the same files: 79 rounds in about 3 s instead of
-  22 s on a recent PC. Several matches are read at the same time and the files
-  are written on every core; the export takes up to about 2 GB of memory.
-- New option `-no-xlsx` for scripts that only read the CSV and JSON files.
-- The `.xlsx` files are compressed faster (same sheets, files about 15 % bigger).
+- `players.csv` names almost the whole loadout: on 357 recent rounds, 99.8 % of
+  the primary weapons, 99.9 % of the secondary weapons, 99.3 % of the abilities
+  and 98.6 % of the secondary gadgets (59 %, 50 %, 34 % and 41 % in v0.2.1).
+  The new names were deduced from replays, for the weapons and gadgets the
+  public UID list does not name ([how](https://github.com/SorrowXXX/r6-rec-reverse/blob/main/docs/EXPORT.md#deduced-loadout-names)).
+- New columns at the end of `players.csv`: `primary_weapon_level`,
+  `secondary_weapon_level`, `primary_gadget_level`, `secondary_gadget_level`.
+  They say where each name comes from: `list`, `validated`, `deduced` or `probable`.
 
-The folders, files and columns are the same as in v0.2.0.
+The other files and columns are the same as in v0.2.1.
 
 **Checking the files**
 

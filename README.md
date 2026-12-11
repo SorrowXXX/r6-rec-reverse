@@ -54,10 +54,11 @@ The numbers: [docs/STATUS.md](docs/STATUS.md).
 
 ## News
 
+- **11 December 2026, v0.2.2**: weapons, gadgets and abilities named for almost
+  every player (about 99 %, instead of 35 to 60 %).
 - **11 December 2026, v0.2.1**: the export is about 5 times faster, same files.
 - **11 December 2026, v0.2.0**: tables of every round, more data, clearer folders.
   Folder and column names changed: [what to change in a v0.1 script](docs/NEWS.md).
-- **8 December 2026**: `recexport.exe`, nothing to install.
 
 [All the news](docs/NEWS.md).
 

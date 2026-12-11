@@ -1,5 +1,12 @@
 # News
 
+- **11 December 2026: recexport v0.2.2.** `players.csv` names almost the whole
+  loadout: on 357 recent rounds, 99.8 % of the primary weapons, 99.9 % of the
+  secondary weapons, 99.3 % of the abilities and 98.6 % of the secondary gadgets,
+  instead of about 35 to 60 %. The names the public UID list does not give were
+  deduced from replays ([how](EXPORT.md#deduced-loadout-names)). Four new columns
+  at the end of `players.csv` (`*_level`) say where each name comes from. The
+  other files and columns do not change.
 - **11 December 2026: recexport v0.2.1.** `recexport` is about 5 times
   faster (79 rounds: 22 s → 3 s), with the same files. New option `-no-xlsx` for
   scripts that only read the CSV and JSON files.
