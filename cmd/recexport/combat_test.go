@@ -120,23 +120,41 @@ func TestLossesAndTotals(t *testing.T) {
 		{t: 20, label: "P3", health: 0, max: 100, state: "wounded", cause: "bullet", by: "P2"},
 		{t: 1, label: "P4", health: 100, max: 100, state: "alive"},
 		{t: 60, label: "P4", health: 0, max: 0, state: "dead"}, // he left at 30
+		// killed with 80 left: the file keeps the health before the shot
+		{t: 1, label: "P2", health: 100, max: 100, state: "alive"},
+		{t: 5, label: "P2", health: 80, max: 100, state: "alive"},
+		{t: 25, label: "P2", health: 80, max: 100, state: "dead"},
+		{t: 25.1, label: "P2", health: 80, max: 110, state: "dead"},
+		// the same, with the 0 just after
+		{t: 1, label: "P1", health: 100, max: 100, state: "alive"},
+		{t: 26, label: "P1", health: 100, max: 100, state: "dead"},
+		{t: 26.04, label: "P1", health: 0, max: 100, state: "dead"},
 	}
 	b.damageRows = []damageRow{{t: 14, player: "P1", target: "P3", damage: 10, health: 59}}
-	b.events = []event{{t: 20.1, kind: "kill", player: "P1", target: "P3"}, {t: 20.1, kind: "death", player: "P3"}, {t: 30, kind: "player_left", player: "P4"}}
+	b.events = []event{{t: 20.1, kind: "kill", player: "P1", target: "P3"}, {t: 20.1, kind: "death", player: "P3"},
+		{t: 25, kind: "kill", player: "P4", target: "P2"}, {t: 25, kind: "death", player: "P2"},
+		{t: 26, kind: "kill", player: "P4", target: "P1"}, {t: 26, kind: "death", player: "P1"}, {t: 30, kind: "player_left", player: "P4"}}
 	b.losses()
 	got := ""
 	for _, l := range b.lossRows {
 		got += fmt.Sprintf("%s-%d ", l.by, l.damage)
 	}
-	if want := "-1 P2-30 P1-20 P1-10 P4-5 P3-10 -4 P1-40 "; got != want {
+	if want := "-1 -20 P2-30 P1-20 P1-10 P4-5 P3-10 -4 P1-40 P4-80 P4-100 "; got != want {
 		t.Errorf("losses = %q, want %q", got, want)
 	}
+	b.players[3].loadoutNames = [4]string{"MP5", "P12", "", ""}
+	for i := range b.events {
+		if e := &b.events[i]; e.kind == "kill" && e.player == "P4" {
+			e.weapon = "MP5"
+		}
+	}
+	b.killDetails()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
 	}
 	s := newSummary()
 	s.add(1, 1, "f", b.round)
-	want := map[string][3]string{"P1": {"3", "70", "0"}, "P2": {"0", "30", "0"}, "P3": {"0", "0", "119"}, "P4": {"0", "0", "0"}}
+	want := map[string][3]string{"P1": {"3", "70", "100"}, "P2": {"0", "30", "100"}, "P3": {"0", "0", "119"}, "P4": {"2", "180", "0"}}
 	for _, r := range s.players[1:] {
 		if g := [3]string{r[12], r[13], r[14]}; g != want[r[2]] {
 			t.Errorf("%s: hits, dealt, taken = %v, want %v", r[2], g, want[r[2]])

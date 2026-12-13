@@ -113,6 +113,14 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
 			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
 	}
+	// The shot that kills is a hit, also on a downed player with no health left.
+	shotKill := map[[2]string]bool{}
+	for _, k := range r.killRows {
+		if (k.slot == "primary" || k.slot == "secondary") && k.player != "" && team[k.player] != team[k.target] {
+			shotKill[[2]string{num(k.t), k.target}] = true
+			get(k.player).hits++
+		}
+	}
 	for _, l := range r.lossRows {
 		if l.cause == "overheal" { // a boost that wears off
 			continue
@@ -122,7 +130,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 			continue // damage to a teammate or to himself is not counted as dealt
 		}
 		get(l.by).dealt += l.damage
-		if l.cause == "bullet" {
+		if l.cause == "bullet" && (l.kill == nil || !shotKill[[2]string{num(l.kill.t), l.target}]) {
 			get(l.by).hits++
 		}
 	}

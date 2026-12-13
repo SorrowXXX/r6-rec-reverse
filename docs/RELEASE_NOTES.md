@@ -19,9 +19,10 @@ Y11S4 (Operation Vital Signal), tested on 208 rounds ([details](https://github.c
 Changes to existing data, for every season:
 
 - `damage_dealt`, `damage_taken` and `hits` in `players.csv` were too low: they left out
-  the shots with no impact in the file, explosions, fire, gas and gadgets. `damage_dealt`
-  rises by 45 to 49 % on our test rounds. Damage to a teammate or to oneself is not counted as dealt.
-  `damage.csv` does not change; `by` in `wounds.csv` is filled for more rows.
+  the shots with no impact in the file, explosions, fire, gas, gadgets, and the killing
+  blow when the game does not write it. `damage_dealt` rises by 55 to 81 % on our test
+  rounds. Damage to a teammate or to oneself is not counted as dealt. `wounds.csv` gets
+  the missing killing blows and more authors (`by`); `damage.csv` does not change.
 - The time of a plant (`plant_clock` in `rounds.csv`, `clock` of the `planted` row in
   `events.csv` and of `plants` in `score_changes.csv`) is now the time left in the action
   phase. It was the defuser's own timer, so always 0:44 or 0:45.

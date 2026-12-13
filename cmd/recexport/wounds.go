@@ -138,14 +138,16 @@ type lossRow struct {
 	damage, health int
 	cause          string // health.csv, or "bullet" for a row of damage.csv
 	weapon         string
-	kill           *event // the loss that kills
+	lethal         bool   // the loss that kills
+	kill           *event // its kill, if any
 }
 
 // losses lists every loss of health. The author is, in this order: the killer of
 // the kill feed for the loss that kills, the shooter of damage.csv, then the
 // author health.csv deduces from the cause. What the file writes for a player who
 // left (his health goes to 0, H-1715) and Skopós' change of body (H-1714) are not
-// losses.
+// losses. The game often writes the state dead with the health before the last hit
+// (H-323): what was left is then lost at that time (H-1718).
 func (b *builder) losses() {
 	objName := map[string]string{}
 	for _, o := range b.objectRows {
@@ -167,9 +169,18 @@ func (b *builder) losses() {
 		}
 		return rows[i].t < rows[j].t
 	})
-	last := map[string]int{}
-	for _, h := range rows {
+	last, dead := map[string]int{}, map[string]bool{}
+	for i, h := range rows {
 		prev, seen := last[h.label]
+		if dead[h.label] && h.state == "dead" && prev == 0 {
+			continue // already counted
+		}
+		dies := h.state == "dead" && !dead[h.label]
+		dead[h.label] = h.state == "dead"
+		// The 0 can also come in the next row, just after.
+		if dies && h.health > 0 && !(i+1 < len(rows) && rows[i+1].label == h.label && rows[i+1].health == 0 && rows[i+1].t-h.t <= sameEvent) {
+			h.health = 0
+		}
 		last[h.label] = h.health
 		if !seen || h.health < 0 || prev < 0 || h.health >= prev {
 			continue
@@ -182,7 +193,8 @@ func (b *builder) losses() {
 			l.by, l.cause, l.weapon = d.player, "bullet", objName[d.weapon]
 		}
 		// A kill sets the health to 0, then the state to dead 0.03 to 0.05 s later.
-		if k := b.killOf(h.label, h.t); h.health == 0 && k != nil {
+		k := b.killOf(h.label, h.t)
+		if l.lethal = h.health == 0 && (k != nil || dies); l.lethal && k != nil {
 			l.kill, l.weapon = k, k.weapon
 			if k.player != "" {
 				l.by = k.player
@@ -203,13 +215,13 @@ func (b *builder) wounds() {
 		return
 	}
 	for _, l := range b.lossRows {
-		w := woundRow{t: l.t, player: l.target, by: l.by, weapon: l.weapon, damage: l.damage, health: l.health, lethal: l.kill != nil}
+		w := woundRow{t: l.t, player: l.target, by: l.by, weapon: l.weapon, damage: l.damage, health: l.health, lethal: l.lethal}
 		hi, how := b.lossHit(l.target, l.t)
 		if w.lethal {
 			hi, how = b.deathHit(l.target, l.t)
 		}
 		w.hit, w.words = hitCells(hi, how != ""), how
-		if w.lethal {
+		if l.kill != nil {
 			meleeClass(w.hit, *l.kill)
 		}
 		b.woundRows = append(b.woundRows, w)
