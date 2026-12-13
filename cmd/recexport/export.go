@@ -127,12 +127,14 @@ type round struct {
 	objectRows   []objectRow
 	soundRows    []soundRow
 	damageRows   []damageRow           // deduced, combat.go
+	lossRows     []lossRow             // deduced, wounds.go
 	tradeRows    []tradeRow            // deduced, combat.go
 	woundRows    []woundRow            // wounds.go
 	killRows     []killDetail          // wounds.go
 	downRows     []downRow             // wounds.go
 	scoreRows    []scoreRow            // wounds.go
 	clutchRows   []clutchRow           // deduced, wounds.go
+	healRows     []healRow             // deduced, heals.go
 	worldRows    map[string][][]string // see world.go
 	personal     *identity             // nil without -with-identity
 	cosmeticIDs  map[uint64]bool       // skins, finishes and charms of the weapons: never written, see objectType
@@ -262,6 +264,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.spawns()
 	b.statusEvents()
 	b.kills()
+	b.dropLeaverDeaths()
 	b.spectating()
 	b.sounds()
 	b.world(hz)
@@ -282,10 +285,12 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.winCondition()
 	b.trades()
 	b.scoreChanges()
+	b.losses()
 	b.wounds()
 	b.killDetails()
 	b.downEnds()
 	b.clutches()
+	b.heals()
 	b.melee()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
@@ -880,6 +885,9 @@ func (b *builder) kills() {
 		// reference: those of the created entities are below 2^32.
 		e.weapon = format.Weapons[k.weapon].Name
 		if e.weapon == "" {
+			e.weapon = format.UniqueGadgets[k.weapon] // a kill with an ability
+		}
+		if e.weapon == "" {
 			e.weapon = gadgetKills[k.weapon]
 		}
 		if e.weapon == "" {
@@ -998,7 +1006,7 @@ func writeRound(dir string, r *round, xlsx bool) error {
 	sheets := []sheet{}
 	rows := [][]string{eventHeader}
 	for _, e := range r.events {
-		rows = append(rows, eventRow(e, clockAt(r.timers, e.t)))
+		rows = append(rows, eventRow(e, eventClock(r.timers, e)))
 	}
 	sheets = append(sheets, sheet{"events", rows})
 

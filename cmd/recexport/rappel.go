@@ -40,6 +40,33 @@ func frameOf(q [4]float32) int {
 	return 1
 }
 
+// headDown is the time spent head down from t to end (end < 0: not known, only
+// the stretches that stop are counted). The frames are the changes only: the one
+// before t tells how the player takes the rope.
+func headDown(frames []bodyFrame, t, end float64) float64 {
+	last := end
+	if end < 0 {
+		last = math.Inf(1)
+	}
+	down, from := 0.0, -1.0
+	for _, f := range frames {
+		if f.t > last {
+			break
+		}
+		if from >= 0 {
+			down += math.Max(f.t, t) - from
+			from = -1
+		}
+		if f.frame == 2 {
+			from = math.Max(f.t, t)
+		}
+	}
+	if from >= 0 && end >= 0 {
+		down += end - from
+	}
+	return down
+}
+
 // readRope keeps the polyline of a rope update.
 func (b *builder) readRope(t float64, label string, pay []byte) {
 	isAnchor, anchor, pts, ok := format.DecodeRopeUpdate(pay)
@@ -192,23 +219,7 @@ func (b *builder) rappels() {
 		if lo <= hi {
 			row[9], row[10] = num(roundTo(lo, 100)), num(roundTo(hi, 100))
 		}
-		down, from := 0.0, -1.0
-		for _, f := range b.bodyFrames[s.player] {
-			if from >= 0 && f.t > from {
-				down += math.Min(f.t, last) - from
-				from = -1
-			}
-			if f.t > last {
-				break
-			}
-			if f.frame == 2 && f.t >= s.t {
-				from = f.t
-			}
-		}
-		if from >= 0 && s.end >= 0 {
-			down += s.end - from
-		}
-		row[11] = num(roundTo(down, 100))
+		row[11] = num(roundTo(headDown(b.bodyFrames[s.player], s.t, s.end), 100))
 		// How it ends.
 		switch d, dead := death[s.player]; {
 		case s.end < 0:

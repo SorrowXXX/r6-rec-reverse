@@ -162,12 +162,7 @@ func (b *builder) world(hz float64) {
 		}
 	}
 	b.bodyFrames = map[string][]bodyFrame{}
-	deadAt := map[string]float64{}
-	for _, e := range b.events {
-		if e.kind == "death" {
-			deadAt[e.player] = e.t
-		}
-	}
+	deadAt := b.outAt()
 	add := func(name string, row ...string) { b.table(name, row) }
 	// The updates of an object hold the account of the player who placed, threw or
 	// drives it. Its place depends on the components. Without the defuser, it changed
@@ -337,7 +332,7 @@ func (b *builder) world(hz float64) {
 			blob, _, hasBlob := format.DetectAnimBlob(r.Payload)
 			var st *format.PlayerStates
 			if hasBlob {
-				if s, ok := format.DecodeY11S3PlayerStates(blob); ok {
+				if s, ok := format.DecodePlayerStates(blob); ok {
 					st = &s
 				}
 			}
@@ -580,6 +575,9 @@ var effectKinds = map[uint64]string{
 	0x453DE44DE3: "gas",
 	0x585C924FEE: "swarm",
 	0x4449DADF5D: "laser",
+	0x6820563DD9: "e_heal",          // Doc's E-HEAL Monitor heals a player, Y11S4 (H-1710)
+	0x6A56DEF4FE: "kona_heal",       // Kóna Station, Y11S4: the heal of a player (H-1712)
+	0x6BCEA51E17: "kona_protection", // Kóna Station, Y11S4: 1.5 s without stun or concussion (H-1712)
 }
 
 func (b *builder) effects() {
@@ -850,9 +848,10 @@ func actionRow(player string, a format.PlayerActions) []string {
 }
 
 // postureStates gives the ladder and crawling columns of posture.csv from the
-// Y11S3 player block (H-1304, H-1333); empty for other seasons.
-//   - ladder: mounting, climbing, or the game's number for the rarer states 2
-//     and 5; empty when the player is not on a ladder;
+// Y11S3 and Y11S4 player blocks (H-1304, H-1333, H-1702); empty for other
+// seasons.
+//   - ladder: mounting, climbing, still or sliding; empty when the player is not
+//     on a ladder;
 //   - crawling: while the player is down (DBNO), true when he crawls, false
 //     when he lies still; empty otherwise.
 func postureStates(s *format.PlayerStates) []string {
@@ -866,6 +865,10 @@ func postureStates(s *format.PlayerStates) []string {
 		ladder = "mounting"
 	case format.LadderClimbing:
 		ladder = "climbing"
+	case format.LadderStill:
+		ladder = "still"
+	case format.LadderSliding:
+		ladder = "sliding"
 	default:
 		ladder = strconv.Itoa(int(s.Ladder))
 	}

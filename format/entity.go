@@ -347,6 +347,11 @@ func DecodeY11S3DeathReaction(blob []byte) (DeathReaction, bool) {
 	}, true
 }
 
+// deathFlag reads the death marker of a Y11S1 or Y11S4 blob. It is one byte:
+// the three bytes above it are not initialised and hold a constant that changes
+// from one Y11S4 match to the next (H-1700).
+func deathFlag(blob []byte) bool { return blob[8] != 0 }
+
 // DecodeDeathReaction extracts death-graph hit inputs across Y11S1 (0x42D554AB),
 // Y11S2 (0x93FD52AC), Y11S3 (0x2405010A), and Y11S4 (0x1DA01F18) when the death
 // marker is set. The marker is set on the update of the kill tick (564 of 567
@@ -373,7 +378,7 @@ func DecodeDeathReaction(blob []byte) (DeathReaction, bool) {
 			HitZone:    binary.LittleEndian.Uint32(blob[60:]),
 		}, true
 	case 0x42D554AB, 0x1DA01F18:
-		if binary.LittleEndian.Uint32(blob[8:]) == 0 {
+		if !deathFlag(blob) {
 			return DeathReaction{}, false
 		}
 		return DeathReaction{

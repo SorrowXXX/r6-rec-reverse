@@ -685,7 +685,7 @@ func applyAnimBlob(smp *MovementSample, blob []byte) {
 	case 0x42D554AB, 0x1DA01F18:
 		if len(blob) >= 12 {
 			smp.HasDead = true
-			smp.Dead = binary.LittleEndian.Uint32(blob[8:]) != 0
+			smp.Dead = deathFlag(blob)
 		}
 	case 0x2405010A:
 		if len(blob) >= 68 {

@@ -110,11 +110,29 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		}
 	}
 	for _, d := range r.damageRows {
-		get(d.player).dealt += d.damage
-		get(d.player).hits++
-		get(d.target).taken += d.damage
 		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
 			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+	}
+	// The shot that kills is a hit, also on a downed player with no health left.
+	shotKill := map[[2]string]bool{}
+	for _, k := range r.killRows {
+		if (k.slot == "primary" || k.slot == "secondary") && k.player != "" && team[k.player] != team[k.target] {
+			shotKill[[2]string{num(k.t), k.target}] = true
+			get(k.player).hits++
+		}
+	}
+	for _, l := range r.lossRows {
+		if l.cause == "overheal" { // a boost that wears off
+			continue
+		}
+		get(l.target).taken += l.damage
+		if l.by == "" || l.by == l.target || team[l.by] == team[l.target] {
+			continue // damage to a teammate or to himself is not counted as dealt
+		}
+		get(l.by).dealt += l.damage
+		if l.cause == "bullet" && (l.kill == nil || !shotKill[[2]string{num(l.kill.t), l.target}]) {
+			get(l.by).hits++
+		}
 	}
 	for _, x := range r.tradeRows {
 		get(x.player).trades++
@@ -144,7 +162,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		strconv.Itoa(kills), strconv.FormatBool(planted)})
 	if t, at, ok := r.plantPlace(); ok {
 		row := s.rounds[len(s.rounds)-1]
-		s.rounds[len(s.rounds)-1] = append(append(row, num(t), clockAt(r.timers, t)), at.cells()...)
+		s.rounds[len(s.rounds)-1] = append(append(row, num(t), plantClock(r.timers, t)), at.cells()...)
 	} else {
 		row := s.rounds[len(s.rounds)-1]
 		s.rounds[len(s.rounds)-1] = append(row, "", "", "", "", "")
@@ -197,6 +215,31 @@ func clockAt(timers []timerRow, t float64) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
+// plantClock is the time left in the action phase when the defuser is planted
+// at t. The timer on screen goes to the 45 s of the defuser at that moment, so
+// it is the last value before this jump.
+func plantClock(timers []timerRow, t float64) string {
+	for i := 1; i < len(timers); i++ {
+		x, prev := timers[i], timers[i-1]
+		if x.t < t-1.5 || x.t > t+0.5 {
+			continue
+		}
+		if d := x.seconds - prev.seconds; (x.seconds == 44 || x.seconds == 45) && (d > 0 || d < -2) {
+			return clockAt(timers, prev.t)
+		}
+	}
+	return clockAt(timers, t-0.01)
+}
+
+// eventClock is the clock of a row of events.csv: the timer on screen, except
+// for the plant itself, which keeps the time left in the action phase.
+func eventClock(timers []timerRow, e event) string {
+	if e.kind == "defuser" && e.target == "planted" {
+		return plantClock(timers, e.t)
+	}
+	return clockAt(timers, e.t)
+}
+
 const exportReadme = `Rainbow Six Siege replays exported by recexport
 https://github.com/SorrowXXX/r6-rec-reverse
 Independent fan project, not affiliated with Ubisoft.
@@ -207,7 +250,8 @@ START HERE
   rounds.csv        one row per round: map, bomb site, winner, how the round was won, score
   players.csv       one row per player and per round: operator, kills, deaths, damage
   kills.csv         every kill: who, whom, weapon, headshot, time on the clock
-  damage.csv        every hit linked to a shot: who hit whom, health lost (deduced)
+  damage.csv        every hit linked to a shot: who hit whom, health lost (deduced).
+                    The damage totals of players.csv count more: see EXPORT.md
   trades.csv        every kill back less than 5 s after a teammate's death (deduced)
 
   The columns "match" and "round" say where a row comes from. "folder" in
@@ -218,11 +262,12 @@ PLAYERS
   match, but P1 of match 1 is not P1 of match 2.
 
 FORMAT
-  Export format 0.2 ("format_version" in round.json).
+  Export format ` + formatVersion + ` ("format_version" in round.json).
 
 TIME
   "t" is in seconds from the start of the recording of the round.
-  "clock" is the timer shown on screen at that moment.
+  "clock" is the timer shown on screen at that moment. When the defuser is
+  planted the timer jumps to 45 s: the plant itself keeps the time before.
 
 KILLS AND SCOREBOARD
   "kills" in players.csv follows the kill feed. "round_kills" is the game's

@@ -1,9 +1,14 @@
 package main
 
 import (
+	"encoding/binary"
+	"fmt"
 	"reflect"
 	"strconv"
 	"testing"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
 func deducedBuilder() *builder {
@@ -309,6 +314,115 @@ func TestHealCauses(t *testing.T) {
 	}
 }
 
+// Doc's E-HEAL Monitor: the gains of his side while its effect lasts, and the
+// revive that gives 100 health.
+func TestEHeal(t *testing.T) {
+	b := deducedBuilder()
+	for _, p := range []playerRow{{label: "P6", side: "defense", operator: "DOC"}, {label: "P7", side: "defense"}, {label: "P8", side: "defense"}, {label: "P1", side: "attack"}} {
+		b.players = append(b.players, &player{playerRow: p})
+	}
+	b.worldRows["effects.csv"] = [][]string{{"5", "6", "E1", "447219121625", "e_heal", "", "", "", "", ""}}
+	b.positions = []posRow{{t: 1, label: "P6"}, {t: 1, label: "P7", x: 3, y: 4}, {t: 1, label: "P8", x: 1}, {t: 29, label: "P7", x: 6, y: 8}}
+	b.healths = []healthRow{
+		{t: 1, label: "P7", health: 60, max: 100}, {t: 1, label: "P1", health: 60, max: 100},
+		{t: 5, label: "P7", health: 62, max: 100}, {t: 5.5, label: "P1", health: 62, max: 100},
+		{t: 5.5, label: "P7", health: 64, max: 100}, {t: 6, label: "P7", health: 67, max: 100},
+		{t: 9, label: "P7", health: 70, max: 100}, // the effect is over
+		{t: 20, label: "P7", health: 0, max: 100, state: "dbno"}, {t: 30, label: "P7", health: 100, max: 100},
+	}
+	b.healCauses()
+	b.heals()
+	want := []healRow{
+		{t: 5, end: 6, player: "P7", source: "doc", by: "P6", from: 60, to: 67, distance: 5, hasDist: true},
+		{t: 5.5, end: 5.5, player: "P1", from: 60, to: 62},
+		{t: 9, end: 9, player: "P7", from: 67, to: 70},
+		{t: 30, end: 30, player: "P7", source: "revive", by: "P6", from: 0, to: 100, revive: true, distance: 10, hasDist: true},
+	}
+	if !reflect.DeepEqual(b.healRows, want) {
+		t.Errorf("heals = %+v", b.healRows)
+	}
+}
+
+// Skopós takes her other body: not a heal.
+func TestBodySwap(t *testing.T) {
+	b := deducedBuilder()
+	b.players = append(b.players, &player{playerRow: playerRow{label: "P6", side: "defense", operator: "SKOPÓS"}})
+	b.worldRows["actions.csv"] = [][]string{{"50.03", "P6", "deploy", "14", "568", "V10 Pantheon Shells"}}
+	b.healths = []healthRow{{t: 1, label: "P6", health: 40, max: 100}, {t: 50, label: "P6", health: 100, max: 100}}
+	b.healCauses()
+	b.heals()
+	if b.healths[1].cause != "body_swap" || len(b.healRows) != 0 {
+		t.Errorf("swap: %+v, heals %+v", b.healths[1], b.healRows)
+	}
+}
+
+// A player who leaves gets a dead life state later: not a death. A death with a
+// kill after he came back is kept.
+func TestLeaverDeath(t *testing.T) {
+	b := deducedBuilder()
+	b.events = []event{
+		{t: 35, kind: "player_left", player: "P3"}, {t: 102, kind: "death", player: "P3"},
+		{t: 40, kind: "player_left", player: "P4"}, {t: 90, kind: "kill", player: "P1", target: "P4"}, {t: 90.1, kind: "death", player: "P4"},
+	}
+	b.dropLeaverDeaths()
+	if len(b.events) != 4 {
+		t.Fatalf("events = %+v", b.events)
+	}
+	if got, want := b.outAt(), map[string]float64{"P3": 35, "P4": 90.1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("outAt = %v, want %v", got, want)
+	}
+}
+
+// A replacement takes a place whose flag "left" is already set: when he leaves,
+// only the account of the place changes.
+func TestReplacementLeaves(t *testing.T) {
+	b := combatBuilder()
+	b.byAccount = map[uint64]*player{101: b.players[0], 102: b.players[1]}
+	frames := make([]rec.FrameTime, 100)
+	for i := range frames {
+		frames[i] = rec.FrameTime{Frame: uint32(i), Seconds: float64(i) / 10}
+	}
+	b.r, b.f = &rec.Replay{Container: &rec.Container{LastFrame: 99, FrameTimes: frames}}, &format.File{}
+	account := func(tick int, obj, v uint64) format.Op {
+		return format.Op{Tick: tick, Obj: obj, Code: format.OpSet, Hash: format.PropAccountID, Val: binary.LittleEndian.AppendUint64(nil, v)}
+	}
+	left := func(tick int, obj uint64) format.Op {
+		return format.Op{Tick: tick, Obj: obj, Code: format.OpSet, Hash: propHasLeft, Val: []byte{1}}
+	}
+	b.ops = []format.Op{
+		account(-1, 1, 101), left(-1, 1), account(-1, 2, 102),
+		left(50, 1), account(50, 1, 900), // the replacement leaves
+		left(60, 2), account(60, 2, 901), // a player with no flag yet: one event
+		account(70, 2, 902), // somebody who never played
+	}
+	b.statusEvents()
+	got := ""
+	for _, e := range b.events {
+		got += fmt.Sprint(e.kind, e.player, e.t, " ")
+	}
+	want := fmt.Sprint("player_left", b.players[0].label, 5.0, " ", "player_left", b.players[1].label, 6.0, " ")
+	if got != want {
+		t.Errorf("events = %q, want %q", got, want)
+	}
+}
+
+// The timer on screen goes to the defuser's 45 s when it is planted.
+func TestPlantClock(t *testing.T) {
+	timers := []timerRow{{t: 148.06, seconds: 76}, {t: 149.04, seconds: 75}, {t: 149.69, seconds: 44}, {t: 150.65, seconds: 43}}
+	if got := plantClock(timers, 149.686); got != "1:15" {
+		t.Errorf("plant clock = %s, want 1:15", got)
+	}
+	for target, want := range map[string]string{"planted": "1:15", "disabled": "0:44"} {
+		if got := eventClock(timers, event{t: 149.7, kind: "defuser", target: target}); got != want {
+			t.Errorf("clock of %s = %s, want %s", target, got, want)
+		}
+	}
+	late := []timerRow{{t: 10, seconds: 12}, {t: 11, seconds: 11}, {t: 11.6, seconds: 44}, {t: 11.65, seconds: 44}}
+	if got := plantClock(late, 11.65); got != "0:11" {
+		t.Errorf("late plant clock = %s, want 0:11", got)
+	}
+}
+
 func TestObjectEnds(t *testing.T) {
 	b := deducedBuilder()
 	b.objectRows = []objectRow{
@@ -374,5 +488,25 @@ func TestDroppedGadgets(t *testing.T) {
 	b.droppedGadgets()
 	if got := []string{b.objectRows[0].droppedBy, b.objectRows[1].droppedBy, b.objectRows[2].droppedBy}; !reflect.DeepEqual(got, []string{"P3", "", ""}) {
 		t.Errorf("dropped_by %v", got)
+	}
+}
+
+func TestSoundKind(t *testing.T) {
+	for _, c := range []struct {
+		id   uint64
+		cat  uint32
+		want string
+	}{
+		{0x61AC2AD309, 4, "step_walk_run"},
+		{0x61AC2AD27D, 4, "crouch"},
+		{0x61AC2AD27F, 4, ""}, // same crouch, second sound
+		{0x61AC2ACFC3, 4, "lean_back"},
+		{0x306A9210, 11, "hurt"},
+		{0x306A9210, 4, ""},
+		{0x61AC2AD27D, 1, ""},
+	} {
+		if got := soundKind(strconv.FormatUint(c.id, 10), c.cat); got != c.want {
+			t.Errorf("soundKind(%#x, %d) = %q, want %q", c.id, c.cat, got, c.want)
+		}
 	}
 }

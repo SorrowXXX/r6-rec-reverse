@@ -148,7 +148,7 @@ PR #6 cross-checks on 11 `Y11S4` rounds (**reported by the contributor, not repr
 - `cmd/recexport` on the 11 real Y11S4 rounds (after rebasing on pass 6): 3
   matches, 11 rounds, 0 files skipped; 217 446 positions read, 73 kills, 73
   deaths, 16 DBNO, 5 defuser events, 32 phases. Header `matchtype=22` (both
-  Bomb matches) is not in `format.MatchTypes` yet.
+  Bomb matches) is Ranked Solo/Duo (probable, H-1709).
 
 The whole file now splits into a prelude and 11 channels (`EntityChannel` 83–85 %,
 `SoundChannel` 11–12 %, `FXChannel` 3 %, `HUDChannel` 1 %, …). Property, UI class,

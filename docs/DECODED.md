@@ -33,7 +33,9 @@ validated independently.
 | Information | Details |
 |---|---|
 | Revives | who revives whom, and when (16 cases seen so far, all consistent) |
-| Actions in Y11S4 | item in hand and its name, throws, deploys, abilities, reloads, drone or camera view (11 rounds, 3 matches, one recorder) |
+| Actions in Y11S4 | item in hand and its name, throws, deploys, abilities, reloads, drone or camera view (208 rounds, 30 matches, one recorder) |
+| Heals | who heals whom, from where and by how much: Doc's E-HEAL Monitor, Kóna Station, Finka, revives |
+| Ladder and crawling | on a ladder: mounting, climbing, still, sliding; down: crawling or still (Y11S3 and Y11S4) |
 | Posture | standing, crouched, prone, on a rope, down |
 | Movement | speed, direction, walking or sprinting, leaning, aiming down sights |
 | Shots | where they start, their direction and their range |
@@ -65,7 +67,7 @@ validated independently.
 |---|---|
 | Y11S1 | measured here, on 79 rounds |
 | Y11S3 | measured here, on 191 rounds recorded by a spectator |
-| Y11S4 | reported by a contributor on 49 rounds from 7 matches, not re-checked by the maintainer |
+| Y11S4 | measured here, on 208 rounds from 30 matches recorded by a player (one game build) |
 | Y6S1 | the file opens and its entity entries are cut up, reported by a contributor on 10 rounds; meaning not checked yet |
 | Y8S1 to Y11S3 | reported by a contributor on 38 rounds, not re-checked by the maintainer |
 
