@@ -6,6 +6,8 @@
   Station effects. Names: MBZ-19, E-HEAL Monitor, the new loadouts, `RankedSoloDuo` match type (probable), and kills
   made with an ability. Fixed on Y11S4: the moment of death in the player block (hit zones were missing for
   many wounds), melee blows, ladder, crawling and ability columns.
+  For every season: `plant_clock` in `rounds.csv` is now the time left in the action
+  phase (it was the defuser's timer), and a player who leaves no longer gets a false death.
 - **11 December 2026: recexport v0.2.3.** New tables in each round: combat (`kill_details`, `downs`,
   `wounds`, `melee`, `clutches`, `score_changes`: hit zone, side and damage class,
   who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,

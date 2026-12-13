@@ -144,7 +144,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		strconv.Itoa(kills), strconv.FormatBool(planted)})
 	if t, at, ok := r.plantPlace(); ok {
 		row := s.rounds[len(s.rounds)-1]
-		s.rounds[len(s.rounds)-1] = append(append(row, num(t), clockAt(r.timers, t)), at.cells()...)
+		s.rounds[len(s.rounds)-1] = append(append(row, num(t), plantClock(r.timers, t)), at.cells()...)
 	} else {
 		row := s.rounds[len(s.rounds)-1]
 		s.rounds[len(s.rounds)-1] = append(row, "", "", "", "", "")
@@ -195,6 +195,22 @@ func clockAt(timers []timerRow, t float64) string {
 		return ""
 	}
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
+// plantClock is the time left in the action phase when the defuser is planted
+// at t. The timer on screen goes to the 45 s of the defuser at that moment, so
+// it is the last value before this jump.
+func plantClock(timers []timerRow, t float64) string {
+	for i := 1; i < len(timers); i++ {
+		x, prev := timers[i], timers[i-1]
+		if x.t < t-1.5 || x.t > t+0.5 {
+			continue
+		}
+		if d := x.seconds - prev.seconds; (x.seconds == 44 || x.seconds == 45) && (d > 0 || d < -2) {
+			return clockAt(timers, prev.t)
+		}
+	}
+	return clockAt(timers, t-0.01)
 }
 
 const exportReadme = `Rainbow Six Siege replays exported by recexport

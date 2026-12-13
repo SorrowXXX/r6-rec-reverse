@@ -383,7 +383,7 @@ type downRow struct {
 	t              float64
 	player, target string
 	source         string // where the downer comes from: timeline, scoreboard, damage
-	end            string // revived, finished, bled_out, round_end
+	end            string // revived, finished, bled_out, left, round_end
 	tEnd           float64
 	hasEnd         bool
 	finishedBy     string
@@ -394,9 +394,9 @@ type downRow struct {
 }
 
 // downEnds follows each down to its end: a revive, a death (finished, or bled
-// out) or the end of the recording.
+// out), his leaving the match, or the end of the recording.
 func (b *builder) downEnds() {
-	progress := b.dbnoProgress()
+	progress, out := b.dbnoProgress(), b.outAt()
 	credited := map[float64]string{}
 	for _, k := range b.killRows {
 		credited[k.t] = k.credited
@@ -416,6 +416,10 @@ func (b *builder) downEnds() {
 			}
 			if n.kind == "death" && n.player == e.target { // player: who dies
 				d.end, d.tEnd, d.hasEnd = "finished", n.t, true
+				break
+			}
+			if t, ok := out[e.target]; ok && n.kind == "player_left" && n.player == e.target && n.t == t {
+				d.end, d.tEnd, d.hasEnd = "left", n.t, true
 				break
 			}
 			if n.kind == "dbno" && n.target == e.target {
@@ -535,9 +539,10 @@ func (b *builder) clutches() {
 	if alive["0"] == nil || alive["1"] == nil {
 		return
 	}
-	done := map[string]bool{}
+	done, out := map[string]bool{}, b.outAt()
 	for _, e := range b.events {
-		if e.kind != "death" || team[e.player] == "" { // player: who dies
+		// player: who dies, or leaves
+		if t, ok := out[e.player]; !ok || t != e.t || e.kind != "death" && e.kind != "player_left" || team[e.player] == "" {
 			continue
 		}
 		delete(alive[team[e.player]], e.player)

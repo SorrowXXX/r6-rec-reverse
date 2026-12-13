@@ -351,6 +351,35 @@ func TestBodySwap(t *testing.T) {
 	}
 }
 
+// A player who leaves gets a dead life state later: not a death. A death with a
+// kill after he came back is kept.
+func TestLeaverDeath(t *testing.T) {
+	b := deducedBuilder()
+	b.events = []event{
+		{t: 35, kind: "player_left", player: "P3"}, {t: 102, kind: "death", player: "P3"},
+		{t: 40, kind: "player_left", player: "P4"}, {t: 90, kind: "kill", player: "P1", target: "P4"}, {t: 90.1, kind: "death", player: "P4"},
+	}
+	b.dropLeaverDeaths()
+	if len(b.events) != 4 {
+		t.Fatalf("events = %+v", b.events)
+	}
+	if got, want := b.outAt(), map[string]float64{"P3": 35, "P4": 90.1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("outAt = %v, want %v", got, want)
+	}
+}
+
+// The timer on screen goes to the defuser's 45 s when it is planted.
+func TestPlantClock(t *testing.T) {
+	timers := []timerRow{{t: 148.06, seconds: 76}, {t: 149.04, seconds: 75}, {t: 149.69, seconds: 44}, {t: 150.65, seconds: 43}}
+	if got := plantClock(timers, 149.686); got != "1:15" {
+		t.Errorf("plant clock = %s, want 1:15", got)
+	}
+	late := []timerRow{{t: 10, seconds: 12}, {t: 11, seconds: 11}, {t: 11.6, seconds: 44}, {t: 11.65, seconds: 44}}
+	if got := plantClock(late, 11.65); got != "0:11" {
+		t.Errorf("late plant clock = %s, want 0:11", got)
+	}
+}
+
 func TestObjectEnds(t *testing.T) {
 	b := deducedBuilder()
 	b.objectRows = []objectRow{

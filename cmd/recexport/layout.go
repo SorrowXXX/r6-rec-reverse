@@ -7,11 +7,11 @@ import (
 	"unicode"
 )
 
-// The layout of the output folder (format 0.2).
+// The layout of the output folder (format 0.3).
 
 // formatVersion is written in round.json. It changes when a file, a column or
 // the meaning of a value changes, so that a script can check it.
-const formatVersion = "0.2"
+const formatVersion = "0.3"
 
 // technicalDir is the sub-folder of a round for the raw tables of the map and
 // of the objects, which most people do not need.
@@ -22,7 +22,7 @@ const technicalDir = "technique"
 // comes last.
 var tableOrder = []string{
 	"events", "players", "damage", "trades", "kill_details", "downs", "wounds", "melee", "clutches",
-	"health", "score_changes", "timer",
+	"heals", "health", "score_changes", "timer",
 	"defuser_carriers", "defuser_actions", "rappels", "blasts", "crossings", "openings",
 	"positions", "shots", "weapons", "impacts", "pings", "watching", "spectating",
 	"posture", "reloads", "inventory", "equipped", "actions",

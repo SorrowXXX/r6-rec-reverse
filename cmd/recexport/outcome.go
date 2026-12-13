@@ -153,14 +153,10 @@ func (b *builder) winCondition() {
 			losers = append(losers, p.label)
 		}
 	}
-	dead := map[string]float64{}
+	dead := b.outAt()
 	var plant, disabled []float64
 	for _, e := range b.events {
 		switch {
-		case e.kind == "death":
-			if _, ok := dead[e.player]; !ok {
-				dead[e.player] = e.t
-			}
 		case e.kind == "defuser" && e.target == "planted":
 			plant = append(plant, e.t)
 		case e.kind == "defuser" && e.target == "disabled":

@@ -263,6 +263,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.spawns()
 	b.statusEvents()
 	b.kills()
+	b.dropLeaverDeaths()
 	b.spectating()
 	b.sounds()
 	b.world(hz)
