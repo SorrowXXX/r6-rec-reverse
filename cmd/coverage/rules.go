@@ -1,5 +1,7 @@
 package main
 
+import "math"
+
 // Knowledge base used by the coverage engine.
 //
 // Every time a field is decoded (and implemented in format/ or a parser),
@@ -1756,6 +1758,40 @@ const (
 	rtpcPawnShield uint32 = 0x72803565 // gp_f_shield (125/125 shield-capable ops)
 )
 
+// switchWeaponType is the List 3 group of the weapon in hand, and
+// soundWeaponTypesY11S4 its values checked on Y11S4 (H-1788): rifle, submachine
+// gun, handgun, shotgun. The fifth one, 0x60D2D808, covers the light machine
+// guns and two marksman rifles and stays probable.
+const switchWeaponType uint32 = 0xC856C2C9
+
+var soundWeaponTypesY11S4 = map[uint32]bool{0x80CA888C: true, 0x60F7A92F: true, 0xB948BEA7: true, 0x4F7B686A: true}
+
+// soundRTPCDecodedY11S4 tells whether a List 4 parameter is decoded in Y11S4 for
+// this value, on any object (H-1789, H-1790, H-1792, H-1793).
+func soundRTPCDecodedY11S4(h, v uint32) bool {
+	f := math.Float32frombits(v)
+	switch h {
+	case rtpcPawnList18: // armour: 100, 110 or 125 health
+		return f == 0 || f == 50 || f == 100
+	case 0x475BB68B: // time between two shots of the weapon in hand, s
+		return f > 0
+	case 0x9AD37751: // the emitter: the recorder himself, a team mate, an enemy
+		return f == 0 || f == 1 || f == 2
+	case 0x51E1C244: // side of the emitter: attack, defence
+		return f == 0 || f == 1
+	}
+	return false
+}
+
+// soundIDsY11S4: sounds (List 0 +12) with one known cause (H-1799, H-1800).
+var soundIDsY11S4 = map[uint64]string{
+	0x61AC2AD27D: "crouches", 0x61AC2AD27F: "crouches", 0x61AC2AD281: "crouches",
+	0x61AC2ACF3A: "stands up", 0x61AC2ACF3C: "stands up", 0x61AC2ACF3E: "stands up",
+	0x61AC2ACFB4: "leans", 0x61AC2ACFB6: "leans",
+	0x61AC2ACFC3: "stops leaning", 0x61AC2ACFC5: "stops leaning",
+	0x306A9210: "has just taken damage",
+}
+
 var soundRTPCs = map[uint32]level{
 	0xDB16A235: levelDecoded,  // gp_f_mobility (operator armor rating, 65/65 ops pure, 100% direct_pawn)
 	0x72803565: levelProbable, // gp_f_shield (exact FNV-1 + 125/125 shield ops)
@@ -1765,7 +1801,7 @@ var soundRTPCs = map[uint32]level{
 	0x122FA52C: levelProbable, // gp_s_zotocanister (exact FNV-1, 1 round)
 	0x407A86F5: levelProbable, // pawn speed m/s (r=0.816)
 	0x5784273F: levelProbable, // emitter-listener floor delta (r=0.766)
-	0x9AD37751: levelProbable, // propagation distance/floor tier
+	0x9AD37751: levelProbable, // the emitter seen from the recorder: 0 himself, 1 team mate, 2 enemy (Y11S4, H-1792)
 	0x4D1BA6F7: levelProbable, // unoccluded acoustic state
 	0x877A8A9E: levelProbable, // occluded acoustic state
 	0x5D454F88: levelProbable, // signed portal indicator
@@ -1773,7 +1809,7 @@ var soundRTPCs = map[uint32]level{
 	0xF634093A: levelProbable, // auto-fire burst shot count
 	0x3A68E666: levelProbable, // quantized drone motor speed (r=0.694)
 	// PR #6 (H-441, probable, behavioral; not name-verified):
-	0x51E1C244: levelProbable, // spatial acoustic zone (92.9% 2 m voxel pure)
+	0x51E1C244: levelProbable, // side of the emitter: 0 attack, 1 defence (Y11S4, H-1793)
 	0x15EBD459: levelProbable, // spatial acoustic zone flag {0, 1} (92.2% 2 m voxel pure)
 	0x0FAD1811: levelProbable, // spatial acoustic zone flag {0, 1} (85.8% 2 m voxel pure)
 	0xB6D72E81: levelProbable, // spatial acoustic height / clearance (75.5% 2 m voxel pure)

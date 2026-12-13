@@ -1,6 +1,10 @@
 package main
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+)
 
 // Sound object keys (H-572). List 7 `[ref8][u32 AkPlayingID]` closes the List 0
 // sound with the same key (H-330, H-560). A pre-pass collects every List 7 key
@@ -190,4 +194,24 @@ func (s *scanner) spawnedRefs() map[uint64]bool {
 		}
 	}
 	return m
+}
+
+// markSoundStartY11S4 marks the words of a Y11S4 sound start at p that have a
+// checked meaning: the sound id for the known sounds (H-1799, H-1800), the
+// entity that carries the sound when it was spawned (H-1796), and the category
+// 1 (sound of a weapon) or 4 (sound of a player) (H-1797).
+func (s *scanner) markSoundStartY11S4(c *cur, p int) {
+	if c.bad || s.codeVer < format.CodeY11S4 || s.snd == nil {
+		return
+	}
+	le := binary.LittleEndian
+	if soundIDsY11S4[le.Uint64(c.b[p+12:])] != "" {
+		c.markAt(p+12, p+20, levelDecoded)
+	}
+	if s.snd.spawned[le.Uint64(c.b[p+40:])] {
+		c.markAt(p+40, p+48, levelDecoded)
+	}
+	if v := le.Uint32(c.b[p+48:]); v == 1 || v == 4 {
+		c.markAt(p+48, p+52, levelDecoded)
+	}
 }

@@ -1296,3 +1296,43 @@ Not used: H-1725, H-1738, H-1743.
 | H-1778 | Byte `+0x1E1` = 1: the MBZ-19 is in hand | 4 / 4 bearers, 0 for 766 / 766 others. Study: 34 rounds | validated |
 | H-1779 | Other types of damage at `+0x028`: 9 gas, 29 shock drone, 36 fire, 3 fall | 19 / 19, 3 / 3, 25 / 36, 3 cases | probable |
 | H-1779 | `+0x028` = 8: death without a hit | 21 / 21 have a normal kill | rejected |
+
+## H-1780..H-1810: controllers, sounds, effects, HUD and decals in Y11S4 (pass y11s4)
+
+**Source: replays.** Same rounds, split and reading as H-1720. "Recorder" is the player whose game wrote the file. Some readings were announced with a share of records that must agree with the world (a "gate"); a share just under the announced one is written as it is and the reading stays probable.
+
+| ID | Hypothesis | Evidence (blind) | Status |
+|---|---|---|---|
+| H-1780 | `ControllerChannel`, 3 low bits of the first flag byte of a player: 1 alive, 0 or 2 dead | 209 759 / 209 759 and 83 800 / 83 800, 100 % both ways | validated. 2 is a short state right after the death, when nobody is watched yet (2 911 / 2 911): probable |
+| H-1781 | `ControllerChannel`, byte present with `0x20`: 255 = this player is not the recorder | 573 868 / 573 868 and 792 / 792 | validated |
+| H-1782 | `SoundChannel` list 1 `+8`: position of the sound, on a living player (1.6 m) when the object is not an entity | 89.9 % (announced 90 %); 20 s later 5.3 % | probable. The nearest player is the bearer of the weapon heard in 85.0 % only: rejected |
+| H-1783 | The same for a spawned entity: its position | Not attached 95.3 % within 0.3 m (another entity 0.2 %); attached 92.9 %, very uneven between matches | validated for entities that are not attached; not yet a rule of the tool |
+| H-1784 | The same far from every player: position of an impact | 28.3 % (20 s later 0.1 %) | rejected as a general reading |
+| H-1785 | List 2 `+8`, flat vector: heading of the body of the bearer | 88.9 % (announced 90 %), another player 6.0 % | probable |
+| H-1786 | List 2 `+8`, tilted vector: direction of the barrel | Within 10 degrees of the bullet 84.9 % (announced 85 %), random shot 5.0 % | probable |
+| H-1787 | List 2 `+8` of an entity: its forward axis | 89.4 % (announced 90 %) | probable |
+| H-1788 | List 3 group `0xC856C2C9` (`sw_f_nav_weapontype`) = type of the weapon in hand: `0x60F7A92F` submachine gun, `0xB948BEA7` handgun, `0x4F7B686A` shotgun, `0x80CA888C` rifle | 99.3 %, 100 %, 99.7 %, 100 %; the reverse 99.8 %, 99.2 %, 99.4 %, 95.7 % (the C75 Auto sounds as a rifle). Another player 32.4 % | validated |
+| H-1788 | `0x60D2D808` = light machine gun only | 56.4 %: two marksman rifles have it too | rejected |
+| H-1789 | List 4 `0xDB16A235` (`gp_f_mobility`) on any sound object of a player: 0, 50, 100 for 100, 110, 125 health | 99.9 % | validated |
+| H-1790 | List 4 `0x475BB68B` (`gp_s_w_triggerrate`) = time between two shots of the weapon in hand, s | 16 450 / 16 607 within 5 % (random weapon 14.1 %) | validated |
+| H-1791 | List 4 `0x22564766` (`gp_s_w_silencer`): 1 = the weapon has a silencer | 0: 8 472 / 8 472; 1: 58 %, the list of barrels is not complete | probable |
+| H-1792 | List 4 `0x9AD37751` = the emitter seen from the recorder: 0 himself, 1 team mate, 2 enemy. Replaces "distance tier" | 47 232 / 47 274 | validated |
+| H-1793 | List 4 `0x51E1C244` = side of the emitter: 0 attack, 1 defence. Replaces "acoustic zone" (H-441) | 755 / 755, and 99.9 % by position | validated |
+| H-1794 | List 4 `0x5784273F` = floors between the emitter and the listener | It follows the height, but half of the random pairs pass the same test | probable |
+| H-1795 | List 4 `0xFBC6CC6F` = distance between the emitter and the listener, m | 75.0 % within 1 m, 83.6 % while the recorder is alive (random 8 %) | probable |
+| H-1796 | List 0 `+40` = entity that carries the sound | 938 963 / 939 248 are entities created in the round (another round 0.3 %) | validated |
+| H-1797 | List 0 `+48`: 1 sound of a weapon, 4 sound of a player, 10 sound without a carrier | 31 492 / 31 492; 99.8 %; 97.7 %. Reverse 94.8 %, 97.9 %, 99.8 % | 1 and 4 validated; 10 probable (the two words say the same thing) |
+| H-1798 | List 0 `+12`, footsteps: `0x61AC2AD309`, `30D`, `30F` walk or run, `20B`, `20F`, `211` sprint, `0x617B8FCD70`, `72`, `74` crouched | 91.9 %, 89.7 %, 74.1 %; 99.3 %, 98.5 %, 94.9 % away from a change of gait | probable |
+| H-1799 | The same, posture: `0x61AC2AD27D`, `27F`, `281` crouches; `0x61AC2ACF3A`, `3C`, `3E` stands up; `0x61AC2ACFB4`, `B6` leans; `0x61AC2ACFC3`, `C5` stops leaning | 99.2 %, 99.4 %, 99.2 %, 99.8 %; the reverse 100 % for the four | validated |
+| H-1800 | The same, `0x306A9210`: the player has just lost health | 1 197 / 1 208 (another player 4.0 %). A loss has this sound in 57.5 % | validated, one way |
+| H-1801 | `FXChannel` list 4 `0x31B59556`: position of an impact | 35.3 % have a decal or the end of a bullet there (20 s later 0.0 %) | rejected as a general reading |
+| H-1802 | HUD `0x54E5D055` `RefillRatio` = progress of the next charge | One more charge at the end 89.2 %; 65 % of the rises are linear | probable |
+| H-1803 | HUD `0x29C80A40` `TotalAmmo` = rounds in the weapon and in reserve | Drop: a shot 99.8 %; a lone shot: one less 93.3 % | probable |
+| H-1804 | HUD `0x78B46D4F` `IsAiming` | 92.6 % / 95.0 % | probable |
+| H-1805 | HUD `0xA374F4B6` `SpreadPixelAmount` = opening of the reticle, pixels | Smaller when aiming 382 / 382; grows after a shot 80.2 % | probable |
+| H-1806 | `DecalChannel` `+0` = thing that was hit, when it is a spawned entity | 24.7 % are entities (shifted id 0.4 %), and then the decal is within 3 m 4 214 / 4 245 | validated |
+| H-1807 | HUD `DocPatchState` (H-1777) | 8 / 8 heals, 5 / 5 losses of health | probable (7 rounds) |
+| H-1808 | List 4 `0xE2BDD499`, new in Y11S4 = recharge of the Kóna Station, 0 to 1 in 10.0 s | 5 linear rises. Study: 18 rounds | probable |
+| H-1809 | List 4 `0xC283BAA6` only with the MBZ-19, `0x5950ACEE` only with Kapkan | 4 / 4 and 3 / 4 rounds, never without | probable |
+| H-1809 | `FXChannel` `0x8277E0CE`, `0x98ECFF59`, `0xEFEBCFCF` come with Denari | Absent from the 15 rounds with him | rejected |
+| H-1810 | List 4 `0xFB13007A`: 1 = emitter outside, listener inside | No independent source of inside and outside | not tested |

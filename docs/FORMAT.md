@@ -1710,6 +1710,19 @@ Weapon block `0x3D215B63` in Y11S4: `+0x01C` is the word `+0x290` of the player,
 nominal duration of the last reload (0 not reloaded yet), and the six u64 at `+0x028` are zero for
 a weapon that is not in hand, except FMG-9, MBZ-19 and XK23.
 
+### Other channels in Y11S4 (H-1780..H-1810)
+
+- **`ControllerChannel`**: the 3 low bits of the first flag byte are 1 for a living player, 0 or 2
+  for a dead one. The byte present with `0x20` is 255 for every player but the recorder.
+- **`SoundChannel` list 0** (56 B): `+40` is the entity that carries the sound, `+48` its category
+  (1 weapon, 4 player). Sound ids with one known cause: crouches, stands up, leans, stops leaning,
+  has just lost health (`soundIDsY11S4`).
+- **`SoundChannel` lists 3 and 4**: type of the weapon in hand `0xC856C2C9`, armour `0xDB16A235`,
+  time between two shots `0x475BB68B`, emitter seen from the recorder `0x9AD37751` (0 himself,
+  1 team mate, 2 enemy), side of the emitter `0x51E1C244` (0 attack, 1 defence). The last two were
+  labelled as distances and zones before.
+- **`DecalChannel`**: `+0` is the entity that was hit, when it is one; the other values are the map.
+
 ## Combat, weapons and world for `recexport` (H-1600..H-1671)
 
 Parsers changed in `format/` by this pass. Evidence and blind checks: H-1600..H-1611,
