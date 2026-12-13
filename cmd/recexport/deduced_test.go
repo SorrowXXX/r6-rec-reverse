@@ -490,3 +490,23 @@ func TestDroppedGadgets(t *testing.T) {
 		t.Errorf("dropped_by %v", got)
 	}
 }
+
+func TestSoundKind(t *testing.T) {
+	for _, c := range []struct {
+		id   uint64
+		cat  uint32
+		want string
+	}{
+		{0x61AC2AD309, 4, "step_walk_run"},
+		{0x61AC2AD27D, 4, "crouch"},
+		{0x61AC2AD27F, 4, ""}, // same crouch, second sound
+		{0x61AC2ACFC3, 4, "lean_back"},
+		{0x306A9210, 11, "hurt"},
+		{0x306A9210, 4, ""},
+		{0x61AC2AD27D, 1, ""},
+	} {
+		if got := soundKind(strconv.FormatUint(c.id, 10), c.cat); got != c.want {
+			t.Errorf("soundKind(%#x, %d) = %q, want %q", c.id, c.cat, got, c.want)
+		}
+	}
+}

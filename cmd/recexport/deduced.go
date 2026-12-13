@@ -72,6 +72,32 @@ var stepSounds = map[string]string{
 	strconv.FormatUint(0x617B8FCD70, 10): "step_crouch",
 }
 
+// postureSounds (category 4) and hurtSound (category 11) come with a change of
+// posture or a loss of health of the player (H-1719). A step or a change of
+// posture starts two or three sounds at once; one of them is named, so a row
+// with a kind is one event.
+var postureSounds = map[string]string{
+	strconv.FormatUint(0x61AC2AD27D, 10): "crouch",
+	strconv.FormatUint(0x61AC2ACF3A, 10): "stand_up",
+	strconv.FormatUint(0x61AC2ACFB4, 10): "lean",
+	strconv.FormatUint(0x61AC2ACFC3, 10): "lean_back",
+}
+
+var hurtSound = strconv.FormatUint(0x306A9210, 10)
+
+// soundKind names a sound with a known cause, "" for the others.
+func soundKind(id string, category uint32) string {
+	switch {
+	case category == 4 && stepSounds[id] != "":
+		return stepSounds[id]
+	case category == 4:
+		return postureSounds[id]
+	case category == 11 && id == hurtSound:
+		return "hurt"
+	}
+	return ""
+}
+
 type dvec = vec
 
 func fnum(s string) float64 {
@@ -96,7 +122,7 @@ func (b *builder) deduce() {
 	b.droppedGadgets()
 	b.objectEnds()
 	for i, s := range b.soundRows {
-		if k := stepSounds[s.id]; k != "" && s.category == 4 {
+		if k := soundKind(s.id, s.category); k != "" {
 			b.soundRows[i].kind = k
 		}
 	}

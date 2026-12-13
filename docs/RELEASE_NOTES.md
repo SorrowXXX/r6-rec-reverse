@@ -13,6 +13,8 @@ Y11S4 (Operation Vital Signal), tested on 208 rounds ([details](https://github.c
   every wound. Most were empty on Y11S4, and some were wrong.
 - `melee`, the `ladder` and `crawling` columns of `posture.csv` and the `ability_ammo`,
   `ability_charge` and `tablet` columns of `actions.csv` now work on Y11S4.
+- `technique/sounds.csv`: `kind` also names the sounds of a player who crouches, stands up,
+  leans, stops leaning or loses health.
 - Names: MBZ-19, E-HEAL Monitor and the loadouts of the season; kills made with an
   ability; `RankedSoloDuo` match type (probable).
 
