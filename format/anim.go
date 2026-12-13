@@ -94,6 +94,7 @@ var meleeWordOffset = map[uint32]int{
 	0x42D554AB: 0x11C, // Y10S4-Y11S1
 	0x93FD52AC: 0x118, // Y11S2
 	0x2405010A: 0x124, // Y11S3
+	0x1DA01F18: 0x124, // Y11S4 (H-1701)
 }
 
 // MeleeState returns the melee word of a player animation blob (DetectAnimBlob):

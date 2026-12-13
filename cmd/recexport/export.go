@@ -133,6 +133,7 @@ type round struct {
 	downRows     []downRow             // wounds.go
 	scoreRows    []scoreRow            // wounds.go
 	clutchRows   []clutchRow           // deduced, wounds.go
+	healRows     []healRow             // deduced, heals.go
 	worldRows    map[string][][]string // see world.go
 	personal     *identity             // nil without -with-identity
 	cosmeticIDs  map[uint64]bool       // skins, finishes and charms of the weapons: never written, see objectType
@@ -286,6 +287,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.killDetails()
 	b.downEnds()
 	b.clutches()
+	b.heals()
 	b.melee()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
@@ -879,6 +881,9 @@ func (b *builder) kills() {
 		// An id without a name is written only if it cannot be an entity
 		// reference: those of the created entities are below 2^32.
 		e.weapon = format.Weapons[k.weapon].Name
+		if e.weapon == "" {
+			e.weapon = format.UniqueGadgets[k.weapon] // a kill with an ability
+		}
 		if e.weapon == "" {
 			e.weapon = gadgetKills[k.weapon]
 		}

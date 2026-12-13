@@ -1090,15 +1090,24 @@ func segDist(p, a, c dvec) float64 {
 const razorbloomBurst uint64 = 0x577C5B714E
 
 // healCauses fills health.cause and health.by for a gain of health:
-//   - revive: the first row after a down (state dbno before); by is the
+//   - revive: the first row after a down (state dbno before, or 0 health
+//     before and 20 after); by is the
 //     nearest living teammate less than 2 m away, or else Finka of that side,
 //     who can revive from afar. The event revive gives no reviver.
 //   - finka: Finka's boost, a gain of more than 1 on two players or more of
 //     Finka's side less than 0.1 s apart; by is Finka.
-//   - kona: a gain of 20 less than 2.5 m from a Kona Station on the ground, then
-//     the gains of 1 that follow it every 0.5 s at most; by is its owner.
+//     A lone gain of 20 of Finka is her boost too.
+//   - kona: a pulse of 19 to 22 (20, with the gain of 1 of a heal already
+//     running), in one row or split over 0.15 s, less than 2.5 m from a Kona
+//     Station on the ground, then the gains of 1 that follow it every 0.5 s at
+//     most; by is its owner.
+//   - body_swap: Skopós takes her other body, which has its own health. It is
+//     not a heal (H-1714).
 //   - doc: a gain up to max_health + 20 that is none of these, with Doc in the
 //     player's side; by is Doc. His stim before Y11S4.
+//     From Y11S4 his E-HEAL Monitor heals slowly, from afar: every gain in his
+//     side while its effect lasts (H-1710). A revive by his Healing Patch gives
+//     100 health at once instead of 20 (H-1711).
 //
 // On 725 Y11S1 to Y11S3 rounds, 693 of the 724 gains: 54 revive (51 with a
 // teammate 0.7 m away in the middle), 128 finka, 509 kona, 2 doc.
@@ -1158,12 +1167,30 @@ func (b *builder) healCauses() {
 		}
 	}
 	konaAt := map[string]float64{} // last kona gain of a player
+	eHeals := b.eHeals()
+	swaps := b.bodySwaps()
+	isPulse := func(n int) bool { return n >= 19 && n <= 22 }
+	// pulse is the health a player gains in the 0.15 s around t.
+	pulse := func(label string, t float64) (n int) {
+		for _, y := range gains {
+			if o := b.healths[y.i]; o.label == label && math.Abs(o.t-t) < 0.15 && y.prev.state != "dbno" {
+				n += y.g
+			}
+		}
+		return n
+	}
 	for _, x := range gains {
 		h := &b.healths[x.i]
 		s := side[h.label]
 		switch {
-		case x.prev.state == "dbno":
+		case near(swaps[h.label], h.t, 0.2):
+			h.cause = "body_swap"
+		case x.prev.state == "dbno" || x.prev.health == 0 && h.health == 20:
 			h.cause = "revive"
+			if h.health == patchHealth && byOp[s]["DOC"] != "" {
+				h.by = byOp[s]["DOC"]
+				break
+			}
 			best := 2.0
 			if p, ok := at(h.label, h.t); ok {
 				for q, qs := range side {
@@ -1191,7 +1218,9 @@ func (b *builder) healCauses() {
 			return n >= 2
 		}():
 			h.cause, h.by = "finka", byOp[s]["FINKA"]
-		case x.g == 20:
+		case x.g == 20 && byOp[s]["FINKA"] == h.label:
+			h.cause, h.by = "finka", h.label
+		case x.g > 1 && len(konas) > 0 && (isPulse(x.g) || isPulse(pulse(h.label, h.t))):
 			if p, ok := at(h.label, h.t); ok {
 				for _, k := range konas {
 					if k.t <= h.t && k.p.dist(p) < 2.5 {
@@ -1209,11 +1238,40 @@ func (b *builder) healCauses() {
 		if h.cause == "" && h.max > 0 && h.health == h.max+20 && byOp[s]["DOC"] != "" {
 			h.cause, h.by = "doc", byOp[s]["DOC"]
 		}
+		if h.cause == "" && byOp[s]["DOC"] != "" {
+			for _, e := range eHeals {
+				if h.t >= e[0]-0.1 && h.t <= e[1]+0.2 {
+					h.cause, h.by = "doc", byOp[s]["DOC"]
+				}
+			}
+		}
 		if h.cause != "" {
 			b.info.Confidence["health.cause"] = deduced
 			b.info.Confidence["health.by"] = deduced
 		}
 	}
+}
+
+// bodySwaps are the times when Skopós takes her other body: the phase 14 of her
+// V10 Pantheon Shells in actions.csv (H-1714).
+func (b *builder) bodySwaps() map[string][]float64 {
+	out := map[string][]float64{}
+	for _, r := range b.worldRows["actions.csv"] {
+		if r[5] == "V10 Pantheon Shells" && r[3] == "14" {
+			out[r[1]] = append(out[r[1]], fnum(r[0]))
+		}
+	}
+	return out
+}
+
+// near tells if one of ts is at most d away from t.
+func near(ts []float64, t, d float64) bool {
+	for _, x := range ts {
+		if math.Abs(x-t) <= d {
+			return true
+		}
+	}
+	return false
 }
 
 // objectEnds fills objects.end_cause and objects.ended_by for a gadget or a

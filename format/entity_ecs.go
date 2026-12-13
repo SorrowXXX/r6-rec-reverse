@@ -185,7 +185,7 @@ func DecodeWeaponAnimState(blob []byte) (WeaponAnimState, bool) {
 // PlayerAnimStateY11S4 holds the extended verified animation state fields of a
 // Y11S4 player P-block (0x1DA01F18, 726 B starting at schemaHash).
 type PlayerAnimStateY11S4 struct {
-	Dead           bool    // +0x004 after hash (100% equivalent to Loco == 6)
+	Dead           bool    // +0x004 after hash, one byte (equivalent to Loco == 6)
 	StanceU32      uint32  // +0x01C: 0=stand, 1=crouch, 2=prone
 	HitDamageType  uint32  // +0x02C
 	TargetSpeed    float32 // +0x030
@@ -220,7 +220,7 @@ func DecodePlayerAnimStateY11S4(blob []byte) (PlayerAnimStateY11S4, bool) {
 		return PlayerAnimStateY11S4{}, false
 	}
 	return PlayerAnimStateY11S4{
-		Dead:           binary.LittleEndian.Uint32(blob[0x004+4:]) != 0,
+		Dead:           deathFlag(blob),
 		StanceU32:      binary.LittleEndian.Uint32(blob[0x01C+4:]),
 		HitDamageType:  binary.LittleEndian.Uint32(blob[0x02C+4:]),
 		TargetSpeed:    f32(blob, 0x030+4),

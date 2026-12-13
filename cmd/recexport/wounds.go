@@ -568,10 +568,11 @@ func (b *builder) clutches() {
 }
 
 // combatTables are the tables of this file.
-var combatTables = []string{"wounds.csv", "kill_details.csv", "downs.csv", "score_changes.csv", "clutches.csv"}
+var combatTables = []string{"wounds.csv", "kill_details.csv", "downs.csv", "score_changes.csv", "clutches.csv", "heals.csv"}
 
 // writeCombatTables adds the tables of this file to out.
 func (r *round) writeCombatTables(out map[string][][]string) {
+	out["heals.csv"] = r.healTable()
 	cell := func(v bool, s string) string {
 		if v {
 			return s

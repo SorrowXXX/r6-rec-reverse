@@ -34,14 +34,17 @@ var HolsterSlotHashes = map[uint32]string{
 	0x88BE4F87: "~SecondaryHolsterB",
 }
 
-// MatchTypes maps the plain-text header "matchtype" value.
+// MatchTypes maps the plain-text header "matchtype" value. Y11S4 splits the
+// ranked playlist in two: 22 is Ranked Solo/Duo (probable, H-1709), and 2 is
+// then the other one, Ranked Flex.
 var MatchTypes = map[int]string{
-	1: "QuickMatch",
-	2: "Ranked",
-	3: "CustomGameLocal",
-	4: "CustomGameOnline",
-	8: "Standard",
-	9: "Unranked",
+	1:  "QuickMatch",
+	2:  "Ranked",
+	3:  "CustomGameLocal",
+	4:  "CustomGameOnline",
+	8:  "Standard",
+	9:  "Unranked",
+	22: "RankedSoloDuo",
 }
 
 // GameModes maps the plain-text header "gamemodeid" value.
@@ -300,6 +303,7 @@ var Weapons = map[uint64]WeaponInfo{
 	161289761758: {"ARX200", "ar"}, 168013421923: {"F90", "ar"},
 	168013421941: {"Commando 9", "ar"}, 291191166795: {"SC3000K", "ar"},
 	385168104894: {"POF-9", "ar"}, 409707105529: {"PCX-33", "ar"},
+	410390222965: {"PCX-33", "ar"}, // Skopós: the weapon of her second body (H-1706)
 	437464101745: {"XK23", "ar"},
 	// SMGs
 	1366019592: {"MP5K", "smg"}, 1366019604: {"MP5", "smg"},
@@ -348,7 +352,8 @@ var Weapons = map[uint64]WeaponInfo{
 	1366019484: {"P226 Mk 25", "pistol"}, 1366019496: {"P12", "pistol"},
 	13333481774: {"Mk1 9mm", "pistol"}, 34160268720: {"D-50", "pistol"},
 	38581443676: {"PRB92", "pistol"}, 39149214734: {"P229", "pistol"},
-	39149216488: {"USP40", "pistol"}, 39404979943: {"Luison", "pistol"},
+	408633399301: {"P229", "pistol"}, // Skopós: the weapon of her second body (H-1706)
+	39149216488:  {"USP40", "pistol"}, 39404979943: {"Luison", "pistol"},
 	53995319945: {"Q-929", "pistol"}, 68967567430: {"RG15", "pistol"},
 	127174503990: {"Keratos .357", "pistol"}, 139558931689: {"P-10C", "pistol"},
 	139558931707: {"1911 TACOPS", "pistol"}, 161289761776: {".44 Mag Semi-Auto", "pistol"},

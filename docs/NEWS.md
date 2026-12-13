@@ -1,5 +1,11 @@
 # News
 
+- **Not released yet: Y11S4 (Operation Vital Signal).** `recexport` was tested and updated on 208
+  Y11S4 rounds. New table `heals.csv`: one row per heal, with its source, its author
+  and the distance. It reads Doc's new E-HEAL Monitor and the revive by his Healing Patch, and the new Kóna
+  Station effects. Names: MBZ-19, E-HEAL Monitor, the new loadouts, `RankedSoloDuo` match type (probable), and kills
+  made with an ability. Fixed on Y11S4: the moment of death in the player block (hit zones were missing for
+  many wounds), melee blows, ladder, crawling and ability columns.
 - **11 December 2026: recexport v0.2.3.** New tables in each round: combat (`kill_details`, `downs`,
   `wounds`, `melee`, `clutches`, `score_changes`: hit zone, side and damage class,
   who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,

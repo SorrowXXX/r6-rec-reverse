@@ -309,6 +309,48 @@ func TestHealCauses(t *testing.T) {
 	}
 }
 
+// Doc's E-HEAL Monitor: the gains of his side while its effect lasts, and the
+// revive that gives 100 health.
+func TestEHeal(t *testing.T) {
+	b := deducedBuilder()
+	for _, p := range []playerRow{{label: "P6", side: "defense", operator: "DOC"}, {label: "P7", side: "defense"}, {label: "P8", side: "defense"}, {label: "P1", side: "attack"}} {
+		b.players = append(b.players, &player{playerRow: p})
+	}
+	b.worldRows["effects.csv"] = [][]string{{"5", "6", "E1", "447219121625", "e_heal", "", "", "", "", ""}}
+	b.positions = []posRow{{t: 1, label: "P6"}, {t: 1, label: "P7", x: 3, y: 4}, {t: 1, label: "P8", x: 1}, {t: 29, label: "P7", x: 6, y: 8}}
+	b.healths = []healthRow{
+		{t: 1, label: "P7", health: 60, max: 100}, {t: 1, label: "P1", health: 60, max: 100},
+		{t: 5, label: "P7", health: 62, max: 100}, {t: 5.5, label: "P1", health: 62, max: 100},
+		{t: 5.5, label: "P7", health: 64, max: 100}, {t: 6, label: "P7", health: 67, max: 100},
+		{t: 9, label: "P7", health: 70, max: 100}, // the effect is over
+		{t: 20, label: "P7", health: 0, max: 100, state: "dbno"}, {t: 30, label: "P7", health: 100, max: 100},
+	}
+	b.healCauses()
+	b.heals()
+	want := []healRow{
+		{t: 5, end: 6, player: "P7", source: "doc", by: "P6", from: 60, to: 67, distance: 5, hasDist: true},
+		{t: 5.5, end: 5.5, player: "P1", from: 60, to: 62},
+		{t: 9, end: 9, player: "P7", from: 67, to: 70},
+		{t: 30, end: 30, player: "P7", source: "revive", by: "P6", from: 0, to: 100, revive: true, distance: 10, hasDist: true},
+	}
+	if !reflect.DeepEqual(b.healRows, want) {
+		t.Errorf("heals = %+v", b.healRows)
+	}
+}
+
+// Skopós takes her other body: not a heal.
+func TestBodySwap(t *testing.T) {
+	b := deducedBuilder()
+	b.players = append(b.players, &player{playerRow: playerRow{label: "P6", side: "defense", operator: "SKOPÓS"}})
+	b.worldRows["actions.csv"] = [][]string{{"50.03", "P6", "deploy", "14", "568", "V10 Pantheon Shells"}}
+	b.healths = []healthRow{{t: 1, label: "P6", health: 40, max: 100}, {t: 50, label: "P6", health: 100, max: 100}}
+	b.healCauses()
+	b.heals()
+	if b.healths[1].cause != "body_swap" || len(b.healRows) != 0 {
+		t.Errorf("swap: %+v, heals %+v", b.healths[1], b.healRows)
+	}
+}
+
 func TestObjectEnds(t *testing.T) {
 	b := deducedBuilder()
 	b.objectRows = []objectRow{
