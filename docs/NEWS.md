@@ -8,6 +8,8 @@
   many wounds), melee blows, ladder, crawling and ability columns.
   For every season: the clock of a plant is now the time left in the action phase (it was
   the defuser's timer), and a player who leaves no longer gets a false death.
+  Damage totals per player now count every loss of health with a known author, not only the shots
+  with an impact in the file.
 - **11 December 2026: recexport v0.2.3.** New tables in each round: combat (`kill_details`, `downs`,
   `wounds`, `melee`, `clutches`, `score_changes`: hit zone, side and damage class,
   who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,

@@ -1,9 +1,14 @@
 package main
 
 import (
+	"encoding/binary"
+	"fmt"
 	"reflect"
 	"strconv"
 	"testing"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
 func deducedBuilder() *builder {
@@ -365,6 +370,39 @@ func TestLeaverDeath(t *testing.T) {
 	}
 	if got, want := b.outAt(), map[string]float64{"P3": 35, "P4": 90.1}; !reflect.DeepEqual(got, want) {
 		t.Errorf("outAt = %v, want %v", got, want)
+	}
+}
+
+// A replacement takes a place whose flag "left" is already set: when he leaves,
+// only the account of the place changes.
+func TestReplacementLeaves(t *testing.T) {
+	b := combatBuilder()
+	b.byAccount = map[uint64]*player{101: b.players[0], 102: b.players[1]}
+	frames := make([]rec.FrameTime, 100)
+	for i := range frames {
+		frames[i] = rec.FrameTime{Frame: uint32(i), Seconds: float64(i) / 10}
+	}
+	b.r, b.f = &rec.Replay{Container: &rec.Container{LastFrame: 99, FrameTimes: frames}}, &format.File{}
+	account := func(tick int, obj, v uint64) format.Op {
+		return format.Op{Tick: tick, Obj: obj, Code: format.OpSet, Hash: format.PropAccountID, Val: binary.LittleEndian.AppendUint64(nil, v)}
+	}
+	left := func(tick int, obj uint64) format.Op {
+		return format.Op{Tick: tick, Obj: obj, Code: format.OpSet, Hash: propHasLeft, Val: []byte{1}}
+	}
+	b.ops = []format.Op{
+		account(-1, 1, 101), left(-1, 1), account(-1, 2, 102),
+		left(50, 1), account(50, 1, 900), // the replacement leaves
+		left(60, 2), account(60, 2, 901), // a player with no flag yet: one event
+		account(70, 2, 902), // somebody who never played
+	}
+	b.statusEvents()
+	got := ""
+	for _, e := range b.events {
+		got += fmt.Sprint(e.kind, e.player, e.t, " ")
+	}
+	want := fmt.Sprint("player_left", b.players[0].label, 5.0, " ", "player_left", b.players[1].label, 6.0, " ")
+	if got != want {
+		t.Errorf("events = %q, want %q", got, want)
 	}
 }
 

@@ -18,11 +18,17 @@ Y11S4 (Operation Vital Signal), tested on 208 rounds ([details](https://github.c
 
 Changes to existing data, for every season:
 
+- `damage_dealt`, `damage_taken` and `hits` in `players.csv` were too low: they left out
+  the shots with no impact in the file, explosions, fire, gas and gadgets. `damage_dealt`
+  rises by 45 to 49 % on our test rounds. Damage to a teammate or to oneself is not counted as dealt.
+  `damage.csv` does not change; `by` in `wounds.csv` is filled for more rows.
 - The time of a plant (`plant_clock` in `rounds.csv`, `clock` of the `planted` row in
   `events.csv` and of `plants` in `score_changes.csv`) is now the time left in the action
   phase. It was the defuser's own timer, so always 0:44 or 0:45.
 - A player who leaves the match no longer gets a false `death` later. He is out of the
-  round from `player_left` on, also for `clutches`, `downs` (`left`) and the win condition.
+  round from `player_left` on, also for `clutches`, `downs` (`left`) and the win condition. A replacement who leaves
+  in turn is now seen.
+- A defuser disabled at the very end of the round is no longer missed.
 - `health.csv`: more gains have a cause, and `body_swap` is new (Skopós takes her other
   body: not a heal).
 - `format_version` in `round.json` is now 0.3.

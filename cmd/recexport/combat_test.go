@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -83,6 +84,7 @@ func TestWoundsAndKillDetails(t *testing.T) {
 	}
 	b.scoreRows = []scoreRow{{t: 20.01, player: "P1", stat: "kills", value: 1, change: 1}}
 	b.worldRows["posture.csv"] = [][]string{{"19", "P3", "standing", "0", "false", "idle", "rappel"}}
+	b.losses()
 	b.wounds()
 	got := []string{}
 	for _, w := range b.woundRows {
@@ -99,6 +101,46 @@ func TestWoundsAndKillDetails(t *testing.T) {
 	k := b.killRows[0]
 	if k.slot != "primary" || k.credited != "P1" || k.hit[1] != "head" || k.words != "death" || k.victimRappel != "true" || k.killerRappel != "" {
 		t.Errorf("kill detail = %+v", k)
+	}
+}
+
+// The author of a loss: the killer, then the shooter of damage.csv, then the one
+// health.csv deduces. players.csv counts as dealt what the other team lost only.
+func TestLossesAndTotals(t *testing.T) {
+	b := combatBuilder()
+	b.healths = []healthRow{
+		{t: 1, label: "P3", health: 120, max: 100, state: "overheal"},
+		{t: 2, label: "P3", health: 119, max: 100, state: "overheal", cause: "overheal"},
+		{t: 10, label: "P3", health: 89, max: 100, state: "alive", cause: "gas", by: "P2"},
+		{t: 12, label: "P3", health: 69, max: 100, state: "alive", cause: "bullet", by: "P1"}, // no impact in the file
+		{t: 14, label: "P3", health: 59, max: 100, state: "alive"},                            // shot of damage.csv
+		{t: 16, label: "P3", health: 54, max: 100, state: "alive", cause: "fire", by: "P4"},   // his teammate
+		{t: 18, label: "P3", health: 44, max: 100, state: "alive", cause: "frag", by: "P3"},   // himself
+		{t: 19, label: "P3", health: 40, max: 100, state: "alive"},                            // unknown
+		{t: 20, label: "P3", health: 0, max: 100, state: "wounded", cause: "bullet", by: "P2"},
+		{t: 1, label: "P4", health: 100, max: 100, state: "alive"},
+		{t: 60, label: "P4", health: 0, max: 0, state: "dead"}, // he left at 30
+	}
+	b.damageRows = []damageRow{{t: 14, player: "P1", target: "P3", damage: 10, health: 59}}
+	b.events = []event{{t: 20.1, kind: "kill", player: "P1", target: "P3"}, {t: 20.1, kind: "death", player: "P3"}, {t: 30, kind: "player_left", player: "P4"}}
+	b.losses()
+	got := ""
+	for _, l := range b.lossRows {
+		got += fmt.Sprintf("%s-%d ", l.by, l.damage)
+	}
+	if want := "-1 P2-30 P1-20 P1-10 P4-5 P3-10 -4 P1-40 "; got != want {
+		t.Errorf("losses = %q, want %q", got, want)
+	}
+	for _, p := range b.players {
+		b.round.players = append(b.round.players, p.playerRow)
+	}
+	s := newSummary()
+	s.add(1, 1, "f", b.round)
+	want := map[string][3]string{"P1": {"3", "70", "0"}, "P2": {"0", "30", "0"}, "P3": {"0", "0", "119"}, "P4": {"0", "0", "0"}}
+	for _, r := range s.players[1:] {
+		if g := [3]string{r[12], r[13], r[14]}; g != want[r[2]] {
+			t.Errorf("%s: hits, dealt, taken = %v, want %v", r[2], g, want[r[2]])
+		}
 	}
 }
 

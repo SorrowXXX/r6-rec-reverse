@@ -130,13 +130,23 @@ type woundRow struct {
 	words              string // new, same, death
 }
 
-// wounds adds a row for each loss of health: where the hit landed and, for the
-// shots, who shot and with what (damage.csv, deduced); for a death, the killer
-// and the weapon of the kill.
-func (b *builder) wounds() {
-	if len(b.hitWords) == 0 {
-		return
-	}
+// lossRow is a loss of health and who caused it. The wounds and the damage
+// totals of players.csv are made from it.
+type lossRow struct {
+	t              float64
+	target, by     string // by: the killer, the shooter of damage.csv, or health.by
+	damage, health int
+	cause          string // health.csv, or "bullet" for a row of damage.csv
+	weapon         string
+	kill           *event // the loss that kills
+}
+
+// losses lists every loss of health. The author is, in this order: the killer of
+// the kill feed for the loss that kills, the shooter of damage.csv, then the
+// author health.csv deduces from the cause. What the file writes for a player who
+// left (his health goes to 0, H-1715) and Skopós' change of body (H-1714) are not
+// losses.
+func (b *builder) losses() {
 	objName := map[string]string{}
 	for _, o := range b.objectRows {
 		objName[o.label] = o.name
@@ -149,6 +159,7 @@ func (b *builder) wounds() {
 	for _, d := range b.damageRows {
 		shot[key{d.t, d.target}] = d
 	}
+	out, swaps := b.outAt(), b.bodySwaps()
 	rows := append([]healthRow(nil), b.healths...)
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].label != rows[j].label {
@@ -163,20 +174,43 @@ func (b *builder) wounds() {
 		if !seen || h.health < 0 || prev < 0 || h.health >= prev {
 			continue
 		}
-		w := woundRow{t: h.t, player: h.label, damage: prev - h.health, health: h.health}
+		if t, ok := out[h.label]; ok && h.t > t+sameEvent || near(swaps[h.label], h.t, 0.2) {
+			continue
+		}
+		l := lossRow{t: h.t, target: h.label, by: h.by, damage: prev - h.health, health: h.health, cause: h.cause}
+		if d, ok := shot[key{h.t, h.label}]; ok {
+			l.by, l.cause, l.weapon = d.player, "bullet", objName[d.weapon]
+		}
 		// A kill sets the health to 0, then the state to dead 0.03 to 0.05 s later.
-		k := b.killOf(h.label, h.t)
-		if w.lethal = h.health == 0 && k != nil; w.lethal {
-			hi, how := b.deathHit(h.label, h.t)
-			w.hit, w.words = hitCells(hi, how != ""), how
-			w.by, w.weapon = k.player, k.weapon
-			meleeClass(w.hit, *k)
-		} else {
-			hi, how := b.lossHit(h.label, h.t)
-			w.hit, w.words = hitCells(hi, how != ""), how
-			if d, ok := shot[key{h.t, h.label}]; ok {
-				w.by, w.weapon = d.player, objName[d.weapon]
+		if k := b.killOf(h.label, h.t); h.health == 0 && k != nil {
+			l.kill, l.weapon = k, k.weapon
+			if k.player != "" {
+				l.by = k.player
 			}
+		}
+		b.lossRows = append(b.lossRows, l)
+	}
+	sort.SliceStable(b.lossRows, func(i, j int) bool { return b.lossRows[i].t < b.lossRows[j].t })
+	if len(b.lossRows) > 0 {
+		b.info.Confidence["players.damage"] = deduced
+	}
+}
+
+// wounds adds a row for each loss of health: where the hit landed, who caused it
+// and with what.
+func (b *builder) wounds() {
+	if len(b.hitWords) == 0 {
+		return
+	}
+	for _, l := range b.lossRows {
+		w := woundRow{t: l.t, player: l.target, by: l.by, weapon: l.weapon, damage: l.damage, health: l.health, lethal: l.kill != nil}
+		hi, how := b.lossHit(l.target, l.t)
+		if w.lethal {
+			hi, how = b.deathHit(l.target, l.t)
+		}
+		w.hit, w.words = hitCells(hi, how != ""), how
+		if w.lethal {
+			meleeClass(w.hit, *l.kill)
 		}
 		b.woundRows = append(b.woundRows, w)
 	}

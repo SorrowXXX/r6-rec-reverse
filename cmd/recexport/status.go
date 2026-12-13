@@ -31,8 +31,25 @@ func (b *builder) statusEvents() {
 		hash uint32
 	}
 	state := map[key]bool{}
+	slot := map[uint64]uint64{} // object -> account it shows now
+	gone := map[string]bool{}
 	for i := range b.ops {
 		op := &b.ops[i]
+		// When a player leaves, the game gives his place to another account. This
+		// shows a replacement who leaves in turn: the flag of the place was already
+		// set by the player he replaced (H-1716).
+		if op.IsSet() && op.Hash == format.PropAccountID {
+			now, _ := op.U64()
+			old := slot[op.Obj]
+			slot[op.Obj] = now
+			if p := b.byAccount[old]; op.Tick >= 0 && old != 0 && now != old && p != nil && !gone[p.label] && state[key{op.Obj, propHasLeft}] {
+				if t, ok := b.seconds(op.Tick); ok {
+					gone[p.label] = true
+					b.events = append(b.events, event{t: t, kind: "player_left", player: p.label, confidence: probable})
+				}
+			}
+			continue
+		}
 		kind, ok := kinds[op.Hash]
 		if !ok || !op.IsSet() || len(op.Val) != 1 {
 			continue
@@ -50,6 +67,7 @@ func (b *builder) statusEvents() {
 			continue
 		}
 		if t, ok := b.seconds(op.Tick); ok {
+			gone[p.label] = gone[p.label] || kind == "player_left"
 			b.events = append(b.events, event{t: t, kind: kind, player: p.label, confidence: probable})
 		}
 	}

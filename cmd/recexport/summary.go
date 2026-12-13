@@ -110,11 +110,21 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		}
 	}
 	for _, d := range r.damageRows {
-		get(d.player).dealt += d.damage
-		get(d.player).hits++
-		get(d.target).taken += d.damage
 		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
 			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+	}
+	for _, l := range r.lossRows {
+		if l.cause == "overheal" { // a boost that wears off
+			continue
+		}
+		get(l.target).taken += l.damage
+		if l.by == "" || l.by == l.target || team[l.by] == team[l.target] {
+			continue // damage to a teammate or to himself is not counted as dealt
+		}
+		get(l.by).dealt += l.damage
+		if l.cause == "bullet" {
+			get(l.by).hits++
+		}
 	}
 	for _, x := range r.tradeRows {
 		get(x.player).trades++
@@ -232,7 +242,8 @@ START HERE
   rounds.csv        one row per round: map, bomb site, winner, how the round was won, score
   players.csv       one row per player and per round: operator, kills, deaths, damage
   kills.csv         every kill: who, whom, weapon, headshot, time on the clock
-  damage.csv        every hit linked to a shot: who hit whom, health lost (deduced)
+  damage.csv        every hit linked to a shot: who hit whom, health lost (deduced).
+                    The damage totals of players.csv count more: see EXPORT.md
   trades.csv        every kill back less than 5 s after a teammate's death (deduced)
 
   The columns "match" and "round" say where a row comes from. "folder" in
