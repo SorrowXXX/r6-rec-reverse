@@ -90,7 +90,7 @@ numbers and `true`/`false` are booleans; a number with more than 15 digits stays
 text, because Excel would round it. A sheet holds at most 1 048 575 rows: a longer
 table is cut in `round.xlsx` only, with a warning.
 
-**`round.json`**: `format_version` (`"0.2"`: it changes when a file, a column or
+**`round.json`**: `format_version` (`"0.3"`: it changes when a file, a column or
 the meaning of a value changes), season, game version and build, map, mode, match type, playlist,
 game settings, round number, planned rounds and overtime, score before and after
 the round, winning team, `win_condition`, bomb `site`, phases with their duration,

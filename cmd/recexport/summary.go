@@ -234,7 +234,7 @@ PLAYERS
   match, but P1 of match 1 is not P1 of match 2.
 
 FORMAT
-  Export format 0.2 ("format_version" in round.json).
+  Export format ` + formatVersion + ` ("format_version" in round.json).
 
 TIME
   "t" is in seconds from the start of the recording of the round.
