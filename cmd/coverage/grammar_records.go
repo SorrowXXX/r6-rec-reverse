@@ -1584,6 +1584,13 @@ func scorePBlock(c *cur, h uint32, l int) {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, f.Level})
 		}
 		// Note: +0x2C2..+0x2D2 (16 B) is all-zero in every sampled season -> stays levelFramed.
+		markValueFields(c, start, 0x060, playerBlockValueFieldsY11S4)
+		markValueFields(c, start, 0x060, playerBlockBytesY11S4)
+		// The other bytes of three of these words never change (208 rounds).
+		c.constAt(start+0x1F1, 0, 0, 0)
+		c.constAt(start+0x235, 0, 0, 0)
+		c.constAt(start+0x1E0, 0)
+		c.constAt(start+0x1E2, 0, 0)
 	} else if !c.bad && h == playerBlockHashY11S3 && sz == 718 && hasTwoSub && n1 == 694 && n2 == 16 {
 		for _, f := range playerBlockFieldsY11S3 {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-401
@@ -1656,9 +1663,18 @@ func scorePBlock(c *cur, h uint32, l int) {
 		if !y11s3 {
 			c.o.spans = append(c.o.spans,
 				span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
-				span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
-				span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
+				span{start + 28, start + 32, levelProbable}, // reload cut short with the magazine out (H-1742)
+				span{start + 32, start + 36, levelProbable}, // nominal duration of the last reload, s (H-1740)
 			)
+			if c.code >= format.CodeY11S4 {
+				if binary.LittleEndian.Uint32(c.b[start+28:]) == 0 {
+					c.o.spans = append(c.o.spans, span{start + 28, start + 32, levelDecoded}) // none (H-1742)
+				}
+				if binary.LittleEndian.Uint32(c.b[start+32:]) == 0 {
+					c.o.spans = append(c.o.spans, span{start + 32, start + 36, levelDecoded}) // not reloaded (H-1740)
+				}
+				markStowedWeapon(c, start+40, weaponCliplessY11S4) // H-1739
+			}
 		}
 		markWeaponTuple(c, start+40) // H-860
 		if y11s3 {

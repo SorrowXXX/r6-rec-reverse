@@ -41,6 +41,8 @@ func TestValueFieldTables(t *testing.T) {
 	}{
 		{"Y11S1", playerBlockValueFields, 717},
 		{"Y11S3", playerBlockValueFieldsY11S3, 718},
+		{"Y11S4", playerBlockValueFieldsY11S4, 722},
+		{"Y11S4 bytes", playerBlockBytesY11S4, 722},
 	} {
 		seen := map[int]bool{}
 		for _, f := range tc.fs {
@@ -52,6 +54,9 @@ func TestValueFieldTables(t *testing.T) {
 				kinds++
 			}
 			if f.Any {
+				kinds++
+			}
+			if kinds == 0 && len(f.ValsIfZero) > 0 {
 				kinds++
 			}
 			if f.Off < 4 || f.Off+4 > tc.size || kinds != 1 {
@@ -324,7 +329,8 @@ func TestWeaponPass5(t *testing.T) {
 		{"S1 old season", weaponBlockHash, 72, 16, 9000000, 0x651F0E8749, 5, 8, 24, levelProbable, levelProbable},
 		{"S3 state 33", weaponBlockHashY11S4, 88, 32, 9966156, 0x6A0F4309FB, 33, 20, 40, levelDecoded, levelDecoded},
 		{"S3 reload, clipless", weaponBlockHashY11S4, 88, 32, 9966156, 0x65DAE478EB, 2, 20, 40, levelUnknown, levelProbable},
-		{"S4", weaponBlockHashY11S4, 88, 32, 10100000, 0x6A0F4309FB, 5, 20, 40, levelUnknown, levelProbable},
+		{"S4", weaponBlockHashY11S4, 88, 32, 10100000, 0x6A0F4309FB, 5, 20, 40, levelUnknown, levelDecoded},
+		{"S4 clipless", weaponBlockHashY11S4, 88, 32, 10100000, 455090540491, 5, 20, 40, levelUnknown, levelProbable},
 	} {
 		b := make([]byte, 4+tc.size)
 		s := 4
@@ -513,7 +519,7 @@ func TestPass6DBNOPosture(t *testing.T) {
 // TestWeaponBlockY11S3Pass6: in Y11S3 the weapon block +0x01C is the retained
 // reload duration, decoded when 0 (H-1340) and probable otherwise; +0x018
 // only copies the player word (H-1360), so it is probable; +0x020 is left
-// framed. Y11S4 keeps its labels.
+// framed. In Y11S4 +0x01C is decoded for 0 (H-1742).
 func TestWeaponBlockY11S3Pass6(t *testing.T) {
 	for _, tc := range []struct {
 		name                   string
@@ -523,7 +529,7 @@ func TestWeaponBlockY11S3Pass6(t *testing.T) {
 	}{
 		{"Y11S3 zero", 9966156, 0, levelProbable, levelDecoded, levelUnknown},
 		{"Y11S3 reload duration", 9879602, 0x40400000, levelProbable, levelProbable, levelUnknown},
-		{"Y11S4 zero", 10100000, 0, levelDecoded, levelProbable, levelProbable},
+		{"Y11S4 zero", 10100000, 0, levelDecoded, levelDecoded, levelProbable},
 		{"Y11S4 value", 10100000, 0x40400000, levelDecoded, levelProbable, levelProbable},
 	} {
 		b := make([]byte, 4+88)
@@ -684,6 +690,58 @@ func TestPass6PaddingAndConstants(t *testing.T) {
 		b[s+0x12C] = tc.v
 		if lv := y11s3Levels(t, b, 9966156); lv[s+0x12C] != tc.want {
 			t.Errorf("H-1362 byte %d: %v, want %v", tc.v, lv[s+0x12C], tc.want)
+		}
+	}
+}
+
+// TestY11S4PlayerWords: on a Y11S4 player block, the words of H-1720 to H-1779
+// are decoded for the values that were checked, and under their conditions.
+func TestY11S4PlayerWords(t *testing.T) {
+	type word struct {
+		off int
+		v   uint32
+	}
+	f32 := math.Float32bits
+	for _, tc := range []struct {
+		name string
+		set  []word
+		off  int
+		want level
+	}{
+		{"twist on foot", []word{{0x100, f32(12.5)}}, 0x100, levelDecoded},
+		{"twist on a rope", []word{{0x100, f32(12.5)}, {0x060, 12}}, 0x100, levelProbable},
+		{"speed on foot", []word{{0x148, f32(2.1)}}, 0x148, levelDecoded},
+		{"speed while dead", []word{{0x148, f32(2.1)}, {0x060, 6}}, 0x148, levelProbable},
+		{"reload", []word{{0x070, 2}}, 0x070, levelDecoded},
+		{"shot in the hands word", []word{{0x070, 3}}, 0x070, levelProbable},
+		{"drone in hand", []word{{0x044, 300}}, 0x044, levelDecoded},
+		{"item without a checked name", []word{{0x044, 207}}, 0x044, levelProbable},
+		{"direction on foot", []word{{0x034, f32(-90)}}, 0x034, levelDecoded},
+		{"no mounted gadget", nil, 0x2A0, levelDecoded},
+		{"mounted gadget not taken out yet", []word{{0x07C, 4}}, 0x2A0, levelProbable},
+		{"mounted gadget of another kind", []word{{0x07C, 4}}, 0x04C, levelProbable},
+		{"rope state before a rope", nil, 0x1E4, levelDecoded},
+		{"rope state 0 after a rope", []word{{0x1F0, 1}}, 0x1E4, levelProbable},
+		{"rope state off", []word{{0x1F0, 1}, {0x1E4, 0xFFFFFFFF}}, 0x1E4, levelDecoded},
+		{"hit", []word{{0x208, f32(0.5)}}, 0x208, levelDecoded},
+		{"hit, shield", []word{{0x208, f32(0.5)}, {0x09C, 1}}, 0x208, levelProbable},
+		{"knife used", []word{{0x268, f32(0.23333333)}}, 0x268, levelDecoded},
+		{"knife not used", []word{{0x26C, f32(0.7)}}, 0x26C, levelDecoded},
+	} {
+		b := make([]byte, 4+722)
+		s := 4
+		binary.LittleEndian.PutUint32(b[s:], 698)
+		binary.LittleEndian.PutUint32(b[s+4+698:], 16)
+		for _, w := range tc.set {
+			binary.LittleEndian.PutUint32(b[s+w.off:], w.v)
+		}
+		c := &cur{b: b, p: s, e: len(b), o: &out{}}
+		scorePBlock(c, playerBlockHashY11S4, 726)
+		if c.bad {
+			t.Fatal("block not read")
+		}
+		if lv := spanLevels(len(b), c.o); lv[s+tc.off] != tc.want {
+			t.Errorf("%s: +%#x %v, want %v", tc.name, tc.off, lv[s+tc.off], tc.want)
 		}
 	}
 }

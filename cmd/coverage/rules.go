@@ -1126,7 +1126,7 @@ var playerBlockFieldsY11S4 = []struct {
 	Level level
 }{
 	{0x000, 4, "sub-block 1 length header (0x02BA = 698 B)", levelDecoded},
-	{0x004, 4, "death marker (100% == (Loco==6), 344/344 kills)", levelDecoded},
+	{0x004, 1, "death marker (100% == (Loco==6), 344/344 kills)", levelDecoded},
 	{0x010, 4, "operator ability word (Skopos shell swap)", levelProbable}, // PR #6
 	{0x01C, 4, "stance u32 (0=stand, 1=crouch, 2=prone)", levelDecoded},
 	{0x020, 4, "posture / death state word", levelProbable},
@@ -1240,6 +1240,82 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x2A0, 4, "one-handed gadget stance blend A (Blackbeard/Blitz/IQ/Nomad)", levelProbable}, // PR #6
 	{0x2A4, 4, "one-handed gadget stance blend B (Blackbeard/Blitz/IQ/Nomad)", levelProbable}, // PR #6
 	{0x2BE, 4, "sub-block 2 length header (0x10 = 16 B)", levelDecoded},
+}
+
+// playerBlockValueFieldsY11S4: Y11S4 player block 0x1DA01F18 (offsets after the
+// block hash). Studied on 131 rounds from 19 matches, then judged blind on 77
+// rounds from 11 other matches (pass y11s4, H-1720 to H-1779). One build, one
+// recorder (a player). Only the values that held in the blind check are listed.
+var playerBlockValueFieldsY11S4 = []valueField{
+	{Off: 0x020, Vals: []uint32{0, 4}, Name: "situation at the last hit: 0 on foot or never hit, 4 already down (H-1764)"},
+	{Off: 0x024, Vals: []uint32{0, 1, 2}, Name: "rope stance: 0 head down or no rope yet, 1 head up, 2 off the rope after the first one (H-1754)"},
+	{Off: 0x028, Vals: []uint32{0}, Name: "last damage type 0 = none or a bullet (H-1758)"},
+	{Off: 0x02C, Vals: []uint32{0, 1, 3, 4, 5, 6}, Name: "weapon class of the last hit 0 rifle or none, 1 SMG, 3 marksman, 4 handgun, 5 shotgun, 6 machine pistol (H-1759)"},
+	{Off: 0x034, Any: true, LocoIn: []uint32{0}, Name: "direction of movement relative to the body, degrees (H-1721)"},
+	{Off: 0x038, Vals: []uint32{0}, Name: "side of the last hit, 0 = never hit (H-1760)"},
+	{Off: 0x044, Vals: itemIDsY11S4, Name: "item in hand (H-1734)"},
+	{Off: 0x04C, Vals: []uint32{1, 8}, ValsIfZero: []uint32{0}, ZeroAt: 0x07C, Name: "mounted gadget: 1 hand shield, 8 launcher of Nomad in hand, 0 none when +0x07C is 0 too (H-1732)"},
+	{Off: 0x064, Vals: []uint32{0, 2}, Name: "0 = watches nothing, 2 = watches a camera or a drone (H-1735)"},
+	{Off: 0x06C, Vals: []uint32{1}, ValsIfZero: []uint32{0}, ZeroAt: 0x09C, Name: "shield held in front 1, 0 = none when the pawn has no hand shield (H-1731)"},
+	{Off: 0x070, Vals: []uint32{2}, Name: "hands action 2 = reload (H-1726)"},
+	{Off: 0x07C, Vals: []uint32{0, 3}, Name: "mounted gadget 0 none, 3 in hand (H-1732)"},
+	{Off: 0x080, Vals: []uint32{1, 2, 3}, Name: "vault: 1 and 2 over an obstacle, 3 up on a ledge (H-1737)"},
+	{Off: 0x084, Vals: []uint32{1}, Name: "E-HEAL monitor action 1 = none (H-1776)"},
+	{Off: 0x08C, Vals: []uint32{0}, Name: "weapon swap 0 = none (H-1730)"},
+	{Off: 0x098, Vals: []uint32{0, 4}, LocoIn: []uint32{0}, Name: "gait 0 still, 4 sprint (H-1747)"},
+	{Off: 0x09C, Vals: []uint32{0, 1}, Byte: true, Name: "pawn with a hand shield (H-1731)"},
+	{Off: 0x0A0, Vals: []uint32{0}, Name: "ladder 0 = none yet this round (H-1755)"},
+	{Off: 0x0A8, Vals: []uint32{0}, Name: "down 0 = never down this round (H-1765)"},
+	{Off: 0x0B0, Vals: []uint32{1, 3, 4, 9, 13, 14}, Name: "9 = not on a rope, 1 / 3 / 4 / 13 / 14 = on a rope (H-1754)"},
+	{Off: 0x0B4, Vals: []uint32{0, 2}, LocoIn: []uint32{0}, Name: "0 still, 2 moving (H-1748)"},
+	{Off: 0x0BC, Vals: []uint32{0x7C2DB2EC}, Name: "Logic Bomb call Undefined = none (H-1770)"},
+	{Off: 0x0C4, Vals: []uint32{0}, Name: "same word as +0x0A8 (H-1765)"},
+	{Off: 0x0CC, Vals: []uint32{0xCAE0F1B7}, Name: "revive animation, none (H-1766)"},
+	{Off: 0x0D0, Vals: []uint32{0}, Name: "0 = has not started to revive anyone (H-1767)"},
+	{Off: 0x0D4, Vals: []uint32{0xDBC4EA24}, Name: "phase of the last revive, none yet (H-1768)"},
+	{Off: 0x0E0, Vals: []uint32{0}, Name: "0 = has not revived nor been revived (H-1769)"},
+	{Off: 0x100, Any: true, LocoIn: []uint32{0, 4, 7}, Name: "torso twist: aim yaw minus body yaw, degrees (H-1720)"},
+	{Off: 0x114, Vals: []uint32{0}, LocoNot: []uint32{6}, Name: "duration of the last aim blend, 0 = has never aimed (H-1724)"},
+	{Off: 0x120, Vals: []uint32{0, 5, 6, 7}, Name: "melee strike: 0 none, 5 / 6 / 7 in progress (H-1744)"},
+	{Off: 0x138, Vals: []uint32{1}, Name: "1 = the recorded view is not through his eyes (H-1736)"},
+	{Off: 0x140, Vals: []uint32{0, 6}, Name: "ladder 0 = none yet, 6 = after one (H-1757)"},
+	{Off: 0x144, Vals: []uint32{0}, Name: "ladder 0 = none yet (H-1757)"},
+	{Off: 0x148, Any: true, LocoIn: []uint32{0}, Name: "speed, m/s (H-1722)"},
+	{Off: 0x14C, Any: true, LocoIn: []uint32{0}, Name: "same angle as +0x034 (H-1721)"},
+	{Off: 0x1AC, Vals: []uint32{0, 1, 3, 4, 6, 7, 8}, Name: "handling class of the held weapon, fixed by its model (H-1729)"},
+	{Off: 0x1E4, Vals: []uint32{0xFFFFFFFF}, ValsIfZero: []uint32{0}, ZeroAt: 0x1F0, Name: "-1 off the rope after the first one, 0 no rope yet (H-1753)"},
+	{Off: 0x1FC, Vals: []uint32{0, 1}, Name: "1 = the last ladder was left by its top, 0 = none or by its bottom (H-1756)"},
+	{Off: 0x200, Vals: []uint32{0}, Name: "melee sub-state 0 = none (H-1744)"},
+	{Off: 0x204, Vals: []uint32{0}, Name: "0 = no melee strike yet this round (H-1744)"},
+	{Off: 0x208, ValsIfZero: []uint32{0x3F800000, 0x3F000000}, ZeroAt: 0x09C, Name: "1.0 not hit yet, 0.5 already hit, without a hand shield (H-1762)"},
+	{Off: 0x228, Any: true, Name: "distance between the player and the rope anchor when deployed, m (H-1751)"},
+	{Off: 0x230, Any: true, Name: "direction of the anchor at deployment, less the quarter turn of the wall, degrees (H-1752)"},
+	{Off: 0x25C, ValsIfZero: []uint32{0, 0x3F800000}, ZeroAt: 0x09C, Name: "1.0 not dead, 0.0 dead, without a hand shield (H-1763)"},
+	{Off: 0x260, Vals: []uint32{0, 1, 2, 3}, Name: "shot phase 0 none, 1 / 2 firing, 3 back to rest (H-1727)"},
+	{Off: 0x264, Vals: []uint32{0, 3}, Name: "fire mode 0 automatic, 3 single shot (H-1728)"},
+	{Off: 0x268, Vals: []uint32{0x3E088889, 0x3E6EEEEF}, Name: "0.133 = no knife strike yet this round, 0.233 = at least one (H-1745)"},
+	{Off: 0x26C, Vals: []uint32{0x3F333333, 0x3F19999A}, Name: "0.700 = no knife strike yet, 0.600 = at least one (H-1745)"},
+	{Off: 0x290, Vals: []uint32{0}, Name: "0 = no reload cut short with the magazine out (H-1742)"},
+	{Off: 0x2A0, NonZero: true, ValsIfZero: []uint32{0}, ZeroAt: 0x07C, Name: "mounted gadget, progress of the take out or put away, 0 = no mounted gadget (H-1733)"},
+	{Off: 0x2A4, NonZero: true, ValsIfZero: []uint32{0}, ZeroAt: 0x07C, Name: "its duration, s (H-1733)"},
+}
+
+// playerBlockBytesY11S4: one-byte words of the Y11S4 player block, decoded for
+// the values 0 and 1. The other bytes of +0x1F0, +0x234 and +0x1E0 never change.
+var playerBlockBytesY11S4 = []valueField{
+	{Off: 0x1E1, Vals: []uint32{0, 1}, Byte: true, Name: "MBZ-19 in hand (H-1778)"},
+	{Off: 0x1F0, Vals: []uint32{0, 1}, Byte: true, Name: "has deployed a rope this round (H-1750)"},
+	{Off: 0x234, Vals: []uint32{0, 1}, Byte: true, Name: "same as +0x1F0 (H-1750)"},
+	{Off: 0x238, Vals: []uint32{0, 1}, Byte: true, Name: "the other side of the vault is at least 1 m lower (H-1737)"},
+}
+
+// itemIDsY11S4: ids of the item in hand whose owners all carry that gadget or
+// ability, in the study and in the blind check (H-1734).
+var itemIDsY11S4 = []uint32{
+	100, 101, 102, 104, 116, 201, 204, 206, 226, 229, // secondary gadgets
+	300,                                              // attacker drone
+	106, 112, 115, 122, 132, 203, 212, 230, 301, 505, // abilities
+	520, 533, 535, 541, 544, 545, 555, 573,
 }
 
 // playerBlockFieldsY11S3: words of the 718-byte Y11S3 player block 0x2405010A
@@ -1489,6 +1565,10 @@ const (
 var (
 	weaponClipless      = map[uint64]bool{0x37802D1E9C: true, 0x62BFAA4817: true}
 	weaponCliplessY11S3 = map[uint64]bool{0x65DAE478EB: true, 0x67B5E740A0: true}
+	// FMG-9, MBZ-19 (3 ids) and XK23 (3 ids), zero in hand too (H-1739).
+	weaponCliplessY11S4 = map[uint64]bool{238373641884: true,
+		455090540491: true, 455090569797: true, 455090569808: true,
+		437464103147: true, 445433462931: true, 445433462944: true}
 )
 
 // Entity class hashes (last hash of the SPAWN class chain).

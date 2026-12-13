@@ -175,8 +175,8 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(8, s.soundEmitterLevel(c, 36))
 					c.takeZero(4) // u32 0 (H-620)
 					c.take(16, levelProbable)
-					c.takeZero(1)          // u8 0 (H-620)
-					c.take(7, levelFramed) // H-309 falsified: 7 B stale padding
+					c.takeZero(1)           // u8 0 (H-620)
+					c.take(7, levelFramed)  // H-309 falsified: 7 B stale padding
 					c.take(4, levelDecoded) // AkPlayingID (a, seq; validated by List 7)
 					c.take(16, levelProbable)
 				} else if l0Prefix == 53 {
@@ -501,7 +501,7 @@ func (s *scanner) g3D6AList(c *cur, i int, l0Stride int) {
 				} else {
 					c.take(4, levelFramed)
 				}
-				c.take(1, levelDecoded)                                           // u8 type in {0..3} (0/1,398,044 violations)
+				c.take(1, levelDecoded) // u8 type in {0..3} (0/1,398,044 violations)
 				// 7 B alignment padding: the first 3 B complete the type to a
 				// u32 and are 0 unless the whole padding holds stale bytes
 				// (H-619); the last 4 B are stale or 8.

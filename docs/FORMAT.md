@@ -1667,6 +1667,49 @@ Offsets after the hash, the same in the five Y11S3 builds (held-out set of pass 
 | `+0x020` | u32 | non-zero on 0.3 to 0.6 % of the blocks, meaning unknown | framed |
 | `+0x028`..`+0x057` | 6 x u64 | animation clip ids of the weapon in hand; all zero = stowed (except 4 models) | validated when non-zero (H-860), zero decoded by model (H-1200) |
 
+### Player block Y11S4 `0x1DA01F18`: words checked on 208 rounds (H-1720..H-1779)
+
+Offsets after the hash. Found on 131 rounds, judged blind on 77 rounds of other matches, one
+build. Only the values listed are decoded; the others keep the level of the general table.
+Evidence and rejected readings: `data/HYPOTHESES.md`.
+
+| Offset | Type | Meaning |
+|---|---|---|
+| `+0x004` | u8 | 0 alive, not 0 dead |
+| `+0x020` | u32 | situation at the last hit: 0 on foot or never hit, 4 already down |
+| `+0x024` | u32 | 1 on a rope head up, 0 head down or no rope yet, 2 off the rope after the first one |
+| `+0x028`, `+0x02C`, `+0x038` | u32 | last hit: type (0 none or a bullet), weapon class (0, 1, 3 to 6), side (0 never hit) |
+| `+0x034`, `+0x14C` | f32 | direction of movement relative to the body, degrees (loco 0) |
+| `+0x044` | u32 | id of the item in hand (28 ids, `itemIDsY11S4`) |
+| `+0x04C`, `+0x07C` | u32 | mounted gadget: 1 hand shield, 8 launcher of Nomad in hand; 0 none, 3 in hand |
+| `+0x064` | u32 | 2 watches a camera or a drone, 0 does not |
+| `+0x06C`, `+0x09C` (u8) | u32 | hand shield held in front; the pawn has one |
+| `+0x070`, `+0x08C` | u32 | hands: 2 reload; weapon swap: 0 none |
+| `+0x080`, `+0x238` (u8) | u32 | vault: 1, 2 over, 3 up on a ledge; the other side is at least 1 m lower |
+| `+0x098`, `+0x0B4` | u32 | gait: 0 still, 4 sprint; 0 still, 2 moving (loco 0) |
+| `+0x0A0`, `+0x140`, `+0x144`, `+0x1FC` | u32 | ladder: 0 none yet; 6 after one (`+0x140`); 1 left by its top (`+0x1FC`) |
+| `+0x0A8`, `+0x0C4` | u32 | 0 not down this round |
+| `+0x0B0` | u32 | 9 not on a rope; 1, 3, 4, 13, 14 on a rope |
+| `+0x0BC`, `+0x0CC`, `+0x0D0`, `+0x0D4`, `+0x0E0` | u32 | Logic Bomb call and revive: the value "none" |
+| `+0x084`, byte `+0x1E1` | u32, u8 | E-HEAL Monitor: 1 none; the MBZ-19 is in hand |
+| `+0x100` | f32 | torso twist, aim yaw minus body yaw, degrees clockwise (loco 0, 4, 7) |
+| `+0x114` | f32 | 0 has never aimed this round |
+| `+0x120`, `+0x200`, `+0x204` | u32 | melee: 5, 6, 7 strike in progress; 0 none; 0 no strike yet this round |
+| `+0x138` | u32 | 1 the recorded view is not through his eyes |
+| `+0x148` | f32 | speed, m/s (loco 0) |
+| `+0x1AC`, `+0x264` | u32 | held weapon: handling class, fixed by the model; 0 automatic, 3 single shot |
+| `+0x1E4`, bytes `+0x1F0`, `+0x234` | i32, u8 | -1 off the rope, 0 no rope yet; has deployed a rope |
+| `+0x208`, `+0x25C` | f32 | 1.0 not hit yet, 0.5 hit; 1.0 alive, 0.0 dead (no hand shield) |
+| `+0x228`, `+0x230` | f32 | rope anchor: distance (m) and direction (degrees, less the quarter turn of the wall) |
+| `+0x260` | u32 | shot: 0 none, 1 and 2 firing, 3 back to rest |
+| `+0x268`, `+0x26C` | f32 | 0.133 / 0.700 no knife strike yet, 0.233 / 0.600 at least one |
+| `+0x290` | f32 | 0 no reload cut short with the magazine out |
+| `+0x2A0`, `+0x2A4` | f32 | mounted gadget: progress and duration (s) of the take out or put away |
+
+Weapon block `0x3D215B63` in Y11S4: `+0x01C` is the word `+0x290` of the player, `+0x020` is the
+nominal duration of the last reload (0 not reloaded yet), and the six u64 at `+0x028` are zero for
+a weapon that is not in hand, except FMG-9, MBZ-19 and XK23.
+
 ## Combat, weapons and world for `recexport` (H-1600..H-1671)
 
 Parsers changed in `format/` by this pass. Evidence and blind checks: H-1600..H-1611,

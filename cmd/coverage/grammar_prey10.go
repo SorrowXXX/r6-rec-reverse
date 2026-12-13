@@ -216,7 +216,7 @@ func (s *scanner) gUpdatePreY10(c *cur, ref uint64, chain []uint32) {
 			c.take(2, levelProbable) // list key X, b (H-610)
 			c.take(1, structLevel)   // 1: a 195 B block follows (H-532)
 			c.take(1, levelFramed)   // a: open (H-610)
-			c.take(1, structLevel) // item count (H-203, H-452)
+			c.take(1, structLevel)   // item count (H-203, H-452)
 		case format.FListBlockCount:
 			if f.Len != 2 {
 				c.take(f.Len, levelFramed)

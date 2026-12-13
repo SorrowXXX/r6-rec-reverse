@@ -1218,3 +1218,81 @@ Same study and held-out sets as above (357 rounds from 28 matches), player block
 | H-1718 | When the state of a player becomes dead with health above 0 (H-323), the health left is what the last hit took | 788 of the 2 362 deaths of 334 rounds (Y11S1 213 of 569, Y11S3 37 of 336, Y11S4 538 of 1 457), all but one with a kill of the kill feed at that time; at the other deaths the health goes to 0. Nothing else in the file confirms the amount: `HealthRatio` rarely falls to 0 there either | deduced |
 
 Other ids seen only with the new content: each round with Doc has 3 or 4 objects `458880641345`, probably the Healing Patches of his team mates; the file part we read gives them no owner. `457389240414` is the monitor.
+
+## H-1720..H-1749: movement, hands and weapon words of the Y11S4 player block (pass y11s4)
+
+**Source: replays.** Same 208 Y11S4 rounds and same split as H-1700: 131 rounds (19 matches) to find, 77 rounds (11 matches) for a blind check by someone who was given the claims and not the figures. Player block `0x1DA01F18`, weapon block `0x3D215B63`, offsets after the block hash. "Loco" is the locomotion word `+0x060`. The figures are those of the blind check. One build and one recorder (a player): nothing here is checked on a second build.
+
+| ID | Hypothesis | Evidence (blind) | Status |
+|---|---|---|---|
+| H-1720 | `+0x100` f32 = twist of the torso: aim yaw minus body yaw, in degrees clockwise. Loco 0, 4 and 7 (H-900 in Y11S1) | Within 5 degrees 99.7 % of 2.42 M blocks (another player 2 %, 5 s later 6 %) | validated |
+| H-1721 | `+0x034` and its copy `+0x14C` f32 = direction of movement relative to the body, degrees. Loco 0 | Direction and speed (H-1722) added up over 1 to 3 s give the real displacement within 20 % in 96 to 98 % of the windows; opposite sign 12 to 17 %, without the word 17 to 24 %. The two words are equal in 100 % of the blocks | validated |
+| H-1722 | `+0x148` f32 = speed in 3D, m/s. Loco 0 | 99.7 % of the windows (shuffled 27.5 %) | validated |
+| H-1723 | `+0x1A0` f32 = minus the yaw rate of the aim, rad/s | Sign 99.5 %, median ratio 1.00, but only 72 % of the windows within 20 % | probable |
+| H-1724 | `+0x114` f32 = duration of the last aim blend; 0 = has never aimed this round | 0: 100 % both ways. It changes when the aim state of the HUD changes 99.5 %, and the reverse 98.8 %. The duration itself has no second source | 0 validated; other values probable |
+| H-1726 | `+0x070` = action of the hands: 2 reload | 99.9 % / 99.8 % against the HUD | 2 validated; 1, 3, 4, 9 (pump shotguns only), 11 probable. 1 is the default, not "at rest" (83 %) |
+| H-1727 | `+0x260` = phase of the shot: 0 none, 1 and 2 firing, 3 back to rest | 95.1 %, 96.9 %, 97.7 % | validated |
+| H-1728 | `+0x264` = fire mode of the held weapon: 0 automatic, 3 single shot | 99.5 % and 99.9 % of the blocks by weapon model; bursts come with mode 0 in 99.2 % | validated |
+| H-1729 | `+0x1AC` = handling class of the held weapon, fixed by its model: 3 machine pistol, 4 handgun, 7 shotgun, 8 marksman, 0, 1 and 6 rifles and submachine guns | 99.84 % of 1.67 M blocks at the class of the model (96 models). Two models take 2 while firing single shots | validated; what sets 0, 1 and 6 apart is unknown |
+| H-1730 | `+0x08C` = weapon swap: 0 none, 2 put away (and dead), 1 take out | 0: 99.8 % both ways. 1 and 2: 93.6 % / 90.8 % | 0 validated; 1 and 2 probable |
+| H-1731 | Byte `+0x09C` = 1: the pawn has a hand shield. `+0x06C` = 1: it is held in front | `+0x09C`: 100 % / 99.9 %. `+0x06C` = 1: 99.3 % / 96.7 %; 0 with a shield carried: 88 % | validated; `+0x06C` = 0 of a shield bearer probable |
+| H-1732 | Mounted gadget (hand shields, Nomad, Buck, IQ, Kali, Blackbeard). `+0x07C`: 0 none, 3 in hand, 4 put away. `+0x04C`: 1 hand shield, 8 launcher of Nomad in hand | `+0x07C` = 0: 100 % / 99.8 %; 3: 99.2 % / 97.0 %; 4: 100 % / 89 %. `+0x04C` = 1: 100 % / 99.8 %, 8: 100 %. `+0x04C` = 0 alone does not mean "none": Nomad, IQ and Kali keep 0 most of the time | validated; `+0x07C` = 4 probable |
+| H-1733 | `+0x2A0` and `+0x2A4` f32 = progress and duration (s) of the take out or put away of the mounted gadget | Step = time / duration for 96.8 % of 4 222 steps (random duration 36.6 %); non-zero only with a mounted gadget, 100 %. Never set for Buck | validated |
+| H-1734 | `+0x044` = id of the item in hand. 28 ids are tied to one gadget or ability | 27 ids: every owner carries it (3 to 235 player-rounds each); id 101: 39 of 40 | validated for these ids |
+| H-1734 | `+0x044`, `+0x048` and `+0x054` at 0 = no item in hand | False in general: an equipped gadget gives a non-zero word in 82 %. Launchers and gadgets without an item in hand (16 operator and gadget pairs) make 98.9 % of the misses | rejected |
+| H-1735 | `+0x064` = 2 watches a camera or a drone, 0 does not | 2: 98.9 % / 96.2 %; 0: 99.7 % / 98.5 % | validated |
+| H-1736 | `+0x138` = 1: the recorded view is not through his eyes; 0: it is | 1: 97.8 % / 99.9 %. 0: 98.9 % / 84.3 % | 1 validated; 0 probable |
+| H-1737 | `+0x080` = vault: 1 and 2 over an obstacle, 3 up on a ledge. Byte `+0x238` = 1: the other side is at least 1 m lower | 3: 97.5 % of 243; 1 or 2: 92.7 %; `+0x238`: 93.2 % / 97.6 %, 0 outside a vault 100 % | validated; `+0x080` = 0 (no vault) and the difference between 1 and 2 probable |
+| H-1739 | The six u64 at `+0x028` of the weapon block all zero = the weapon is not in hand, except FMG-9, MBZ-19 and XK23 (H-1200 in Y11S1 and Y11S3) | 100 % of 81 389; in hand: 99.82 % not zero. A weapon put away may keep its ids | validated |
+| H-1740 | Weapon `+0x020` f32 = nominal duration of the last reload; 0 = not reloaded yet | 0: 99.97 % / 99.7 % once the reloads in progress are counted | 0 validated; the duration probable |
+| H-1740 | Two durations per model, the large one for an empty magazine; back to 0 when put away | True for 10 models of 43; zero for 9 % of the weapons put away | rejected as a general rule |
+| H-1741 | Weapon `+0x00C` = player `+0x24C` | 100 % of 2.01 M blocks of the weapon in hand | validated, but a copy gives no meaning: H-1704 |
+| H-1741 | It is 0.4 s during the 0.4 s after a shot | 35 models of 58 | rejected |
+| H-1742 | Weapon `+0x01C` = player `+0x290` f32: 0 = no reload was cut short with the magazine out | 99.97 % / 99.95 % | 0 validated; non-zero probable (87.4 % / 73.5 %) |
+| H-1744 | Melee: `+0x120` 5, 6, 7 = strike in progress, `+0x200` = 0 none, `+0x204` = 0 no strike yet this round | Melee holes in the world fall in a strike 421 / 421 (5 s later 8.3 %); `+0x204` = 0: no strike 525 / 525 | validated |
+| H-1745 | `+0x268` and `+0x26C` f32 = 0.133 / 0.700 until the first knife strike of the round, 0.233 / 0.600 after it | 100 % both ways (1.95 M and 456 k blocks) | validated |
+| H-1746 | `+0x030` f32 = requested speed, m/s | Moving: non-zero 99.7 %; never exceeded by 10 % 99.9 %; standing still: 0 in 90.4 % | probable |
+| H-1747 | `+0x098` = gait, loco 0: 0 still, 4 sprint, 2 walk, 3 slow run | 0: 97.2 % / 99.9 %; 4: 99.4 % / 97.2 % | 0 and 4 validated; 2 and 3 probable |
+| H-1747 | `+0x098` = 1 is crawling | Standing 61 %, crouched 27 %, prone 12 % | rejected |
+| H-1748 | `+0x0B4`, loco 0: 0 still, 2 moving | 97.9 % / 99.9 % and 99.9 % / 98.8 % | validated |
+| H-1749 | `+0x188` f32 = slope of the ground in the direction of movement, degrees | Sign 96.8 %; 0 on flat ground 96.9 % / 93.5 % | probable |
+
+Not used: H-1725, H-1738, H-1743.
+
+## H-1750..H-1779: rope, ladder, last hit, down and ability words of the Y11S4 player block (pass y11s4)
+
+**Source: replays.** Same rounds, split and reading as H-1720. A default value ("none", "never") is validated only when it holds both ways in the blind check and when the other case was seen in at least 20 rounds, both sets together.
+
+| ID | Hypothesis | Evidence (blind) | Status |
+|---|---|---|---|
+| H-1750 | Bytes `+0x1F0` and `+0x234` = 1 once the player has deployed a rope this round | 186 / 186, 0 for 584 / 584 others | validated |
+| H-1750 | `+0x088` and `+0x090` f32: not 0 from the first rope on | They come back to 0: 96.2 % and 93.5 % | probable and rejected |
+| H-1751 | `+0x228` f32 = distance (m) between the player and the anchor when the rope was deployed | Within 0.2 m 251 / 251, median 0.009 m (shuffled 37 / 186) | validated |
+| H-1752 | `+0x230` f32 = direction of the anchor at that time, less the quarter turn of the wall, degrees (H-1251) | Within 2 degrees 129 / 130 (shuffled 8 / 130) | validated |
+| H-1753 | `+0x1E4` i32: -1 off the rope after the first one, 0 no rope yet | 99.98 % / 99.69 %; 100 % | validated |
+| H-1753 | `+0x1E4` on a rope compares the player with the anchor (0 and 1 level, 2 lower) | 57 %, 16 %, 88.9 % | rejected |
+| H-1754 | `+0x0B0`: 9 = not on a rope, 1, 3, 4, 13, 14 = on a rope. `+0x024`: 1 head up, 0 head down (or no rope yet), 2 off the rope after the first one | 9: 99.98 % / 99.76 %; the five others 80 021 / 80 021; `+0x024`: 98.98 % for 1, 99.98 % / 99.69 % for 2, head down the same stays as the orientation of the body (45 / 45) | validated |
+| H-1755 | `+0x0A0` = ladder: 0 none yet, 7 on it, 6 left it | 15 ladders in 12 rounds; 0 for the 758 players without a ladder | 0 validated; others probable |
+| H-1756 | `+0x1FC` = 1: the last ladder was left by its top; 0 none, or by its bottom | 13 / 13 and 2 / 2 | validated (34 rounds in all) |
+| H-1757 | `+0x140`: 0 no ladder yet, 6 after one. `+0x144`: 0 no ladder yet | 95 % of the blocks after a ladder, with short returns to 0 at the exit | validated (34 rounds in all) |
+| H-1758 | `+0x028` = type of the last damage: 0 none or a bullet, 2 explosion | 0: 98.5 %, and 100 % when never hit; 2: 89.1 % / 97.6 % | 0 validated; 2 probable |
+| H-1759 | `+0x02C` = weapon class of the last hit (H-702): 0 rifle or none, 1 submachine gun, 3 marksman, 4 handgun, 5 shotgun, 6 machine pistol | 335 / 342 (shuffled 101 / 342) | validated; 2 (one case) and 9 (not a firearm, 91.1 %) probable |
+| H-1760 | `+0x038` = side of the last hit: 0 never hit, 1 front, 2 back, 3 left, 4 right, 5 on the hand shield | 0: 99.69 % / 99.41 %; front 95.5 %, left and right 78 % with a margin of 15 degrees; 5: 10 / 10 on shield bearers | 0 validated; others probable |
+| H-1760 | `+0x038` = 6 whenever the hit is not a bullet | 58.5 %: explosions give a side | rejected |
+| H-1761 | `+0x134` = 5 if and only if the first hit of the round killed the player | 5: 98.5 %; the reverse 67 % | rejected |
+| H-1762 | `+0x208` f32: 1.0 not hit yet, 0.5 already hit, without a hand shield | 99.84 % / 99.77 % and 97.9 % / 100 % | validated |
+| H-1763 | `+0x25C` f32: 1.0 not dead, 0.0 dead | 100 % both ways, 77 rounds | validated |
+| H-1764 | `+0x020` = situation of the player at his last hit: 0 on foot or never hit, 2 on a rope, 3 in a vault, 4 already down. Replaces "death pose" (H-704) | 0: 97.2 %; 4: 87.2 % / 97.5 %; 2: 25 / 25 and 25 / 28; 3: 22 / 22 and 22 / 26 | 0 and 4 validated; 2 and 3 probable |
+| H-1765 | `+0x0A8` and `+0x0C4`: 0 = not down this round (for more than 1.2 s), 3 down and moving, 4 down and still | 0: 100 %; 3: 94 %; 4: 73 % | 0 validated; others probable |
+| H-1766 to H-1769 | Revive: `+0x0CC` = `0xCAE0F1B7` none, `0xC6493518` by hand; `+0x0D0` = 1 has started to revive someone; `+0x0D4` phase of the last revive, `0xDBC4EA24` none yet; `+0x0E0` = 0 has not revived nor been revived | 26 / 26 gestures, 11 revivers and 22 people in a gesture, no exception among the 759 others | "none" validated (26 to 30 rounds in all); others probable |
+| H-1770 | `+0x0BC` = Logic Bomb call of a defender: `Undefined`, `Started` (3.3 s), `Finished` | 20 / 105 defenders facing Dokkaebi, 0 / 665 others | `Undefined` validated; others probable |
+| H-1771 | `+0x288`: `0xC2C7460E` ammunition never changed, 0 main, 1 alternate (Zofia, Capitão) | 734 / 734 other players at the default; 18 player-rounds leave it, always to 1 first | probable |
+| H-1772 | `+0x1A8` = ability charge used (Blackbeard, Oryx), 0 no | 0 for 764 / 764 others; 4 player-rounds not 0 | probable |
+| H-1773 | `+0x058`: byte 0 = Solis uses the device, byte 1 = Solid Snake holds the radar | Set for these two operators only, 100 %; does not follow the gadget in hand of the HUD | operators validated; the meaning rejected for Solid Snake, open for Solis |
+| H-1774 | `+0x0B8` = removal of a Gu needle | No case in the 77 rounds | not tested |
+| H-1775 | Entity `458880641345` = Healing Patch of Doc: at the start of the round it lies on the chest of the ally who wears it. One per ally, none for Skopós | 6 / 6 rounds, nearest player within 0.14 m, the second beyond 1.69 m. Study: 114 / 114 in 30 rounds | probable (few blind rounds) |
+| H-1776 | `+0x084` = action of the E-HEAL Monitor: 1 none, 3 and 7 heal an ally, 2 and 6 heal himself | 1 for the 763 / 763 other players; 7 uses on an ally, 5 with a heal at that time | 1 validated (25 rounds in all); others probable |
+| H-1777 | HUD `DocPatchState`: 3 heal in progress, 1 active, 2 the wearer has just lost health, 0 none | 5 / 5 heals | probable (4 rounds) |
+| H-1778 | Byte `+0x1E1` = 1: the MBZ-19 is in hand | 4 / 4 bearers, 0 for 766 / 766 others. Study: 34 rounds | validated |
+| H-1779 | Other types of damage at `+0x028`: 9 gas, 29 shock drone, 36 fire, 3 fall | 19 / 19, 3 / 3, 25 / 36, 3 cases | probable |
+| H-1779 | `+0x028` = 8: death without a hit | 21 / 21 have a normal kill | rejected |
