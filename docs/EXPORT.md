@@ -185,7 +185,7 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `score_changes.csv` | each change of the game's scoreboard during the round: `t`, `clock`, `player`, `stat` (`score`, `kills`, `deaths`, `assists`, `plants`; for `plants`, `clock` is the value before the timer jumps to the defuser's), `value` (match total), `change` (H-1608, H-1609) |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
 | `technique/objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id` (empty for a weapon charm, see [Privacy](#privacy)), `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
-| `technique/sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, else empty) |
+| `technique/sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, `crouch`, `stand_up`, `lean`, `lean_back` for a change of posture, `hurt` when he loses health; else empty. One row per step or change) |
 | `technique/object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `technique/owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
 | `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire, unit direction `dir_x`, `dir_y`, `dir_z`, `range` (metres from the start to the end), `weapon_id`, `weapon` and `slot` of the weapon, from the loadout of the player who holds it (H-1635) |
@@ -464,6 +464,9 @@ another season they can be wrong, or empty.
   to 92 % of `step_walk_run`, 89 to 96 % of `step_sprint` and 75 to 76 % of
   `step_crouch` come while `posture.csv` gives that gait (19 to 37 % with the same
   test 15 s later).
+  `crouch`, `stand_up`, `lean`, `lean_back` and `hurt` come within 0.3 s of the change
+  in `posture.csv` or `health.csv` in 98 to 99.8 % of the cases (0.3 to 11 % 15 s later).
+  About 4 losses of health out of 10 have no `hurt` sound.
 - The `player` of a shot and the `kind` of an effect are deduced too (see above).
 
 ## Rebuild a round from these files
