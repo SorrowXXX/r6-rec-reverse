@@ -1,0 +1,90 @@
+# The name the game shows for each writing of an object in the sources of the
+# export: the public UID list, the catalogues of this project and the deduced
+# loadout names (H-1641). One name per object in every file, with the game's
+# writing (official operator and weapon pages). A writing not listed is kept.
+writing,name
+44 Mag Semi-Auto,.44 Mag Semi-Auto
+416-C CARBINE,416-C Carbine
+57 USG,5.7 USG
+552 COMMANDO,552 Commando
+556xi,556XI
+ACTIVE DEFENSE,Active Defense System
+AIRJAB LAUNCHER,Airjab Launcher
+ALDA 556,ALDA 5.56
+ARMOR PACK,Armor Pack
+BARBED WIRE,Barbed Wire
+BEARING 9,Bearing 9
+BLACK EYE,Black Eye
+BLACK MIRROR,Black Mirror
+BOSG122,BOSG.12.2
+SHEET CHARGE,Breach Charge
+BREACHING HAMMER,Breaching Hammer
+BREACHING ROUND,Breaching Round
+BREACHING TORCH,Breaching Torch
+BULLETPROOF CAMERA,Bulletproof Camera
+CLAYMORE,Claymore
+CLUSTER CHARGE,Cluster Charge
+COMMANDO 9,Commando 9
+CSRX300,CSRX 300
+DEPLOYABLE SHIELD,Deployable Shield
+DP28,DP27
+ELECTRONICS DETECTOR,Electronics Detector
+EVIL EYE,Evil Eye
+EXOTHERMIC CHARGE,Exothermic Charge
+Dread Mine,F-NATT Dread Mine
+FRAG GRENADE,Frag Grenade
+GARRA HOOK,Garra Hook
+GEMINI REPLICATOR,Gemini Replicator
+GLANCE SMART GLASSES,Glance Smart Glasses
+Gonne-6,GONNE-6
+GRZMOT MINE,Grzmot Mine
+GSh-18,GSH-18
+SECONDARY HARD BREACHER,Hard Breach Charge
+HEL PRESENCE REDUCTION,HEL Presence Reduction
+IMPACT GRENADE,Impact Grenade
+KS79 Lifeline,KS79 LIFELINE
+Kona Station,Kóna Station
+EXTENDABLE SHIELD,Le Roc Shield
+LV EXPLOSIVE LANCE,LV Explosive Lance
+MAG-NET SYSTEM,Mag-NET System
+Mag-NET,Mag-NET System
+MK1 9mm,Mk1 9mm
+MK17 CQB,Mk17 CQB
+NITRO CELL (BANDIT),Nitro Cell
+NITRO CELL (MIRA),Nitro Cell
+NITRO CELL (MOZZIE),Nitro Cell
+NITRO CELL (MUTE),Nitro Cell
+NITRO CELL (PULSE),Nitro Cell
+NITRO CELL (RECRUIT_FBI-SWAT_DEF),Nitro Cell
+NITRO CELL (VALKYRIE),Nitro Cell
+NITRO CELL (WARDEN),Nitro Cell
+P226 MK 25,P226 Mk 25
+PEST LAUNCHER,Pest Launcher
+POF9,POF-9
+PROXIMITY ALARM,Proximity Alarm
+NAV BOOST,Remah Dash
+RTILA ELECTROCLAW,Rtila Electroclaw
+Selma,S.E.L.M.A. Aqua Breacher
+SCORPION EVO 3 A1,Scorpion EVO 3 A1
+SHOCK DRONE,Shock Drone
+KULAKOV,Shumikha Launcher
+SIGNAL DISRUPTOR,Signal Disruptor
+SKELETON KEY,Skeleton Key
+SMOKE GRENADE,Smoke Grenade
+Soliton Radar MK III,Soliton Radar Mk III
+Soliton Radar Mk. III,Soliton Radar Mk III
+SPEAR 308,Spear .308
+SPEC-IO Electro-Sensor,Spec-IO Electro-Sensor
+STIM PISTOL,Stim Pistol
+STUN GRENADE,Stun Grenade
+SUPER SHORTY,Super Shorty
+SUPERNOVA,SuperNova
+Surya Laser Gate,Surya Gate
+TACTICAL CROSSBOW,Tactical Crossbow
+TRAX STINGERS,Trax Stingers
+TYPE-89,Type-89
+UZK50Gi,UZK50GI
+VECTOR 45 ACP,Vector .45 ACP
+Volcan Canister,Volcán Canister
+X-Kairos,X-KAIROS
+YOKAI,Yokai

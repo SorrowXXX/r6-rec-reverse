@@ -15,7 +15,8 @@ var versionSuffix = regexp.MustCompile(` V\d+\b`)
 
 // uidName returns the name of a game object id when the list gives it one of
 // the types asked, cleaned for reading: "InstanceOf-NITRO CELL V2 (MIRA)" gives
-// "NITRO CELL (MIRA)", "i_SCOPE_15x_TA26SR" gives "SCOPE_15x_TA26SR".
+// "NITRO CELL (MIRA)", "i_SCOPE_15x_TA26SR" gives "SCOPE_15x_TA26SR". A name of
+// the list that the game does not show is replaced by the game's (gameNames).
 func uidName(v uint64, types ...string) string {
 	info, ok := format.LookupUID(v)
 	if !ok {
@@ -35,7 +36,11 @@ func uidName(v uint64, types ...string) string {
 		n = strings.TrimPrefix(n, "InstanceOf-")
 	}
 	n = strings.TrimPrefix(n, "i_")
-	return strings.TrimSpace(versionSuffix.ReplaceAllString(n, ""))
+	n = strings.TrimSpace(versionSuffix.ReplaceAllString(n, ""))
+	if g, ok := gameNames[n]; ok {
+		return g // the name the game shows, the same in every file
+	}
+	return n
 }
 
 // contentTypes are the types named in players.csv and objects.csv: the ones

@@ -1,0 +1,79 @@
+# News
+
+- **Not released yet: Y11S4 (Operation Vital Signal).** `recexport` was tested and updated on 208
+  Y11S4 rounds. New table `heals.csv`: one row per heal, with its source, its author
+  and the distance. It reads Doc's new E-HEAL Monitor and the revive by his Healing Patch, and the new Kóna
+  Station effects. Names: MBZ-19, E-HEAL Monitor, the new loadouts, `RankedSoloDuo` match type (probable), and kills
+  made with an ability. Fixed on Y11S4: the moment of death in the player block (hit zones were missing for
+  many wounds), melee blows, ladder, crawling and ability columns.
+- **11 December 2026: recexport v0.2.3.** New tables in each round: combat (`kill_details`, `downs`,
+  `wounds`, `melee`, `clutches`, `score_changes`: hit zone, side and damage class,
+  who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,
+  `technique/weapon_states`: holder, ammunition at the start, rounds fired, fire
+  mode, attachments) and world (`defuser_carriers`, `defuser_actions`, `rappels`,
+  `blasts`, `crossings`, `openings`: an estimate of the size and shape of each
+  opening made in a wall, `technique/collapses`). New columns at the end of
+  `players.csv`, `shots.csv`, `reloads.csv`, `actions.csv`, `holes.csv`, `hits.csv`,
+  `pings.csv` and `impacts.csv`. Changes to existing data: Blackbeard's rifle is his
+  primary weapon and the shields of Blitz, Montagne and Clash are written as primary
+  weapons; one name per weapon, gadget and item in every file, the one the game shows (DP27, Breach Charge, Bearing 9, Volcán Canister…); 17 ability names in
+  `actions.csv`; barricades broken in an update with holes are now `broken` in
+  `object_states.csv`; a round won on time with no action-phase duration in the file
+  is no longer `unknown`; a player missing from the file header gets a deduced
+  operator, team and side; the `type_id` of weapon charms is left empty in
+  `objects.csv`. Skins, finishes and charms are only in `identity.json`. Y11S3
+  replays also get `ladder` and `crawling` in `posture.csv`, and `ability_ammo`,
+  `ability_charge` and `tablet` in `actions.csv`.
+- **11 December 2026: recexport v0.2.2.** `players.csv` names almost the whole
+  loadout: on 357 recent rounds, 99.8 % of the primary weapons, 99.9 % of the
+  secondary weapons, 99.3 % of the abilities and 98.6 % of the secondary gadgets,
+  instead of about 35 to 60 %. The names the public UID list does not give were
+  deduced from replays ([how](EXPORT.md#deduced-loadout-names)). Four new columns
+  at the end of `players.csv` (`*_level`) say where each name comes from. The
+  other files and columns do not change.
+- **11 December 2026: recexport v0.2.1.** `recexport` is about 5 times
+  faster (79 rounds: 22 s → 3 s), with the same files. New option `-no-xlsx` for
+  scripts that only read the CSV and JSON files.
+- **11 December 2026: recexport v0.2.0.** The export is easier to read,
+  and some names change, so a script written for v0.1 needs these changes:
+  - the top of the output folder has tables of every round (`rounds.csv`,
+    `players.csv`, `kills.csv`, `damage.csv`, `trades.csv`), `all-rounds.xlsx` and
+    `README.txt`;
+  - a match folder has the name of its map: `match-01-oregon/round-03/`;
+  - the raw tables of the map and of the objects (`objects`, `object_states`,
+    `owners`, `effects`, `effect_points`, `sounds`, `holes`, `hits`, `panels`,
+    `map_states`) are in the sub-folder `technique/` of each round;
+  - `events.csv`: new columns `clock` and `detail`. `player` is always who acts and
+    `target` always a player: a `death` and a `spotted` player are now in `target`,
+    the phase (`prep`…) and the defuser state (`planted`…) in `detail`;
+  - `impacts.csv`: `player_hit` is now `target`;
+  - `damage.csv` and `trades.csv` get `clock`;
+  - `round.json` starts with `format_version` (`"0.2"`);
+  - the sheets of `round.xlsx` come in order of use: `events`, `players`, `damage`…
+  - new data: bomb site, win condition, scoreboard, attackers' spawn, `spotted`,
+    `player_left`, `objective_located`, `damage.csv`, `trades.csv`, kill distance,
+    place of the plant, bullets fired and hits per player.
+- **9 December 2026**
+  - `recdump` no longer stops on replays from before Y10: when the usual reading
+    fails, it lists the channels of the file and still reads every entity entry
+    (contributed by nezumi0627).
+  - The findings on the older seasons (Y6S1 file, Y8S1 effects, Y9S2 timeline,
+    pre-Y10 entity entries) are now in the register,
+    [data/HYPOTHESES.md](../data/HYPOTHESES.md), H-480 to H-485, as `probable`.
+- **8 December 2026**
+  - `recexport.exe` for Windows: drag your `MatchReplay` folder onto it, nothing
+    to install. See [Export your replays](EXPORT.md).
+  - Each round now also gets a `round.xlsx` file, one sheet per table.
+  - The fixed cameras of the map are exported.
+  - Releases are built by GitHub from the public code and can be checked
+    ([Is it safe?](EXPORT.md#is-it-safe)). Latest:
+    [v0.1.1](https://github.com/SorrowXXX/r6-rec-reverse/releases/latest).
+- **5 December 2026**: 13 pull requests merged, 11 of them from contributors
+  (zaesho, nezumi0627, tutlouise). Y6S1 replays open, Y8S1 and Y9S2 layouts are read,
+  bullet rays come from the weapon, Y11S4 player actions and 49 gadget names are
+  read, and full player trajectories are available. On Y11S1, the part known for
+  sure went from 19.4 % to 22.9 %.
+- **3 December 2026**: the `recexport` command (anonymous JSON and CSV). Everything
+  re-tested on 191 Y11S3 rounds; what a player is doing (item in hand, reload,
+  rope, plant, revive…) is read on Y11S3.
+- **2 December 2026**: the repository is public.

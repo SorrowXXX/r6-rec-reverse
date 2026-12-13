@@ -34,9 +34,10 @@ type testPlayer struct {
 	inHeader bool
 }
 
-func (p testPlayer) pawn() uint64 { return 0xF0000000 + p.account%1000 }
-func (p testPlayer) vm() uint64   { return 0xA1000000 + p.account%1000 }
-func (p testPlayer) life() uint64 { return 0xB2000000 + p.account%1000 }
+func (p testPlayer) pawn() uint64  { return 0xF0000000 + p.account%1000 }
+func (p testPlayer) vm() uint64    { return 0xA1000000 + p.account%1000 }
+func (p testPlayer) life() uint64  { return 0xB2000000 + p.account%1000 }
+func (p testPlayer) stats() uint64 { return 0xB3000000 + p.account%1000 }
 
 var (
 	alpha   = testPlayer{7711223344556601, "ZzAlphaSecret", "0", "3", "ASH", true}
@@ -265,6 +266,23 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		set(0xD3, format.PropIsAttacker, []byte{1}),
 		set(0xD3, format.PropOperatorPortraitSm, u64s(nil, portrait)))
 
+	// Scoreboard at the start of the round (alpha and bravo only), and two site
+	// votes: type 1 is the site of the round.
+	for _, p := range []struct {
+		tp                           testPlayer
+		score, kills, deaths, assist uint32
+	}{{alpha, 100, 1, 0, 2}, {bravo, 50, 0, 1, 0}} {
+		vmOps = append(vmOps, ref(p.tp.vm(), format.PropPlayerStatsVM, p.tp.stats(), 0xA191A518),
+			set(p.tp.stats(), propMatchScore, u32s(nil, p.score)), set(p.tp.stats(), propMatchKills, u32s(nil, p.kills)),
+			set(p.tp.stats(), format.PropMatchDeaths, u32s(nil, p.deaths)), set(p.tp.stats(), propMatchAssists, u32s(nil, p.assist)))
+	}
+	vmOps = append(vmOps,
+		ref(0xE5, 0x895EF590, 0xE6, 0x426A31A4), set(0xE6, propLocationName, []byte("2F Office<br/>2F Bedroom")), set(0xE6, propVotingType, u32s(nil, 2)),
+		ref(0xE7, 0x895EF590, 0xE8, 0x426A31A4), set(0xE8, propLocationName, []byte("1F Bar<br/>1F Gaming Room")), set(0xE8, propVotingType, u32s(nil, 1)),
+		set(0xE9, propLocationName, []byte("EXT Park")), // an attacker spawn, of nobody
+		ref(alpha.vm(), propSpawnLocationVM, 0xEA, 0x69642CED), set(0xEA, propLocationName, []byte("Helipad")),
+		ref(bravo.vm(), propSpawnLocationVM, 0xEB, 0x69642CED), set(0xEB, propLocationName, []byte("")))
+
 	// alpha has 30 rounds and 2 gadgets.
 	vmOps = append(vmOps,
 		ref(alpha.vm(), format.PropPlayerLoadoutVM, 0xC1, 0),
@@ -306,7 +324,11 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		rec.Record{Frame: 306, Data: lifeState(noName, 3)},
 		rec.Record{Frame: 308, Data: lifeHealth(noName, 0, 31)}, // dead 2 frames later: not revived
 		rec.Record{Frame: 310, Data: lifeState(noName, 4)},
-		rec.Record{Frame: 405, Data: feed(1, alpha.name, noName.name, 0)}, // 95 frames late
+		rec.Record{Frame: 320, Data: hud(0, set(alpha.stats(), propMatchScore, u32s(nil, 300)), set(alpha.stats(), propMatchKills, u32s(nil, 3)),
+			set(bravo.stats(), format.PropMatchDeaths, u32s(nil, 2)),
+			set(alpha.vm(), propHasBeenDiscovered, []byte{1}), set(bravo.vm(), propHasLeft, []byte{1}))},
+		rec.Record{Frame: 330, Data: hud(0, set(alpha.vm(), propHasBeenDiscovered, []byte{1}))}, // still spotted: no new event
+		rec.Record{Frame: 405, Data: feed(1, alpha.name, noName.name, 0)},                       // 95 frames late
 		rec.Record{Frame: 500, Data: lifeState(missing, 3)},
 		rec.Record{Frame: 700, Data: lifeHealth(missing, 2, 20)}) // revived
 	// bravo, dead, watches noName and then nobody.
@@ -460,9 +482,19 @@ func exportFixture(t *testing.T) (in, out, stderr string) {
 	return in, out, se.String()
 }
 
+// roundPath is the folder of a round of the n-th match, whatever its map.
+func roundPath(t *testing.T, out string, n int, round string) string {
+	t.Helper()
+	m, err := filepath.Glob(filepath.Join(out, fmt.Sprintf("match-%02d*", n)))
+	if err != nil || len(m) != 1 {
+		t.Fatalf("match %d in %s: %v %v", n, out, m, err)
+	}
+	return filepath.Join(m[0], round)
+}
+
 func TestExportContent(t *testing.T) {
 	_, out, stderr := exportFixture(t)
-	r1 := filepath.Join(out, "match-01", "round-01")
+	r1 := roundPath(t, out, 1, "round-01")
 
 	in := readInfo(t, filepath.Join(r1, "round.json"))
 	if in.Season != "Y11S1" || in.Map != "Oregon" || in.Mode != "Bomb" || in.MatchType != "Ranked" || in.Round != 1 ||
@@ -477,7 +509,8 @@ func TestExportContent(t *testing.T) {
 		t.Errorf("bans = %v", in.Bans)
 	}
 	for k, want := range map[string]string{"round": confirmed, "phases": confirmed, "positions.xyz": confirmed, "bans.side": confirmed,
-		"bans.operator": probable, "t": probable, "events.weapon": probable, "map": probable} {
+		"bans.operator": probable, "t": probable, "events.weapon": probable, "map": probable,
+		"site": probable, "players.scoreboard": probable, "win_condition": deduced} {
 		if in.Confidence[k] != want {
 			t.Errorf("confidence of %s = %q, want %q", k, in.Confidence[k], want)
 		}
@@ -493,29 +526,56 @@ func TestExportContent(t *testing.T) {
 		t.Errorf("match fields: %+v", in)
 	}
 
+	if in.Site == nil || *in.Site != "1F Bar, 1F Gaming Room" {
+		t.Errorf("site = %v", in.Site)
+	}
+	// Defense won after a plant, with no disabled defuser: not a known condition.
+	if in.WinCondition == nil || *in.WinCondition != winUnknown {
+		t.Errorf("win condition = %v", in.WinCondition)
+	}
+
 	loadout := []string{"5000000001", "5000000002", "5000000003", "5000000004", "", "", "", ""} // ids, then names (not in the UID list)
+	noStart := make([]string, len(startHeader))
+	row := func(head []string, board ...string) []string {
+		if board == nil {
+			board = make([]string, 9)
+		}
+		levels := []string{"", "", "", ""} // no name, so no level
+		return append(append(append(append(head, loadout...), board...), levels...), noStart...)
+	}
 	wantPlayers := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
-		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget"},
-		append([]string{"P1", "0", "attack", "ASH", "6000000006"}, loadout...), append([]string{"P2", "1", "defense", "MIRA", "6000000006"}, loadout...),
-		append([]string{"P3", "1", "defense", "DOC", "6000000006"}, loadout...), append([]string{"P4", "", "", "", ""}, loadout...)}
+		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
+		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn",
+		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level",
+		"primary_weapon_magazine", "primary_weapon_loaded", "primary_weapon_reserve",
+		"secondary_weapon_magazine", "secondary_weapon_loaded", "secondary_weapon_reserve",
+		"primary_gadget_count", "primary_gadget_max", "secondary_gadget_count", "secondary_gadget_max",
+		"gadget_weapon_id", "gadget_weapon", "gadget_weapon_level"},
+		row([]string{"P1", "0", "attack", "ASH", "6000000006"}, "300", "3", "0", "2", "200", "2", "0", "0", "Helipad"),
+		row([]string{"P2", "1", "defense", "MIRA", "6000000006"}, "50", "0", "2", "0", "0", "0", "1", "0", ""),
+		row([]string{"P3", "1", "defense", "DOC", "6000000006"}), row([]string{"P4", "", "", "", ""})}
+	copy(wantPlayers[1][len(wantPlayers[1])-len(startHeader):], []string{"30", "30", "90"}) // the first HUD values of P1
 	if got := readCSV(t, filepath.Join(r1, "players.csv")); !reflect.DeepEqual(got, wantPlayers) {
 		t.Errorf("players = %v", got)
 	}
 
-	wantEvents := [][]string{{"t", "type", "player", "target", "weapon", "weapon_id", "headshot", "confidence"},
-		{"0", "phase", "", "prep", "", "", "", confirmed},
-		{"0.4", "phase", "", "action", "", "", "", confirmed},
-		{"0.8", "dbno", "", "P2", "", "", "", confirmed}, // Y11S1 does not say who
-		{"1", "defuser", "", "planted", "", "", "", probable},
-		{"1.2", "death", "P2", "", "", "", "", confirmed},
-		{"1.2", "kill", "P1", "P2", "AK-12", "1366019220", "true", confirmed},
-		{"1.224", "dbno", "", "P3", "", "", "", confirmed},
-		{"1.24", "death", "P3", "", "", "", "", confirmed}, // player without a name
-		{"1.24", "kill", "P1", "P3", "AK-12", "1366019220", "false", confirmed},
-		{"2", "dbno", "", "P4", "", "", "", confirmed},
-		{"2.4", "kill", "P4", "P1", "", "", "false", probable}, // not in the killfeed
-		{"2.8", "revive", "", "P4", "", "", "", probable},
-		{"3.6", "phase", "", "end", "", "", "", confirmed}}
+	wantEvents := [][]string{eventHeader,
+		{"0", "", "phase", "", "", "prep", "", "", "", confirmed},
+		{"0.4", "3:00", "phase", "", "", "action", "", "", "", confirmed},
+		{"0.8", "3:00", "dbno", "", "P2", "", "", "", "", confirmed}, // Y11S1 does not say who
+		{"1", "3:00", "defuser", "", "", "planted", "", "", "", probable},
+		{"1.2", "3:00", "death", "", "P2", "", "", "", "", confirmed},
+		{"1.2", "3:00", "kill", "P1", "P2", "", "AK-12", "1366019220", "true", confirmed},
+		{"1.224", "3:00", "dbno", "", "P3", "", "", "", "", confirmed},
+		{"1.24", "3:00", "death", "", "P3", "", "", "", "", confirmed}, // player without a name
+		{"1.24", "3:00", "kill", "P1", "P3", "", "AK-12", "1366019220", "false", confirmed},
+		{"1.28", "3:00", "spotted", "", "P1", "", "", "", "", probable},
+		{"1.28", "3:00", "player_left", "P2", "", "", "", "", "", probable},
+		{"2", "3:00", "dbno", "", "P4", "", "", "", "", confirmed},
+		{"2.4", "3:00", "kill", "P4", "P1", "", "", "", "false", probable}, // not in the killfeed
+		{"2.8", "3:00", "revive", "", "P4", "", "", "", "", probable},
+		{"3.6", "3:00", "phase", "", "", "end", "", "", "", confirmed}}
+
 	if got := readCSV(t, filepath.Join(r1, "events.csv")); !reflect.DeepEqual(got, wantEvents) {
 		t.Errorf("events:\n got %v\nwant %v", got, wantEvents)
 	}
@@ -528,25 +588,25 @@ func TestExportContent(t *testing.T) {
 		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", ""},
 			{"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
-		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5"}},
-		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1", "H1", ""}},
-		"hits.csv":          {worldHeaders["hits.csv"], {"H1", "2.12", "1", "2", "3", "0", "0", "1", "floor", "false", "", "1", "0", "map", "", ""}},
+		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5", "0", "1", "0", "10", "7000000009", "", ""}},
+		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1", "H1", "", "", "", "0", "1", "0"}},
+		"hits.csv":          {worldHeaders["hits.csv"], {"H1", "2.12", "1", "2", "3", "0", "0", "1", "floor", "false", "", "1", "0", "map", "", "", ""}},
 		"map_states.csv":    {worldHeaders["map_states.csv"], {"2.124", "0", "0", "0", "0", "32768", "MAP1"}},
 		"owners.csv":        {worldHeaders["owners.csv"], {"2.1", "O2", "P1"}, {"2.104", "O2", "P2"}},
 		"panels.csv":        {worldHeaders["panels.csv"], {"MAP1", "0", "0", "0", "0", "1", "0"}},
-		"posture.csv":       {worldHeaders["posture.csv"], {"2.02", "P1", "crouching", "0", "false", "idle", "ground"}},
+		"posture.csv":       {worldHeaders["posture.csv"], {"2.02", "P1", "crouching", "0", "false", "idle", "ground", "", ""}},
 		"actions.csv":       {worldHeaders["actions.csv"]}, // the Y11S1 block has no action decoder
-		"pings.csv":         {worldHeaders["pings.csv"], {"2.08", "P1", "red", "1", "2", "3"}},
-		"impacts.csv":       {worldHeaders["impacts.csv"], {"2.08", "4", "5", "6", "P2"}},
+		"pings.csv":         {worldHeaders["pings.csv"], {"2.08", "P1", "red", "1", "2", "3", "", ""}},
+		"impacts.csv":       {worldHeaders["impacts.csv"], {"2.08", "4", "5", "6", "P2", "0", "", "0", "0", "0", ""}},
 		"effects.csv":       {worldHeaders["effects.csv"], {"2.08", "", "E1", "755139546", "frag", "7", "8", "9", "", ""}},
 		"effect_points.csv": {worldHeaders["effect_points.csv"]},
 		"watching.csv":      {worldHeaders["watching.csv"], {"1.6", "P1", "O2", "", "", ""}, {"2", "P1", "", "", "", ""}},
-		"reloads.csv":       {worldHeaders["reloads.csv"], {"0.52", "0.56", "P1", "primary_weapon"}},
+		"reloads.csv":       {worldHeaders["reloads.csv"], {"0.52", "0.56", "P1", "primary_weapon", "30", "30", "30", "true", "5000000001", ""}},
 		"equipped.csv":      {worldHeaders["equipped.csv"], {"0.48", "P1", "primary_weapon", "2"}},
 		"inventory.csv": {worldHeaders["inventory.csv"], {"0.48", "P1", "primary_weapon", "30", "90", "30"},
 			{"0.48", "P1", "secondary_gadget", "2", "", ""}},
 	} {
-		if got := readCSV(t, filepath.Join(r1, name)); !reflect.DeepEqual(got, want) {
+		if got := readCSV(t, tablePath(r1, strings.TrimSuffix(name, ".csv"))); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n got %v\nwant %v", name, got, want)
 		}
 	}
@@ -572,19 +632,19 @@ func TestExportContent(t *testing.T) {
 	}
 
 	// Labels are stable in a match, a new player gets the next one.
-	got := readCSV(t, filepath.Join(out, "match-01", "round-03", "players.csv"))
+	got := readCSV(t, filepath.Join(roundPath(t, out, 1, "round-03"), "players.csv"))
 	if got[1][0] != "P5" || got[2][0] != "P2" || got[3][0] != "P1" {
 		t.Errorf("round 3 labels = %v", got)
 	}
 	// They start again at P1 in the next match.
-	if got = readCSV(t, filepath.Join(out, "match-02", "round-01", "players.csv")); got[1][0] != "P1" || got[1][3] != "MIRA" {
+	if got = readCSV(t, filepath.Join(roundPath(t, out, 2, "round-01"), "players.csv")); got[1][0] != "P1" || got[1][3] != "MIRA" {
 		t.Errorf("match 2 labels = %v", got)
 	}
 	// The damaged file is reported and skipped.
 	if !strings.Contains(stderr, "SKIPPED "+matchSecret+"-R02.rec") {
 		t.Errorf("no message for the damaged file:\n%s", stderr)
 	}
-	if _, err := os.Stat(filepath.Join(out, "match-01", "round-02")); err == nil {
+	if _, err := os.Stat(roundPath(t, out, 1, "round-02")); err == nil {
 		t.Error("the damaged file has an output folder")
 	}
 }
@@ -626,7 +686,7 @@ func TestObjectKind(t *testing.T) {
 
 func TestOtherSeasonIsNeverConfirmed(t *testing.T) {
 	_, out, _ := exportFixture(t)
-	dir := filepath.Join(out, "match-03", "round-01")
+	dir := roundPath(t, out, 3, "round-01")
 	in := readInfo(t, filepath.Join(dir, "round.json"))
 	if in.Season != "Y11S4" || len(in.Warnings) == 0 || !strings.Contains(in.Warnings[0], "season Y11S4 is not the measured season") {
 		t.Errorf("season %q, warnings %v", in.Season, in.Warnings)
@@ -643,11 +703,11 @@ func TestOtherSeasonIsNeverConfirmed(t *testing.T) {
 		"1 defuser P1 planted":         true,
 	}
 	for _, e := range readCSV(t, filepath.Join(dir, "events.csv"))[1:] {
-		if e[1] == "kill" {
+		if e[2] == "kill" {
 			kills++
 		}
-		delete(want, strings.Join(e[:4], " "))
-		if e[7] != probable {
+		delete(want, strings.Join([]string{e[0], e[2], e[3], e[4] + e[5]}, " "))
+		if e[9] != probable {
 			t.Errorf("event %v", e)
 		}
 	}
@@ -707,7 +767,7 @@ func TestExportHasNoIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 4 * (10 + len(worldHeaders)); files != want {
+	if want := 4*(12+len(worldHeaders)+len(combatTables)) + 7; files != want { // + the tables of all rounds, their workbook and README.txt
 		t.Errorf("%d files written, want %d", files, want)
 	}
 	// Control: the secrets are in the input, so the search above can find them.
@@ -740,7 +800,7 @@ func TestUUIDFileNames(t *testing.T) {
 		t.Fatalf("exit code %d\n%s", code, se.String())
 	}
 	for round, want := range map[string]string{"round-01": "P1", "round-11": "P2"} {
-		dir := filepath.Join(out, "match-01", round)
+		dir := roundPath(t, out, 1, round)
 		if got := readCSV(t, filepath.Join(dir, "players.csv")); got[1][0] != want {
 			t.Errorf("%s: first label %s, want %s", round, got[1][0], want)
 		}
@@ -770,12 +830,16 @@ func TestOtherFileNames(t *testing.T) {
 	if code := run([]string{in, "-o", out}, &so, &se); code != 0 {
 		t.Fatalf("exit code %d\n%s", code, se.String())
 	}
-	for dir, want := range map[string]string{"match-01/round-01": "P1", "match-01/round-02": "P2", "match-02/round-03": "P1"} {
-		if got := readCSV(t, filepath.Join(out, dir, "players.csv")); got[1][0] != want {
+	for _, c := range []struct {
+		match       int
+		round, want string
+	}{{1, "round-01", "P1"}, {1, "round-02", "P2"}, {2, "round-03", "P1"}} {
+		dir, want := roundPath(t, out, c.match, c.round), c.want
+		if got := readCSV(t, filepath.Join(dir, "players.csv")); got[1][0] != want {
 			t.Errorf("%s: first label %s, want %s", dir, got[1][0], want)
 		}
 		for _, f := range []string{"round.json", "events.csv", "players.csv", "positions.csv"} {
-			b, err := os.ReadFile(filepath.Join(out, dir, f))
+			b, err := os.ReadFile(filepath.Join(dir, f))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -829,7 +893,7 @@ func TestWithIdentity(t *testing.T) {
 	if n != 4 {
 		t.Errorf("%d identity files, want 4", n)
 	}
-	raw, err := os.ReadFile(filepath.Join(out, "match-01", "round-01", identityFile))
+	raw, err := os.ReadFile(filepath.Join(roundPath(t, out, 1, "round-01"), identityFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -857,7 +921,7 @@ func TestHzZeroKeepsEveryUpdate(t *testing.T) {
 	if code := run([]string{"-hz", "0", "-o", out, filepath.Join(in, matchSecret, matchSecret+"-R01.rec")}, &so, &se); code != 0 {
 		t.Fatalf("exit code %d\n%s", code, se.String())
 	}
-	if got := len(readCSV(t, filepath.Join(out, "match-01", "round-01", "positions.csv"))); got != 1+101 {
+	if got := len(readCSV(t, filepath.Join(roundPath(t, out, 1, "round-01"), "positions.csv"))); got != 1+101 {
 		t.Errorf("%d lines, want 102", got)
 	}
 }
@@ -938,7 +1002,7 @@ func TestDropModeWritesNextToInput(t *testing.T) {
 		if code := run([]string{in}, &so, &se); code != 0 {
 			t.Fatalf("exit code %d\n%s", code, se.String())
 		}
-		if _, err := os.Stat(filepath.Join(want, "match-01", "round-01", "players.csv")); err != nil {
+		if _, err := os.Stat(filepath.Join(want, "match-01-oregon", "round-01", "players.csv")); err != nil {
 			t.Errorf("no result in %s: %v", want, err)
 		}
 		if !strings.Contains(so.String(), "Result: "+want) {
@@ -991,7 +1055,7 @@ func TestDropModeFallsBackToDocuments(t *testing.T) {
 		t.Fatalf("exit code %d\n%s", code, se.String())
 	}
 	want := filepath.Join(home, "Documents", "MatchReplay-export")
-	if _, err := os.Stat(filepath.Join(want, "match-01", "round-01", "players.csv")); err != nil {
+	if _, err := os.Stat(filepath.Join(want, "match-01-oregon", "round-01", "players.csv")); err != nil {
 		t.Errorf("no result in %s: %v", want, err)
 	}
 }
@@ -1106,17 +1170,22 @@ func readXLSX(t *testing.T, path string) (names []string, sheets [][][]string) {
 
 func TestXLSXHasEveryTable(t *testing.T) {
 	_, out, _ := exportFixture(t)
-	dir := filepath.Join(out, "match-01", "round-01")
+	dir := roundPath(t, out, 1, "round-01")
 	names, sheets := readXLSX(t, filepath.Join(dir, "round.xlsx"))
 	csvs, err := filepath.Glob(filepath.Join(dir, "*.csv"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != len(csvs) || names[0] != "events" || names[1] != "players" || names[2] != "positions" {
+	more, err := filepath.Glob(filepath.Join(dir, technicalDir, "*.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	csvs = append(csvs, more...)
+	if len(names) != len(csvs) || names[0] != "events" || names[1] != "players" || names[2] != "damage" {
 		t.Fatalf("sheets %v for %d CSV files", names, len(csvs))
 	}
 	for i, name := range names {
-		want := readCSV(t, filepath.Join(dir, name+".csv"))
+		want := readCSV(t, tablePath(dir, name))
 		got := sheets[i]
 		if len(got) != len(want) {
 			t.Errorf("%s: %d rows, CSV has %d", name, len(got), len(want))

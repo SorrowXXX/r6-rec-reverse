@@ -2,7 +2,9 @@ package main
 
 import (
 	"archive/zip"
+	"bufio"
 	"fmt"
+	kflate "github.com/klauspost/compress/flate"
 	"io"
 	"os"
 	"regexp"
@@ -60,15 +62,27 @@ func writeXLSX(path string, sheets []sheet) error {
 	if err != nil {
 		return err
 	}
-	if err := encodeXLSX(f, sheets); err != nil {
+	bw := bufio.NewWriterSize(f, 1<<20)
+	if err := encodeXLSX(bw, sheets); err != nil {
+		f.Close()
+		return err
+	}
+	if err := bw.Flush(); err != nil {
 		f.Close()
 		return err
 	}
 	return f.Close()
 }
 
+// xlsxLevel is the compression of the xlsx files: the fast deflate of
+// klauspost/compress, already used to read the replays.
+const xlsxLevel = 3
+
 func encodeXLSX(w io.Writer, sheets []sheet) error {
 	z := zip.NewWriter(w)
+	z.RegisterCompressor(zip.Deflate, func(out io.Writer) (io.WriteCloser, error) {
+		return kflate.NewWriter(out, xlsxLevel)
+	})
 	add := func(name string, write func(io.Writer) error) error {
 		fw, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: zipTime})
 		if err != nil {
@@ -174,21 +188,40 @@ func writeSheet(w io.Writer, rows [][]string) error {
 		b.WriteString("</cols>")
 	}
 	b.WriteString("<sheetData>")
+	if _, err := io.WriteString(w, b.String()); err != nil {
+		return err
+	}
+	b.Reset()
+	// The rows are written through one buffer, without a string per cell.
+	cols := make([]string, ncol)
+	for j := range cols {
+		cols[j] = column(j)
+	}
+	buf := make([]byte, 0, 1<<17)
 	for i, r := range rows {
-		if b.Len() > 1<<20 {
-			if _, err := io.WriteString(w, b.String()); err != nil {
+		if len(buf) > 1<<16 {
+			if _, err := w.Write(buf); err != nil {
 				return err
 			}
-			b.Reset()
+			buf = buf[:0]
 		}
-		fmt.Fprintf(&b, `<row r="%d">`, i+1)
+		buf = append(buf, `<row r="`...)
+		buf = strconv.AppendInt(buf, int64(i+1), 10)
+		buf = append(buf, `">`...)
 		for j, v := range r {
 			if v == "" {
 				continue
 			}
-			ref := column(j) + strconv.Itoa(i+1)
+			buf = append(buf, `<c r="`...)
+			buf = append(buf, cols[j]...)
+			buf = strconv.AppendInt(buf, int64(i+1), 10)
+			buf = append(buf, '"')
 			if i == 0 {
-				fmt.Fprintf(&b, `<c r="%s" t="inlineStr" s="%d"><is><t xml:space="preserve">%s</t></is></c>`, ref, styleHeader, xmlText(v))
+				buf = append(buf, ` t="inlineStr" s="`...)
+				buf = strconv.AppendInt(buf, styleHeader, 10)
+				buf = append(buf, `"><is><t xml:space="preserve">`...)
+				buf = appendXMLText(buf, v)
+				buf = append(buf, `</t></is></c>`...)
 				continue
 			}
 			if isNum, long := cellNumber(v); isNum {
@@ -196,20 +229,31 @@ func writeSheet(w io.Writer, rows [][]string) error {
 				if long {
 					style = styleInt
 				}
-				fmt.Fprintf(&b, `<c r="%s" s="%d"><v>%s</v></c>`, ref, style, v)
+				buf = append(buf, ` s="`...)
+				buf = strconv.AppendInt(buf, int64(style), 10)
+				buf = append(buf, `"><v>`...)
+				buf = append(buf, v...)
+				buf = append(buf, `</v></c>`...)
 				continue
 			}
 			if v == "true" || v == "false" {
-				bit := 0
+				bit := byte('0')
 				if v == "true" {
-					bit = 1
+					bit = '1'
 				}
-				fmt.Fprintf(&b, `<c r="%s" t="b"><v>%d</v></c>`, ref, bit)
+				buf = append(buf, ` t="b"><v>`...)
+				buf = append(buf, bit)
+				buf = append(buf, `</v></c>`...)
 				continue
 			}
-			fmt.Fprintf(&b, `<c r="%s" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, ref, xmlText(v))
+			buf = append(buf, ` t="inlineStr"><is><t xml:space="preserve">`...)
+			buf = appendXMLText(buf, v)
+			buf = append(buf, `</t></is></c>`...)
 		}
-		b.WriteString("</row>")
+		buf = append(buf, `</row>`...)
+	}
+	if _, err := w.Write(buf); err != nil {
+		return err
 	}
 	b.WriteString("</sheetData>")
 	if len(rows) > 0 && ncol > 0 {
@@ -230,6 +274,21 @@ func column(j int) string {
 }
 
 // xmlText escapes s for XML and drops the characters XML 1.0 cannot hold.
+// appendXMLText appends xmlText(s) to b.
+func appendXMLText(b []byte, s string) []byte {
+	clean := true
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c == '&' || c == '<' || c == '>' || c == '"' || c < 0x20 || c >= 0x80 {
+			clean = false
+			break
+		}
+	}
+	if clean {
+		return append(b, s...)
+	}
+	return append(b, xmlText(s)...)
+}
+
 func xmlText(s string) string {
 	var b strings.Builder
 	for _, c := range s {
