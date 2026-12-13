@@ -54,6 +54,9 @@ The numbers: [docs/STATUS.md](docs/STATUS.md).
 
 ## News
 
+- **13 December 2026, v0.3.0**: reads Y11S4 (Operation Vital Signal), new table of
+  heals, and more complete damage totals: explosions, fire and the killing blow now
+  count (55 to 81 % more than in v0.2.3). [What changed](docs/NEWS.md).
 - **11 December 2026, v0.2.3**: hit zones, downs, melee blows, weapons and
   ammunition, defuser carriers, rappels, blasts and openings in walls; the game's
   names everywhere. [What changed](docs/NEWS.md).

@@ -1,15 +1,22 @@
 # News
 
-- **Not released yet: Y11S4 (Operation Vital Signal).** `recexport` was tested and updated on 208
-  Y11S4 rounds. New table `heals.csv`: one row per heal, with its source, its author
-  and the distance. It reads Doc's new E-HEAL Monitor and the revive by his Healing Patch, and the new Kóna
-  Station effects. Names: MBZ-19, E-HEAL Monitor, the new loadouts, `RankedSoloDuo` match type (probable), and kills
-  made with an ability. Fixed on Y11S4: the moment of death in the player block (hit zones were missing for
-  many wounds), melee blows, ladder, crawling and ability columns.
-  For every season: the clock of a plant is now the time left in the action phase (it was
-  the defuser's timer), and a player who leaves no longer gets a false death.
-  Damage totals per player now count every loss of health with a known author and the killing
-  blow, not only the shots with an impact in the file.
+- **13 December 2026: recexport v0.3.0.** Reads Y11S4 (Operation Vital Signal), tested on 208
+  rounds. New table `heals.csv`: one row per heal, with its source, its author and the
+  distance. It reads Doc's new E-HEAL Monitor and the revive by his Healing Patch, and the
+  new Kóna Station effects. Names: MBZ-19, E-HEAL Monitor, the new loadouts,
+  `RankedSoloDuo` match type (probable), and kills made with an ability. Fixed on Y11S4:
+  the moment of death in the player block (hit zones were missing for many wounds), melee
+  blows, ladder, crawling and ability columns. Changes to existing data, for every season:
+  `damage_dealt`, `damage_taken` and `hits` in `players.csv` count every loss of health
+  with a known author and the killing blow, not only the shots with an impact in the file
+  (`damage_dealt` rises by 55 to 81 % on 334 test rounds, so do not compare these totals
+  with an older export); `wounds.csv` gets the missing killing blows and more authors; the
+  clock of a plant is the time left in the action phase (it was the defuser's timer); a
+  player who leaves no longer gets a false death, and a replacement who leaves in turn is
+  seen; a defuser disabled at the very end of the round is no longer missed;
+  `head_down_s` in `rappels.csv` was too low when a player took the rope already head
+  down; `kind` in `technique/sounds.csv` also names the sounds of a player who crouches,
+  stands up, leans, stops leaning or loses health. `format_version` is 0.3.
 - **11 December 2026: recexport v0.2.3.** New tables in each round: combat (`kill_details`, `downs`,
   `wounds`, `melee`, `clutches`, `score_changes`: hit zone, side and damage class,
   who gets the kill on the scoreboard, how each down ends, every melee blow), weapons (`weapons`,
