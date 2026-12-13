@@ -30,6 +30,8 @@ Changes to existing data, for every season:
   round from `player_left` on, also for `clutches`, `downs` (`left`) and the win condition. A replacement who leaves
   in turn is now seen.
 - A defuser disabled at the very end of the round is no longer missed.
+- `rappels.csv`: `head_down_s` was 0 or too low when a player took the rope already head
+  down (28 of 1 449 stays).
 - `health.csv`: more gains have a cause, and `body_swap` is new (Skopós takes her other
   body: not a heal).
 - `format_version` in `round.json` is now 0.3.
