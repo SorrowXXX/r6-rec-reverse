@@ -213,6 +213,15 @@ func plantClock(timers []timerRow, t float64) string {
 	return clockAt(timers, t-0.01)
 }
 
+// eventClock is the clock of a row of events.csv: the timer on screen, except
+// for the plant itself, which keeps the time left in the action phase.
+func eventClock(timers []timerRow, e event) string {
+	if e.kind == "defuser" && e.target == "planted" {
+		return plantClock(timers, e.t)
+	}
+	return clockAt(timers, e.t)
+}
+
 const exportReadme = `Rainbow Six Siege replays exported by recexport
 https://github.com/SorrowXXX/r6-rec-reverse
 Independent fan project, not affiliated with Ubisoft.
@@ -238,7 +247,8 @@ FORMAT
 
 TIME
   "t" is in seconds from the start of the recording of the round.
-  "clock" is the timer shown on screen at that moment.
+  "clock" is the timer shown on screen at that moment. When the defuser is
+  planted the timer jumps to 45 s: the plant itself keeps the time before.
 
 KILLS AND SCOREBOARD
   "kills" in players.csv follows the kill feed. "round_kills" is the game's

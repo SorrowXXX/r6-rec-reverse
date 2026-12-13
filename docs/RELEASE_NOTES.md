@@ -18,8 +18,9 @@ Y11S4 (Operation Vital Signal), tested on 208 rounds ([details](https://github.c
 
 Changes to existing data, for every season:
 
-- `rounds.csv`: `plant_clock` is the time left in the action phase when the defuser is
-  planted. It was the defuser's own timer, so always 0:44 or 0:45.
+- The time of a plant (`plant_clock` in `rounds.csv`, `clock` of the `planted` row in
+  `events.csv` and of `plants` in `score_changes.csv`) is now the time left in the action
+  phase. It was the defuser's own timer, so always 0:44 or 0:45.
 - A player who leaves the match no longer gets a false `death` later. He is out of the
   round from `player_left` on, also for `clutches`, `downs` (`left`) and the win condition.
 - `health.csv`: more gains have a cause, and `body_swap` is new (Skopós takes her other

@@ -609,7 +609,11 @@ func (r *round) writeCombatTables(out map[string][][]string) {
 	{
 		rows := [][]string{{"t", "clock", "player", "stat", "value", "change"}}
 		for _, s := range r.scoreRows {
-			rows = append(rows, []string{num(s.t), clockAt(r.timers, s.t), s.player, s.stat, strconv.FormatInt(s.value, 10), strconv.FormatInt(s.change, 10)})
+			clock := clockAt(r.timers, s.t)
+			if s.stat == "plants" {
+				clock = plantClock(r.timers, s.t)
+			}
+			rows = append(rows, []string{num(s.t), clock, s.player, s.stat, strconv.FormatInt(s.value, 10), strconv.FormatInt(s.change, 10)})
 		}
 		out["score_changes.csv"] = rows
 	}

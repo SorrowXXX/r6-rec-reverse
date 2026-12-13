@@ -1004,7 +1004,7 @@ func writeRound(dir string, r *round, xlsx bool) error {
 	sheets := []sheet{}
 	rows := [][]string{eventHeader}
 	for _, e := range r.events {
-		rows = append(rows, eventRow(e, clockAt(r.timers, e.t)))
+		rows = append(rows, eventRow(e, eventClock(r.timers, e)))
 	}
 	sheets = append(sheets, sheet{"events", rows})
 

@@ -374,6 +374,11 @@ func TestPlantClock(t *testing.T) {
 	if got := plantClock(timers, 149.686); got != "1:15" {
 		t.Errorf("plant clock = %s, want 1:15", got)
 	}
+	for target, want := range map[string]string{"planted": "1:15", "disabled": "0:44"} {
+		if got := eventClock(timers, event{t: 149.7, kind: "defuser", target: target}); got != want {
+			t.Errorf("clock of %s = %s, want %s", target, got, want)
+		}
+	}
 	late := []timerRow{{t: 10, seconds: 12}, {t: 11, seconds: 11}, {t: 11.6, seconds: 44}, {t: 11.65, seconds: 44}}
 	if got := plantClock(late, 11.65); got != "0:11" {
 		t.Errorf("late plant clock = %s, want 0:11", got)
