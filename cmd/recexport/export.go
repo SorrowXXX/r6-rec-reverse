@@ -127,6 +127,7 @@ type round struct {
 	objectRows   []objectRow
 	soundRows    []soundRow
 	damageRows   []damageRow           // deduced, combat.go
+	lossRows     []lossRow             // deduced, wounds.go
 	tradeRows    []tradeRow            // deduced, combat.go
 	woundRows    []woundRow            // wounds.go
 	killRows     []killDetail          // wounds.go
@@ -263,6 +264,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.spawns()
 	b.statusEvents()
 	b.kills()
+	b.dropLeaverDeaths()
 	b.spectating()
 	b.sounds()
 	b.world(hz)
@@ -283,6 +285,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.winCondition()
 	b.trades()
 	b.scoreChanges()
+	b.losses()
 	b.wounds()
 	b.killDetails()
 	b.downEnds()
@@ -1003,7 +1006,7 @@ func writeRound(dir string, r *round, xlsx bool) error {
 	sheets := []sheet{}
 	rows := [][]string{eventHeader}
 	for _, e := range r.events {
-		rows = append(rows, eventRow(e, clockAt(r.timers, e.t)))
+		rows = append(rows, eventRow(e, eventClock(r.timers, e)))
 	}
 	sheets = append(sheets, sheet{"events", rows})
 

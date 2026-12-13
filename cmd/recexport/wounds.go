@@ -130,13 +130,25 @@ type woundRow struct {
 	words              string // new, same, death
 }
 
-// wounds adds a row for each loss of health: where the hit landed and, for the
-// shots, who shot and with what (damage.csv, deduced); for a death, the killer
-// and the weapon of the kill.
-func (b *builder) wounds() {
-	if len(b.hitWords) == 0 {
-		return
-	}
+// lossRow is a loss of health and who caused it. The wounds and the damage
+// totals of players.csv are made from it.
+type lossRow struct {
+	t              float64
+	target, by     string // by: the killer, the shooter of damage.csv, or health.by
+	damage, health int
+	cause          string // health.csv, or "bullet" for a row of damage.csv
+	weapon         string
+	lethal         bool   // the loss that kills
+	kill           *event // its kill, if any
+}
+
+// losses lists every loss of health. The author is, in this order: the killer of
+// the kill feed for the loss that kills, the shooter of damage.csv, then the
+// author health.csv deduces from the cause. What the file writes for a player who
+// left (his health goes to 0, H-1715) and Skopós' change of body (H-1714) are not
+// losses. The game often writes the state dead with the health before the last hit
+// (H-323): what was left is then lost at that time (H-1718).
+func (b *builder) losses() {
 	objName := map[string]string{}
 	for _, o := range b.objectRows {
 		objName[o.label] = o.name
@@ -149,6 +161,7 @@ func (b *builder) wounds() {
 	for _, d := range b.damageRows {
 		shot[key{d.t, d.target}] = d
 	}
+	out, swaps := b.outAt(), b.bodySwaps()
 	rows := append([]healthRow(nil), b.healths...)
 	sort.SliceStable(rows, func(i, j int) bool {
 		if rows[i].label != rows[j].label {
@@ -156,27 +169,60 @@ func (b *builder) wounds() {
 		}
 		return rows[i].t < rows[j].t
 	})
-	last := map[string]int{}
-	for _, h := range rows {
+	last, dead := map[string]int{}, map[string]bool{}
+	for i, h := range rows {
 		prev, seen := last[h.label]
+		if dead[h.label] && h.state == "dead" && prev == 0 {
+			continue // already counted
+		}
+		dies := h.state == "dead" && !dead[h.label]
+		dead[h.label] = h.state == "dead"
+		// The 0 can also come in the next row, just after.
+		if dies && h.health > 0 && !(i+1 < len(rows) && rows[i+1].label == h.label && rows[i+1].health == 0 && rows[i+1].t-h.t <= sameEvent) {
+			h.health = 0
+		}
 		last[h.label] = h.health
 		if !seen || h.health < 0 || prev < 0 || h.health >= prev {
 			continue
 		}
-		w := woundRow{t: h.t, player: h.label, damage: prev - h.health, health: h.health}
+		if t, ok := out[h.label]; ok && h.t > t+sameEvent || near(swaps[h.label], h.t, 0.2) {
+			continue
+		}
+		l := lossRow{t: h.t, target: h.label, by: h.by, damage: prev - h.health, health: h.health, cause: h.cause}
+		if d, ok := shot[key{h.t, h.label}]; ok {
+			l.by, l.cause, l.weapon = d.player, "bullet", objName[d.weapon]
+		}
 		// A kill sets the health to 0, then the state to dead 0.03 to 0.05 s later.
 		k := b.killOf(h.label, h.t)
-		if w.lethal = h.health == 0 && k != nil; w.lethal {
-			hi, how := b.deathHit(h.label, h.t)
-			w.hit, w.words = hitCells(hi, how != ""), how
-			w.by, w.weapon = k.player, k.weapon
-			meleeClass(w.hit, *k)
-		} else {
-			hi, how := b.lossHit(h.label, h.t)
-			w.hit, w.words = hitCells(hi, how != ""), how
-			if d, ok := shot[key{h.t, h.label}]; ok {
-				w.by, w.weapon = d.player, objName[d.weapon]
+		if l.lethal = h.health == 0 && (k != nil || dies); l.lethal && k != nil {
+			l.kill, l.weapon = k, k.weapon
+			if k.player != "" {
+				l.by = k.player
 			}
+		}
+		b.lossRows = append(b.lossRows, l)
+	}
+	sort.SliceStable(b.lossRows, func(i, j int) bool { return b.lossRows[i].t < b.lossRows[j].t })
+	if len(b.lossRows) > 0 {
+		b.info.Confidence["players.damage"] = deduced
+	}
+}
+
+// wounds adds a row for each loss of health: where the hit landed, who caused it
+// and with what.
+func (b *builder) wounds() {
+	if len(b.hitWords) == 0 {
+		return
+	}
+	for _, l := range b.lossRows {
+		w := woundRow{t: l.t, player: l.target, by: l.by, weapon: l.weapon, damage: l.damage, health: l.health, lethal: l.lethal}
+		hi, how := b.lossHit(l.target, l.t)
+		if w.lethal {
+			hi, how = b.deathHit(l.target, l.t)
+		}
+		w.hit, w.words = hitCells(hi, how != ""), how
+		if l.kill != nil {
+			meleeClass(w.hit, *l.kill)
 		}
 		b.woundRows = append(b.woundRows, w)
 	}
@@ -383,7 +429,7 @@ type downRow struct {
 	t              float64
 	player, target string
 	source         string // where the downer comes from: timeline, scoreboard, damage
-	end            string // revived, finished, bled_out, round_end
+	end            string // revived, finished, bled_out, left, round_end
 	tEnd           float64
 	hasEnd         bool
 	finishedBy     string
@@ -394,9 +440,9 @@ type downRow struct {
 }
 
 // downEnds follows each down to its end: a revive, a death (finished, or bled
-// out) or the end of the recording.
+// out), his leaving the match, or the end of the recording.
 func (b *builder) downEnds() {
-	progress := b.dbnoProgress()
+	progress, out := b.dbnoProgress(), b.outAt()
 	credited := map[float64]string{}
 	for _, k := range b.killRows {
 		credited[k.t] = k.credited
@@ -416,6 +462,10 @@ func (b *builder) downEnds() {
 			}
 			if n.kind == "death" && n.player == e.target { // player: who dies
 				d.end, d.tEnd, d.hasEnd = "finished", n.t, true
+				break
+			}
+			if t, ok := out[e.target]; ok && n.kind == "player_left" && n.player == e.target && n.t == t {
+				d.end, d.tEnd, d.hasEnd = "left", n.t, true
 				break
 			}
 			if n.kind == "dbno" && n.target == e.target {
@@ -535,9 +585,10 @@ func (b *builder) clutches() {
 	if alive["0"] == nil || alive["1"] == nil {
 		return
 	}
-	done := map[string]bool{}
+	done, out := map[string]bool{}, b.outAt()
 	for _, e := range b.events {
-		if e.kind != "death" || team[e.player] == "" { // player: who dies
+		// player: who dies, or leaves
+		if t, ok := out[e.player]; !ok || t != e.t || e.kind != "death" && e.kind != "player_left" || team[e.player] == "" {
 			continue
 		}
 		delete(alive[team[e.player]], e.player)
@@ -604,7 +655,11 @@ func (r *round) writeCombatTables(out map[string][][]string) {
 	{
 		rows := [][]string{{"t", "clock", "player", "stat", "value", "change"}}
 		for _, s := range r.scoreRows {
-			rows = append(rows, []string{num(s.t), clockAt(r.timers, s.t), s.player, s.stat, strconv.FormatInt(s.value, 10), strconv.FormatInt(s.change, 10)})
+			clock := clockAt(r.timers, s.t)
+			if s.stat == "plants" {
+				clock = plantClock(r.timers, s.t)
+			}
+			rows = append(rows, []string{num(s.t), clock, s.player, s.stat, strconv.FormatInt(s.value, 10), strconv.FormatInt(s.change, 10)})
 		}
 		out["score_changes.csv"] = rows
 	}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"unicode/utf8"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
@@ -30,8 +31,25 @@ func (b *builder) statusEvents() {
 		hash uint32
 	}
 	state := map[key]bool{}
+	slot := map[uint64]uint64{} // object -> account it shows now
+	gone := map[string]bool{}
 	for i := range b.ops {
 		op := &b.ops[i]
+		// When a player leaves, the game gives his place to another account. This
+		// shows a replacement who leaves in turn: the flag of the place was already
+		// set by the player he replaced (H-1716).
+		if op.IsSet() && op.Hash == format.PropAccountID {
+			now, _ := op.U64()
+			old := slot[op.Obj]
+			slot[op.Obj] = now
+			if p := b.byAccount[old]; op.Tick >= 0 && old != 0 && now != old && p != nil && !gone[p.label] && state[key{op.Obj, propHasLeft}] {
+				if t, ok := b.seconds(op.Tick); ok {
+					gone[p.label] = true
+					b.events = append(b.events, event{t: t, kind: "player_left", player: p.label, confidence: probable})
+				}
+			}
+			continue
+		}
 		kind, ok := kinds[op.Hash]
 		if !ok || !op.IsSet() || len(op.Val) != 1 {
 			continue
@@ -49,12 +67,69 @@ func (b *builder) statusEvents() {
 			continue
 		}
 		if t, ok := b.seconds(op.Tick); ok {
+			gone[p.label] = gone[p.label] || kind == "player_left"
 			b.events = append(b.events, event{t: t, kind: kind, player: p.label, confidence: probable})
 		}
 	}
 	if t, ok := b.objectiveLocated(); ok {
 		b.events = append(b.events, event{t: t, kind: "objective_located", confidence: probable})
 	}
+}
+
+// dropLeaverDeaths removes the death the file writes for a player who already
+// left: his life state is created again later, dead, with no kill, and the
+// scoreboard does not count it (H-1715).
+func (b *builder) dropLeaverDeaths() {
+	left := map[string]float64{}
+	for _, e := range b.events {
+		if t, ok := left[e.player]; e.kind == "player_left" && (!ok || e.t < t) {
+			left[e.player] = e.t
+		}
+	}
+	keep := b.events[:0]
+	for _, e := range b.events {
+		if t, ok := left[e.player]; e.kind == "death" && ok && e.t > t && !b.killedAt(e.player, e.t) {
+			continue
+		}
+		keep = append(keep, e)
+	}
+	b.events = keep
+}
+
+// killedAt tells if a kill of the player comes less than 1 s from t.
+func (b *builder) killedAt(label string, t float64) bool {
+	for _, e := range b.events {
+		if e.kind == "kill" && e.target == label && math.Abs(e.t-t) < 1 {
+			return true
+		}
+	}
+	return false
+}
+
+// outAt gives when each player is out of the round: his death, or the time he
+// left, for a player with no death and no kill after that.
+func (b *builder) outAt() map[string]float64 {
+	out, left := map[string]float64{}, map[string]float64{}
+	for _, e := range b.events {
+		switch e.kind {
+		case "death":
+			if _, ok := out[e.player]; !ok {
+				out[e.player] = e.t
+			}
+		case "player_left":
+			left[e.player] = e.t
+		case "kill":
+			if t, ok := left[e.player]; ok && e.t > t {
+				delete(left, e.player)
+			}
+		}
+	}
+	for l, t := range left {
+		if _, ok := out[l]; !ok {
+			out[l] = t
+		}
+	}
+	return out
 }
 
 // objectiveLocated returns the time the bit "discovered" (0x01 of the global

@@ -232,6 +232,9 @@ func (b *builder) defuserActions(carries []carry) {
 			end = p.T
 		}
 	}
+	if t, ok := b.missedDisable(all, end); ok {
+		b.events = append(b.events, event{t: t, kind: "defuser", target: "disabled", confidence: deduced})
+	}
 	var disabled []float64
 	for _, e := range b.events {
 		if e.kind == "defuser" && e.target == "disabled" {
@@ -275,6 +278,30 @@ func (b *builder) defuserActions(carries []carry) {
 		}
 		b.table("defuser_actions.csv", row)
 	}
+}
+
+// missedDisable finds a disabling that the HUD does not show because the round
+// ends at once: the defuser is planted, no end is written for it, the defense wins,
+// which after a plant needs a disabling, and an attempt stops less than 0.2 s from
+// its end and less than 0.5 s before the end phase (H-1717). The time is the last
+// one the HUD shows for the attempt.
+func (b *builder) missedDisable(all []*attempt, end float64) (float64, bool) {
+	planted := false
+	for _, e := range b.events {
+		if e.kind == "defuser" && (e.target == "disabled" || e.target == "stopped") {
+			return 0, false
+		}
+		planted = planted || e.kind == "defuser" && e.target == "planted"
+	}
+	if !planted || !b.defenseWon() {
+		return 0, false
+	}
+	for _, a := range all {
+		if a.kind == 1 && a.left < 0.2 && a.last <= end && end-a.last < 0.5 {
+			return a.last, true
+		}
+	}
+	return 0, false
 }
 
 // defuserAt is the last position of the defuser in the world at or before t.

@@ -1,9 +1,14 @@
 package main
 
 import (
+	"encoding/binary"
+	"fmt"
 	"reflect"
 	"strconv"
 	"testing"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
 func deducedBuilder() *builder {
@@ -348,6 +353,73 @@ func TestBodySwap(t *testing.T) {
 	b.heals()
 	if b.healths[1].cause != "body_swap" || len(b.healRows) != 0 {
 		t.Errorf("swap: %+v, heals %+v", b.healths[1], b.healRows)
+	}
+}
+
+// A player who leaves gets a dead life state later: not a death. A death with a
+// kill after he came back is kept.
+func TestLeaverDeath(t *testing.T) {
+	b := deducedBuilder()
+	b.events = []event{
+		{t: 35, kind: "player_left", player: "P3"}, {t: 102, kind: "death", player: "P3"},
+		{t: 40, kind: "player_left", player: "P4"}, {t: 90, kind: "kill", player: "P1", target: "P4"}, {t: 90.1, kind: "death", player: "P4"},
+	}
+	b.dropLeaverDeaths()
+	if len(b.events) != 4 {
+		t.Fatalf("events = %+v", b.events)
+	}
+	if got, want := b.outAt(), map[string]float64{"P3": 35, "P4": 90.1}; !reflect.DeepEqual(got, want) {
+		t.Errorf("outAt = %v, want %v", got, want)
+	}
+}
+
+// A replacement takes a place whose flag "left" is already set: when he leaves,
+// only the account of the place changes.
+func TestReplacementLeaves(t *testing.T) {
+	b := combatBuilder()
+	b.byAccount = map[uint64]*player{101: b.players[0], 102: b.players[1]}
+	frames := make([]rec.FrameTime, 100)
+	for i := range frames {
+		frames[i] = rec.FrameTime{Frame: uint32(i), Seconds: float64(i) / 10}
+	}
+	b.r, b.f = &rec.Replay{Container: &rec.Container{LastFrame: 99, FrameTimes: frames}}, &format.File{}
+	account := func(tick int, obj, v uint64) format.Op {
+		return format.Op{Tick: tick, Obj: obj, Code: format.OpSet, Hash: format.PropAccountID, Val: binary.LittleEndian.AppendUint64(nil, v)}
+	}
+	left := func(tick int, obj uint64) format.Op {
+		return format.Op{Tick: tick, Obj: obj, Code: format.OpSet, Hash: propHasLeft, Val: []byte{1}}
+	}
+	b.ops = []format.Op{
+		account(-1, 1, 101), left(-1, 1), account(-1, 2, 102),
+		left(50, 1), account(50, 1, 900), // the replacement leaves
+		left(60, 2), account(60, 2, 901), // a player with no flag yet: one event
+		account(70, 2, 902), // somebody who never played
+	}
+	b.statusEvents()
+	got := ""
+	for _, e := range b.events {
+		got += fmt.Sprint(e.kind, e.player, e.t, " ")
+	}
+	want := fmt.Sprint("player_left", b.players[0].label, 5.0, " ", "player_left", b.players[1].label, 6.0, " ")
+	if got != want {
+		t.Errorf("events = %q, want %q", got, want)
+	}
+}
+
+// The timer on screen goes to the defuser's 45 s when it is planted.
+func TestPlantClock(t *testing.T) {
+	timers := []timerRow{{t: 148.06, seconds: 76}, {t: 149.04, seconds: 75}, {t: 149.69, seconds: 44}, {t: 150.65, seconds: 43}}
+	if got := plantClock(timers, 149.686); got != "1:15" {
+		t.Errorf("plant clock = %s, want 1:15", got)
+	}
+	for target, want := range map[string]string{"planted": "1:15", "disabled": "0:44"} {
+		if got := eventClock(timers, event{t: 149.7, kind: "defuser", target: target}); got != want {
+			t.Errorf("clock of %s = %s, want %s", target, got, want)
+		}
+	}
+	late := []timerRow{{t: 10, seconds: 12}, {t: 11, seconds: 11}, {t: 11.6, seconds: 44}, {t: 11.65, seconds: 44}}
+	if got := plantClock(late, 11.65); got != "0:11" {
+		t.Errorf("late plant clock = %s, want 0:11", got)
 	}
 }
 

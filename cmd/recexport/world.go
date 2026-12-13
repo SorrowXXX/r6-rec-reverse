@@ -162,12 +162,7 @@ func (b *builder) world(hz float64) {
 		}
 	}
 	b.bodyFrames = map[string][]bodyFrame{}
-	deadAt := map[string]float64{}
-	for _, e := range b.events {
-		if e.kind == "death" {
-			deadAt[e.player] = e.t
-		}
-	}
+	deadAt := b.outAt()
 	add := func(name string, row ...string) { b.table(name, row) }
 	// The updates of an object hold the account of the player who placed, threw or
 	// drives it. Its place depends on the components. Without the defuser, it changed

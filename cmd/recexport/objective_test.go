@@ -97,3 +97,32 @@ func TestDefuserActions(t *testing.T) {
 		t.Errorf("defuser_actions.csv =\n%v\nwant\n%v", rows, want)
 	}
 }
+
+// The round can end before the HUD shows that the defuser is disabled.
+func TestMissedDisable(t *testing.T) {
+	attempts := []*attempt{{t: 30, last: 32, kind: 1, left: 5}, {t: 40, last: 46.9, kind: 1, left: 0.046}}
+	planted := event{t: 20, kind: "defuser", target: "planted"}
+	defense, attack := 1, 0
+	for _, c := range []struct {
+		name     string
+		winner   int
+		events   []event
+		attempts []*attempt
+		want     bool
+	}{
+		{"missed", defense, []event{planted}, attempts, true},
+		{"attack won", attack, []event{planted}, attempts, false},
+		{"no plant", defense, nil, attempts, false},
+		{"already there", defense, []event{planted, {t: 46.9, kind: "defuser", target: "disabled"}}, attempts, false},
+		{"stopped far from the end", defense, []event{planted}, attempts[:1], false},
+	} {
+		b := combatBuilder()
+		b.players[2].side, b.players[3].side = "defense", "defense"
+		b.info.WinnerTeam = &c.winner
+		b.events = c.events
+		at, ok := b.missedDisable(c.attempts, 47)
+		if ok != c.want || ok && at != 46.9 {
+			t.Errorf("%s: %v %v", c.name, at, ok)
+		}
+	}
+}

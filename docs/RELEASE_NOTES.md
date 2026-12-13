@@ -2,41 +2,44 @@
 without any player name. Windows: unzip, then drag your `MatchReplay` folder onto
 `recexport.exe`. Instructions: [Export your replays](https://github.com/SorrowXXX/r6-rec-reverse#export-your-replays).
 
-**What is new in v0.2.3**
+**What is new in v0.3.0**
 
-New tables in each round folder ([details](https://github.com/SorrowXXX/r6-rec-reverse/blob/main/docs/EXPORT.md)):
+Y11S4 (Operation Vital Signal), tested on 208 rounds ([details](https://github.com/SorrowXXX/r6-rec-reverse/blob/main/docs/EXPORT.md)):
 
-- Combat: `kill_details` (who gets the kill on the scoreboard, weapon slot),
-  `downs` (who downs, who finishes, revives), `wounds` (hit zone, side and damage
-  class of each hit), `melee` (every melee blow, hit or miss), `clutches`,
-  `score_changes` (dated score gains).
-- Weapons: `weapons` (ammunition at the start, rounds fired, fire rate and mode,
-  attachments) and `technique/weapon_states`.
-- World: `defuser_carriers`, `defuser_actions` (every plant or disable attempt),
-  `rappels`, `blasts`, `crossings` (players going through openings), `openings`
-  (estimated size and shape of each opening in a wall or floor) and
-  `technique/collapses`.
+- New table `heals` in each round folder: one row per heal, with who is healed, by
+  whom, the source (Doc, Kóna Station, Finka, revive), the health before and after and
+  the distance. It reads Doc's new E-HEAL Monitor.
+- `wounds` and `kill_details`: the hit zone, side and damage class are filled for almost
+  every wound. Most were empty on Y11S4, and some were wrong.
+- `melee`, the `ladder` and `crawling` columns of `posture.csv` and the `ability_ammo`,
+  `ability_charge` and `tablet` columns of `actions.csv` now work on Y11S4.
+- Names: MBZ-19, E-HEAL Monitor and the loadouts of the season; kills made with an
+  ability; `RankedSoloDuo` match type (probable).
 
-New columns at the end of `players.csv` (start ammunition), `shots.csv`
-(direction, range, weapon), `reloads.csv` (before, after, magazine), `holes.csv`
-and `hits.csv` (who made each hole), `pings.csv` (target), `impacts.csv` (decal
-type and surface). Y11S3 replays also get `ladder` and `crawling` in
-`posture.csv`, and `ability_ammo`, `ability_charge` and `tablet` in `actions.csv`.
+Changes to existing data, for every season:
 
-Changes to existing data:
+- `damage_dealt`, `damage_taken` and `hits` in `players.csv` were too low: they left out
+  the shots with no impact in the file, explosions, fire, gas, gadgets, and the killing
+  blow when the game does not write it. `damage_dealt` rises by 55 to 81 % on our test
+  rounds. Damage to a teammate or to oneself is not counted as dealt. `wounds.csv` gets
+  the missing killing blows and more authors (`by`); `damage.csv` does not change.
+- The time of a plant (`plant_clock` in `rounds.csv`, `clock` of the `planted` row in
+  `events.csv` and of `plants` in `score_changes.csv`) is now the time left in the action
+  phase. It was the defuser's own timer, so always 0:44 or 0:45.
+- A player who leaves the match no longer gets a false `death` later. He is out of the
+  round from `player_left` on, also for `clutches`, `downs` (`left`) and the win condition. A replacement who leaves
+  in turn is now seen.
+- A defuser disabled at the very end of the round is no longer missed.
+- `rappels.csv`: `head_down_s` was 0 or too low when a player took the rope already head
+  down (28 of 1 449 stays).
+- `health.csv`: more gains have a cause, and `body_swap` is new (Skopós takes her other
+  body: not a heal).
+- `format_version` in `round.json` is now 0.3.
 
-- One name per weapon, gadget and item in every file, the one the game shows
-  (DP27, Breach Charge, Hard Breach Charge, Bearing 9, Volcán Canister…).
-- Blackbeard's rifle is his primary weapon; the shields of Blitz, Montagne and
-  Clash are written as primary weapons.
-- Barricades broken at the same time as holes are made are now `broken`.
-- A round won on time is no longer `unknown` when the file has no action-phase
-  duration.
-- A player missing from the file header gets a deduced operator, team and side.
-- Weapon skins, finishes and charms are only written with `-with-identity`.
-
+Limits on Y11S4: all the test rounds come from one player's recordings and one version
+of the game. Two revives by Doc's Healing Patch were seen, so they are only probable.
 Each new value has a confidence level in `round.json` (`confirmed`, `probable` or
-`deduced`), checked on 357 Y11S3 rounds that were not used to find it.
+`deduced`).
 
 **Checking the files**
 
