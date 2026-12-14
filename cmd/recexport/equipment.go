@@ -462,6 +462,52 @@ func (b *builder) shotCells(w *weaponTrack, uid uint64, who string, ray format.B
 	return append(out, id, name, slot)
 }
 
+// Columns of shots.csv.
+const shotWeaponID, shotWeapon, shotSlot = 13, 14, 15
+
+// rifleGadgets are the gadgets mounted under the main weapon: the game logs their
+// shots on that weapon.
+var rifleGadgets = map[string]bool{"Skeleton Key": true, "Airjab Launcher": true}
+
+// rifleGadgetShots gives the shots of a gadget mounted under the main weapon to
+// the gadget: the count of the gadget falls just after the shot, and the count of
+// the weapon does not (H-1914).
+func (b *builder) rifleGadgetShots() {
+	for _, p := range b.players {
+		if !rifleGadgets[p.loadoutNames[2]] {
+			continue
+		}
+		var shots [][]string
+		for _, r := range b.worldRows["shots.csv"] {
+			if r[1] == p.label && r[shotSlot] == "primary_weapon" {
+				shots = append(shots, r)
+			}
+		}
+		last := -1
+		for _, x := range b.worldRows["inventory.csv"] { // t, player, slot, count
+			if x[1] != p.label || x[2] != "primary_gadget" {
+				continue
+			}
+			n, err := strconv.Atoi(x[3])
+			if err != nil {
+				continue
+			}
+			t := fnum(x[0])
+			for fall := last - n; fall > 0; fall-- {
+				// The last shot before the fall that is still the weapon's.
+				for i := len(shots) - 1; i >= 0; i-- {
+					r := shots[i]
+					if s := fnum(r[0]); s <= t+0.01 && s >= t-shotToCount && r[shotSlot] == "primary_weapon" {
+						r[shotWeaponID], r[shotWeapon], r[shotSlot] = p.loadout[2], p.loadoutNames[2], "primary_gadget"
+						break
+					}
+				}
+			}
+			last = n
+		}
+	}
+}
+
 // abilityItems names item ids of the player block that format.ItemNames does
 // not name (H-1640): each id is used by one operator only, that operator uses
 // no other unnamed id, and the name is the operator's ability. Found on one set

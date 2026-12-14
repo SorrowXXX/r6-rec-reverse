@@ -52,7 +52,9 @@ const (
 	// Objects that are not in play wait at (0, 0, -100) or below. An attached
 	// object has a position relative to what carries it, near (0, 0, 0).
 	reserveZ = -50
-	// The traces of a weapon come every few frames while it fires.
+	// The game writes the trace of a bullet again at every frame, with the same
+	// direction, until the next one (H-1910). The same direction after a longer
+	// silence is another bullet.
 	sameShot = 0.1
 	// The origin of a shot is at the eyes: 1.3 m from the player position
 	// (median), less than 2.2 m in 99.9 % of 14 088 Y11S3 shots.
@@ -83,9 +85,10 @@ type entity struct {
 	quat    [4]float32
 	placed  string
 	word    int
-	lastRay float64
-	row     []string // last state, position included
-	key     string   // state and placed of the last row written
+	lastRay float64    // time of the last trace
+	lastDir [3]float32 // its direction
+	row     []string   // last state, position included
+	key     string     // state and placed of the last row written
 	bin     int
 	pending bool
 	owner   string
@@ -419,14 +422,15 @@ func (b *builder) world(hz float64) {
 		}
 		if e.class == format.ClassWeapon {
 			for _, ray := range format.DecodeBulletRays(r.Payload) {
-				if e.lastRay >= 0 && t-e.lastRay < sameShot {
-					break
-				}
 				o := toVec(ray.Origin)
 				if o[2] < reserveZ {
 					continue // a weapon that is not in play
 				}
-				e.lastRay = t
+				again := e.lastRay >= 0 && ray.Dir == e.lastDir && t-e.lastRay < sameShot
+				e.lastRay, e.lastDir = t, ray.Dir
+				if again {
+					continue
+				}
 				end := o
 				for i := range end {
 					end[i] += float64(ray.DistM) * float64(ray.Dir[i])
@@ -438,6 +442,17 @@ func (b *builder) world(hz float64) {
 					}
 					if d := o.dist(p); d < best {
 						who, best = l, d
+					}
+				}
+				if e.weapon == nil && e.owner != "" {
+					who = e.owner // a Shock Drone, an Evil Eye: the player is elsewhere (H-1919)
+				}
+				if e.weapon != nil && e.weapon.holder != nil && who != "" {
+					// Two players side by side: the one who holds the weapon (H-1919).
+					l := e.weapon.holder.label
+					d, dead := deadAt[l]
+					if p, ok := playerPos[l]; ok && o.dist(p) < shooterRadius && !(dead && t > d+0.3) {
+						who = l
 					}
 				}
 				row := append(append([]string{num(t), who, e.label}, o.cells()...), end.cells()...)

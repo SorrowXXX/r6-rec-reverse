@@ -273,6 +273,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.effects()
 	b.pingsAndImpacts()
 	b.inventory()
+	b.rifleGadgetShots()
 	b.weaponTables()
 	b.objective()
 	b.worldConfidence()
@@ -689,8 +690,13 @@ func (b *builder) lives() {
 			first := !linked[p.account]
 			linked[p.account] = true
 			samples, evs := format.LifeTimeline(b.ops, life, start)
+			samples, evs = b.dropReset(samples, evs)
 			revived += b.revived(p, samples)
-			b.health(p, samples)
+			prep, rest := format.PrepLife(b.ops, life, start), samples
+			if n := len(prep); n > 0 && len(rest) > 0 && prep[n-1].Health == rest[0].Health && prep[n-1].MaxHealth == rest[0].MaxHealth && prep[n-1].State == rest[0].State {
+				rest = rest[1:] // the sample of the action start says nothing new
+			}
+			b.health(p, append(prep, rest...))
 			for _, e := range evs {
 				kind := "dbno"
 				if e.State == format.LifeDead {
@@ -735,6 +741,28 @@ func (b *builder) lives() {
 	if missing > 0 {
 		b.warn("%d players have no life state: their dbno, revive and death events are missing", missing)
 	}
+}
+
+// dropReset removes the death that the game writes for every player when a round is
+// cancelled: the state goes to dead with the health unchanged, then back to alive
+// at the next update (H-1917).
+func (b *builder) dropReset(samples []format.LifeSample, evs []format.LifeEvent) ([]format.LifeSample, []format.LifeEvent) {
+	for i := 1; i < len(samples); i++ {
+		s, prev := samples[i], samples[i-1]
+		if s.State != format.LifeDead || s.Health <= 0 || s.Health != prev.Health {
+			continue
+		}
+		if i+1 < len(samples) && samples[i+1].State == format.LifeAlive && samples[i+1].Health > 0 && b.delay(s.Tick, samples[i+1].Tick) <= sameEvent {
+			keep := evs[:0]
+			for _, e := range evs {
+				if e.State != format.LifeDead || e.Tick != s.Tick {
+					keep = append(keep, e)
+				}
+			}
+			return samples[:i], keep
+		}
+	}
+	return samples, evs
 }
 
 // revived adds the revives of one player: down, then alive again. A player who

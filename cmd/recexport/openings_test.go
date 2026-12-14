@@ -20,11 +20,14 @@ func TestOpeningShapes(t *testing.T) {
 		// bullets only: no opening
 		{hit: "H3", t: 7, n: [2]float64{0, 1}, c: dvec{9, 0, 1}, floor: 0, hasFloor: true,
 			holes: [][]string{hole("7", "9", "1", "Bullet_MidRadius", "1")}},
+		// one blow of Sledge's hammer: a disc of 0.8 m
+		{hit: "H4", t: 8, n: [2]float64{0, 1}, c: dvec{12, 0, 0.8}, floor: 0, hasFloor: true,
+			holes: [][]string{hole("8", "12", "0.8", "SledgeHammer", "1")}},
 	}
 	b.openingShapes(ops)
 	got := b.worldRows["openings.csv"]
-	if len(got) != 3 {
-		t.Fatalf("openings.csv has %d rows, want 3: %v", len(got), got)
+	if len(got) != 4 {
+		t.Fatalf("openings.csv has %d rows, want 4: %v", len(got), got)
 	}
 	if want := []string{"W1", "H1", "4", "4", "0", "0", "0.9", "1", "0", "2.2", "2.2", "3.92", "-0.2", "2", "stand", "2"}; !reflect.DeepEqual(got[0], want) {
 		t.Errorf("charge opening %v, want %v", got[0], want)
@@ -34,5 +37,8 @@ func TestOpeningShapes(t *testing.T) {
 	}
 	if want := []string{"W3", "H3", "7", "7", "9", "0", "1", "1", "0", "0", "0", "0", "", "", "none", "0"}; !reflect.DeepEqual(got[2], want) {
 		t.Errorf("bullet opening %v, want %v", got[2], want)
+	}
+	if got[3][9] != "1.6" || got[3][10] != "1.6" || got[3][14] != "stand" {
+		t.Errorf("hammer opening %v, want 1.6 x 1.6 m, class stand", got[3])
 	}
 }

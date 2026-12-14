@@ -191,6 +191,9 @@ func (b *builder) losses() {
 		l := lossRow{t: h.t, target: h.label, by: h.by, damage: prev - h.health, health: h.health, cause: h.cause}
 		if d, ok := shot[key{h.t, h.label}]; ok {
 			l.by, l.cause, l.weapon = d.player, "bullet", objName[d.weapon]
+			if d.gadget != "" {
+				l.weapon = d.gadget
+			}
 		}
 		// A kill sets the health to 0, then the state to dead 0.03 to 0.05 s later.
 		k := b.killOf(h.label, h.t)
@@ -255,29 +258,17 @@ type scoreRow struct {
 
 // scoreChanges reads each change of the scoreboard during the round.
 func (b *builder) scoreChanges() {
-	account := map[uint64]uint64{}
-	vm := map[uint64]uint64{} // PlayerStatsViewModel -> PlayerViewModel
-	for i := range b.ops {
-		op := &b.ops[i]
-		switch {
-		case op.IsSet() && op.Hash == format.PropAccountID && account[op.Obj] == 0:
-			account[op.Obj], _ = op.U64()
-		case op.IsRef() && op.Hash == format.PropPlayerStatsVM && op.Ref2 != 0 && vm[op.Ref2] == 0:
-			vm[op.Ref2] = op.Obj
-		}
-	}
-	stats := map[uint64]*player{}
-	for s, o := range vm {
-		if p := b.byAccount[account[o]]; p != nil {
-			stats[s] = p
-		}
-	}
+	stats := b.statsOwners()
 	names := map[uint32]string{propMatchScore: "score", propMatchKills: "kills", format.PropMatchDeaths: "deaths", propMatchAssists: "assists", propMatchPlants: "plants"}
 	type key struct {
 		p    *player
 		stat string
 	}
-	last := map[key]int64{}
+	type objStat struct {
+		obj  uint64
+		stat string
+	}
+	last, begun := map[key]int64{}, map[objStat]bool{}
 	for i := range b.ops {
 		op := &b.ops[i]
 		name := names[op.Hash]
@@ -288,6 +279,12 @@ func (b *builder) scoreChanges() {
 		v := int64(int32(binary.LittleEndian.Uint32(op.Val))) // signed: the score can fall below 0
 		k := key{p, name}
 		prev, seen := last[k]
+		if o := (objStat{op.Obj, name}); !begun[o] {
+			begun[o] = true
+			if seen && v == 0 {
+				continue // the player is back in the match: his new object starts at 0 (H-1916)
+			}
+		}
 		last[k] = v
 		if op.Tick < 0 || !seen || v == prev {
 			continue
@@ -320,21 +317,26 @@ func (b *builder) killDetails() {
 	for _, p := range b.players {
 		loadout[p.label] = p.loadoutNames
 	}
-	used := make([]bool, len(b.scoreRows))
-	credit := func(t float64) string {
+	// A change of 2 is two kills at once (H-1915).
+	used := make([]int64, len(b.scoreRows))
+	credit := func(t float64, killer string) string {
 		best := -1
 		for i, s := range b.scoreRows {
-			if s.stat != "kills" || s.change <= 0 || used[i] || math.Abs(s.t-t) > creditWindow {
+			if s.stat != "kills" || used[i] >= s.change || math.Abs(s.t-t) > creditWindow {
 				continue
 			}
-			if best < 0 || math.Abs(s.t-t) < math.Abs(b.scoreRows[best].t-t) {
-				best = i
+			if best >= 0 {
+				d, old := math.Abs(s.t-t), math.Abs(b.scoreRows[best].t-t)
+				if d > old || (d == old && s.player != killer) {
+					continue
+				}
 			}
+			best = i
 		}
 		if best < 0 {
 			return ""
 		}
-		used[best] = true
+		used[best]++
 		return b.scoreRows[best].player
 	}
 	moves := b.movements()
@@ -362,7 +364,7 @@ func (b *builder) killDetails() {
 		if w, ok := format.Weapons[parseID(e.weaponID)]; ok && d.slot == "" && w.Category == "melee" {
 			d.slot = "melee"
 		}
-		d.credited = credit(e.t)
+		d.credited = credit(e.t, e.player)
 		hi, how := b.deathHit(e.target, e.t)
 		d.hit, d.words = hitCells(hi, how != ""), how
 		meleeClass(d.hit, e)

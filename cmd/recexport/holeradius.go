@@ -11,10 +11,12 @@ import "strings"
 // vaulting) at least 90 % inside the discs present then; a hole made later on
 // the same panel must not lie inside earlier discs. Bullets, frame breaks and
 // blows get 0: adding them covers solid wall more than it explains crossings.
+// Sledge's hammer is no such blow (H-1912): after it the bullets that hit the
+// panel stay 0.8 m away from its point, where they were everywhere before.
 var holeRadius = map[string]float64{
 	"bullet": 0, "slug": 0.4, "lmg": 0.4,
 	"shell_low": 0.34, "shell_mid": 0.3, "shell_high": 0.24,
-	"frame": 0, "charge": 1.12, "grenade": 0.94, "vault": 0.58, "blow": 0, "other": 0.4,
+	"frame": 0, "charge": 1.12, "grenade": 0.94, "vault": 0.58, "blow": 0, "hammer": 0.8, "other": 0.4,
 }
 
 // scaled are the families whose radius is multiplied by holes.scale.
@@ -44,7 +46,11 @@ func holeFamily(src string) string {
 	case strings.HasPrefix(src, "FragGrenade"), src == "ImpactGrenade", src == "ContactGrenade",
 		src == "NitroCell", src == "Flash_Explosion", src == "Explosion_Default":
 		return "grenade"
-	case src == "Melee", src == "SkeletonKey", src == "SledgeHammer", strings.Contains(src, "BlowTorch"):
+	case src == "SledgeHammer":
+		return "hammer"
+	case strings.HasPrefix(src, "SkeletonKey"): // Buck's shotgun (H-1912)
+		return "shell_low"
+	case src == "Melee", strings.Contains(src, "BlowTorch"):
 		return "blow"
 	case strings.HasPrefix(src, "Vault"):
 		return "vault"

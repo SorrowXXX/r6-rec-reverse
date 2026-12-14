@@ -37,7 +37,7 @@ func newSummary() *summary {
 			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon"}},
 		kills: [][]string{{"match", "round", "t", "clock", "player", "player_operator", "target", "target_operator",
 			"weapon", "headshot", "confidence", "distance", "player_x", "player_y", "player_z", "target_x", "target_y", "target_z",
-			"player_room", "target_room"}},
+			"player_room", "target_room", "credited_to"}},
 		damage: [][]string{{"match", "round", "t", "clock", "player", "target", "damage", "health", "x", "y", "z"}},
 		trades: [][]string{{"match", "round", "t", "clock", "player", "target", "traded", "delay"}},
 	}
@@ -73,6 +73,11 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		}
 		return &stats{} // a label with no row in players.csv
 	}
+	// Who the scoreboard credits: the downer when someone else finishes (H-1604).
+	credited := map[[2]string]string{}
+	for _, k := range r.killRows {
+		credited[[2]string{num(k.t), k.target}] = k.credited
+	}
 	kills, planted := 0, false
 	for _, e := range r.events {
 		switch e.kind {
@@ -99,7 +104,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 				dist = num(roundTo(a.dist(v), 100))
 			}
 			row = append(append(append(row, dist), pa...), pv...)
-			row = append(row, r.rooms.at(e.player, e.t), r.rooms.at(e.target, e.t))
+			row = append(row, r.rooms.at(e.player, e.t), r.rooms.at(e.target, e.t), credited[[2]string{num(e.t), e.target}])
 			s.kills = append(s.kills, row)
 		case "death":
 			get(e.player).deaths++
@@ -113,7 +118,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 	}
 	for _, d := range r.damageRows {
 		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
-			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.place()...))
 	}
 	// The shot that kills is a hit, also on a downed player with no health left.
 	shotKill := map[[2]string]bool{}
@@ -274,7 +279,8 @@ TIME
 KILLS AND SCOREBOARD
   "kills" in players.csv follows the kill feed. "round_kills" is the game's
   scoreboard: since Y6S3 the game gives the kill of a downed player to the one
-  who downed him, so the two can differ.
+  who downed him, so the two can differ. In kills.csv, "player" is the one who
+  finishes and "credited_to" the one the scoreboard gives the kill to.
 
 EVERY DETAIL
   Each folder match-XX-<map>/round-YY has the full detail of the round:
