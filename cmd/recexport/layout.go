@@ -7,11 +7,11 @@ import (
 	"unicode"
 )
 
-// The layout of the output folder (format 0.3).
+// The layout of the output folder (format 0.4).
 
 // formatVersion is written in round.json. It changes when a file, a column or
 // the meaning of a value changes, so that a script can check it.
-const formatVersion = "0.3"
+const formatVersion = "0.4"
 
 // technicalDir is the sub-folder of a round for the raw tables of the map and
 // of the objects, which most people do not need.

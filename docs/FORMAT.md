@@ -1000,7 +1000,7 @@ against game behaviour; treat them as hints, not contracts.
 | `0xA80080B0` | u8 | 76 146 | 3 294 | Boolean flag — active/inactive state — **probable** |
 | `0xD373835C` | f32 | 68 591 | 942 | Animation lerp 0..1 — **probable**. Pass-1 name: `ProgressRatio` (probable). |
 | `0x54E5D055` | f32 | 69 725 | 138 | Animation lerp 0..1 — **probable**. Pass-1 name: `RefillRatio` (probable). |
-| `0xCA9998AF` | u64 | 27 515 | 1 667 | Sentinel `0xFFFFFFFFFFFFFFFF` — points to SPAWN system. Pass-1 name: `LocationName` (probable). |
+| `0xCA9998AF` | u64 | 27 515 | 1 667 | Sentinel `0xFFFFFFFFFFFFFFFF` — points to SPAWN system. Pass-1 name: `LocationName` (probable). On a `LocationViewModel`, element 0 of the array (op `0x26`) is the name of the room of a player, in Y11S1 and Y11S2 (H-1900, probable). |
 | `0xC13FD73B` | u8 | 25 454 | 4 810 | Boolean flag — visibility / replication-side — **probable**. Pass-1 name: `IsEquipped` (probable). |
 | `0xC1406A0D` | f32 | 22 898 | 3 766 | Values cluster 88..110, sometimes 0 — possibly speed scalar or anim timer. Pass-1 name: `Angle` (probable). |
 | `0x0AD3AA3E` | u64 | 14 317 | 2 850 | Entity ref (parent / owner) — **probable**. Pass-1 name: `UniqueID` (probable). |

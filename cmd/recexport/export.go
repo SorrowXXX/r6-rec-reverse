@@ -104,6 +104,7 @@ type posRow struct {
 	x, y, z    float64
 	hasAim     bool
 	yaw, pitch float64
+	room       string // see rooms.go
 }
 
 type event struct {
@@ -120,6 +121,7 @@ type round struct {
 	info         roundInfo
 	players      []playerRow
 	positions    []posRow
+	rooms        roomLog // room of each player, see rooms.go
 	events       []event
 	healths      []healthRow
 	timers       []timerRow
@@ -274,6 +276,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.weaponTables()
 	b.objective()
 	b.worldConfidence()
+	b.readRooms()
 	b.samples(hz)
 	b.rappels()
 	b.deduce()
@@ -988,6 +991,10 @@ func (b *builder) samples(hz float64) {
 		b.warn("no player position found")
 		return
 	}
+	for i := range b.positions {
+		p := &b.positions[i]
+		p.room = b.rooms.at(p.label, p.t)
+	}
 	b.info.Confidence["positions.xyz"] = b.conf(true)       // H-201, H-202, H-220
 	b.info.Confidence["positions.yaw_pitch"] = b.conf(true) // H-209
 }
@@ -1026,13 +1033,13 @@ func writeRound(dir string, r *round, xlsx bool) error {
 	}
 	sheets = append(sheets, sheet{"players", rows})
 
-	rows = [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch"}}
+	rows = [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch", "room"}}
 	for _, p := range r.positions {
 		yaw, pitch := "", ""
 		if p.hasAim {
 			yaw, pitch = num(p.yaw), num(p.pitch)
 		}
-		rows = append(rows, []string{num(p.t), p.label, num(p.x), num(p.y), num(p.z), yaw, pitch})
+		rows = append(rows, []string{num(p.t), p.label, num(p.x), num(p.y), num(p.z), yaw, pitch, p.room})
 	}
 	sheets = append(sheets, sheet{"positions", rows})
 

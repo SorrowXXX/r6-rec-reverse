@@ -36,7 +36,8 @@ func newSummary() *summary {
 			"kills", "headshots", "deaths", "downs", "bullets_fired", "hits", "damage_dealt", "damage_taken", "trades", "traded",
 			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon"}},
 		kills: [][]string{{"match", "round", "t", "clock", "player", "player_operator", "target", "target_operator",
-			"weapon", "headshot", "confidence", "distance", "player_x", "player_y", "player_z", "target_x", "target_y", "target_z"}},
+			"weapon", "headshot", "confidence", "distance", "player_x", "player_y", "player_z", "target_x", "target_y", "target_z",
+			"player_room", "target_room"}},
 		damage: [][]string{{"match", "round", "t", "clock", "player", "target", "damage", "health", "x", "y", "z"}},
 		trades: [][]string{{"match", "round", "t", "clock", "player", "target", "traded", "delay"}},
 	}
@@ -98,6 +99,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 				dist = num(roundTo(a.dist(v), 100))
 			}
 			row = append(append(append(row, dist), pa...), pv...)
+			row = append(row, r.rooms.at(e.player, e.t), r.rooms.at(e.target, e.t))
 			s.kills = append(s.kills, row)
 		case "death":
 			get(e.player).deaths++
