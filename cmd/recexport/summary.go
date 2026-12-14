@@ -118,7 +118,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 	}
 	for _, d := range r.damageRows {
 		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
-			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.place()...))
 	}
 	// The shot that kills is a hit, also on a downed player with no health left.
 	shotKill := map[[2]string]bool{}

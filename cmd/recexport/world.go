@@ -444,6 +444,17 @@ func (b *builder) world(hz float64) {
 						who, best = l, d
 					}
 				}
+				if e.weapon == nil && e.owner != "" {
+					who = e.owner // a Shock Drone, an Evil Eye: the player is elsewhere (H-1919)
+				}
+				if e.weapon != nil && e.weapon.holder != nil && who != "" {
+					// Two players side by side: the one who holds the weapon (H-1919).
+					l := e.weapon.holder.label
+					d, dead := deadAt[l]
+					if p, ok := playerPos[l]; ok && o.dist(p) < shooterRadius && !(dead && t > d+0.3) {
+						who = l
+					}
+				}
 				row := append(append([]string{num(t), who, e.label}, o.cells()...), end.cells()...)
 				add("shots.csv", append(row, b.shotCells(e.weapon, e.uid, who, ray)...)...)
 			}

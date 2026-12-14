@@ -277,6 +277,19 @@ func (b *builder) defuserActions(carries []carry) {
 			copy(row[6:], p.cells())
 		}
 		b.table("defuser_actions.csv", row)
+		if result == "done" {
+			b.nameDefuser(map[uint32]string{0: "planted", 1: "disabled"}[a.kind], a.player, tEnd)
+		}
+	}
+}
+
+// nameDefuser gives its player to the event of a plant or of a disabling at t, when
+// the timeline does not name him (H-1920).
+func (b *builder) nameDefuser(what, label string, t float64) {
+	for i := range b.events {
+		if e := &b.events[i]; e.kind == "defuser" && e.target == what && e.player == "" && math.Abs(e.t-t) <= sameEvent {
+			e.player = label
+		}
 	}
 }
 
