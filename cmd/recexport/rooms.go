@@ -30,7 +30,7 @@ func (l roomLog) at(label string, t float64) string {
 // readRooms reads the room of each player, as the game names it ("1F Bar", "EXT
 // Garden"). Each change writes LocationName three times: a string id that is always
 // FF, the name as element 0 of an array, and an element 1 that is always 0. Y11S3
-// and Y11S4 replays have no name there.
+// and Y11S4 replays have no name there: deduceRooms gives the rooms of these files.
 func (b *builder) readRooms() {
 	account := map[uint64]uint64{}
 	link := map[uint64]uint64{} // LocationViewModel -> PlayerViewModel
@@ -65,6 +65,5 @@ func (b *builder) readRooms() {
 			}
 		}
 	}
-	b.rooms = nil
-	b.warn("no room names in this file (only Y11S1 and Y11S2 replays are known to have them): the room columns are empty")
+	b.rooms = nil // see deduceRooms
 }

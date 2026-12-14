@@ -2,7 +2,6 @@ package main
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
@@ -46,9 +45,9 @@ func TestReadRooms(t *testing.T) {
 		t.Errorf("confidence %v, warnings %v", b.info.Confidence, b.info.Warnings)
 	}
 
-	// Y11S3 and Y11S4: the objects are there, with no name.
+	// Y11S3 and Y11S4: the objects are there, with no name. See deduceRooms.
 	b = build(name(-1, body, 0, ""))
-	if b.rooms.at("P1", 5) != "" || b.info.Confidence["positions.room"] != "" || !strings.Contains(strings.Join(b.info.Warnings, "\n"), "no room names") {
+	if b.rooms != nil || b.info.Confidence["positions.room"] != "" || len(b.info.Warnings) != 0 {
 		t.Errorf("no name: rooms %v, confidence %v, warnings %v", b.rooms, b.info.Confidence, b.info.Warnings)
 	}
 }

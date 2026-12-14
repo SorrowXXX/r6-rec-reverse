@@ -991,6 +991,9 @@ func (b *builder) samples(hz float64) {
 		b.warn("no player position found")
 		return
 	}
+	if b.rooms == nil {
+		b.deduceRooms()
+	}
 	for i := range b.positions {
 		p := &b.positions[i]
 		p.room = b.rooms.at(p.label, p.t)

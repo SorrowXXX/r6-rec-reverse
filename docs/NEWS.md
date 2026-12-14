@@ -4,7 +4,8 @@
   the same `player` and `target`, and its weapon. They were only a `death` before. A
   suicide, in any season, no longer counts in the `kills` of the summary `players.csv`. New: the room of each player in Y11S1
   and Y11S2, as the game names it (`1F Bar`, `EXT Garden`): `room` in `positions.csv`,
-  `player_room` and `target_room` in `kills.csv`. New in `sounds.csv`: `material`, the
+  `player_room` and `target_room` in `kills.csv`. Y11S3 and Y11S4 files have no room name:
+  there it is deduced from the position, on 10 maps (not on Villa and Outback). New in `sounds.csv`: `material`, the
   floor of a footstep or the surface of an impact, and `weapon_family`, the weapon in hand
   of the player who makes the sound. The export format is now 0.4.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
