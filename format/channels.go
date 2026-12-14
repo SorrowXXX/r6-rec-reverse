@@ -841,12 +841,23 @@ type SoundStop struct {
 	Seq      uint16
 }
 
-// SoundFrame holds list-0 sound start events, list-1 3D sound positions and
-// list-7 sound ends.
+// SoundSwitch is one list-3 record: a Wwise switch set on a sound object
+// (H-504). See SoundMaterial and SoundWeaponFamily for the two named groups.
+// Objects are recycled: a value set with an earlier sound says nothing about a
+// later one (H-1902).
+type SoundSwitch struct {
+	SoundObj uint64
+	Group    uint32
+	Value    uint32
+}
+
+// SoundFrame holds list-0 sound start events, list-1 3D sound positions,
+// list-3 switches and list-7 sound ends.
 type SoundFrame struct {
 	Events    []SoundEvent
 	Positions []SoundPosition
-	Stops     []SoundStop // DecodeSoundChannel only
+	Switches  []SoundSwitch // DecodeSoundChannel only
+	Stops     []SoundStop   // DecodeSoundChannel only
 }
 
 // DecodeSoundChannel decodes list-0 sound starts (including 38-byte Wwise
@@ -952,6 +963,16 @@ func DecodeSoundChannel(b []byte) (SoundFrame, error) {
 		cur += 2
 		if cur+n*remSizes[bit-2] > len(b) {
 			return SoundFrame{}, errShort
+		}
+		if bit == 3 {
+			for i := 0; i < n; i++ {
+				r := b[cur+16*i:]
+				out.Switches = append(out.Switches, SoundSwitch{
+					SoundObj: binary.LittleEndian.Uint64(r),
+					Group:    binary.LittleEndian.Uint32(r[8:]),
+					Value:    binary.LittleEndian.Uint32(r[12:]),
+				})
+			}
 		}
 		if bit == 7 {
 			for i := 0; i < n; i++ {

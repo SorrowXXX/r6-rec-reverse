@@ -4,7 +4,9 @@
   the same `player` and `target`, and its weapon. They were only a `death` before. A
   suicide, in any season, no longer counts in the `kills` of the summary `players.csv`. New: the room of each player in Y11S1
   and Y11S2, as the game names it (`1F Bar`, `EXT Garden`): `room` in `positions.csv`,
-  `player_room` and `target_room` in `kills.csv`. The export format is now 0.4.
+  `player_room` and `target_room` in `kills.csv`. New in `sounds.csv`: `material`, the
+  floor of a footstep or the surface of an impact, and `weapon_family`, the weapon in hand
+  of the player who makes the sound. The export format is now 0.4.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
   is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
   and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure

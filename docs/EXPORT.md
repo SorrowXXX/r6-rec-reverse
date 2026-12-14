@@ -186,7 +186,7 @@ kill is `confirmed` when the kill feed shows the same killer, victim and headsho
 | `score_changes.csv` | each change of the game's scoreboard during the round: `t`, `clock`, `player`, `stat` (`score`, `kills`, `deaths`, `assists`, `plants`; for `plants`, `clock` is the value before the timer jumps to the defuser's), `value` (match total), `change` (H-1608, H-1609) |
 | `spectating.csv` | who a dead player watches: `t`, `player`, `target` (empty = nobody) |
 | `technique/objects.csv` | `t` and `t_end` (empty = still there), `object` (`O1`…, or `CAM1`… for a camera of the map), `type_id` (empty for a weapon charm, see [Privacy](#privacy)), `kind` (see below), `name` (from the catalogues of this project, else from the [public UID list](#names-from-the-public-uid-list) for weapons, gadgets and weapon attachments), `owner` (player it belongs to, the last one if it changed), `width` of a barricade in metres, `follows` and `dropped_by` (deduced, see below) |
-| `technique/sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, `crouch`, `stand_up`, `lean`, `lean_back` for a change of posture, `hurt` when he loses health; else empty. One row per step or change) |
+| `technique/sounds.csv` | `t`, `t_end` (empty = no end in the file), `sound_id` (empty if unknown), `category`, `player` who makes it, `x`, `y`, `z`, `kind` (deduced: `step_walk_run`, `step_sprint`, `step_crouch` for footsteps, `crouch`, `stand_up`, `lean`, `lean_back` for a change of posture, `hurt` when he loses health; else empty. One row per step or change), `material` (the surface, as the game names it: `concrete`, `carpet`, `hardwoodfloor`, `bodyflesh`…: the floor for a footstep, what is hit for an impact, category 10; less sure for the other sounds), `weapon_family` (the weapon in hand of the player who makes the sound: `rifle`, `smg`, `lmg`, `handgun` or `shotgun`; see below). Both are empty when the game does not write them with the sound, which is the case for shots (H-1902) |
 | `technique/object_states.csv` | `t`, `object`, `state`, `placed`, `x`, `y`, `z`, `yaw`. `state`: `world`, `attached` (carried or stuck to something), `reserve` (not in play) or `broken` (barricade removed, or camera of the map destroyed). `placed`: `true` when the object is put down or active. `yaw` is the direction of the width of a wall or barricade |
 | `technique/owners.csv` | `t`, `object`, `player`: one row for the first owner seen and one per change (capture) |
 | `shots.csv` | `t`, `player`, `weapon_object`, start `x`, `y`, `z` and end `end_x`, `end_y`, `end_z` of the line of fire, unit direction `dir_x`, `dir_y`, `dir_z`, `range` (metres from the start to the end), `weapon_id`, `weapon` and `slot` of the weapon, from the loadout of the player who holds it (H-1635) |
@@ -470,6 +470,13 @@ another season they can be wrong, or empty.
   About 4 losses of health out of 10 have no `hurt` sound.
 - The `player` of a shot and the `kind` of an effect are deduced too (see above).
 
+`material` and `weapon_family` of `sounds.csv` are read in the file, not deduced. On 663
+rounds of Y11S1 to Y11S4, the material of a footstep is the expected one in 98 % of the
+cases away from the limit between two floors, and the one of an impact in 92 to 94 %
+(24 to 33 % with another sound). `weapon_family` is the game's own sorting: `lmg` also
+covers marksman rifles such as the SR-25, the C75 Auto is a `rifle`, and the SMG-12 is a
+`handgun` in Y11S1.
+
 ## Rebuild a round from these files
 
 Everything is in metres and seconds, with `z` up, so you can draw a round from scratch.
@@ -555,4 +562,4 @@ map, the score and the operators.
   operator are then empty.
 - Map names are the names of `format/catalogs.go`, for example `BorderY10`.
 - Not exported: the names of the loadout items and sounds, and the shape of holes.
-- 79 rounds give about 119 MB of files, half of it in `sounds.csv`.
+- 79 rounds give about 200 MB of CSV and JSON files, nearly half of it in `sounds.csv`.
