@@ -84,7 +84,7 @@ func (s *scanner) gRecords(c *cur, _ string) {
 		c.o.spans = append(c.o.spans, span{q, body, levelDecoded}) // ref8 + size + archetype (H-001)
 		var key string
 		parsed := false
-		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref), ref: ref}
+		rc := &cur{b: s.b, p: body, e: end, o: c.o, era: s.updEra, cls: s.classOf(ref), ref: ref, listsChecked: listsCheckedCode(s.codeVer), code: s.codeVer}
 		sp := rc.save()
 		switch arch {
 		case archUpdate:
@@ -200,6 +200,7 @@ func (s *scanner) gUpdateECS(c *cur, ref uint64, chain []uint32) {
 		c.bad = true
 		return
 	}
+	c.chain = chain
 	m := byte(c.u8())
 	c.markBack(c.p-1, levelDecoded) // ECS component mask (H-500, 7,517,131/7,517,131 chain-exact)
 	if c.bad {
@@ -468,6 +469,9 @@ func gCamera725AY9S2(c *cur) {
 // the low five bytes of the slots hold one value per camera class (H-475,
 // scored by gCameraSlots). Of the last 13 B, bytes 0..4 and 9..12 are 0.
 func gCameraTail(c *cur) {
+	if c.listsChecked && c.need(72) {
+		markCameraSlotNames(c, c.p)
+	}
 	gCameraSlots(c, 9)
 	c.take(3, levelFramed)
 	c.takeZero(1)
@@ -489,6 +493,54 @@ func gCameraSlots(c *cur, n int) {
 		}
 		c.p += 5
 		c.takeZero(3)
+	}
+}
+
+// Named camera tail slot values (H-1276): view effect asset ids.
+const (
+	camFXHoneyCombSupport  = 0x35C93BE9E2 // FX_GAD_DroneCatcher_HoneyComb_Support_PE
+	camFXHoneyComb         = 0x2B5661C06E // FX_GAD_DroneCatcher_HoneyComb_PE
+	camGFXGlitch           = 0x063B34303C // GFX_Glitch_Transition
+	camGFXValkyrieDigital  = 0x08172E494F // GFX_Valkyrie_Digital_Transition
+	camFXJammerInsideArea  = 0x0144542116 // Jammer InsideArea
+	camFXJammerWarningArea = 0x0144546392 // Jammer WarningArea
+	camFXDeadScreen        = 0x0109361347 // Camera DeadScreen
+)
+
+// markCameraSlotNames marks decoded the camera tail slots 2..8 (u40 at
+// a + 8 x i) that hold one of the values checked on held-out rounds
+// (H-1276): HoneyComb in 2 and 3 (drone), Glitch or Valkyrie transition in
+// 4, Jammer InsideArea, Jammer WarningArea and DeadScreen in 5, 6 and 7
+// (or all three 0 in Y11S3: the spectator camera), DeadScreen or 0 in 8.
+func markCameraSlotNames(c *cur, a int) {
+	slot := func(i int) uint64 {
+		b := c.b[a+8*i:]
+		return uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 | uint64(b[4])<<32
+	}
+	mark := func(i int) { c.o.spans = append(c.o.spans, span{a + 8*i, a + 8*i + 5, levelDecoded}) }
+	if slot(2) == camFXHoneyCombSupport {
+		mark(2)
+	}
+	if slot(3) == camFXHoneyComb {
+		mark(3)
+	}
+	if v := slot(4); v == camGFXGlitch || v == camGFXValkyrieDigital {
+		mark(4)
+	}
+	y11s3 := c.code >= format.CodeY11S3 && c.code < format.CodeY11S4
+	if y11s3 && slot(5) == 0 && slot(6) == 0 && slot(7) == 0 {
+		mark(5)
+		mark(6)
+		mark(7)
+	} else {
+		for i, v := range [3]uint64{camFXJammerInsideArea, camFXJammerWarningArea, camFXDeadScreen} {
+			if slot(5+i) == v {
+				mark(5 + i)
+			}
+		}
+	}
+	if v := slot(8); v == camFXDeadScreen || v == 0 {
+		mark(8)
 	}
 }
 
@@ -1050,6 +1102,7 @@ func gLists(c *cur) {
 		// List key (H-610): Y10S3+ [X u8][u8 0][a u8], Y9S2 [X u8][b u8][u8 0][a u8].
 		// (X, a), and in Y9S2 (X, b), name the list: each key carries one
 		// bone / socket set. The Y9S2 a does not change the set: open.
+		keyAt := -1
 		if c.era == format.UpdateEraY9S2 {
 			c.listKey = listKeyOf(c.cls, c.b[c.p:c.p+4])
 			c.take(2, levelProbable) // X, b
@@ -1057,12 +1110,17 @@ func gLists(c *cur) {
 			c.take(1, levelFramed) // a
 		} else {
 			c.listKey = 0
+			if c.need(3) {
+				keyAt = c.p
+				c.listX, c.listA = int(c.b[c.p]), int(c.b[c.p+2])
+			}
 			c.take(1, levelProbable) // X
 			c.takeZero(1)
 			c.take(1, levelProbable) // a
 		}
 		cnt := c.u8()
 		c.markBack(c.p-1, structLevel) // number of items (H-203)
+		c.listItems = c.listItems[:0]
 		for k := 0; k < cnt && !c.bad; k++ {
 			t := byte(c.u8())
 			h := c.u32()
@@ -1073,15 +1131,193 @@ func gLists(c *cur) {
 			}
 			c.markAt(c.p-5, c.p-4, structLevel) // item type: payload layout (H-204)
 			c.listItem = k
+			c.listItems = append(c.listItems, listItemAt{t, h, c.p})
 			scoreListItem(c, t, h, n, levelProbable)
 		}
 		// Y: frame flag, 0x0101 = items in the pawn's local frame, 0 = world /
 		// parent frame (H-502, H-470).
+		// 0x0101 is checked against the pawn's Transform rotation:
+		// q_world = q_pawn * q_local on the feet items (H-760); the origin of
+		// the local frame stays probable.
 		y := c.u16()
 		if !c.bad {
-			c.markBack(c.p-2, levelIf(y == 0 || y == 0x0101, levelProbable))
+			lv := levelIf(y == 0 || y == 0x0101, levelProbable)
+			if c.listsChecked && (y == 0x0101 || (y == 0 && c.listX == 0 && c.listA == 0)) {
+				lv = levelDecoded
+			}
+			if c.y11s4() && keyAt >= 0 {
+				// Y11S4: the frame flag was checked on the feet (H-1852), and
+				// it is 0 on every other list (H-1865).
+				if c.listX == 0 && c.listA == 0 {
+					lv = levelIf(y == 0 || y == 0x0101, levelDecoded)
+				} else if y == 0 {
+					lv = levelConstant
+				}
+				markFadeWeights(c, c.b[keyAt], c.b[keyAt+2], y)
+				markListConstants(c, y)
+			}
+			c.markBack(c.p-2, lv)
+			if c.listsChecked && keyAt >= 0 {
+				scoreWholeList(c, keyAt, y)
+			}
 		}
 	}
+}
+
+// scoreWholeList marks the words of a Lists L list whose meaning depends on
+// the whole list: its key, its items and its trailer Y (pass entity-4,
+// validated on Y11S1 and Y11S3). keyAt is the offset of the key byte X; the
+// items are in c.listItems.
+func scoreWholeList(c *cur, keyAt, y int) {
+	x, a := c.b[keyAt], c.b[keyAt+2]
+	it := c.listItems
+	// H-1000: a of the hand lists and of the world-frame feet list = 3 when the
+	// pawn is near the recorded point of view, 0 when it is far.
+	if (a == 0 || a == 3) &&
+		((x == 2 && listItemsAre(it, 0x07, boneRightHand, boneLeftHand)) ||
+			(x == 1 && listItemsAre(it, 0x07, boneLeftHand, boneRightHand)) ||
+			(x == 0 && y == 0 && listItemsAre(it, 0x00, boneLeftFoot, boneRightFoot))) {
+		c.markAt(keyAt+2, keyAt+3, levelDecoded)
+	}
+	markFadeWeights(c, x, a, y)
+	// H-1006: the 36 bones Bone036..Bone001 of the placed gadget with the
+	// Kiba chain: XYZ on a ray at 10 deg * (k - 1) in the plane of the
+	// Transform, then u32 0, quaternion = q_Transform * Rz(10 deg * (k - 1) -
+	// 90 deg), weight = linear ramp 0 -> 1 in 1.30 s.
+	if x == 1 && a == 1 && y == 0 && len(it) == len(kibaBones) && chainIs(c.chain, kibaChain) {
+		for k, i := range it {
+			if i.t != 0x00 || i.h != kibaBones[k] {
+				return
+			}
+		}
+		for _, i := range it {
+			c.markAt(i.pay, i.pay+12, levelDecoded)
+			c.constAt(i.pay+12, 0, 0, 0, 0)
+			c.markAt(i.pay+16, i.pay+32, levelDecoded)
+			markUnitWeight(c, i.pay+32)
+		}
+	}
+}
+
+// markFadeWeights marks the weight of the world-frame feet and toes: fade in
+// sin(pi/2 t / 0.30 s) on the key (0, 3) and on the toes (0, 1), fade out
+// 1 - sin(pi/2 t / 0.20 s) on the key (0, 0) (H-1002, H-1003; Y11S4 H-1856).
+func markFadeWeights(c *cur, x, a byte, y int) {
+	if x != 0 || y != 0 {
+		return
+	}
+	for _, i := range c.listItems {
+		if i.t != 0x00 {
+			continue
+		}
+		feet := (a == 3 || a == 0) && (i.h == boneLeftFoot || i.h == boneRightFoot)
+		toes := a == 1 && (i.h == boneLeftToeBase || i.h == boneRightToeBase)
+		if feet || toes {
+			markUnitWeight(c, i.pay+32)
+		}
+	}
+}
+
+// markListConstants gives the constant level to the words of a Y11S4 list that
+// hold one value on every item of the 208 rounds (H-1865). Each one is
+// checked: a word that differs stays probable.
+func markListConstants(c *cur, y int) {
+	if c.bad {
+		return
+	}
+	type key struct {
+		t    byte
+		h    uint32
+		x, a int
+	}
+	is := func(at int, want ...uint32) bool {
+		for k, w := range want {
+			if binary.LittleEndian.Uint32(c.b[at+4*k:]) != w {
+				return false
+			}
+		}
+		return true
+	}
+	for _, i := range c.listItems {
+		switch (key{i.t, i.h, c.listX, c.listA}) {
+		case key{0x0B, socketMGHolster, 0, 1}, key{0x0B, socketMGHolsterSide, 0, 1},
+			key{0x0B, boneLeftFoot, 1, 3}, key{0x0B, boneRightFoot, 1, 3}:
+			if is(i.pay+14, f32One, f32One) {
+				c.relevel(i.pay+14, i.pay+22, levelConstant)
+			}
+		case key{0x0B, socketShoulderButt, 2, 1}:
+			if is(i.pay+14, 0, f32One) {
+				c.relevel(i.pay+14, i.pay+22, levelConstant)
+			}
+		case key{0x00, boneLeftFoot, 0, 0}, key{0x00, boneRightFoot, 0, 0}:
+			if y == 0x0101 && is(i.pay+32, f32One) {
+				c.relevel(i.pay+32, i.pay+36, levelConstant)
+			}
+		case key{0x03, socketMuzzle, 1, 1}:
+			if binary.LittleEndian.Uint16(c.b[i.pay:]) == 1 {
+				c.relevel(i.pay, i.pay+2, levelConstant)
+			}
+			if is(i.pay+14, f32One) {
+				c.relevel(i.pay+14, i.pay+18, levelConstant)
+			}
+		}
+	}
+}
+
+// y11s4 reports whether the file is of Y11S4 or later.
+func (c *cur) y11s4() bool { return c.code >= format.CodeY11S4 }
+
+// listItemsAre reports whether the list holds exactly the items of type t
+// and hashes hs, in that order.
+func listItemsAre(it []listItemAt, t byte, hs ...uint32) bool {
+	if len(it) != len(hs) {
+		return false
+	}
+	for k, i := range it {
+		if i.t != t || i.h != hs[k] {
+			return false
+		}
+	}
+	return true
+}
+
+// markUnitWeight marks decoded the f32 at a when it is in [0, 1].
+func markUnitWeight(c *cur, a int) {
+	if c.bad || a < 0 || a+4 > c.e {
+		return
+	}
+	w := math.Float32frombits(binary.LittleEndian.Uint32(c.b[a:]))
+	if w >= 0 && w <= 1 {
+		c.markAt(a, a+4, levelDecoded)
+	}
+}
+
+// chainIs reports whether chain equals want.
+func chainIs(chain, want []uint32) bool {
+	if len(chain) != len(want) {
+		return false
+	}
+	for i := range chain {
+		if chain[i] != want[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// isGun3rdHeldOffset reports whether the XYZ b (12 B) of the Gun3rd item of
+// the key (2, 2), rounded to 1e-4, is one of the three offsets set by the
+// object held: (0, 0, 0), (0, 0.01, 0), (0, -0.05, 0.03) (H-1004).
+func isGun3rdHeldOffset(b []byte) bool {
+	var r [3]int
+	for i := range r {
+		f := math.Float32frombits(binary.LittleEndian.Uint32(b[4*i:]))
+		if !isFiniteF32(f) || math.Abs(float64(f)) > 1 {
+			return false
+		}
+		r[i] = int(math.Round(float64(f) * 1e4))
+	}
+	return r == [3]int{0, 0, 0} || r == [3]int{0, 100, 0} || r == [3]int{0, -500, 300}
 }
 
 // scoreListItem marks one list item whose [type u8][hash u32] were just read
@@ -1125,7 +1361,18 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 		// SOCKET_ATT_Gun3rd (H-239, H-502). The word after the XYZ is f32
 		// 1.0 and bytes 1..3 of the tail word are FF, as in the other type
 		// 0x04 items (H-610).
-		c.take(12, levelProbable)
+		// On the key (X=2, a=1) the XYZ is the world position of the object
+		// the pawn interacts with (H-761); elsewhere it is open.
+		// On the key (X=2, a=2) it is a fixed offset set by the object held,
+		// decoded for its three values (H-1004).
+		gun3rdLevel := levelProbable
+		if c.listsChecked && c.listX == 2 && c.listA == 1 {
+			gun3rdLevel = levelDecoded
+		}
+		if c.listsChecked && c.listX == 2 && c.listA == 2 && c.p+12 <= c.e && isGun3rdHeldOffset(c.b[c.p:c.p+12]) {
+			gun3rdLevel = levelDecoded
+		}
+		c.take(12, gun3rdLevel)
 		c.takeConstU32(f32One)
 		c.take(16, levelDecoded)
 		scoreListTail(c, h)
@@ -1385,6 +1632,13 @@ func scorePBlock(c *cur, h uint32, l int) {
 		for _, f := range playerBlockFields {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level})
 		}
+		markValueFields(c, start, 0x064, playerBlockValueFields)
+		// Bytes 1..3 of the H-1252 words never change in Y11S1 (79 rounds).
+		c.constAt(start+0x1ED, 0x9D, 0x3A, 0xAF)
+		c.constAt(start+0x211, 0xFF, 0xFF, 0xFF)
+		if loco := binary.LittleEndian.Uint32(c.b[start+0x064:]); loco != 6 && loco != 12 {
+			c.o.spans = append(c.o.spans, span{start + 0x0D4, start + 0x0D8, levelDecoded}) // aim pitch, except dead / rappel (H-720)
+		}
 	}
 	if !c.bad && h == playerBlockHashY11S4 && sz == 722 && hasTwoSub && n1 == 698 && n2 == 16 {
 		for _, f := range playerBlockFieldsY11S4 {
@@ -1395,6 +1649,13 @@ func scorePBlock(c *cur, h uint32, l int) {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, f.Level})
 		}
 		// Note: +0x2C2..+0x2D2 (16 B) is all-zero in every sampled season -> stays levelFramed.
+		markValueFields(c, start, 0x060, playerBlockValueFieldsY11S4)
+		markValueFields(c, start, 0x060, playerBlockBytesY11S4)
+		// The other bytes of three of these words never change (208 rounds).
+		c.constAt(start+0x1F1, 0, 0, 0)
+		c.constAt(start+0x235, 0, 0, 0)
+		c.constAt(start+0x1E0, 0)
+		c.constAt(start+0x1E2, 0, 0)
 	} else if !c.bad && h == playerBlockHashY11S3 && sz == 718 && hasTwoSub && n1 == 694 && n2 == 16 {
 		for _, f := range playerBlockFieldsY11S3 {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + 4, f.Level}) // H-401
@@ -1403,8 +1664,10 @@ func scorePBlock(c *cur, h uint32, l int) {
 			span{start + 88, start + 89, levelProbable},   // shield in hand (H-435)
 			span{start + 520, start + 521, levelProbable}, // has been on rappel (H-429)
 			span{start + 532, start + 533, levelProbable}) // same
-		if binary.LittleEndian.Uint32(c.b[start+60:]) == 0 {
-			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, only when loco = 0 (H-401)
+		markValueFields(c, start, 60, playerBlockValueFieldsY11S3)
+		markY11S3Pass6(c, start)
+		if loco := binary.LittleEndian.Uint32(c.b[start+60:]); loco != 6 && loco != 12 {
+			c.o.spans = append(c.o.spans, span{start + 220, start + 224, levelDecoded}) // aim pitch, except dead / rappel (H-401, H-720)
 		}
 	} else if !c.bad && h == format.PlayerBlockHashY10S3 && sz == 701 && hasTwoSub && n1 == 677 && n2 == 16 {
 		for _, f := range playerBlockFieldsY10S3 {
@@ -1444,19 +1707,70 @@ func scorePBlock(c *cur, h uint32, l int) {
 	}
 	if !c.bad && h == weaponBlockHash && sz == 72 && hasTwoSub && n1 == 16 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
-			span{start + 4, start + 12, levelProbable},  // state + duration
-			span{start + 24, start + 72, levelProbable}, // 6 x u64 clip UIDs
+			span{start + 4, start + 12, levelProbable},  // state + duration (H-741)
+			span{start + 24, start + 72, levelProbable}, // 6 x u64 ids, held weapon only (H-747)
 		)
+		markValueFields(c, start, -1, []valueField{{Off: 4, Vals: weaponStateDecoded, Name: "weapon state (H-740)"}})
+		markWeaponTuple(c, start+24) // H-860
+		if c.listsChecked {
+			if weaponNominalState(binary.LittleEndian.Uint32(c.b[start+4:])) {
+				c.o.spans = append(c.o.spans, span{start + 8, start + 12, levelDecoded}) // nominal state duration (H-1201)
+			}
+			markStowedWeapon(c, start+24, weaponClipless) // H-1200
+		}
 	}
 	if !c.bad && h == weaponBlockHashY11S4 && sz == 88 && hasTwoSub && n1 == 32 && n2 == 48 {
 		c.o.spans = append(c.o.spans,
 			span{start + 4, start + 8, levelDecoded},    // weapon state (0 idle, 4<->5 fire 99.95%)
-			span{start + 12, start + 16, levelProbable}, // state duration (r=0.970)
-			span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
-			span{start + 28, start + 32, levelProbable}, // sparse +0x1C duration param
-			span{start + 32, start + 36, levelProbable}, // retained reload duration (s)
 			span{start + 40, start + 88, levelProbable}, // 6 x u64 animation clip UIDs (84.99% catalog)
 		)
+		y11s3 := c.code >= format.CodeY11S3 && c.code < format.CodeY11S4
+		if !y11s3 {
+			c.o.spans = append(c.o.spans,
+				span{start + 24, start + 28, levelDecoded},  // normalized progress (bit-exact w/ Player +0x280 99.98%)
+				span{start + 28, start + 32, levelProbable}, // reload cut short with the magazine out (H-1742)
+				span{start + 32, start + 36, levelProbable}, // nominal duration of the last reload, s (H-1740)
+			)
+			if c.code >= format.CodeY11S4 {
+				if binary.LittleEndian.Uint32(c.b[start+28:]) == 0 {
+					c.o.spans = append(c.o.spans, span{start + 28, start + 32, levelDecoded}) // none (H-1742)
+				}
+				if binary.LittleEndian.Uint32(c.b[start+32:]) == 0 {
+					c.o.spans = append(c.o.spans, span{start + 32, start + 36, levelDecoded}) // not reloaded (H-1740)
+				}
+				markStowedWeapon(c, start+40, weaponCliplessY11S4) // H-1739
+			}
+		}
+		markWeaponTuple(c, start+40) // H-860
+		if y11s3 {
+			// +0x018 only copies the player progress word (H-1360), so it
+			// has no truth of its own: probable. +0x01C is the retained
+			// reload duration, 0 when there is none (H-1340, H-1341);
+			// +0x020 is left framed (non-zero on 0.3 to 0.6 % of the blocks).
+			c.o.spans = append(c.o.spans, span{start + 24, start + 28, levelProbable})
+			if binary.LittleEndian.Uint32(c.b[start+28:]) == 0 {
+				c.o.spans = append(c.o.spans, span{start + 28, start + 32, levelDecoded})
+			} else {
+				c.o.spans = append(c.o.spans, span{start + 28, start + 32, levelProbable})
+			}
+			// +0x008, +0x00C and +0x010 are 0 on every Y11S3 block; the
+			// state duration is at +0x014 (H-1201, H-1202).
+			c.constAt(start+8, 0, 0, 0, 0)
+			c.constAt(start+12, 0, 0, 0, 0)
+			c.constAt(start+16, 0, 0, 0, 0)
+			if weaponNominalState(binary.LittleEndian.Uint32(c.b[start+4:])) {
+				c.o.spans = append(c.o.spans, span{start + 20, start + 24, levelDecoded}) // nominal state duration (H-1201)
+			}
+			markStowedWeapon(c, start+40, weaponCliplessY11S3) // H-1200
+		} else {
+			// Y11S4: nominal duration of the state in progress (H-1857).
+			nominal := c.y11s4() && weaponNominalState(binary.LittleEndian.Uint32(c.b[start+4:]))
+			lv := levelProbable
+			if nominal {
+				lv = levelDecoded
+			}
+			c.o.spans = append(c.o.spans, span{start + 12, start + 16, lv})
+		}
 	}
 	if !c.bad && h == 0xF288B395 && sz == 24 && hasTwoSub && n1 == 8 && n2 == 8 {
 		c.o.spans = append(c.o.spans,
@@ -1563,7 +1877,13 @@ func gPacketProps(c *cur) {
 				return
 			}
 			if h == cameraItemHash {
-				c.take(4, levelProbable) // aim pitch angular velocity (-d(pitch)/dt, Pass B r=-0.8113)
+				// Aim pitch rate -(pitch(n) - pitch(n-1)) / frame time, deg/s,
+				// whole word (-0.0 = aim still): decoded where checked (H-1020).
+				if c.listsChecked {
+					c.take(4, levelDecoded)
+				} else {
+					c.take(4, levelProbable)
+				}
 			} else {
 				c.take(4, levelFramed)
 			}
@@ -1674,6 +1994,16 @@ func gPolyline(c *cur) {
 		if w == 3 {
 			c.take(12, levelDecoded) // operator harness vertex (Pass B validated)
 			c.take(4, levelDecoded)
+		} else if c.listsChecked && (w == 0 || w == 1) {
+			// w = 1: top point of the rope above the pawn (H-1021); w = 0:
+			// anchor at the start of the rappel (H-1022).
+			c.take(16, levelDecoded)
+		} else if c.y11s4() && w == 0 {
+			c.take(16, levelDecoded) // anchor at the start of the rappel (H-1864)
+		} else if (c.listsChecked || c.y11s4()) && (w == 2 || w == 4) {
+			// End of the rappel (H-1022, H-1864): the XYZ is 0 on every such vertex.
+			c.takeZero(12)
+			c.take(4, levelDecoded)
 		} else if w == 0 || w == 1 || w == 2 || w == 4 {
 			c.take(12, levelProbable)
 			c.take(4, levelProbable)
@@ -1704,6 +2034,14 @@ func gPlayerD(c *cur, mode playerDMode) {
 	listBit, speedBit, historyBit := 19, 20, -1
 	stanceBit, leanBit, dmgBit := 15, 16, 10
 	aimCopyBit := -1
+	// Pass entity-4 (H-1023, H-1024): hit timer and hit amplitude bits.
+	timerBit, ampBit := -1, -1
+	p4 := pass4DMode(c.code, mode)
+	if p4 && mode == playerModeY11S1 {
+		timerBit, ampBit = 8, 7
+	} else if p4 {
+		timerBit, ampBit = 7, 6
+	}
 	switch mode {
 	case playerModeY10S3, playerModeY9S2:
 		ly := format.PlayerDY10S3
@@ -1748,6 +2086,10 @@ func gPlayerD(c *cur, mode playerDMode) {
 			gHistoryList(c, 4)
 		case 5:
 			c.take(8, levelProbable) // observed entity ref (389/396 = 98.23% Controller match)
+		case timerBit:
+			c.take(4, levelDecoded) // 2.5 - seconds since the last damage taken, floor 0 (H-1023)
+		case ampBit:
+			c.take(4, levelDecoded) // 0.25 * 0.99^(240 t) since the last damage taken (H-1024)
 		case dmgBit:
 			c.take(4, levelProbable) // health ratio f32 (exact int(f0*MaxHP) 1,688/1,688)
 			c.take(20, levelFramed)
@@ -1780,8 +2122,13 @@ func gPlayerD(c *cur, mode playerDMode) {
 				c.bad = true
 				return
 			}
-			c.take(4, levelProbable) // 0xA644FE30 gp_f_characterspeed
-			c.take(4, levelProbable)
+			if p4 {
+				c.take(4, levelConstant) // 0xA644FE30 on every value (H-1025)
+				c.take(4, levelDecoded)  // 3D pawn speed over one frame, m/s (H-1025)
+			} else {
+				c.take(4, levelProbable) // 0xA644FE30 gp_f_characterspeed
+				c.take(4, levelProbable)
+			}
 		default:
 			c.take(szMap[bit], levelFramed)
 		}
@@ -1907,8 +2254,22 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 			if c.need(6) && c.b[c.p] == 0 && c.b[c.p+1] <= 1 {
 				fv := math.Float32frombits(binary.LittleEndian.Uint32(c.b[c.p+2:]))
 				if !math.IsNaN(float64(fv)) && fv >= 0 && fv <= 1 {
-					c.takeZero(1)            // u8 0: required above (H-441)
-					c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
+					c.takeZero(1) // u8 0: required above (H-441)
+					if c.listsChecked {
+						c.take(1, levelDecoded)  // 1 = the carrier aims (IsAiming, H-1026)
+						c.take(4, levelProbable) // aim fraction 0..1 (H-1026)
+					} else if c.y11s4() {
+						// The aim fraction is checked at its two ends: 0 not
+						// aiming, 1 aim established (H-1858).
+						c.take(1, levelDecoded)
+						if fv == 0 || fv == 1 {
+							c.take(4, levelDecoded)
+						} else {
+							c.take(4, levelProbable)
+						}
+					} else {
+						c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
+					}
 					continue
 				}
 			}
@@ -1928,7 +2289,18 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 				// [u16]: the high byte is 0 on 1 375 978 / 1 375 978 values
 				// (H-600). Tag 0x03 low byte 0x10 / 0 = weapon active, as
 				// the tag 0x04 active flag of the same record (H-611).
-				c.take(1, levelIf(tag == 0x03 && (c.b[c.p] == 0 || c.b[c.p] == 0x10), levelProbable))
+				// Where checked, bit 4 = aim established (H-1027): the
+				// byte is decoded when its other bits are 0.
+				lv := levelIf(tag == 0x03 && (c.b[c.p] == 0 || c.b[c.p] == 0x10), levelProbable)
+				if lv != levelFramed && c.listsChecked {
+					lv = levelDecoded
+				}
+				// Y11S4: 0 = does not aim. 0x10 is on 99.7 % of the values,
+				// as often as the carrier aims: probable (H-1859).
+				if tag == 0x03 && c.y11s4() && c.b[c.p] == 0 {
+					lv = levelDecoded
+				}
+				c.take(1, lv)
 				c.takeZero(1)
 			} else {
 				c.take(sz, levelFramed)
@@ -2056,4 +2428,165 @@ func gSpawnLayout(c *cur, in62, legacyQuatPad bool) {
 	if in62 {
 		gTransform(c, true)
 	}
+}
+
+// markValueFields marks decoded the words of fs whose value is in their set.
+// locoOff is the offset of the block's locomotion word, read for the fields
+// with a LocoIn / LocoNot condition (-1: the block has none).
+func markValueFields(c *cur, start, locoOff int, fs []valueField) {
+	for _, f := range fs {
+		if len(f.LocoIn) > 0 || len(f.LocoNot) > 0 {
+			if locoOff < 0 {
+				continue
+			}
+			loco := binary.LittleEndian.Uint32(c.b[start+locoOff:])
+			if len(f.LocoIn) > 0 && !inU32(loco, f.LocoIn) {
+				continue
+			}
+			if inU32(loco, f.LocoNot) {
+				continue
+			}
+		}
+		v, w := binary.LittleEndian.Uint32(c.b[start+f.Off:]), 4
+		if f.Byte {
+			v, w = uint32(c.b[start+f.Off]), 1
+		}
+		if f.Any || (f.NonZero && v != 0) || inU32(v, f.Vals) ||
+			(f.Min > 0 && math.Float32frombits(v) >= f.Min) ||
+			(inU32(v, f.ValsIfZero) && c.b[start+f.ZeroAt] == 0 &&
+				(!f.ZeroWord || binary.LittleEndian.Uint32(c.b[start+f.ZeroAt:]) == 0)) ||
+			(locoOff >= 0 && inU32(v, f.ValsIfLoco) &&
+				inU32(binary.LittleEndian.Uint32(c.b[start+locoOff:]), f.LocoOf)) {
+			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, levelDecoded})
+		}
+	}
+}
+
+// inU32 reports whether v is in vs.
+func inU32(v uint32, vs []uint32) bool {
+	for _, w := range vs {
+		if v == w {
+			return true
+		}
+	}
+	return false
+}
+
+// pass4DMode reports whether a Player D mode is the one the pass entity-4
+// words were checked in for a file of this header code: the Y11S1 mode on
+// Y10S4-Y11S1 files, the shifted Y11S2 / Y11S4 modes (same bits 6, 7 and
+// 19) on Y11S3 files.
+func pass4DMode(code int, mode playerDMode) bool {
+	switch mode {
+	case playerModeY11S1:
+		return code >= format.CodeY10S4 && code < format.CodeY11S2
+	case playerModeY11S2, playerModeY11S4:
+		return code >= format.CodeY11S3 && code < format.CodeY11S4
+	}
+	return false
+}
+
+// listsCheckedCode reports whether a header code falls in the seasons where
+// the Lists L frame flag and the Gun3rd interaction position were checked
+// against the Transform (H-760, H-761): Y10S4-Y11S1 (player block 0x42D554AB)
+// and Y11S3.
+func listsCheckedCode(code int) bool {
+	return (code >= format.CodeY10S4 && code < format.CodeY11S2) ||
+		(code >= format.CodeY11S3 && code < format.CodeY11S4)
+}
+
+// markWeaponTuple marks decoded the 6 x u64 of a weapon block when they are
+// not all zero: the tuple is fixed by the weapon (one tuple per killfeed
+// weapon name, the same for every operator; H-860, H-861). All zero = the
+// weapon is not the one in hand (H-747).
+func markWeaponTuple(c *cur, a int) {
+	if allZero(c.b[a : a+48]) {
+		return
+	}
+	c.o.spans = append(c.o.spans, span{a, a + 48, levelDecoded})
+}
+
+// markStowedWeapon marks decoded the 6 x u64 of a weapon block when they are
+// all zero and the weapon model (c.cls, the SPAWN asset id of the weapon
+// entity) is not one of the models whose tuple is zero in hand too: the
+// weapon is stowed, not the one in hand (H-1200).
+func markStowedWeapon(c *cur, a int, clipless map[uint64]bool) {
+	if allZero(c.b[a:a+48]) && !clipless[c.cls] {
+		c.o.spans = append(c.o.spans, span{a, a + 48, levelDecoded})
+	}
+}
+
+// weaponNominalState: weapon states whose duration word is the nominal
+// duration of the state, never exceeded (H-1201).
+func weaponNominalState(v uint32) bool {
+	switch v {
+	case 4, 5, 6, 12, 13, 33:
+		return true
+	}
+	return false
+}
+
+func allZero(b []byte) bool {
+	for _, x := range b {
+		if x != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// y11s3ProgressOffset returns the offset (after the hash) of the weapon
+// action progress word of a Y11S3 player block: +0x280 in the builds up to
+// 9918362, +0x284 from 9950954 (H-1360). For a build between the two, or an
+// unknown one, it is the one of the two words that holds a normal float in
+// this block; ok is false when that does not single out one of them.
+func y11s3ProgressOffset(code int, b []byte) (off int, ok bool) {
+	switch {
+	case code >= format.CodeY11S3 && code <= 9918362:
+		return 0x280, true
+	case code >= 9950954:
+		return 0x284, true
+	}
+	normal := func(v uint32) bool { e := v >> 23 & 0xFF; return e != 0 && e != 0xFF }
+	n0, n1 := normal(binary.LittleEndian.Uint32(b[0x280:])), normal(binary.LittleEndian.Uint32(b[0x284:]))
+	switch {
+	case n0 && !n1:
+		return 0x280, true
+	case n1 && !n0:
+		return 0x284, true
+	}
+	return 0, false
+}
+
+// markY11S3Pass6 marks the Y11S3 player block words of pass entity-6 that
+// the value table cannot express (H-1360, H-1362, H-1363); b is the block
+// body at start. H-1361 and H-1364 bytes are left framed on purpose.
+func markY11S3Pass6(c *cur, start int) {
+	b := c.b[start : start+718]
+	loco := binary.LittleEndian.Uint32(b[60:])
+	hands := binary.LittleEndian.Uint32(b[112:])
+	off, ok := y11s3ProgressOffset(c.code, b)
+	switch {
+	case !ok:
+		// Cannot tell which of the two words is the progress: the former
+		// level of +644 stays.
+		c.o.spans = append(c.o.spans, span{start + 644, start + 648, levelProbable})
+	case loco == 6:
+		// The word keeps its last value after the death: framed.
+	default:
+		v := binary.LittleEndian.Uint32(b[off:])
+		lv := levelProbable
+		if v == 0 || hands == 4 || hands == 9 {
+			lv = levelDecoded
+		}
+		c.o.spans = append(c.o.spans, span{start + off, start + off + 4, lv})
+	}
+	if b[0x12C] <= 1 {
+		c.o.spans = append(c.o.spans, span{start + 0x12C, start + 0x12D, levelProbable}) // hit received pulse (H-1362)
+	}
+	c.constAt(start+0x014, 0)
+	c.constAt(start+0x0D8, 0)
+	c.constAt(start+0x1CC, 0)
+	c.constAt(start+0x0E8, 1)
+	c.constAt(start+0x1DC, 0, 0)
 }

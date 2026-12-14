@@ -104,6 +104,7 @@ type scanner struct {
 	// V4 entity stream section (container views, see containerView).
 	secClasses []uint32
 	codeVer    int                 // header code (0 if unknown)
+	places     *soundPlaces        // sound positions and directions that another channel proves
 	roundFirst map[roundKey]uint64 // values seen first in this round (takeRoundConst)
 	preY10     []format.PreY10Era  // pre-Y9S2 update layouts to try (nil from Y9S2 on)
 	hudV4      *format.HudStateV4  // V4 HUD tree after the records read so far (gHud)
@@ -233,8 +234,30 @@ type cur struct {
 	// (H-612); listKey 0 when the list key holds no b byte.
 	listKey  uint64
 	listItem int
+	// listX / listA: X and a of the list key being read (Y10S3+, H-610).
+	listX, listA int
+	// listsChecked: the file is of a season where the list frame flag and
+	// the Gun3rd position were checked (H-760, H-761); it also gates the
+	// pass entity-4 rules, validated on Y11S1 and Y11S3.
+	listsChecked bool
+	// code is the header code of the file (0 if unknown).
+	code int
+	// listItems: type, hash and payload offset of the items of the list
+	// being read, for the rules that need the whole list (pass entity-4).
+	listItems []listItemAt
 	// ref is the entity ref of the record being read (0 outside records).
 	ref uint64
+	// chain is the SPAWN component chain of the entity being updated, set
+	// by gUpdateECS (nil before).
+	chain []uint32
+}
+
+// listItemAt is one item of the list being read: type, hash and the offset of
+// its payload.
+type listItemAt struct {
+	t   byte
+	h   uint32
+	pay int
 }
 
 func (c *cur) need(n int) bool {
@@ -435,6 +458,17 @@ func (c *cur) markBack(a int, l level) {
 func (c *cur) markAt(a, z int, l level) {
 	if !c.bad && l > levelFramed {
 		c.o.spans = append(c.o.spans, span{a, z, l})
+	}
+}
+
+// relevel changes the level of the field [a, z) already read. Levels only go up
+// when spans overlap, so a field that turns out to be constant needs it.
+func (c *cur) relevel(a, z int, l level) {
+	for i := len(c.o.spans) - 1; i >= 0; i-- {
+		if sp := &c.o.spans[i]; sp.a == a && sp.z == z {
+			sp.l = l
+			return
+		}
 	}
 }
 
@@ -690,6 +724,7 @@ func (s *scanner) run() {
 	s.detectTimelineLayout()
 	s.collectHUDGraph()
 	s.collectSoundKeys()
+	s.collectSoundPlaces()
 	s.collectFXLive()
 	s.collectDecalFX()
 	present := map[uint32]bool{}

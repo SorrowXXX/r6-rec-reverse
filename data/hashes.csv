@@ -1070,3 +1070,15 @@ hash,name,value,context,status
 0x91EDF2DC,IsInPartyChat,1,"HUDChannel bool (Y11S4); GamerProfileViewModel, after IsBlocked and IsChatBlocked; read by the chat widget with TextChatPenaltyMuted and VoiceChatPenaltyMuted; 0 for all 111 profiles in the replays (H-450)",probable
 0x63236075,IsCloseToSurface,1,"HUDChannel bool (Y11S4); MaverickReticleViewModel with CanDisplayReticle and IsAiming; its UI widget (Y3S3_RETICLE_Maveric) plays SurfaceIn and SurfaceOut animations (H-450)",probable
 0xA374F4B6,SpreadPixelAmount,4,"HUDChannel u32 of WeaponReticleViewModel (268 109 / 268 109 ops, 28 files); 0 to about 250, grows and shrinks smoothly; two-to-three word search of reticle words, 1.3e-4 random hits expected (H-577); replaces the guess entity tick / sequence counter",probable
+0x165E39DC,Perform,u32,"EntityChannel player block revive animation phase (Y11S1 +0x0CC, Y11S3 +0x0D4): Intro -> Perform -> Outro / Cancel (H-841)",probable
+0x51BAC044,Cancel,u32,"EntityChannel player block revive animation phase, after an abandoned revive (H-841)",probable
+0x62A3683F,NotRequested,u32,"EntityChannel player block body turn request (Y11S1 +0x190, Y11S3 +0x198; H-843)",probable
+0x1AA3990C,Requested,u32,"EntityChannel player block body turn request (H-843)",probable
+0x3F3A4DF2,Front,u32,"EntityChannel player block direction-name word (0 / Front / Back)",probable
+0xCDFC6E09,Back,u32,"EntityChannel player block direction-name word (0 / Front / Back)",probable
+0x83D81C2B,SOCKET_ATT_RightShoulderButt,bone/socket,"Lists L socket; stock of the weapon at the shoulder (H-1866)",decoded
+0x092BA12D,SOCKET_FX_Muzzle,bone/socket,"Lists L socket; carries the barrel attachment (H-1867)",decoded
+0x8750526E,SOCKET_ATT_BackSight,bone/socket,"Lists L socket; carried by the sight (H-1868)",decoded
+0x4A1A5A79,SOCKET_ATT_FrontSight,bone/socket,"Lists L socket; carried by the sight, 14 rounds (H-1868)",probable
+0x0A7DF37A,SOCKET_ATT_RHand,bone/socket,"Lists L socket; name only (H-1868)",probable
+0xD5ADDA99,SOCKET_ATT_LHand,bone/socket,"Lists L socket; name only (H-1868)",probable

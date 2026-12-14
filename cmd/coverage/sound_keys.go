@@ -1,6 +1,10 @@
 package main
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+
+	"github.com/SorrowXXX/r6-rec-reverse/format"
+)
 
 // Sound object keys (H-572). List 7 `[ref8][u32 AkPlayingID]` closes the List 0
 // sound with the same key (H-330, H-560). A pre-pass collects every List 7 key
@@ -36,35 +40,52 @@ func soundList7(b []byte, p, e int) ([]soundKey, bool) {
 func soundList7Era(b []byte, p, e int, era [4]int) ([]soundKey, bool) {
 	le := binary.LittleEndian
 	var keys []soundKey
-	if p+2 > e {
+	ok := walkSound(b, p, e, era, func(list, a int) {
+		if list == 7 {
+			keys = append(keys, soundKey{le.Uint64(b[a:]), le.Uint32(b[a+8:])})
+		}
+	})
+	if !ok {
 		return nil, false
+	}
+	return keys, true
+}
+
+// walkSound walks one Sound payload in one era and gives f the list and the
+// offset of each record. It returns false as soon as the payload does not read,
+// so f can see records of a payload that is refused later.
+func walkSound(b []byte, p, e int, era [4]int, f func(list, a int)) bool {
+	le := binary.LittleEndian
+	if p+2 > e {
+		return false
 	}
 	mask := int(le.Uint16(b[p:]))
 	p += 2
 	if mask&0xFF00 != 0 {
-		return nil, false
+		return false
 	}
 	for i := 0; i < 8; i++ {
 		if mask>>uint(i)&1 == 0 {
 			continue
 		}
 		if p+2 > e {
-			return nil, false
+			return false
 		}
 		n := int(le.Uint16(b[p:]))
 		p += 2
 		for k := 0; k < n; k++ {
+			a := p
 			switch i {
 			case 0:
 				p += era[0]
 				for j := 0; j < era[1]; j++ {
 					if p >= e || b[p] > 1 {
-						return nil, false
+						return false
 					}
 					p++
 					if b[p-1] == 1 {
 						if p >= e {
-							return nil, false
+							return false
 						}
 						p++
 						if b[p-1] != 0xFF {
@@ -77,20 +98,17 @@ func soundList7Era(b []byte, p, e int, era [4]int) ([]soundKey, bool) {
 			case 6:
 				p += era[3]
 			case 7:
-				if p+12 > e {
-					return nil, false
-				}
-				keys = append(keys, soundKey{le.Uint64(b[p:]), le.Uint32(b[p+8:])})
 				p += 12
 			default:
 				p += d354Size[i]
 			}
 			if p > e {
-				return nil, false
+				return false
 			}
+			f(i, a)
 		}
 	}
-	return keys, p == e
+	return p == e
 }
 
 // collectSoundKeys runs the pre-pass over the SoundChannel entries and the
@@ -190,4 +208,24 @@ func (s *scanner) spawnedRefs() map[uint64]bool {
 		}
 	}
 	return m
+}
+
+// markSoundStartY11S4 marks the words of a Y11S4 sound start at p that have a
+// checked meaning: the sound id for the known sounds (H-1799, H-1800), the
+// entity that carries the sound when it was spawned (H-1796), and the category
+// 1 (sound of a weapon) or 4 (sound of a player) (H-1797).
+func (s *scanner) markSoundStartY11S4(c *cur, p int) {
+	if c.bad || s.codeVer < format.CodeY11S4 || s.snd == nil {
+		return
+	}
+	le := binary.LittleEndian
+	if soundIDsY11S4[le.Uint64(c.b[p+12:])] != "" {
+		c.markAt(p+12, p+20, levelDecoded)
+	}
+	if s.snd.spawned[le.Uint64(c.b[p+40:])] {
+		c.markAt(p+40, p+48, levelDecoded)
+	}
+	if v := le.Uint32(c.b[p+48:]); v == 1 || v == 4 {
+		c.markAt(p+48, p+52, levelDecoded)
+	}
 }

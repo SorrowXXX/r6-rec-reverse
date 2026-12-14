@@ -434,6 +434,29 @@ carrier's own SPAWN (pawn: 4 593 428), or the parent of another entity, which
 is then unique (1 399 001 for pawns; hands → weapon `0xF8017953` or entity
 `0x24A9CE56`, i.e. the object held, probable).
 
+**Key byte a, weights and fixed offsets** (pass entity-4, H-1000..H-1006,
+Y11S1 and Y11S3, validated on held-out rounds; the key is `[X u8][0][a u8]`
+in both seasons):
+
+- `a` of the hand lists X = 2 `[07:RightHand 07:LeftHand]` and X = 1
+  `[07:LeftHand 07:RightHand]`, and of the world-frame feet list X = 0, Y = 0
+  `[00:LeftFoot 00:RightFoot]`: 3 = the pawn is closer than a distance T to
+  the recorded point of view, 0 = farther. T is a property of the recording
+  seat (about 15.7-15.95 m in Y11S1, 17.65-18.65 m for a Y11S3 player,
+  11.0 m for a Y11S3 spectator), not a constant of the format.
+- Weight (last f32) of the world-frame feet: key (0, 3) fade in
+  sin(π/2 · t / 0.30 s) then exactly 1.0; key (0, 0) with Y = 0 fade out
+  1 − sin(π/2 · t / 0.20 s). The toes `LeftToeBase` / `RightToeBase` of the
+  key (0, 1), Y = 0, carry the same weight as the feet of the same update.
+- `SOCKET_ATT_Gun3rd` (`0x02325860`) XYZ on the key (2, 2): one of three
+  fixed offsets set by the object held, (0, 0, 0), (0, 0.01, 0) or
+  (0, −0.05, 0.03).
+- Kiba Barrier (SPAWN chain `0x9A86604C, 0xC09B72AE, 0x24A9CE56,
+  0x85637E76`), list X = 1, a = 1, Y = 0 of 36 type `0x00` items `Bone036`
+  … `Bone001`: XYZ on the ray at 10° · (k − 1) in the plane of the entity's
+  Transform, u32 0 instead of f32 1.0, quaternion = q_Transform ⊗
+  Rz(10° · (k − 1) − 90°), weight = linear ramp 0 → 1 in 1.30 s.
+
 **P packet** (H-206, probable, 22 rounds / 12 matches):
 
 ```
@@ -1590,13 +1613,36 @@ by `DetectAnimBlob`.
 | `+128` | u32 | weapon swap: 1 putting away, 2 drawing | relation validated |
 | `+176` | u32 | rappel phase: 9 not on rappel, 3 moving, 1 still | 9 and 3 validated |
 | `+196`, `+228` | f32, u32 | duration (s) and phase of an interaction | probable |
-| `+200` | u32 | during a revive: 0 reviver, 3 or 4 revived player. Not specific: also 3 or 4 while crawling | probable |
+| `+200` | u32 | during a revive: 0 reviver, 3 or 4 revived player. Not specific: also 3 or 4 while crawling (see `+168` and `+200` below) | probable |
 | `+428`, `+608` | u32, u32 | weapon class; fire mode (0 automatic, 3 semi-automatic or pump) | fixed per weapon validated, names probable |
 | `+520`, `+532` | u8 | 1 from the first rappel on. The 3 upper bytes are not initialised | relation validated |
 | `+584` | f32 | duration (s) of the action of the held weapon, stale when its state is 0 | validated when the state is not 0 |
 | `+604` | u32 | 1 and 2 alternate shot after shot | relation validated |
 | `+648` | u32 | reload: 0 none, 1 empty magazine, 2 rounds left, 3 shell by shell, 5 end of the shell loop | "not 0" and 2 validated; 1, 3 and 5 follow the weapon state, names probable |
 | `+702`..`+717` | | always zero | validated |
+
+Rows added by pass entity-6 (Y11S3 only; 357 held-out rounds from 28 matches in five builds, offsets after the hash, the same in every build unless said; hex offsets in brackets; evidence: "H-1300..H-1307" in `data/HYPOTHESES.md`):
+
+| Offset | Type | Meaning | Level |
+|---|---|---|---|
+| `+160` (`+0x0A0`) | u32 | ladder: 0 none yet in the round, 1 mounting (about 0.41 s), 7 climbing, 6 ladder left (kept to the next one); 2 and 5 are rarer | 0, 1, 6, 7 validated; 2 and 5 probable |
+| `+316` (`+0x13C`) | u32 | 0 until the first ladder and during the exit by the top (about 1.0 s); 1, 3, 4, 6 are mounting or exit states | 0 validated (double meaning); others probable |
+| `+320` (`+0x140`) | f32 | ladder angle, 0 until the first ladder | 0 validated; non-zero not tested |
+| `+424` (`+0x1A8`) | u32 | 0 until an ability charge is used (Blackbeard, Oryx); 1, 2, 4, 6, 7, 9, 10 = an action episode after a charge was used (8 never seen) | 0 and the set validated; each value alone probable |
+| `+508` (`+0x1FC`) | u32 | ladder: 1 the last one was mounted from the bottom, 0 none yet (or mounted from the top, probable) | 0 and 1 validated |
+| `+636` (`+0x27C`) | u32 | ability ammunition of Zofia and Capitão: `0xC2C7460E` no change yet, 1 secondary, 0 primary again; sentinel for the other operators | validated for the three values |
+| `+664` (`+0x298`) byte 0 | u8 | 1 for 0.5 s from the entry of the Dokkaebi tablet state 3 in the HUD, 0 otherwise. Bytes 1 to 3 not tested | validated for byte 0 |
+| `+168`, `+200` (`+0x0A8`, `+0x0C8`) | u32, u32 | equal. 0 until the DBNO crawl of the round; with locomotion `+60` = 7 (DBNO) 3 = crawling, 4 = lying still, no delay; with locomotion 14 (revive in progress) 3 is kept up to 2.7 s after the HUD flag changes | 0 validated (H-963); 3 and 4 validated for locomotion 7 only |
+| `+208` (`+0x0D0`) | u32 | 1 once the pawn has started a revive of a team mate as the reviver (completed or cancelled), kept to the end of the round; 0 before | validated |
+| `+224` (`+0x0E0`) | f32 | 0 until the pawn takes part in an animated revive, then one float shared by the two pawns of the pair | 0 validated; non-zero not tested |
+| `+212` (`+0x0D4`) | u32 | `0x51BAC044` after a cancelled revive (one case in the set) | probable |
+| `+448` (`+0x1C0`) | u32 | non-zero while the pawn is pushed back (26 episodes, internal relations not exact) | probable |
+| `+640` (`+0x280`) or `+644` (`+0x284`) | f32 | progress 0 to 1 of the timed action of the weapon in hand (the same value as `+0x018` of the weapon block); at `+640` in the builds 9879602, 9883691, 9918362, at `+644` in 9950954 and 9966156. The other word is 0 (u32 1 for Kali in the old builds). Dead (`+60` = 6): last value kept | 0 validated outside death; non-zero validated when hands `+112` is 4 or 9; probable otherwise |
+| `+300` (`+0x12C`) byte 0 | u8 | 1 pulse when a hit is received (not every hit: 10 % cost no health) | probable |
+| `+172` (`+0x0AC`) byte 0 | u8 | 1 pulse, near a change of the equipped slot | framed (0 and 1) |
+| 46 bytes (list in H-1361) | | padding that depends on the recording client, one value per round and client | framed |
+| `+20`, `+216`, `+460` (byte 0 of each), `+476`, `+477` | u8 | always 0 | constant |
+| `+232` (`+0x0E8`) byte 0 | u8 | always 1 | constant |
 
 - The update rate is not constant: about 20 Hz in some rounds, 30 Hz in others.
   Use the frame time table, and do not assume a fixed delay between two blocks.
@@ -1606,6 +1652,125 @@ by `DetectAnimBlob`.
   interrupted revive writes no event. `PlayerLifeState` 3 → 2 alone is not a revive: it
   was also seen once 0.03 s before a death.
 - **SPAWN of a player**: the asset id identifies the operator (`OperatorSpawnAssets`).
+
+### Weapon block Y11S3 `0x3D215B63` (88 B after the hash, n1 = 32, n2 = 48)
+
+Offsets after the hash, the same in the five Y11S3 builds (held-out set of pass entity-6; evidence in `data/HYPOTHESES.md`, H-1200, H-1201, H-1202, H-1340, H-1341). The Y11S4 block has the same hash and its own labels.
+
+| Offset | Type | Meaning | Level |
+|---|---|---|---|
+| `+0x004` | u32 | weapon state: 0 idle, 2, 3, 30, 31 reload, 4, 5, 35 fire, 6 pump, 7, 9 shell by shell, 13, 33 put away | validated (H-740) |
+| `+0x008`, `+0x00C`, `+0x010` | u32 | always 0 (14 149 706 / 14 149 706 held-out blocks) | constant |
+| `+0x014` | f32 | nominal duration (s) of the state in progress for the states 4, 5, 6, 12, 13, 33 | validated for those states |
+| `+0x018` | f32 | progress 0 to 1 of the timed action, a copy of the player word (`+640` or `+644`) | probable (the copy has no truth of its own) |
+| `+0x01C` | f32 | duration (s) of the last reload, 0 when there is none (never reloaded, stowed or the carrier is dead); non-zero is the small or the large value of the model (H-1341) | 0 validated; non-zero probable |
+| `+0x020` | u32 | non-zero on 0.3 to 0.6 % of the blocks, meaning unknown | framed |
+| `+0x028`..`+0x057` | 6 x u64 | animation clip ids of the weapon in hand; all zero = stowed (except 4 models) | validated when non-zero (H-860), zero decoded by model (H-1200) |
+
+### Player block Y11S4 `0x1DA01F18`: words checked on 208 rounds (H-1720..H-1779)
+
+Offsets after the hash. Found on 131 rounds, judged blind on 77 rounds of other matches, one
+build. Only the values listed are decoded; the others keep the level of the general table.
+Evidence and rejected readings: `data/HYPOTHESES.md`.
+
+| Offset | Type | Meaning |
+|---|---|---|
+| `+0x004` | u8 | 0 alive, not 0 dead |
+| `+0x020` | u32 | situation at the last hit: 0 on foot or never hit, 4 already down |
+| `+0x024` | u32 | 1 on a rope head up, 0 head down or no rope yet, 2 off the rope after the first one |
+| `+0x028`, `+0x02C`, `+0x038` | u32 | last hit: type (0 none or a bullet), weapon class (0, 1, 3 to 6), side (0 never hit) |
+| `+0x034`, `+0x14C` | f32 | direction of movement relative to the body, degrees (loco 0) |
+| `+0x044` | u32 | id of the item in hand (28 ids, `itemIDsY11S4`) |
+| `+0x04C`, `+0x07C` | u32 | mounted gadget: 1 hand shield, 8 launcher of Nomad in hand; 0 none, 3 in hand |
+| `+0x064` | u32 | 2 watches a camera or a drone, 0 does not |
+| `+0x06C`, `+0x09C` (u8) | u32 | hand shield held in front; the pawn has one |
+| `+0x070`, `+0x08C` | u32 | hands: 2 reload; weapon swap: 0 none |
+| `+0x080`, `+0x238` (u8) | u32 | vault: 1, 2 over, 3 up on a ledge; the other side is at least 1 m lower |
+| `+0x098`, `+0x0B4` | u32 | gait: 0 still, 4 sprint; 0 still, 2 moving (loco 0) |
+| `+0x0A0`, `+0x140`, `+0x144`, `+0x1FC` | u32 | ladder: 0 none yet; 6 after one (`+0x140`); 1 left by its top (`+0x1FC`) |
+| `+0x0A8`, `+0x0C4` | u32 | 0 not down this round |
+| `+0x0B0` | u32 | 9 not on a rope; 1, 3, 4, 13, 14 on a rope |
+| `+0x0BC`, `+0x0CC`, `+0x0D0`, `+0x0D4`, `+0x0E0` | u32 | Logic Bomb call and revive: the value "none" |
+| `+0x084`, byte `+0x1E1` | u32, u8 | E-HEAL Monitor: 1 none; the MBZ-19 is in hand |
+| `+0x100` | f32 | torso twist, aim yaw minus body yaw, degrees clockwise (loco 0, 4, 7) |
+| `+0x114` | f32 | 0 has never aimed this round |
+| `+0x120`, `+0x200`, `+0x204` | u32 | melee: 5, 6, 7 strike in progress; 0 none; 0 no strike yet this round |
+| `+0x138` | u32 | 1 the recorded view is not through his eyes |
+| `+0x148` | f32 | speed, m/s (loco 0) |
+| `+0x1AC`, `+0x264` | u32 | held weapon: handling class, fixed by the model; 0 automatic, 3 single shot |
+| `+0x1E4`, bytes `+0x1F0`, `+0x234` | i32, u8 | -1 off the rope, 0 no rope yet; has deployed a rope |
+| `+0x208`, `+0x25C` | f32 | 1.0 not hit yet, 0.5 hit; 1.0 alive, 0.0 dead (no hand shield) |
+| `+0x228`, `+0x230` | f32 | rope anchor: distance (m) and direction (degrees, less the quarter turn of the wall) |
+| `+0x260` | u32 | shot: 0 none, 1 and 2 firing, 3 back to rest |
+| `+0x268`, `+0x26C` | f32 | 0.133 / 0.700 no knife strike yet, 0.233 / 0.600 at least one |
+| `+0x290` | f32 | 0 no reload cut short with the magazine out |
+| `+0x2A0`, `+0x2A4` | f32 | mounted gadget: progress and duration (s) of the take out or put away |
+| `+0x088`, `+0x090` | f32 | 0 no rope taken yet this round |
+| `+0x0D8`, `+0x16C` | f32 | item phase: duration (s) and progress; 0.97 or more, it ran to its end |
+| `+0x174`, `+0x17C`, `+0x180` | u32, f32, f32 | last object placed: support (0 wall or none), height (m, probable), distance less the nominal one (m); `+0x180` is 0 when nothing was placed |
+| `+0x18C`, `+0x190` | u32, f32 | 0 no fall yet this round; height of the last fall, m |
+| `+0x22C` | u32 | in a vault: 0 aims to the left of the body, 2 to the right |
+
+Weapon block `0x3D215B63` in Y11S4: `+0x01C` is the word `+0x290` of the player, `+0x020` is the
+nominal duration of the last reload (0 not reloaded yet), and the six u64 at `+0x028` are zero for
+a weapon that is not in hand, except FMG-9, MBZ-19 and XK23.
+
+`+0x00C` is the nominal duration (s) of the state in progress for the states 4, 5, 6, 12, 13 and 33
+(Y11S3 has it at `+0x014`).
+
+### Lists, weapon D and rope in Y11S4 (H-1850..H-1868)
+
+- **Feet list**, key (0, a): the trailer is `0x0101` when the feet are in the frame of the pawn and 0
+  when they are in the world. In the world frame the weight of the feet and toes fades in with a sine
+  of 0.30 s and out in 0.20 s.
+- **Hand lists**: byte a is 3 when the pawn is within about 15.75 m of the recorded point of view, 0
+  beyond. The limit moves when the point of view aims.
+- **Weapon D, tag `0x04`**: `[0 u8][u8 aims][f32 aim]`, 1.0 when the aim is established and 0.0 when the
+  bearer does not aim. Tag `0x03`: 0 does not aim.
+- **Rope `0xEB0B476D`**: w = 0 anchor at the start of the rappel, w = 3 harness, w = 2 and 4 end of the
+  rappel (null XYZ). w = 1 is the top point of the rope (probable).
+- **Sockets**: `0x83D81C2B` `SOCKET_ATT_RightShoulderButt`, `0x092BA12D` `SOCKET_FX_Muzzle`,
+  `0x8750526E` `SOCKET_ATT_BackSight`, `0x4A1A5A79` `SOCKET_ATT_FrontSight`.
+
+### Other channels in Y11S4 (H-1780..H-1810)
+
+- **`ControllerChannel`**: the 3 low bits of the first flag byte are 1 for a living player, 0 or 2
+  for a dead one. The byte present with `0x20` is 255 for every player but the recorder.
+- **`SoundChannel` list 0** (56 B): `+40` is the entity that carries the sound, `+48` its category
+  (1 weapon, 4 player). Sound ids with one known cause: crouches, stands up, leans, stops leaning,
+  has just lost health (`soundIDsY11S4`).
+- **`SoundChannel` lists 3 and 4**: type of the weapon in hand `0xC856C2C9`, armour `0xDB16A235`,
+  time between two shots `0x475BB68B`, emitter seen from the recorder `0x9AD37751` (0 himself,
+  1 team mate, 2 enemy), side of the emitter `0x51E1C244` (0 attack, 1 defence). The last two were
+  labelled as distances and zones before.
+- **`DecalChannel`**: `+0` is the entity that was hit, when it is one; the other values are the map.
+
+### Positions and directions of the sounds, Y11S3 and Y11S4 (H-1820..H-1838)
+
+`SoundChannel` list 1 is `[u64 object][f32 x, y, z]…` and list 2 `[u64 object][f32 x, y, z]…` (a unit
+vector). What they say depends on the object:
+
+| object | position (list 1) | direction (list 2) |
+|---|---|---|
+| spawned entity that is not attached | the entity | its +Y axis |
+| pooled, linked to a weapon | the place of the weapon on its bearer | flat: heading of the body. Tilted, weapon in hand and ready: the aim |
+| pooled, weapon parameters but no link | the place of a weapon on a player | the same |
+| pooled, sound of category 10 without a carrier | an effect of the `FXChannel` | open |
+| pooled, others | the body of a player | flat: heading of the body |
+| pooled, surface switch `0x5AE9D507` | open | open |
+| map object (id below 2^40) | open | open |
+
+The engine recycles the pooled objects. An object is linked to the weapon that carries its last
+list 0 sound, until a list 3 switch or one of the list 4 parameters `0xA644FE30`, `0x1F68B577`,
+`0x51E1C244`. The parameters `0x475BB68B`, `0x1C53D90C`, `0xB1EE8E2C`, `0x33502672`, `0xF634093A`
+belong to a weapon.
+
+A weapon says where it is in its own updates: `[u64 player][u64 weapon][4 x u32]`. The first u32 is
+`0x02325860` for a weapon in hand, and `0x6FA387E3`, `0x8E904DC4`, `0xFB24C4BB`, `0x88BE4F87` or
+`0x41712CC8` for a stowed one.
+
+Open: direction of a stowed weapon, of a weapon that reloads or of a sprinting player, sounds of
+attached entities and of surfaces.
 
 ## Combat, weapons and world for `recexport` (H-1600..H-1671)
 

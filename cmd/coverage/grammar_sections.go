@@ -179,6 +179,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					c.take(7, levelFramed)  // H-309 falsified: 7 B stale padding
 					c.take(4, levelDecoded) // AkPlayingID (a, seq; validated by List 7)
 					c.take(16, levelProbable)
+					s.markSoundStartY11S4(c, c.p-56)
 				} else if l0Prefix == 53 {
 					// Sound start (Y8S2-Y9S3, H-560): the Y9S4 layout with a
 					// 1-byte flag at +52. AkPlayingID +36 closed by List 7
@@ -242,7 +243,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				if s.isPlayerRef(id) {
 					c.take(12, levelDecoded)
 				} else {
-					c.take(12, levelProbable)
+					c.take(12, s.soundPlaceLevel(1, c.p-8)) // H-1820..H-1835
 				}
 				c.take(4, levelFramed)
 			case 2: // [id8][fx fy fz 0]: 3D unit forward vector (H-336 validated for player pawns)
@@ -254,7 +255,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				if s.isPlayerRef(id) {
 					c.take(12, levelDecoded)
 				} else {
-					c.take(12, levelProbable)
+					c.take(12, s.soundPlaceLevel(2, c.p-8)) // H-1820..H-1835
 				}
 				// w of the forward vector: 0.0 on every record, with the sign
 				// bit set on 22 of 5 964 432 (a computed zero, H-567, H-600).
@@ -276,6 +277,9 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				if lv, ok := soundSwitchEnums[val]; ok {
 					c.markBack(c.p-4, lv)
 				}
+				if s.codeVer >= format.CodeY11S4 && grp == switchWeaponType && soundWeaponTypesY11S4[val] {
+					c.markBack(c.p-8, levelDecoded) // type of the weapon in hand (H-1788)
+				}
 			case 4: // [id8][param_hash u32][f32 val]: Wwise SetRTPCValue (H-341, H-504, H-509)
 				if !c.need(16) {
 					return
@@ -290,6 +294,9 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 					}
 					c.markBack(c.p-4, lv)
 					c.take(4, lv)
+					if !c.bad && s.codeVer >= format.CodeY11S4 && soundRTPCDecodedY11S4(h, binary.LittleEndian.Uint32(c.b[c.p-4:])) {
+						c.markBack(c.p-8, levelDecoded)
+					}
 				} else {
 					c.take(4, levelFramed)
 				}
@@ -695,9 +702,12 @@ func g35C4Y11S4(c *cur) {
 		c.take(8, levelDecoded) // account id64
 		f := c.u8()
 		g := c.u8()
-		// g holds presence bits only; f also has 3 low flag bits of open
-		// meaning and stays framed (H-571).
+		// g holds presence bits only (H-571); the 3 low bits of f are the
+		// life of the player: 1 alive, 0 or 2 dead (H-1780).
 		c.markAt(c.p-1, c.p, structLevel)
+		if f&7 <= 2 {
+			c.markAt(c.p-2, c.p-1, levelDecoded)
+		}
 		if f&0x80 != 0 || g&0xF0 != 0 {
 			c.bad = true
 			return
@@ -709,7 +719,11 @@ func g35C4Y11S4(c *cur) {
 			c.take(1, levelDecoded) // team index 0/1 (H-333 Pass B 490/490)
 		}
 		if f&0x20 != 0 {
-			c.take(1, levelFramed)
+			if v := c.u8(); v == 255 {
+				c.markBack(c.p-1, levelDecoded) // not the recording player (H-1781)
+			} else {
+				c.markBack(c.p-1, levelFramed)
+			}
 		}
 		if f&0x40 != 0 {
 			c.take(8, levelProbable) // entity observed by this player
@@ -809,7 +823,13 @@ func (s *scanner) gSmall(h uint32, c *cur) {
 		c.markAt(c.p-4, c.p, structLevel) // record count (H-571)
 		for i := 0; i < n && !c.bad; i++ {
 			rec := c.p
-			c.take(16, levelProbable)                  // target/surface id + decal asset id
+			if c.need(8) && s.codeVer >= format.CodeY11S4 {
+				// The thing that was hit, when it is a spawned entity (H-1806).
+				c.take(8, s.fxEntityLevel(binary.LittleEndian.Uint64(c.b[c.p:])))
+			} else {
+				c.take(8, levelProbable) // target/surface id
+			}
+			c.take(8, levelProbable)                   // decal asset id
 			c.takeConstU32(f32One)                     // +16: f32 1.0 on 15 441 / 15 441 (H-567)
 			c.takeConstU32(f32One)                     // +20: f32 1.0 on every record (H-567)
 			c.take(8, levelFramed)                     // 2 x f32 (stretch / mostly 1.0)

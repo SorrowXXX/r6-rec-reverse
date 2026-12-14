@@ -1,5 +1,7 @@
 package main
 
+import "math"
+
 // Knowledge base used by the coverage engine.
 //
 // Every time a field is decoded (and implemented in format/ or a parser),
@@ -766,6 +768,9 @@ var boneHashes = map[uint32]string{
 	0xFB24C4BB: "SOCKET_ATT_MGHolsterSide",
 	0x8E904DC4: "SOCKET_ATT_PistolHolster",
 	0x63F4F838: "Bone_Turret",
+	0x83D81C2B: "SOCKET_ATT_RightShoulderButt", // stock at the shoulder (H-1866)
+	0x092BA12D: "SOCKET_FX_Muzzle",             // carries the barrel attachment (H-1867)
+	0x8750526E: "SOCKET_ATT_BackSight",         // carried by the sight (H-1868)
 	0xDED10611: "Hips",
 	0x530EC1CB: "Spine",
 	0x8F39FA4E: "Spine1",
@@ -795,11 +800,13 @@ var boneHashes = map[uint32]string{
 	0xF270290A: "Bone033", 0x6C14BCA9: "Bone034", 0x1B138C3F: "Bone035", 0x821ADD85: "Bone036",
 }
 
-// holsterHashes: unresolved behavioral holster / mount socket hashes (probable).
+// holsterHashes: socket hashes that stay probable: the first has no name, the
+// others have an exact IEEE CRC-32 name whose sense is not proven (H-1868).
 var holsterHashes = map[uint32]string{
 	0x88BE4F87: "~SecondaryHolsterB",
-	0x83D81C2B: "~PlayerHolsterC",     // player Lists L socket (PR #6, H-441)
-	0x092BA12D: "~WeaponHolderAttach", // weapon holder attach, type 0x03 (PR #6, H-441)
+	0x4A1A5A79: "SOCKET_ATT_FrontSight",
+	0x0A7DF37A: "SOCKET_ATT_RHand",
+	0xD5ADDA99: "SOCKET_ATT_LHand",
 }
 
 // playerDBitSize: fixed field sizes of the Y11S1 player D group (group 0x08, H-208).
@@ -886,17 +893,14 @@ var playerBlockFields = []struct {
 	{0x004, "death marker (0 -> 1 at PlayerLifeState -> 4)", levelDecoded},
 	{0x030, "target speed", levelProbable},
 	{0x034, "movement direction (deg)", levelProbable},
-	{0x140, "horizontal speed (m/s)", levelProbable},
+	{0x140, "3D speed m/s, 0.1 steps (H-802)", levelProbable},
 	{0x144, "movement direction copy", levelProbable},
-	{0x064, "-> 6 at the death", levelProbable},
+	{0x064, "locomotion state (6 = dead, 7 = DBNO: H-700)", levelProbable},
 	{0x0AC, "0 -> 2 at the death", levelProbable},
 	{0x0B4, "-> 5 at the death", levelProbable},
-	{0x254, "f32 1.0 -> 0.0 at the death", levelProbable},
-	{0x03C, "last hit zone ({1, 17} = head)", levelProbable},
-	{0x128, "5 = headshot", levelProbable},
-	{0x02C, "last hit (damage type?)", levelProbable},
-	{0x038, "last hit (hit side)", levelProbable},
-	{0x1F8, "last hit (damage type?)", levelProbable},
+	{0x03C, "last hit zone ({1, 17} = head, H-701)", levelDecoded},
+	{0x02C, "last hit damage type = weapon class (H-702)", levelProbable},
+	{0x038, "last hit side (1=front, 2=back, 3=left, 4=right; H-703)", levelProbable},
 	{0x150, "ADS state {1, 2}", levelProbable},
 	{0x10C, "ADS (f32 1.0)", levelProbable},
 	{0x154, "ADS flag", levelProbable},
@@ -904,24 +908,221 @@ var playerBlockFields = []struct {
 	{0x0FC, "leaning flag", levelProbable},
 	{0x198, "yaw angular speed (opposite sign)", levelProbable},
 	{0x0BC, "shield bearer flag", levelProbable},
-	{0x050, "operator ability word", levelProbable},
-	{0x088, "operator ability word", levelProbable},
-	{0x298, "operator ability word", levelProbable},
-	{0x29C, "operator ability word", levelProbable},
-	{0x0A4, "attacker-only word", levelProbable},
-	{0x0A8, "attacker-only word", levelProbable},
-	{0x220, "attacker-only word", levelProbable},
-	{0x230, "attacker-only word", levelProbable},
-	{0x078, "object in hand", levelProbable},
+	{0x050, "mounted gadget code per operator (H-827)", levelProbable},
+	{0x088, "mounted gadget phase (4 put away, 1 take out, 3 in hand, 2 put back; H-824)", levelProbable},
+	{0x298, "mounted gadget take out / put back progress (H-825)", levelProbable},
+	{0x29C, "mounted gadget take out / put back duration s (H-825)", levelProbable},
+	{0x0A4, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{0x0A8, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{0x220, "rappel: distance to the roof edge at latch (H-821), 0 before the first rappel (H-820)", levelProbable},
+	{0x230, "rappel: aim angle to the wall at entry (H-822), 0 before the first rappel (H-820)", levelProbable},
+	{0x078, "hands action (2 reload, 3 fire, 4 weapon swap; H-710)", levelProbable},
 	{0x08C, "state-name hash (Undefined)", levelProbable},
-	{0x098, "state-name hash (Undefined/Started/Finished cycle)", levelProbable},
-	{0x0CC, "state-name hash (Intro/Outro)", levelProbable},
+	{0x098, "Dokkaebi Logic Bomb cycle Undefined / Started / Finished (H-842)", levelProbable},
+	{0x0CC, "phase of the last revive animation Intro / Perform / Outro / Cancel (H-841)", levelProbable},
 	// Pass 4 (H-401, probable): posture, ground aim pitch & ADS blend in 0x42D554AB.
 	{0x01C, "stance u32 (0=stand, 1=crouch, 2=prone)", levelProbable},
-	{0x0D4, "ground aim pitch deg (valid when +0x064 loco == 0)", levelProbable},
+	{0x0D4, "aim pitch deg (decoded by gPacket when loco is not 6 / 12, H-720)", levelProbable},
 	{0x0E8, "stance f32 (blended stance)", levelProbable},
 	{0x1D8, "ADS blend (0..1)", levelProbable},
+	// Pass entity-1 (H-711..H-747, validated on 144 held-out Y11S3 rounds
+	// from 10 matches and on the Y11S1 rounds).
+	{0x040, "id of the item being handled (H-712)", levelDecoded},
+	{0x044, "family of the item being handled (7 = drone in hand: H-1045)", levelProbable},
+	{0x048, "item action phase (3 release, 12 place; H-711)", levelProbable},
+	{0x180, "slope of the movement deg (H-724)", levelProbable},
+	{0x1A4, "weapon class, fixed per held weapon model (H-745)", levelProbable},
+	{0x248, "copy of weapon block +0x08, state duration (H-742)", levelProbable},
+	{0x25C, "shot phase (1, 2 = firing; H-744)", levelProbable},
+	{0x260, "fire mode, fixed per held weapon model (H-745)", levelProbable},
+	{0x288, "reload phase (0 = not reloading, 1 = magazine empty, 2 = not empty; H-743, H-746)", levelDecoded},
+	{0x28C, "copy of weapon block +0x10 (H-742)", levelProbable},
+	// Pass entity-2 (H-800..H-845).
+	{0x054, "shield out = 1 (H-826)", levelProbable},
+	{0x068, "device use phase 1 take out, 2 in use, 3 put away (H-803)", levelProbable},
+	{0x084, "gait (6 airborne, 2 / 7 moving, 0 still; H-801)", levelProbable},
+	{0x0C4, "revive in progress 0xC6493518 / none 0xCAE0F1B7 (H-840)", levelDecoded},
+	{0x190, "body turn request NotRequested / Requested (H-843)", levelProbable},
+	{0x19C, "foot ahead in the movement direction 1 left, 2 right (H-800)", levelProbable},
+	{0x1C8, "rappel word, 0 before the first rappel (H-820)", levelProbable},
 }
+
+// valueField is a player or weapon block word whose meaning is proven only
+// for some values: gPacket marks it decoded when its u32 value is in Vals
+// (or is non-zero, for NonZero fields).
+// Other values keep the level of the static table (pass entity-1).
+type valueField struct {
+	Off     int
+	Vals    []uint32
+	Name    string
+	NonZero bool // decoded for any non-zero value instead of Vals
+	Any     bool // decoded for any value (whole word) instead of Vals
+	Byte    bool // the field is the low byte only: compare and mark 1 byte
+	// LocoIn / LocoNot restrict the field to the blocks whose locomotion
+	// word (H-700, H-925) is in / not in the set (pass entity-3).
+	LocoIn  []uint32
+	LocoNot []uint32
+	// ValsIfZero are decoded only when the byte at offset ZeroAt of the
+	// block is 0 (pass entity-4).
+	ValsIfZero []uint32
+	ZeroAt     int
+	ZeroWord   bool // the whole word at ZeroAt is 0, not only its low byte
+	// Min marks a f32 that is at least this value (0: not used).
+	Min float32
+	// ValsIfLoco are decoded only when the locomotion word is in LocoOf
+	// (pass entity-6); Vals stay unconditional.
+	ValsIfLoco []uint32
+	LocoOf     []uint32
+}
+
+// playerBlockValueFields: Y11S1 player block 0x42D554AB (offsets after the
+// block hash).
+var playerBlockValueFields = []valueField{
+	{Off: 0x020, Vals: []uint32{4}, Name: "death pose 4 = killed from DBNO (H-704)"},
+	{Off: 0x02C, Vals: []uint32{0, 1, 2, 3, 4, 5, 6, 9}, Name: "last hit weapon class 0-6, 9 = not a firearm (H-702, H-961)"},
+	{Off: 0x064, Vals: []uint32{0, 6, 7, 12}, Name: "locomotion 0 = none, 6 = dead, 7 = DBNO, 12 = rappel (H-700, H-925)"},
+	{Off: 0x078, Vals: []uint32{1, 2, 3, 4, 9, 11}, Name: "hands action 1 rest, 2 reload, 3 shot, 4 weapon swap, 9 pump or bolt, 11 item in hand (H-710, H-943)"},
+	{Off: 0x25C, Vals: []uint32{0, 1, 2, 3}, Name: "shot phase 0 none, 1 / 2 firing, 3 back to rest (H-744, H-940)"},
+	{Off: 0x054, Vals: []uint32{0, 1}, Name: "shield held out 1, 0 = no shield or not held out (H-826, H-983)"},
+	{Off: 0x084, Vals: []uint32{2, 6}, Name: "gait 6 = airborne, 2 = moving (H-801)"},
+	{Off: 0x088, Vals: []uint32{0, 3, 4}, Name: "mounted gadget 0 none, 3 in hand, 4 put away (H-824, H-984)"},
+	{Off: 0x098, Vals: []uint32{0x7C2DB2EC, 0x7B2BAF46, 0x5F39C96A}, Name: "Logic Bomb cycle Undefined / Started / Finished (H-842)"},
+	{Off: 0x0A4, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x0A8, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 0x19C, Vals: []uint32{1, 2}, Name: "foot ahead 1 left, 2 right (H-800)"},
+	{Off: 0x1C8, Vals: []uint32{0, 0xFFFFFFFF, 1, 2}, Name: "rappel word, 0 no rappel yet (H-820); -1 after the first rappel, 2 hooked below the anchor or leaving downwards, 1 at the anchor level or leaving upwards (H-1253)"},
+	{Off: 0x220, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else plan distance m from the pawn to the rope anchor, written at deployment (H-1250)"},
+	{Off: 0x230, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else anchor direction minus the wall normal quarter turn, deg (H-1251)"},
+	{Off: 0x298, Any: true, Name: "mounted gadget take out / put back progress, 0 = none yet (H-825, H-986)"},
+	{Off: 0x29C, Any: true, Name: "mounted gadget take out / put back duration, 0 = none yet (H-825, H-986)"},
+	// Pass entity-3 (H-900..H-926), validated on 24 held-out Y11S1 rounds
+	// (4 matches) and 144 held-out Y11S3 rounds (10 matches).
+	{Off: 0x01C, Vals: []uint32{0, 1, 2}, Name: "stance 0 stand, 1 crouch, 2 prone (H-920)"},
+	{Off: 0x0B0, Vals: []uint32{0, f32Plus90, f32Minus90}, Name: "lean angle -90 left, 0, +90 right (H-921)"},
+	{Off: 0x0FC, Vals: []uint32{0, 1}, Name: "leaning flag (H-921)"},
+	{Off: 0x154, Vals: []uint32{0, 1}, Name: "aiming down sights flag (H-922)"},
+	{Off: 0x10C, Vals: []uint32{0, f32One}, Name: "aiming down sights flag f32 (H-922)"},
+	{Off: 0x150, Vals: []uint32{1, 2}, LocoNot: []uint32{6, 7}, Name: "aim state 1 aiming, 2 not aiming (H-922)"},
+	{Off: 0x080, Vals: []uint32{9, 1, 3, 4, 13, 14}, Name: "rappel phase 9 = not on a rope, 1 / 3 / 4 / 13 / 14 = on a rope (H-923)"},
+	{Off: 0x024, Vals: []uint32{0, 1, 2}, Name: "rope side 1 head up, 0 head down; off the rope 0 never, 2 already (H-924)"},
+	{Off: 0x068, Vals: []uint32{0, 2}, Name: "observation 2 = watching a camera or drone, 0 = not (H-926)"},
+	{Off: 0x1D8, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights blend 0..1 (H-905)"},
+	{Off: 0x108, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights transition duration s (H-906)"},
+	{Off: 0x0F8, Any: true, LocoIn: []uint32{0}, Name: "upper body twist (H-900)"},
+	{Off: 0x140, Any: true, LocoIn: []uint32{0}, Name: "3D speed m/s (H-903)"},
+	{Off: 0x038, Vals: []uint32{0, 1, 2, 3, 4}, Name: "last hit side 0 none, 1 front, 2 back, 3 left, 4 right (H-960)"},
+	{Off: 0x028, Vals: []uint32{0, 2}, Name: "last hit damage 0 bullet or none, 2 explosion (H-962)"},
+	{Off: 0x094, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round (H-963)"},
+	{Off: 0x0C0, Vals: []uint32{0}, Name: "DBNO crawl not reached in the round, copy (H-963)"},
+	{Off: 0x128, Vals: []uint32{0, 5}, Name: "5 = killed by the first hit taken (H-964)"},
+	{Off: 0x260, Vals: []uint32{0, 3}, Name: "fire mode of the current weapon 0 auto, 3 single (H-941)"},
+	{Off: 0x1A4, Vals: []uint32{3, 4, 7, 8}, Name: "handling class 3 machine pistol, 4 handgun, 7 shotgun, 8 marksman (H-942)"},
+	{Off: 0x0CC, Vals: []uint32{0xDBC4EA24, 0x165E39DC, 0xD39CCF1A}, Name: "revive animation none yet / in progress / done (H-965)"},
+	{Off: 0x04C, Vals: []uint32{0, 1}, Name: "Solid Snake device in hand (H-980)"},
+	{Off: 0x05C, Vals: []uint32{0, 1}, Name: "Solis device in hand (H-981)"},
+	{Off: 0x0BC, Vals: []uint32{0, 1}, Byte: true, Name: "hand shield bearer (H-982)"},
+	{Off: 0x050, Vals: []uint32{0, 1, 3, 8, 10}, Name: "active mounted gadget code (H-985)"},
+	// Pass entity-4 (H-1040..H-1045), same held-out rounds.
+	{Off: 0x0E8, Any: true, Name: "stance blend 1 stand, 0 crouch, -1 prone, between = transition (H-1040)"},
+	{Off: 0x1F8, Vals: []uint32{f32One, f32Half}, Name: "1.0 = no damage taken in the round, 0.5 = damage already taken (H-1041)"},
+	{Off: 0x12C, Vals: []uint32{0, 1}, Name: "0 = the pawn whose eyes the recorded camera uses (H-1042)"},
+	{Off: 0x254, Vals: []uint32{f32One}, ValsIfZero: []uint32{0}, ZeroAt: 0x0BC, Name: "1.0 not dead, 0.0 dead when not a hand shield bearer (H-1043)"},
+	{Off: 0x044, Vals: []uint32{7}, Name: "7 = drone in hand (H-1045)"},
+	// Pass entity-5 (H-1225..H-1227), same held-out rounds.
+	{Off: 0x0AC, Vals: []uint32{0, 1, 2}, Name: "weapon change 0 none, 2 held item put away (and after death), 1 new weapon out (H-1225)"},
+	{Off: 0x0A0, Vals: []uint32{0, 1, 2, 3}, Name: "vault 0 none, 1 / 2 over an obstacle, 3 up onto a ledge (H-1226)"},
+	{Off: 0x234, Vals: []uint32{0, 1}, Name: "1 = vault over with a drop of 1 m or more beyond (H-1227)"},
+	// Pass entity-5 (H-1250..H-1253): rope deployment words.
+	{Off: 0x1EC, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round (H-1252)"},
+	{Off: 0x210, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round, copy (H-1252)"},
+}
+
+// playerBlockValueFieldsY11S3: Y11S3 player block 0x2405010A.
+var playerBlockValueFieldsY11S3 = []valueField{
+	{Off: 28, Vals: []uint32{4}, Name: "death pose 4 = killed from DBNO (H-704)"},
+	{Off: 40, Vals: []uint32{0, 1, 2, 3, 4, 5, 6, 9}, Name: "last hit weapon class 0-6, 9 = not a firearm (H-702, H-961)"},
+	{Off: 60, Vals: []uint32{0, 6, 7, 12}, Name: "locomotion 0 = none, 6 = dead, 7 = DBNO, 12 = rappel (H-700, H-925)"},
+	{Off: 112, Vals: []uint32{1, 2, 3, 4, 9, 11}, Name: "hands action 1 rest, 2 reload, 3 shot, 4 weapon swap, 9 pump or bolt, 11 item in hand (H-710, H-943)"},
+	{Off: 604, Vals: []uint32{0, 1, 2, 3}, Name: "shot phase 0 none, 1 / 2 firing, 3 back to rest (H-744, H-940)"},
+	{Off: 88, Vals: []uint32{0, 1}, Name: "shield held out 1, 0 = no shield or not held out (H-826, H-983)"},
+	{Off: 116, Vals: []uint32{0, 3, 4}, Name: "mounted gadget 0 none, 3 in hand, 4 put away (H-824, H-984)"},
+	{Off: 124, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 136, Vals: []uint32{0}, Name: "rappel word, no rappel yet (H-820)"},
+	{Off: 188, Vals: []uint32{0x7C2DB2EC, 0x7B2BAF46, 0x5F39C96A}, Name: "Logic Bomb cycle Undefined / Started / Finished (H-842)"},
+	{Off: 484, Vals: []uint32{0, 0xFFFFFFFF, 1, 2}, Name: "rappel word, 0 no rappel yet (H-820); -1 off the rope after the first rappel, 2 on the rope below the anchor, 1 on the rope at the anchor level (H-1253)"},
+	{Off: 552, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else plan distance m from the pawn to the rope anchor, written at deployment (H-1250)"},
+	{Off: 560, Any: true, Name: "rappel word, 0 no rappel yet (H-820); else anchor direction minus the wall normal quarter turn, deg (H-1251)"},
+	{Off: 668, Any: true, Name: "mounted gadget take out / put back progress, 0 = none yet (H-825, H-986)"},
+	{Off: 672, Any: true, Name: "mounted gadget take out / put back duration, 0 = none yet (H-825, H-986)"},
+	// Pass entity-3 (H-900..H-926).
+	{Off: 0x018, Vals: []uint32{0, 1, 2}, Name: "stance 0 stand, 1 crouch, 2 prone (H-920)"},
+	{Off: 0x084, Vals: []uint32{0, f32Plus90, f32Minus90}, Name: "lean angle -90 left, 0, +90 right (H-921)"},
+	{Off: 0x104, Vals: []uint32{0, 1}, Name: "leaning flag (H-921)"},
+	{Off: 0x158, Vals: []uint32{0, 1}, Name: "aiming down sights flag (H-922)"},
+	{Off: 0x114, Vals: []uint32{0, f32One}, Name: "aiming down sights flag f32 (H-922)"},
+	{Off: 0x154, Vals: []uint32{1, 2}, LocoNot: []uint32{6, 7}, Name: "aim state 1 aiming, 2 not aiming (H-922)"},
+	{Off: 0x0B0, Vals: []uint32{9, 1, 3, 4, 13, 14}, Name: "rappel phase 9 = not on a rope, 1 / 3 / 4 / 13 / 14 = on a rope (H-923)"},
+	{Off: 0x020, Vals: []uint32{0, 1, 2}, Name: "rope side 1 head up, 0 head down; off the rope 0 never, 2 already (H-924)"},
+	{Off: 0x068, Vals: []uint32{0, 2}, Name: "observation 2 = watching a camera or drone, 0 = not (H-926)"},
+	{Off: 0x1E0, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights blend 0..1 (H-905)"},
+	{Off: 0x110, Any: true, LocoNot: []uint32{6}, Name: "aim-down-sights transition duration s (H-906)"},
+	{Off: 0x0F8, Any: true, LocoIn: []uint32{0}, Name: "upper body twist (H-900)"},
+	{Off: 0x030, Any: true, LocoIn: []uint32{0}, Name: "movement direction (H-901)"},
+	{Off: 0x148, Any: true, LocoIn: []uint32{0}, Name: "movement direction copy (H-902)"},
+	{Off: 0x144, Any: true, LocoIn: []uint32{0}, Name: "3D speed m/s (H-903)"},
+	{Off: 0x1A0, Any: true, LocoIn: []uint32{0}, Name: "minus aim yaw rate rad/s (H-904)"},
+	{Off: 0x034, Vals: []uint32{0, 1, 2, 3, 4}, Name: "last hit side 0 none, 1 front, 2 back, 3 left, 4 right (H-960)"},
+	{Off: 0x024, Vals: []uint32{0, 2}, Name: "last hit damage 0 bullet or none, 2 explosion (H-962)"},
+	{Off: 0x0A8, Vals: []uint32{0}, ValsIfLoco: []uint32{3, 4}, LocoOf: []uint32{7}, Name: "DBNO crawl not reached in the round (H-963); while DBNO (loco 7) 3 crawling, 4 still on the ground (H-1333)"},
+	{Off: 0x0C8, Vals: []uint32{0}, ValsIfLoco: []uint32{3, 4}, LocoOf: []uint32{7}, Name: "DBNO crawl not reached in the round, copy (H-963); while DBNO (loco 7) 3 crawling, 4 still on the ground (H-1333)"},
+	{Off: 0x130, Vals: []uint32{0, 5}, Name: "5 = killed by the first hit taken (H-964)"},
+	{Off: 0x260, Vals: []uint32{0, 3}, Name: "fire mode of the current weapon 0 auto, 3 single (H-941)"},
+	{Off: 0x1AC, Vals: []uint32{3, 4, 7, 8}, Name: "handling class 3 machine pistol, 4 handgun, 7 shotgun, 8 marksman (H-942)"},
+	{Off: 0x0D4, Vals: []uint32{0xDBC4EA24, 0x165E39DC, 0xD39CCF1A}, Name: "revive animation none yet / in progress / done (H-965)"},
+	{Off: 0x05C, Vals: []uint32{0, 1}, Byte: true, Name: "Solid Snake device in hand (H-980)"},
+	{Off: 0x054, Vals: []uint32{0, 1}, Byte: true, Name: "Solis device in hand (H-981)"},
+	{Off: 0x090, Vals: []uint32{0, 1}, Byte: true, Name: "hand shield bearer (H-982)"},
+	{Off: 0x04C, Vals: []uint32{0, 1, 3, 8, 10}, Name: "active mounted gadget code (H-985)"},
+	// Pass entity-4 (H-1040..H-1045).
+	{Off: 0x0F4, Any: true, Name: "stance blend 1 stand, 0 crouch, -1 prone, between = transition (H-1040)"},
+	{Off: 0x1F0, Vals: []uint32{f32One, f32Half}, Name: "1.0 = no damage taken in the round, 0.5 = damage already taken (H-1041)"},
+	{Off: 0x134, Vals: []uint32{0, 1}, Name: "0 = the pawn whose eyes the recorded camera uses (H-1042)"},
+	{Off: 0x258, Vals: []uint32{f32One}, ValsIfZero: []uint32{0}, ZeroAt: 0x090, Name: "1.0 not dead, 0.0 dead when not a hand shield bearer (H-1043)"},
+	{Off: 0x040, Vals: []uint32{7}, Name: "7 = drone in hand (H-1045)"},
+	// Pass entity-5 (H-1225..H-1227).
+	{Off: 0x080, Vals: []uint32{0, 1, 2}, Name: "weapon change 0 none, 2 held item put away (and after death), 1 new weapon out (H-1225)"},
+	{Off: 0x078, Vals: []uint32{0, 1, 2, 3}, Name: "vault 0 none, 1 / 2 over an obstacle, 3 up onto a ledge (H-1226)"},
+	{Off: 0x234, Vals: []uint32{0, 1}, Name: "1 = vault over with a drop of 1 m or more beyond (H-1227)"},
+	// Pass entity-5 (H-1250..H-1253): rope deployment words.
+	{Off: 0x208, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round (H-1252)"},
+	{Off: 0x214, Vals: []uint32{0, 1}, Byte: true, Name: "1 = the pawn already deployed a rope in the round, copy (H-1252)"},
+	// Pass entity-6 (H-1300..H-1331), validated on 357 held-out Y11S3 rounds
+	// of 28 matches in five builds (the offsets are the same in all five).
+	{Off: 0x27C, Vals: []uint32{0xC2C7460E, 1, 0}, Name: "capacity ammunition choice: 0xC2C7460E no change yet or none, 1 secondary, 0 primary again (H-1300)"},
+	{Off: 0x298, Vals: []uint32{0, 1}, Byte: true, Name: "1 for 0.5 s from the Dokkaebi tablet state 3 entry (H-1301)"},
+	{Off: 0x1A8, Vals: []uint32{0, 1, 2, 4, 6, 7, 9, 10}, Name: "0 no ability charge used yet, else an action episode after a charge was used (H-1302)"},
+	{Off: 0x0A0, Vals: []uint32{0, 1, 6, 7}, Name: "ladder 0 none yet, 1 mounting, 7 climbing, 6 left (H-1304)"},
+	{Off: 0x1FC, Vals: []uint32{0, 1}, Name: "ladder: 1 last one mounted from the bottom, 0 none yet (H-1305)"},
+	{Off: 0x140, Vals: []uint32{0}, Name: "ladder word, no ladder yet (H-1306)"},
+	{Off: 0x13C, Vals: []uint32{0}, Name: "ladder word, no ladder yet or leaving by the top (H-1307)"},
+	{Off: 0x0D0, Vals: []uint32{0, 1}, Name: "1 = the pawn already started reviving a team mate in the round (H-1330)"},
+	{Off: 0x0E0, Vals: []uint32{0}, Name: "no revive animation taken part in yet (H-1331)"},
+}
+
+// f32 bit patterns of the lean angles (H-921).
+const (
+	f32Plus90  = 0x42B40000
+	f32Minus90 = 0xC2B40000
+)
+
+// f32Half is the bit pattern of f32 0.5 (H-1041).
+const f32Half = 0x3F000000
+
+// weaponStateDecoded: values of the Y11S1 weapon block +0x04 state word
+// checked against the HUD (H-740): reload 2 / 3 / 30 / 31, put away 13 / 33,
+// fire 4 / 5 / 35 (35 = last round); 0 idle, 7 / 9 shell-by-shell reload,
+// 6 pump (H-945).
+var weaponStateDecoded = []uint32{0, 2, 3, 4, 5, 6, 7, 9, 13, 30, 31, 33, 35}
 
 // playerBlockFieldsY11S4: verified aligned words of the 722-byte Y11S4 player
 // block 0x1DA01F18 (H-237, H-238, H-501). Pass B promoted fields with >= 99 %
@@ -935,7 +1136,7 @@ var playerBlockFieldsY11S4 = []struct {
 	Level level
 }{
 	{0x000, 4, "sub-block 1 length header (0x02BA = 698 B)", levelDecoded},
-	{0x004, 4, "death marker (100% == (Loco==6), 344/344 kills)", levelDecoded},
+	{0x004, 1, "death marker (100% == (Loco==6), 344/344 kills)", levelDecoded},
 	{0x010, 4, "operator ability word (Skopos shell swap)", levelProbable}, // PR #6
 	{0x01C, 4, "stance u32 (0=stand, 1=crouch, 2=prone)", levelDecoded},
 	{0x020, 4, "posture / death state word", levelProbable},
@@ -976,7 +1177,7 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x0C4, 4, "DBNO / bleedout state B (r=+0.455 vs DBNO)", levelProbable},                               // PR #6
 	{0x0C8, 4, "timed gadget fuse/arming f32 (0.5/0.6/2.8s: Ash/Solid Snake/Thorn/Wamai)", levelProbable}, // PR #6
 	{0x0D4, 4, "state-name CRC (Intro/Cancel/Perform/Outro)", levelProbable},
-	{0x0D8, 4, "reinforcing action duration f32 (4.5s wall / 2.9..3.5s hatch)", levelProbable}, // PR #6
+	{0x0D8, 4, "duration of the item phase, s (H-1883)", levelProbable}, // PR #6
 	{0x0E4, 4, "ground aim pitch deg (r=0.999907 vs D bit 1)", levelDecoded},
 	{0x0E8, 4, "timed gadget state (=3: Ash/Solid Snake/Thorn/Wamai)", levelProbable}, // PR #6
 	{0x0F0, 4, "operator ability word (Lion)", levelProbable},                         // PR #6
@@ -999,15 +1200,15 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x154, 4, "toggled underbarrel/breach/shield ability flag (100% lockstep +0x150)", levelProbable},         // PR #6
 	{0x158, 4, "ADS state {1=ADS, 2=hip}", levelDecoded},
 	{0x15C, 4, "ADS flag {0, 1} (r=0.9926 vs HUD IsAiming)", levelDecoded},
-	{0x16C, 4, "action / interaction progress clock (0..1 at +1.0/s)", levelProbable},          // PR #6
-	{0x170, 4, "operator ability word (Kapkan EDD)", levelProbable},                            // PR #6
-	{0x174, 4, "interaction progress state (100% lockstep with +0x16C/+0x180)", levelProbable}, // PR #6
+	{0x16C, 4, "progress of the item phase 0..1 (H-1882)", levelProbable},                             // PR #6
+	{0x170, 4, "operator ability word (Kapkan EDD)", levelProbable},                                   // PR #6
+	{0x174, 4, "support of the last object placed: 0 wall or none, 1 ground (H-1885)", levelProbable}, // PR #6
 	{0x178, 4, "direction-name CRC (0/Front/Back)", levelProbable},
-	{0x17C, 4, "interaction progress duration (100% lockstep with +0x16C/+0x180)", levelProbable}, // PR #6
-	{0x180, 4, "action progress damping decay (100% lockstep with +0x16C)", levelProbable},        // PR #6
+	{0x17C, 4, "height of the last object placed, m (H-1884)", levelProbable},                        // PR #6
+	{0x180, 4, "distance to the last object placed less the nominal one, m (H-1886)", levelProbable}, // PR #6
 	{0x188, 4, "ground slope / elevation angle", levelProbable},
-	{0x18C, 4, "latched movement/landing flag (99.6% lockstep with +0x190 ramp)", levelProbable},      // PR #6
-	{0x190, 4, "latched movement/landing ramp timer f32 (99.6% lockstep with +0x18C)", levelProbable}, // PR #6
+	{0x18C, 4, "has fallen or left a rope (H-1881)", levelProbable},  // PR #6
+	{0x190, 4, "height of the last fall, m (H-1880)", levelProbable}, // PR #6
 	{0x198, 4, "request-state CRC (NotRequested/Requested)", levelProbable},
 	{0x19C, 4, "launcher / underbarrel mode {2, 3} (Ash/Buck/Kaid/Nomad/Solid Snake)", levelProbable}, // PR #6
 	{0x1A0, 4, "yaw angular speed opposite sign", levelProbable},
@@ -1016,9 +1217,9 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x1B4, 4, "deploying / interacting flag (r=+0.466 vs reinforcing)", levelProbable},                                    // PR #6
 	{0x1C8, 4, "attacker gadget action flag (Gridlock/Nomad/Osa/Thatcher)", levelProbable},                                 // PR #6
 	{0x1D0, 4, "ADS blend [0, 1]", levelDecoded},
-	{0x1D4, 4, "timed interaction block flag (=1, lockstep +0x1D8/+0x1DC)", levelProbable},                     // PR #6
-	{0x1D8, 4, "timed interaction block id ({24, 28}, lockstep +0x1D4/+0x1DC)", levelProbable},                 // PR #6
-	{0x1DC, 4, "timed interaction block duration f32 (3.8..9.0s, lockstep +0x1D4/+0x1D8)", levelProbable},      // PR #6
+	{0x1D4, 4, "an effect is on the player (H-1890)", levelProbable},                                           // PR #6
+	{0x1D8, 4, "effect on the player: 24 blinded, 26 gas, 28 concussion, 35 fire (H-1890)", levelProbable},     // PR #6
+	{0x1DC, 4, "duration of the effect, s (H-1891)", levelProbable},                                            // PR #6
 	{0x1E0, 4, "operator-exclusive packed flag (Jager/Thunderbird/Warden, 15,053/15,053)", levelProbable},      // PR #6
 	{0x1E4, 4, "rappel mode / inverted state (r=+0.878 vs rappel)", levelProbable},                             // PR #6
 	{0x1E8, 4, "prone crawl transition flag (r=+0.448 vs prone)", levelProbable},                               // PR #6
@@ -1031,7 +1232,7 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x218, 4, "attacker-only float param (Ash/Lion/Ram/Solid Snake/Thatcher/Thermite)", levelProbable},                 // PR #6
 	{0x224, 4, "rappel duration split f32 (3.830s -> 2.365s + 1.465s; 100% atk, 24/24 trans in rappel)", levelProbable}, // PR #6
 	{0x228, 4, "rappel latched param C (zero before rappel)", levelProbable},                                            // PR #6
-	{0x22C, 4, "weapon equip sub-state (100% lockstep with +0x018)", levelProbable},                                     // PR #6
+	{0x22C, 4, "quarter of the aim around the body (H-1893)", levelProbable},                                            // PR #6
 	{0x230, 4, "rappel latched param D (zero before rappel)", levelProbable},                                            // PR #6
 	{0x234, 4, "ever-rappelled latched flag B (lockstep with +0x1F0)", levelProbable},                                   // PR #6
 	{0x238, 4, "airborne vault-over flag (308/308 in loco==4 && gait==5)", levelProbable},                               // PR #6
@@ -1049,6 +1250,92 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x2A0, 4, "one-handed gadget stance blend A (Blackbeard/Blitz/IQ/Nomad)", levelProbable}, // PR #6
 	{0x2A4, 4, "one-handed gadget stance blend B (Blackbeard/Blitz/IQ/Nomad)", levelProbable}, // PR #6
 	{0x2BE, 4, "sub-block 2 length header (0x10 = 16 B)", levelDecoded},
+}
+
+// playerBlockValueFieldsY11S4: Y11S4 player block 0x1DA01F18 (offsets after the
+// block hash). Studied on 131 rounds from 19 matches, then judged blind on 77
+// rounds from 11 other matches (pass y11s4, H-1720 to H-1779). One build, one
+// recorder (a player). Only the values that held in the blind check are listed.
+var playerBlockValueFieldsY11S4 = []valueField{
+	{Off: 0x020, Vals: []uint32{0, 4}, Name: "situation at the last hit: 0 on foot or never hit, 4 already down (H-1764)"},
+	{Off: 0x024, Vals: []uint32{0, 1, 2}, Name: "rope stance: 0 head down or no rope yet, 1 head up, 2 off the rope after the first one (H-1754)"},
+	{Off: 0x028, Vals: []uint32{0}, Name: "last damage type 0 = none or a bullet (H-1758)"},
+	{Off: 0x02C, Vals: []uint32{0, 1, 3, 4, 5, 6}, Name: "weapon class of the last hit 0 rifle or none, 1 SMG, 3 marksman, 4 handgun, 5 shotgun, 6 machine pistol (H-1759)"},
+	{Off: 0x034, Any: true, LocoIn: []uint32{0}, Name: "direction of movement relative to the body, degrees (H-1721)"},
+	{Off: 0x038, Vals: []uint32{0}, Name: "side of the last hit, 0 = never hit (H-1760)"},
+	{Off: 0x044, Vals: itemIDsY11S4, Name: "item in hand (H-1734)"},
+	{Off: 0x04C, Vals: []uint32{1, 8}, ValsIfZero: []uint32{0}, ZeroAt: 0x07C, Name: "mounted gadget: 1 hand shield, 8 launcher of Nomad in hand, 0 none when +0x07C is 0 too (H-1732)"},
+	{Off: 0x064, Vals: []uint32{0, 2}, Name: "0 = watches nothing, 2 = watches a camera or a drone (H-1735)"},
+	{Off: 0x06C, Vals: []uint32{1}, ValsIfZero: []uint32{0}, ZeroAt: 0x09C, Name: "shield held in front 1, 0 = none when the pawn has no hand shield (H-1731)"},
+	{Off: 0x070, Vals: []uint32{2}, Name: "hands action 2 = reload (H-1726)"},
+	{Off: 0x07C, Vals: []uint32{0, 3}, Name: "mounted gadget 0 none, 3 in hand (H-1732)"},
+	{Off: 0x080, Vals: []uint32{1, 2, 3}, Name: "vault: 1 and 2 over an obstacle, 3 up on a ledge (H-1737)"},
+	{Off: 0x084, Vals: []uint32{1}, Name: "E-HEAL monitor action 1 = none (H-1776)"},
+	{Off: 0x088, Vals: []uint32{0}, Name: "0 = no rope taken yet this round (H-1887)"},
+	{Off: 0x08C, Vals: []uint32{0}, Name: "weapon swap 0 = none (H-1730)"},
+	{Off: 0x090, Vals: []uint32{0}, Name: "0 = no rope taken yet this round (H-1887)"},
+	{Off: 0x098, Vals: []uint32{0, 4}, LocoIn: []uint32{0}, Name: "gait 0 still, 4 sprint (H-1747)"},
+	{Off: 0x09C, Vals: []uint32{0, 1}, Byte: true, Name: "pawn with a hand shield (H-1731)"},
+	{Off: 0x0A0, Vals: []uint32{0}, Name: "ladder 0 = none yet this round (H-1755)"},
+	{Off: 0x0A8, Vals: []uint32{0}, Name: "down 0 = never down this round (H-1765)"},
+	{Off: 0x0B0, Vals: []uint32{1, 3, 4, 9, 13, 14}, Name: "9 = not on a rope, 1 / 3 / 4 / 13 / 14 = on a rope (H-1754)"},
+	{Off: 0x0B4, Vals: []uint32{0, 2}, LocoIn: []uint32{0}, Name: "0 still, 2 moving (H-1748)"},
+	{Off: 0x0BC, Vals: []uint32{0x7C2DB2EC}, Name: "Logic Bomb call Undefined = none (H-1770)"},
+	{Off: 0x0C4, Vals: []uint32{0}, Name: "same word as +0x0A8 (H-1765)"},
+	{Off: 0x0CC, Vals: []uint32{0xCAE0F1B7}, Name: "revive animation, none (H-1766)"},
+	{Off: 0x0D0, Vals: []uint32{0}, Name: "0 = has not started to revive anyone (H-1767)"},
+	{Off: 0x0D4, Vals: []uint32{0xDBC4EA24}, Name: "phase of the last revive, none yet (H-1768)"},
+	{Off: 0x0D8, Vals: []uint32{0x3F000000, 0x3F800000, 0x3F90A3D7, 0x3FA66666, 0x40000000, 0x40200000, 0x40900000}, Name: "duration of the item phase, the last one when none is running: 0.5, 1.0, 1.13, 1.3, 2.0, 2.5, 4.5 s (H-1883)"},
+	{Off: 0x0E0, Vals: []uint32{0}, Name: "0 = has not revived nor been revived (H-1769)"},
+	{Off: 0x100, Any: true, LocoIn: []uint32{0, 4, 7}, Name: "torso twist: aim yaw minus body yaw, degrees (H-1720)"},
+	{Off: 0x114, Vals: []uint32{0}, LocoNot: []uint32{6}, Name: "duration of the last aim blend, 0 = has never aimed (H-1724)"},
+	{Off: 0x120, Vals: []uint32{0, 5, 6, 7}, Name: "melee strike: 0 none, 5 / 6 / 7 in progress (H-1744)"},
+	{Off: 0x138, Vals: []uint32{1}, Name: "1 = the recorded view is not through his eyes (H-1736)"},
+	{Off: 0x140, Vals: []uint32{0, 6}, Name: "ladder 0 = none yet, 6 = after one (H-1757)"},
+	{Off: 0x144, Vals: []uint32{0}, Name: "ladder 0 = none yet (H-1757)"},
+	{Off: 0x148, Any: true, LocoIn: []uint32{0}, Name: "speed, m/s (H-1722)"},
+	{Off: 0x14C, Any: true, LocoIn: []uint32{0}, Name: "same angle as +0x034 (H-1721)"},
+	{Off: 0x16C, Min: 0.97, Name: "progress of the item phase, 0.97 or more = it ran to its end (H-1882)"},
+	{Off: 0x174, Vals: []uint32{0}, Name: "support of the last object placed, 0 = a wall, or nothing placed yet (H-1885)"},
+	{Off: 0x17C, ValsIfZero: []uint32{0}, ZeroAt: 0x180, ZeroWord: true, Name: "height of the last object placed, 0 = nothing placed yet when +0x180 is 0 too (H-1884, H-1886)"},
+	{Off: 0x180, Any: true, Name: "distance to the last object placed less the nominal one, m; 0 = nothing placed yet (H-1886)"},
+	{Off: 0x18C, Vals: []uint32{0}, Name: "0 = no fall yet this round (H-1881)"},
+	{Off: 0x190, Min: 0.5, ValsIfZero: []uint32{0}, ZeroAt: 0x18C, Name: "height of the last fall, m; 0 = no fall yet when +0x18C is 0 too (H-1880)"},
+	{Off: 0x1AC, Vals: []uint32{0, 1, 3, 4, 6, 7, 8}, Name: "handling class of the held weapon, fixed by its model (H-1729)"},
+	{Off: 0x1E4, Vals: []uint32{0xFFFFFFFF}, ValsIfZero: []uint32{0}, ZeroAt: 0x1F0, Name: "-1 off the rope after the first one, 0 no rope yet (H-1753)"},
+	{Off: 0x1FC, Vals: []uint32{0, 1}, Name: "1 = the last ladder was left by its top, 0 = none or by its bottom (H-1756)"},
+	{Off: 0x200, Vals: []uint32{0}, Name: "melee sub-state 0 = none (H-1744)"},
+	{Off: 0x204, Vals: []uint32{0}, Name: "0 = no melee strike yet this round (H-1744)"},
+	{Off: 0x208, ValsIfZero: []uint32{0x3F800000, 0x3F000000}, ZeroAt: 0x09C, Name: "1.0 not hit yet, 0.5 already hit, without a hand shield (H-1762)"},
+	{Off: 0x228, Any: true, Name: "distance between the player and the rope anchor when deployed, m (H-1751)"},
+	{Off: 0x22C, Vals: []uint32{0, 2}, LocoIn: []uint32{4}, Name: "vault: 0 aims more than 45 degrees to the left of the body, 2 to the right (H-1893)"},
+	{Off: 0x230, Any: true, Name: "direction of the anchor at deployment, less the quarter turn of the wall, degrees (H-1752)"},
+	{Off: 0x25C, ValsIfZero: []uint32{0, 0x3F800000}, ZeroAt: 0x09C, Name: "1.0 not dead, 0.0 dead, without a hand shield (H-1763)"},
+	{Off: 0x260, Vals: []uint32{0, 1, 2, 3}, Name: "shot phase 0 none, 1 / 2 firing, 3 back to rest (H-1727)"},
+	{Off: 0x264, Vals: []uint32{0, 3}, Name: "fire mode 0 automatic, 3 single shot (H-1728)"},
+	{Off: 0x268, Vals: []uint32{0x3E088889, 0x3E6EEEEF}, Name: "0.133 = no knife strike yet this round, 0.233 = at least one (H-1745)"},
+	{Off: 0x26C, Vals: []uint32{0x3F333333, 0x3F19999A}, Name: "0.700 = no knife strike yet, 0.600 = at least one (H-1745)"},
+	{Off: 0x290, Vals: []uint32{0}, Name: "0 = no reload cut short with the magazine out (H-1742)"},
+	{Off: 0x2A0, NonZero: true, ValsIfZero: []uint32{0}, ZeroAt: 0x07C, Name: "mounted gadget, progress of the take out or put away, 0 = no mounted gadget (H-1733)"},
+	{Off: 0x2A4, NonZero: true, ValsIfZero: []uint32{0}, ZeroAt: 0x07C, Name: "its duration, s (H-1733)"},
+}
+
+// playerBlockBytesY11S4: one-byte words of the Y11S4 player block, decoded for
+// the values 0 and 1. The other bytes of +0x1F0, +0x234 and +0x1E0 never change.
+var playerBlockBytesY11S4 = []valueField{
+	{Off: 0x1E1, Vals: []uint32{0, 1}, Byte: true, Name: "MBZ-19 in hand (H-1778)"},
+	{Off: 0x1F0, Vals: []uint32{0, 1}, Byte: true, Name: "has deployed a rope this round (H-1750)"},
+	{Off: 0x234, Vals: []uint32{0, 1}, Byte: true, Name: "same as +0x1F0 (H-1750)"},
+	{Off: 0x238, Vals: []uint32{0, 1}, Byte: true, Name: "the other side of the vault is at least 1 m lower (H-1737)"},
+}
+
+// itemIDsY11S4: ids of the item in hand whose owners all carry that gadget or
+// ability, in the study and in the blind check (H-1734).
+var itemIDsY11S4 = []uint32{
+	100, 101, 102, 104, 116, 201, 204, 206, 226, 229, // secondary gadgets
+	300,                                              // attacker drone
+	106, 112, 115, 122, 132, 203, 212, 230, 301, 505, // abilities
+	520, 533, 535, 541, 544, 545, 555, 573,
 }
 
 // playerBlockFieldsY11S3: words of the 718-byte Y11S3 player block 0x2405010A
@@ -1070,15 +1357,14 @@ var playerBlockFieldsY11S3 = []struct {
 	{48, "movement direction, body yaw - heading", levelProbable},
 	{52, "last hit side (1=front, 2=back, 3=left, 4=right)", levelProbable},
 	{56, "last hit zone ({1, 17} = head, 273/275)", levelDecoded},
-	{60, "locomotion state (6 = dead, 7 = DBNO, 12 = rappel)", levelProbable},
+	{60, "locomotion state (6 = dead, 7 = DBNO, 12 = rappel; H-700)", levelProbable},
 	{64, "item action category", levelProbable},
 	{68, "item action phase", levelProbable},
 	{72, "id of the item being handled (12595/12595)", levelDecoded},
 	{96, "id of the object being picked up", levelProbable},
 	{104, "observation tool phase (2 = in use)", levelProbable},
-	{112, "hands state", levelProbable},
-	{116, "shield or launcher phase", levelProbable},
-	{120, "vault kind", levelProbable},
+	{112, "hands action (2 reload, 3 fire, 4 weapon swap; H-710)", levelProbable},
+	{116, "mounted gadget phase (4 put away, 1 take out, 3 in hand, 2 put back; H-824)", levelProbable},
 	{128, "weapon swap phase", levelProbable},
 	{132, "lean angle {-90, 0, 90}", levelProbable},
 	{140, "gait", levelProbable},
@@ -1086,7 +1372,7 @@ var playerBlockFieldsY11S3 = []struct {
 	{180, "6 = falling", levelProbable},
 	{196, "duration of the interaction", levelProbable},
 	{200, "revive role when loco = 14", levelProbable},
-	{220, "ground aim pitch deg", levelProbable},
+	{220, "aim pitch deg (decoded by gPacket when loco is not 6 / 12, H-720)", levelProbable},
 	{228, "interaction phase", levelProbable},
 	{244, "stance f32", levelProbable},
 	{248, "yaw angular speed (r=-0.670)", levelProbable},
@@ -1101,16 +1387,23 @@ var playerBlockFieldsY11S3 = []struct {
 	{372, "item action duration", levelProbable},
 	{392, "slope of the movement", levelProbable},
 	{416, "yaw angular speed (r=-0.698)", levelProbable},
-	{420, "foot ahead", levelProbable},
+	{420, "foot ahead in the movement direction (H-800)", levelProbable},
+	{204, "revive in progress 0xC6493518 / none 0xCAE0F1B7 (H-840)", levelDecoded},
+	{124, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{136, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{188, "Dokkaebi Logic Bomb cycle Undefined / Started / Finished (H-842)", levelProbable},
+	{484, "rappel word, 0 before the first rappel (H-820)", levelProbable},
+	{552, "rappel: distance to the roof edge at latch (H-821)", levelProbable},
+	{560, "rappel: aim angle to the wall at entry (H-822)", levelProbable},
 	{428, "weapon class", levelProbable},
 	{480, "ADS blend 0..1", levelProbable},
 	{584, "weapon action duration", levelProbable},
-	{604, "shot phase", levelProbable},
+	{604, "shot phase (1, 2 = firing; H-744)", levelProbable},
 	{608, "fire mode", levelProbable},
-	{644, "weapon action progress", levelProbable},
+	// +644 / +640 weapon action progress: by build, see y11s3ProgressOffset (H-1360).
 	{648, "reload phase (0 = not reloading, 99.92 %)", levelDecoded},
-	{668, "operator kit progress", levelProbable},
-	{672, "operator kit duration", levelProbable},
+	{668, "mounted gadget take out / put back progress (H-825)", levelProbable},
+	{672, "mounted gadget take out / put back duration s (H-825)", levelProbable},
 }
 
 // playerBlockFieldsY10S3: words of the 705-byte Y10S3 player block 0x37D9254C
@@ -1285,6 +1578,17 @@ var playerBlockFieldsY9S2 = []struct {
 const (
 	weaponBlockHash      = 0xAA075363 // Y11S1 (72 B)
 	weaponBlockHashY11S4 = 0x3D215B63 // Y11S3-Y11S4 (88 B)
+)
+
+// weaponClipless / weaponCliplessY11S3: weapon models (SPAWN asset ids) whose
+// 6 x u64 tuple is zero in hand too, so a zero tuple says nothing (H-1200).
+var (
+	weaponClipless      = map[uint64]bool{0x37802D1E9C: true, 0x62BFAA4817: true}
+	weaponCliplessY11S3 = map[uint64]bool{0x65DAE478EB: true, 0x67B5E740A0: true}
+	// FMG-9, MBZ-19 (3 ids) and XK23 (3 ids), zero in hand too (H-1739).
+	weaponCliplessY11S4 = map[uint64]bool{238373641884: true,
+		455090540491: true, 455090569797: true, 455090569808: true,
+		437464103147: true, 445433462931: true, 445433462944: true}
 )
 
 // Entity class hashes (last hash of the SPAWN class chain).
@@ -1472,6 +1776,40 @@ const (
 	rtpcPawnShield uint32 = 0x72803565 // gp_f_shield (125/125 shield-capable ops)
 )
 
+// switchWeaponType is the List 3 group of the weapon in hand, and
+// soundWeaponTypesY11S4 its values checked on Y11S4 (H-1788): rifle, submachine
+// gun, handgun, shotgun. The fifth one, 0x60D2D808, covers the light machine
+// guns and two marksman rifles and stays probable.
+const switchWeaponType uint32 = 0xC856C2C9
+
+var soundWeaponTypesY11S4 = map[uint32]bool{0x80CA888C: true, 0x60F7A92F: true, 0xB948BEA7: true, 0x4F7B686A: true}
+
+// soundRTPCDecodedY11S4 tells whether a List 4 parameter is decoded in Y11S4 for
+// this value, on any object (H-1789, H-1790, H-1792, H-1793).
+func soundRTPCDecodedY11S4(h, v uint32) bool {
+	f := math.Float32frombits(v)
+	switch h {
+	case rtpcPawnList18: // armour: 100, 110 or 125 health
+		return f == 0 || f == 50 || f == 100
+	case 0x475BB68B: // time between two shots of the weapon in hand, s
+		return f > 0
+	case 0x9AD37751: // the emitter: the recorder himself, a team mate, an enemy
+		return f == 0 || f == 1 || f == 2
+	case 0x51E1C244: // side of the emitter: attack, defence
+		return f == 0 || f == 1
+	}
+	return false
+}
+
+// soundIDsY11S4: sounds (List 0 +12) with one known cause (H-1799, H-1800).
+var soundIDsY11S4 = map[uint64]string{
+	0x61AC2AD27D: "crouches", 0x61AC2AD27F: "crouches", 0x61AC2AD281: "crouches",
+	0x61AC2ACF3A: "stands up", 0x61AC2ACF3C: "stands up", 0x61AC2ACF3E: "stands up",
+	0x61AC2ACFB4: "leans", 0x61AC2ACFB6: "leans",
+	0x61AC2ACFC3: "stops leaning", 0x61AC2ACFC5: "stops leaning",
+	0x306A9210: "has just taken damage",
+}
+
 var soundRTPCs = map[uint32]level{
 	0xDB16A235: levelDecoded,  // gp_f_mobility (operator armor rating, 65/65 ops pure, 100% direct_pawn)
 	0x72803565: levelProbable, // gp_f_shield (exact FNV-1 + 125/125 shield ops)
@@ -1481,7 +1819,7 @@ var soundRTPCs = map[uint32]level{
 	0x122FA52C: levelProbable, // gp_s_zotocanister (exact FNV-1, 1 round)
 	0x407A86F5: levelProbable, // pawn speed m/s (r=0.816)
 	0x5784273F: levelProbable, // emitter-listener floor delta (r=0.766)
-	0x9AD37751: levelProbable, // propagation distance/floor tier
+	0x9AD37751: levelProbable, // the emitter seen from the recorder: 0 himself, 1 team mate, 2 enemy (Y11S4, H-1792)
 	0x4D1BA6F7: levelProbable, // unoccluded acoustic state
 	0x877A8A9E: levelProbable, // occluded acoustic state
 	0x5D454F88: levelProbable, // signed portal indicator
@@ -1489,7 +1827,7 @@ var soundRTPCs = map[uint32]level{
 	0xF634093A: levelProbable, // auto-fire burst shot count
 	0x3A68E666: levelProbable, // quantized drone motor speed (r=0.694)
 	// PR #6 (H-441, probable, behavioral; not name-verified):
-	0x51E1C244: levelProbable, // spatial acoustic zone (92.9% 2 m voxel pure)
+	0x51E1C244: levelProbable, // side of the emitter: 0 attack, 1 defence (Y11S4, H-1793)
 	0x15EBD459: levelProbable, // spatial acoustic zone flag {0, 1} (92.2% 2 m voxel pure)
 	0x0FAD1811: levelProbable, // spatial acoustic zone flag {0, 1} (85.8% 2 m voxel pure)
 	0xB6D72E81: levelProbable, // spatial acoustic height / clearance (75.5% 2 m voxel pure)
@@ -1531,6 +1869,38 @@ var fxParamHashes = map[uint32]level{
 
 // listRootOriginHash: Lists L item 0x02325860 = SOCKET_ATT_Gun3rd (H-239, H-502).
 const listRootOriginHash uint32 = 0x02325860
+
+// Lists L hand, foot and toe item hashes (see boneHashes).
+const (
+	boneLeftFoot     uint32 = 0x58988870
+	boneRightFoot    uint32 = 0x9B14362C
+	boneLeftToeBase  uint32 = 0xB95094E1
+	boneRightToeBase uint32 = 0x42BE0FCB
+	boneLeftHand     uint32 = 0xB675F36C
+	boneRightHand    uint32 = 0x75F94D30
+)
+
+// Socket hashes of the items whose words are constant in Y11S4 (H-1865).
+const (
+	socketMGHolster     uint32 = 0x6FA387E3
+	socketMGHolsterSide uint32 = 0xFB24C4BB
+	socketShoulderButt  uint32 = 0x83D81C2B
+	socketMuzzle        uint32 = 0x092BA12D
+)
+
+// kibaChain: SPAWN component chain of the placed gadget whose list (X=1,
+// a=1, Y=0) holds the 36 bones kibaBones (H-1006).
+var kibaChain = []uint32{0x9A86604C, 0xC09B72AE, 0x24A9CE56, 0x85637E76}
+
+// kibaBones: Bone036, Bone035, ..., Bone001, the item order of that list.
+var kibaBones = [36]uint32{
+	0x821ADD85, 0x1B138C3F, 0x6C14BCA9, 0xF270290A, 0x8577199C, 0x1C7E4826,
+	0x6B7978B0, 0x0BBEF155, 0x7CB9C1C3, 0xEC06DC52, 0x9B01ECC4, 0x0208BD7E,
+	0x750F8DE8, 0xEB6B184B, 0x9C6C28DD, 0x05657967, 0x726249F1, 0x2093A296,
+	0x57949200, 0xC72B8F91, 0xB02CBF07, 0x2925EEBD, 0x5E22DE2B, 0xC0464B88,
+	0xB7417B1E, 0x2E482AA4, 0x594F1A32, 0x398893D7, 0x4E8FA341, 0xDE30BED0,
+	0xA9378E46, 0x303EDFFC, 0x4739EF6A, 0xD95D7AC9, 0xAE5A4A5F, 0x37531BE5,
+}
 
 // ---- Other sections -------------------------------------------------------
 
