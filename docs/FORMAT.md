@@ -1705,6 +1705,11 @@ Evidence and rejected readings: `data/HYPOTHESES.md`.
 | `+0x268`, `+0x26C` | f32 | 0.133 / 0.700 no knife strike yet, 0.233 / 0.600 at least one |
 | `+0x290` | f32 | 0 no reload cut short with the magazine out |
 | `+0x2A0`, `+0x2A4` | f32 | mounted gadget: progress and duration (s) of the take out or put away |
+| `+0x088`, `+0x090` | f32 | 0 no rope taken yet this round |
+| `+0x0D8`, `+0x16C` | f32 | item phase: duration (s) and progress; 0.97 or more, it ran to its end |
+| `+0x174`, `+0x17C`, `+0x180` | u32, f32, f32 | last object placed: support (0 wall or none), height (m, probable), distance less the nominal one (m); `+0x180` is 0 when nothing was placed |
+| `+0x18C`, `+0x190` | u32, f32 | 0 no fall yet this round; height of the last fall, m |
+| `+0x22C` | u32 | in a vault: 0 aims to the left of the body, 2 to the right |
 
 Weapon block `0x3D215B63` in Y11S4: `+0x01C` is the word `+0x290` of the player, `+0x020` is the
 nominal duration of the last reload (0 not reloaded yet), and the six u64 at `+0x028` are zero for

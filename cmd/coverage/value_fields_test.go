@@ -56,6 +56,9 @@ func TestValueFieldTables(t *testing.T) {
 			if f.Any {
 				kinds++
 			}
+			if f.Min > 0 {
+				kinds++
+			}
 			if kinds == 0 && len(f.ValsIfZero) > 0 {
 				kinds++
 			}
@@ -742,6 +745,58 @@ func TestY11S4PlayerWords(t *testing.T) {
 		}
 		if lv := spanLevels(len(b), c.o); lv[s+tc.off] != tc.want {
 			t.Errorf("%s: +%#x %v, want %v", tc.name, tc.off, lv[s+tc.off], tc.want)
+		}
+	}
+}
+
+// TestPlacedAndFallenWordsY11S4: the words of the last fall and of the last
+// object placed (H-1880 to H-1887). A zero that is only frequent is decoded
+// with the word that proves it.
+func TestPlacedAndFallenWordsY11S4(t *testing.T) {
+	const (
+		fallen, height           = 0x18C, 0x190
+		support, up, dist        = 0x174, 0x17C, 0x180
+		progress, duration, quad = 0x16C, 0x0D8, 0x22C
+	)
+	f := math.Float32bits
+	for _, tc := range []struct {
+		name  string
+		words map[int]uint32
+		off   int
+		want  bool
+	}{
+		{"no fall", nil, height, true},
+		{"height 0 after a fall", map[int]uint32{fallen: 1}, height, false},
+		{"fall of 2.3 m", map[int]uint32{fallen: 1, height: f(2.3)}, height, true},
+		{"0.3 m", map[int]uint32{fallen: 1, height: f(0.3)}, height, false},
+		{"not a number", map[int]uint32{fallen: 1, height: 0x7FC00000}, height, false},
+		{"has fallen", map[int]uint32{fallen: 1}, fallen, false},
+		{"nothing placed, height", nil, up, true},
+		{"placed, height 0, low byte of the distance 0", map[int]uint32{dist: f(0.5)}, up, false},
+		{"placed at 1.2 m", map[int]uint32{dist: f(0.01), up: f(1.2)}, up, false},
+		{"distance", map[int]uint32{dist: f(0.01)}, dist, true},
+		{"wall or none", nil, support, true},
+		{"ground", map[int]uint32{support: 1}, support, false},
+		{"phase at its end", map[int]uint32{progress: f(1)}, progress, true},
+		{"phase cut short", map[int]uint32{progress: f(0.5)}, progress, false},
+		{"4.5 s", map[int]uint32{duration: f(4.5)}, duration, true},
+		{"1.13 s", map[int]uint32{duration: f(1.13)}, duration, true},
+		{"7.0 s, too few rounds", map[int]uint32{duration: f(7)}, duration, false},
+		{"aim to the left in a vault", map[int]uint32{0x060: 4}, quad, true},
+		{"the same on foot", nil, quad, false},
+	} {
+		b := make([]byte, 722)
+		for off, v := range tc.words {
+			binary.LittleEndian.PutUint32(b[off:], v)
+		}
+		c := &cur{b: b, e: len(b), o: &out{}}
+		markValueFields(c, 0, 0x060, playerBlockValueFieldsY11S4)
+		got := false
+		for _, sp := range c.o.spans {
+			got = got || sp == span{tc.off, tc.off + 4, levelDecoded}
+		}
+		if got != tc.want {
+			t.Errorf("%s: +%#x decoded = %v, want %v", tc.name, tc.off, got, tc.want)
 		}
 	}
 }

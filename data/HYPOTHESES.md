@@ -1362,3 +1362,34 @@ An *update* is the median gap between two `SoundChannel` entries that are not em
 | H-1835 | List 2 `+8` of the same: +Y axis of its quaternion, within 3 degrees | 96.7 % / 95.6 % (another entity 2.1 % / 2.2 %, 20 s later 6.8 % / 6.2 %) | validated |
 | H-1837 | Update of a weapon, `[u64 player][u64 weapon][4 x u32]`, first u32 = place of the weapon: `0x02325860` in hand | At a shot: 97.1 % / 96.8 %; another weapon of the player 0.0 % / 0.1 % | validated |
 | H-1838 | `0x6FA387E3`, `0x8E904DC4`, `0xFB24C4BB`, `0x88BE4F87`, `0x41712CC8`: stowed | 2.6 % / 2.8 % of the shots come from such a weapon, all of them from two of the places | validated |
+
+## H-1880..H-1899: falls, item phases and placed objects in the Y11S4 player block (pass y11s4)
+
+**Source: replays.** Block `0x1DA01F18`, offsets after the hash. Study: 131 rounds from 19 matches. Blind: 77 rounds from 11 matches. One build, one recorder: a word that is always 0 here may move elsewhere. Controls: the truth of another player of the round, and the truth shifted in time. Most of these words are latched (they keep the last event), so the time control is weak for a zero; the share by event says more.
+
+Two filters were tuned on the study rounds and are part of the claims. A *fall* is a continuous descent of 0.7 m or more with a top speed of 2.5 m/s and an acceleration of 5 m/s2 (stairs and ladders are not falls); the result does not move when these limits change. A *placed object* is within 0.95 m of its owner, and the objects of Valkyrie, Flores and Skopós are left out (thrown or remote objects); H-1884 depends on it.
+
+| ID | Hypothesis | Evidence (blind) | Status |
+|---|---|---|---|
+| H-1880 | `+0x190` f32 = height of the last fall, m | After a fall, within 0.25 m: 372 / 376 (another player 8.3 %). A rise to 0.5 or more: the player has gone down by as much, 474 / 486 (0.5 %) | validated from 0.5 up |
+| H-1880 | The same, 0 = no fall yet | 99.6 %; after a fall it is not 0 in 98.7 %: leaving a rope or a vault puts it back to 0 | decoded only when `+0x18C` is 0 too |
+| H-1880 | The same, between 0 and 0.5 | 84.8 % come from leaving a rope | probable |
+| H-1881 | `+0x18C` = 0: no fall yet this round | 11 blocks against in 1 845 387; after a fall it is not 0 in 99.998 % | validated. 1 also comes from a rope: probable |
+| H-1882 | `+0x16C` f32 = progress of the item phase: the rise between two blocks is dt / `+0x0D8` | 98.9 % within 5 % (wrong duration 1.4 %) | validated; the tool marks only 0.97 and more |
+| H-1882 | 0.97 or more: the phase ran to its end | 3 784 / 3 799 (another duration of the list 13.7 %) | validated |
+| H-1883 | `+0x0D8` f32 = duration of the item phase, s: 0.5, 1.0, 1.13, 1.3, 2.0, 2.5, 4.5 | 99.8 % to 100 % within 0.08 s, 43 to 2 517 phases each | validated |
+| H-1883 | The same: 1.43, 2.1, 2.6, 2.8, 7.0 | 100 %, in 3 to 16 rounds | probable (few rounds) |
+| H-1883 | The same: 0.95 and 0.4, take out and put away the observation tool | 99.8 % of the 0.95 are at the start of an observation, 61.8 % of the starts have it | probable |
+| H-1884 | `+0x17C` f32 = height of the last placed object above the feet, m | By object, within 0.1 m: 99.2 %. By block: 91.9 % (announced 92 %); the reverse 88.1 % | probable |
+| H-1884 | The same, 0 = placed at the level of the player, or nothing placed | 99.2 %, but it needs the filter | decoded only when `+0x180` is 0 too |
+| H-1885 | `+0x174` = 0: the last object was placed on a wall, or nothing was placed | 98.7 %; wall gives 0 in 99.4 %, nothing placed in 97.5 % | validated |
+| H-1885 | `+0x174` = 1: placed on the ground | Ground gives 1 in 97.7 %; the reverse 91.6 % (announced 95 %) | rejected as a decoded value, probable |
+| H-1886 | `+0x180` f32 = distance to the object at the placement, less a nominal one (0.55 m for items 206 and 533, 0.70 for 211, 0.40 for the others), m | 99.3 % within 0.03 m (another player 0.0 %) | validated |
+| H-1886 | The same, exactly 0: nothing placed yet | 99.9 % both ways; the defuser does not write it | validated |
+| H-1887 | `+0x088` and `+0x090` = 0: no rope taken yet | No case against in 584 players without a rope; after a rope 99.998 % are not 0 | validated. Their other values are open |
+| H-1888 | `+0x0C8` f32 = duration of an interaction, s: 0.6 pick up, 2.5 revive, 6.4 disable | 2.5: 18 / 18. 0.6: 33 / 34 with a filter that keeps 34 of 538 cases, 8.7 % without it | probable |
+| H-1889 | `+0x0E8` = 3 pick up or disable; `+0x040` = object picked up | The same filter | probable |
+| H-1890 | `+0x1D8` = effect on the player: 24 blinded, 26 gas, 28 concussion, 35 fire; `+0x1D4` is not 0 during it | Fire 32 / 32 in 19 rounds, Ela (9.0 s) 10 / 10, Zofia (7.0 s) 2 / 2, gas 17 / 17 | probable (few rounds) |
+| H-1891 | `+0x1DC` f32 = duration of that effect, s | 74.1 % (24), 87.5 % (28) | probable |
+| H-1893 | `+0x22C` in a vault = quarter of the aim around the body: 0 more than 45 degrees to the left, 2 to the right | 99.5 % and 99.7 %, 5 degrees around the limit left out (another player 0.0 % and 0.1 %) | validated for 0 and 2. 1 is too frequent to be told from chance; on foot the reading fails |
+| H-1894 | `+0x1BC` = 1: thrown by an Airjab of Nomad; `+0x1C0` f32 = distance covered, m | 5 / 5 | probable (few rounds) |

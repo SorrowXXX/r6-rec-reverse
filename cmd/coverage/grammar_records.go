@@ -2365,7 +2365,9 @@ func markValueFields(c *cur, start, locoOff int, fs []valueField) {
 			v, w = uint32(c.b[start+f.Off]), 1
 		}
 		if f.Any || (f.NonZero && v != 0) || inU32(v, f.Vals) ||
-			(inU32(v, f.ValsIfZero) && c.b[start+f.ZeroAt] == 0) ||
+			(f.Min > 0 && math.Float32frombits(v) >= f.Min) ||
+			(inU32(v, f.ValsIfZero) && c.b[start+f.ZeroAt] == 0 &&
+				(!f.ZeroWord || binary.LittleEndian.Uint32(c.b[start+f.ZeroAt:]) == 0)) ||
 			(locoOff >= 0 && inU32(v, f.ValsIfLoco) &&
 				inU32(binary.LittleEndian.Uint32(c.b[start+locoOff:]), f.LocoOf)) {
 			c.o.spans = append(c.o.spans, span{start + f.Off, start + f.Off + w, levelDecoded})

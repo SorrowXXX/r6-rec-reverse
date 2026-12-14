@@ -961,6 +961,9 @@ type valueField struct {
 	// block is 0 (pass entity-4).
 	ValsIfZero []uint32
 	ZeroAt     int
+	ZeroWord   bool // the whole word at ZeroAt is 0, not only its low byte
+	// Min marks a f32 that is at least this value (0: not used).
+	Min float32
 	// ValsIfLoco are decoded only when the locomotion word is in LocoOf
 	// (pass entity-6); Vals stay unconditional.
 	ValsIfLoco []uint32
@@ -1169,7 +1172,7 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x0C4, 4, "DBNO / bleedout state B (r=+0.455 vs DBNO)", levelProbable},                               // PR #6
 	{0x0C8, 4, "timed gadget fuse/arming f32 (0.5/0.6/2.8s: Ash/Solid Snake/Thorn/Wamai)", levelProbable}, // PR #6
 	{0x0D4, 4, "state-name CRC (Intro/Cancel/Perform/Outro)", levelProbable},
-	{0x0D8, 4, "reinforcing action duration f32 (4.5s wall / 2.9..3.5s hatch)", levelProbable}, // PR #6
+	{0x0D8, 4, "duration of the item phase, s (H-1883)", levelProbable}, // PR #6
 	{0x0E4, 4, "ground aim pitch deg (r=0.999907 vs D bit 1)", levelDecoded},
 	{0x0E8, 4, "timed gadget state (=3: Ash/Solid Snake/Thorn/Wamai)", levelProbable}, // PR #6
 	{0x0F0, 4, "operator ability word (Lion)", levelProbable},                         // PR #6
@@ -1192,15 +1195,15 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x154, 4, "toggled underbarrel/breach/shield ability flag (100% lockstep +0x150)", levelProbable},         // PR #6
 	{0x158, 4, "ADS state {1=ADS, 2=hip}", levelDecoded},
 	{0x15C, 4, "ADS flag {0, 1} (r=0.9926 vs HUD IsAiming)", levelDecoded},
-	{0x16C, 4, "action / interaction progress clock (0..1 at +1.0/s)", levelProbable},          // PR #6
-	{0x170, 4, "operator ability word (Kapkan EDD)", levelProbable},                            // PR #6
-	{0x174, 4, "interaction progress state (100% lockstep with +0x16C/+0x180)", levelProbable}, // PR #6
+	{0x16C, 4, "progress of the item phase 0..1 (H-1882)", levelProbable},                             // PR #6
+	{0x170, 4, "operator ability word (Kapkan EDD)", levelProbable},                                   // PR #6
+	{0x174, 4, "support of the last object placed: 0 wall or none, 1 ground (H-1885)", levelProbable}, // PR #6
 	{0x178, 4, "direction-name CRC (0/Front/Back)", levelProbable},
-	{0x17C, 4, "interaction progress duration (100% lockstep with +0x16C/+0x180)", levelProbable}, // PR #6
-	{0x180, 4, "action progress damping decay (100% lockstep with +0x16C)", levelProbable},        // PR #6
+	{0x17C, 4, "height of the last object placed, m (H-1884)", levelProbable},                        // PR #6
+	{0x180, 4, "distance to the last object placed less the nominal one, m (H-1886)", levelProbable}, // PR #6
 	{0x188, 4, "ground slope / elevation angle", levelProbable},
-	{0x18C, 4, "latched movement/landing flag (99.6% lockstep with +0x190 ramp)", levelProbable},      // PR #6
-	{0x190, 4, "latched movement/landing ramp timer f32 (99.6% lockstep with +0x18C)", levelProbable}, // PR #6
+	{0x18C, 4, "has fallen or left a rope (H-1881)", levelProbable},  // PR #6
+	{0x190, 4, "height of the last fall, m (H-1880)", levelProbable}, // PR #6
 	{0x198, 4, "request-state CRC (NotRequested/Requested)", levelProbable},
 	{0x19C, 4, "launcher / underbarrel mode {2, 3} (Ash/Buck/Kaid/Nomad/Solid Snake)", levelProbable}, // PR #6
 	{0x1A0, 4, "yaw angular speed opposite sign", levelProbable},
@@ -1209,9 +1212,9 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x1B4, 4, "deploying / interacting flag (r=+0.466 vs reinforcing)", levelProbable},                                    // PR #6
 	{0x1C8, 4, "attacker gadget action flag (Gridlock/Nomad/Osa/Thatcher)", levelProbable},                                 // PR #6
 	{0x1D0, 4, "ADS blend [0, 1]", levelDecoded},
-	{0x1D4, 4, "timed interaction block flag (=1, lockstep +0x1D8/+0x1DC)", levelProbable},                     // PR #6
-	{0x1D8, 4, "timed interaction block id ({24, 28}, lockstep +0x1D4/+0x1DC)", levelProbable},                 // PR #6
-	{0x1DC, 4, "timed interaction block duration f32 (3.8..9.0s, lockstep +0x1D4/+0x1D8)", levelProbable},      // PR #6
+	{0x1D4, 4, "an effect is on the player (H-1890)", levelProbable},                                           // PR #6
+	{0x1D8, 4, "effect on the player: 24 blinded, 26 gas, 28 concussion, 35 fire (H-1890)", levelProbable},     // PR #6
+	{0x1DC, 4, "duration of the effect, s (H-1891)", levelProbable},                                            // PR #6
 	{0x1E0, 4, "operator-exclusive packed flag (Jager/Thunderbird/Warden, 15,053/15,053)", levelProbable},      // PR #6
 	{0x1E4, 4, "rappel mode / inverted state (r=+0.878 vs rappel)", levelProbable},                             // PR #6
 	{0x1E8, 4, "prone crawl transition flag (r=+0.448 vs prone)", levelProbable},                               // PR #6
@@ -1224,7 +1227,7 @@ var playerBlockFieldsY11S4 = []struct {
 	{0x218, 4, "attacker-only float param (Ash/Lion/Ram/Solid Snake/Thatcher/Thermite)", levelProbable},                 // PR #6
 	{0x224, 4, "rappel duration split f32 (3.830s -> 2.365s + 1.465s; 100% atk, 24/24 trans in rappel)", levelProbable}, // PR #6
 	{0x228, 4, "rappel latched param C (zero before rappel)", levelProbable},                                            // PR #6
-	{0x22C, 4, "weapon equip sub-state (100% lockstep with +0x018)", levelProbable},                                     // PR #6
+	{0x22C, 4, "quarter of the aim around the body (H-1893)", levelProbable},                                            // PR #6
 	{0x230, 4, "rappel latched param D (zero before rappel)", levelProbable},                                            // PR #6
 	{0x234, 4, "ever-rappelled latched flag B (lockstep with +0x1F0)", levelProbable},                                   // PR #6
 	{0x238, 4, "airborne vault-over flag (308/308 in loco==4 && gait==5)", levelProbable},                               // PR #6
@@ -1263,7 +1266,9 @@ var playerBlockValueFieldsY11S4 = []valueField{
 	{Off: 0x07C, Vals: []uint32{0, 3}, Name: "mounted gadget 0 none, 3 in hand (H-1732)"},
 	{Off: 0x080, Vals: []uint32{1, 2, 3}, Name: "vault: 1 and 2 over an obstacle, 3 up on a ledge (H-1737)"},
 	{Off: 0x084, Vals: []uint32{1}, Name: "E-HEAL monitor action 1 = none (H-1776)"},
+	{Off: 0x088, Vals: []uint32{0}, Name: "0 = no rope taken yet this round (H-1887)"},
 	{Off: 0x08C, Vals: []uint32{0}, Name: "weapon swap 0 = none (H-1730)"},
+	{Off: 0x090, Vals: []uint32{0}, Name: "0 = no rope taken yet this round (H-1887)"},
 	{Off: 0x098, Vals: []uint32{0, 4}, LocoIn: []uint32{0}, Name: "gait 0 still, 4 sprint (H-1747)"},
 	{Off: 0x09C, Vals: []uint32{0, 1}, Byte: true, Name: "pawn with a hand shield (H-1731)"},
 	{Off: 0x0A0, Vals: []uint32{0}, Name: "ladder 0 = none yet this round (H-1755)"},
@@ -1275,6 +1280,7 @@ var playerBlockValueFieldsY11S4 = []valueField{
 	{Off: 0x0CC, Vals: []uint32{0xCAE0F1B7}, Name: "revive animation, none (H-1766)"},
 	{Off: 0x0D0, Vals: []uint32{0}, Name: "0 = has not started to revive anyone (H-1767)"},
 	{Off: 0x0D4, Vals: []uint32{0xDBC4EA24}, Name: "phase of the last revive, none yet (H-1768)"},
+	{Off: 0x0D8, Vals: []uint32{0x3F000000, 0x3F800000, 0x3F90A3D7, 0x3FA66666, 0x40000000, 0x40200000, 0x40900000}, Name: "duration of the item phase, the last one when none is running: 0.5, 1.0, 1.13, 1.3, 2.0, 2.5, 4.5 s (H-1883)"},
 	{Off: 0x0E0, Vals: []uint32{0}, Name: "0 = has not revived nor been revived (H-1769)"},
 	{Off: 0x100, Any: true, LocoIn: []uint32{0, 4, 7}, Name: "torso twist: aim yaw minus body yaw, degrees (H-1720)"},
 	{Off: 0x114, Vals: []uint32{0}, LocoNot: []uint32{6}, Name: "duration of the last aim blend, 0 = has never aimed (H-1724)"},
@@ -1284,6 +1290,12 @@ var playerBlockValueFieldsY11S4 = []valueField{
 	{Off: 0x144, Vals: []uint32{0}, Name: "ladder 0 = none yet (H-1757)"},
 	{Off: 0x148, Any: true, LocoIn: []uint32{0}, Name: "speed, m/s (H-1722)"},
 	{Off: 0x14C, Any: true, LocoIn: []uint32{0}, Name: "same angle as +0x034 (H-1721)"},
+	{Off: 0x16C, Min: 0.97, Name: "progress of the item phase, 0.97 or more = it ran to its end (H-1882)"},
+	{Off: 0x174, Vals: []uint32{0}, Name: "support of the last object placed, 0 = a wall, or nothing placed yet (H-1885)"},
+	{Off: 0x17C, ValsIfZero: []uint32{0}, ZeroAt: 0x180, ZeroWord: true, Name: "height of the last object placed, 0 = nothing placed yet when +0x180 is 0 too (H-1884, H-1886)"},
+	{Off: 0x180, Any: true, Name: "distance to the last object placed less the nominal one, m; 0 = nothing placed yet (H-1886)"},
+	{Off: 0x18C, Vals: []uint32{0}, Name: "0 = no fall yet this round (H-1881)"},
+	{Off: 0x190, Min: 0.5, ValsIfZero: []uint32{0}, ZeroAt: 0x18C, Name: "height of the last fall, m; 0 = no fall yet when +0x18C is 0 too (H-1880)"},
 	{Off: 0x1AC, Vals: []uint32{0, 1, 3, 4, 6, 7, 8}, Name: "handling class of the held weapon, fixed by its model (H-1729)"},
 	{Off: 0x1E4, Vals: []uint32{0xFFFFFFFF}, ValsIfZero: []uint32{0}, ZeroAt: 0x1F0, Name: "-1 off the rope after the first one, 0 no rope yet (H-1753)"},
 	{Off: 0x1FC, Vals: []uint32{0, 1}, Name: "1 = the last ladder was left by its top, 0 = none or by its bottom (H-1756)"},
@@ -1291,6 +1303,7 @@ var playerBlockValueFieldsY11S4 = []valueField{
 	{Off: 0x204, Vals: []uint32{0}, Name: "0 = no melee strike yet this round (H-1744)"},
 	{Off: 0x208, ValsIfZero: []uint32{0x3F800000, 0x3F000000}, ZeroAt: 0x09C, Name: "1.0 not hit yet, 0.5 already hit, without a hand shield (H-1762)"},
 	{Off: 0x228, Any: true, Name: "distance between the player and the rope anchor when deployed, m (H-1751)"},
+	{Off: 0x22C, Vals: []uint32{0, 2}, LocoIn: []uint32{4}, Name: "vault: 0 aims more than 45 degrees to the left of the body, 2 to the right (H-1893)"},
 	{Off: 0x230, Any: true, Name: "direction of the anchor at deployment, less the quarter turn of the wall, degrees (H-1752)"},
 	{Off: 0x25C, ValsIfZero: []uint32{0, 0x3F800000}, ZeroAt: 0x09C, Name: "1.0 not dead, 0.0 dead, without a hand shield (H-1763)"},
 	{Off: 0x260, Vals: []uint32{0, 1, 2, 3}, Name: "shot phase 0 none, 1 / 2 firing, 3 back to rest (H-1727)"},
