@@ -461,6 +461,17 @@ func (c *cur) markAt(a, z int, l level) {
 	}
 }
 
+// relevel changes the level of the field [a, z) already read. Levels only go up
+// when spans overlap, so a field that turns out to be constant needs it.
+func (c *cur) relevel(a, z int, l level) {
+	for i := len(c.o.spans) - 1; i >= 0; i-- {
+		if sp := &c.o.spans[i]; sp.a == a && sp.z == z {
+			sp.l = l
+			return
+		}
+	}
+}
+
 // structLevel is the level of the structural words of a record body: counts,
 // lengths, presence masks and type tags whose value is checked by reading the
 // record exactly to its last byte (H-452).

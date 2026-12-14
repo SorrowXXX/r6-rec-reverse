@@ -1715,6 +1715,23 @@ Weapon block `0x3D215B63` in Y11S4: `+0x01C` is the word `+0x290` of the player,
 nominal duration of the last reload (0 not reloaded yet), and the six u64 at `+0x028` are zero for
 a weapon that is not in hand, except FMG-9, MBZ-19 and XK23.
 
+`+0x00C` is the nominal duration (s) of the state in progress for the states 4, 5, 6, 12, 13 and 33
+(Y11S3 has it at `+0x014`).
+
+### Lists, weapon D and rope in Y11S4 (H-1850..H-1868)
+
+- **Feet list**, key (0, a): the trailer is `0x0101` when the feet are in the frame of the pawn and 0
+  when they are in the world. In the world frame the weight of the feet and toes fades in with a sine
+  of 0.30 s and out in 0.20 s.
+- **Hand lists**: byte a is 3 when the pawn is within about 15.75 m of the recorded point of view, 0
+  beyond. The limit moves when the point of view aims.
+- **Weapon D, tag `0x04`**: `[0 u8][u8 aims][f32 aim]`, 1.0 when the aim is established and 0.0 when the
+  bearer does not aim. Tag `0x03`: 0 does not aim.
+- **Rope `0xEB0B476D`**: w = 0 anchor at the start of the rappel, w = 3 harness, w = 2 and 4 end of the
+  rappel (null XYZ). w = 1 is the top point of the rope (probable).
+- **Sockets**: `0x83D81C2B` `SOCKET_ATT_RightShoulderButt`, `0x092BA12D` `SOCKET_FX_Muzzle`,
+  `0x8750526E` `SOCKET_ATT_BackSight`, `0x4A1A5A79` `SOCKET_ATT_FrontSight`.
+
 ### Other channels in Y11S4 (H-1780..H-1810)
 
 - **`ControllerChannel`**: the 3 low bits of the first flag byte are 1 for a living player, 0 or 2

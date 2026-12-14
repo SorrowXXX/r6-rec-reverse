@@ -768,6 +768,9 @@ var boneHashes = map[uint32]string{
 	0xFB24C4BB: "SOCKET_ATT_MGHolsterSide",
 	0x8E904DC4: "SOCKET_ATT_PistolHolster",
 	0x63F4F838: "Bone_Turret",
+	0x83D81C2B: "SOCKET_ATT_RightShoulderButt", // stock at the shoulder (H-1866)
+	0x092BA12D: "SOCKET_FX_Muzzle",             // carries the barrel attachment (H-1867)
+	0x8750526E: "SOCKET_ATT_BackSight",         // carried by the sight (H-1868)
 	0xDED10611: "Hips",
 	0x530EC1CB: "Spine",
 	0x8F39FA4E: "Spine1",
@@ -797,11 +800,13 @@ var boneHashes = map[uint32]string{
 	0xF270290A: "Bone033", 0x6C14BCA9: "Bone034", 0x1B138C3F: "Bone035", 0x821ADD85: "Bone036",
 }
 
-// holsterHashes: unresolved behavioral holster / mount socket hashes (probable).
+// holsterHashes: socket hashes that stay probable: the first has no name, the
+// others have an exact IEEE CRC-32 name whose sense is not proven (H-1868).
 var holsterHashes = map[uint32]string{
 	0x88BE4F87: "~SecondaryHolsterB",
-	0x83D81C2B: "~PlayerHolsterC",     // player Lists L socket (PR #6, H-441)
-	0x092BA12D: "~WeaponHolderAttach", // weapon holder attach, type 0x03 (PR #6, H-441)
+	0x4A1A5A79: "SOCKET_ATT_FrontSight",
+	0x0A7DF37A: "SOCKET_ATT_RHand",
+	0xD5ADDA99: "SOCKET_ATT_LHand",
 }
 
 // playerDBitSize: fixed field sizes of the Y11S1 player D group (group 0x08, H-208).
@@ -1873,6 +1878,14 @@ const (
 	boneRightToeBase uint32 = 0x42BE0FCB
 	boneLeftHand     uint32 = 0xB675F36C
 	boneRightHand    uint32 = 0x75F94D30
+)
+
+// Socket hashes of the items whose words are constant in Y11S4 (H-1865).
+const (
+	socketMGHolster     uint32 = 0x6FA387E3
+	socketMGHolsterSide uint32 = 0xFB24C4BB
+	socketShoulderButt  uint32 = 0x83D81C2B
+	socketMuzzle        uint32 = 0x092BA12D
 )
 
 // kibaChain: SPAWN component chain of the placed gadget whose list (X=1,

@@ -334,6 +334,8 @@ func TestWeaponPass5(t *testing.T) {
 		{"S3 reload, clipless", weaponBlockHashY11S4, 88, 32, 9966156, 0x65DAE478EB, 2, 20, 40, levelUnknown, levelProbable},
 		{"S4", weaponBlockHashY11S4, 88, 32, 10100000, 0x6A0F4309FB, 5, 20, 40, levelUnknown, levelDecoded},
 		{"S4 clipless", weaponBlockHashY11S4, 88, 32, 10100000, 455090540491, 5, 20, 40, levelUnknown, levelProbable},
+		{"S4 duration", weaponBlockHashY11S4, 88, 32, 10100000, 0x6A0F4309FB, 5, 12, 40, levelDecoded, levelDecoded},
+		{"S4 duration, state 7", weaponBlockHashY11S4, 88, 32, 10100000, 0x6A0F4309FB, 7, 12, 40, levelProbable, levelDecoded},
 	} {
 		b := make([]byte, 4+tc.size)
 		s := 4

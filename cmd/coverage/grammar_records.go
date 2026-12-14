@@ -1145,6 +1145,17 @@ func gLists(c *cur) {
 			if c.listsChecked && (y == 0x0101 || (y == 0 && c.listX == 0 && c.listA == 0)) {
 				lv = levelDecoded
 			}
+			if c.y11s4() && keyAt >= 0 {
+				// Y11S4: the frame flag was checked on the feet (H-1852), and
+				// it is 0 on every other list (H-1865).
+				if c.listX == 0 && c.listA == 0 {
+					lv = levelIf(y == 0 || y == 0x0101, levelDecoded)
+				} else if y == 0 {
+					lv = levelConstant
+				}
+				markFadeWeights(c, c.b[keyAt], c.b[keyAt+2], y)
+				markListConstants(c, y)
+			}
 			c.markBack(c.p-2, lv)
 			if c.listsChecked && keyAt >= 0 {
 				scoreWholeList(c, keyAt, y)
@@ -1168,21 +1179,7 @@ func scoreWholeList(c *cur, keyAt, y int) {
 			(x == 0 && y == 0 && listItemsAre(it, 0x00, boneLeftFoot, boneRightFoot))) {
 		c.markAt(keyAt+2, keyAt+3, levelDecoded)
 	}
-	// H-1002 / H-1003: weight of the world-frame feet and toes = fade in
-	// sin(pi/2 t / 0.30 s) on the key (0, 3) and on the toes (0, 1), fade
-	// out 1 - sin(pi/2 t / 0.20 s) on the key (0, 0).
-	if x == 0 && y == 0 {
-		for _, i := range it {
-			if i.t != 0x00 {
-				continue
-			}
-			feet := (a == 3 || a == 0) && (i.h == boneLeftFoot || i.h == boneRightFoot)
-			toes := a == 1 && (i.h == boneLeftToeBase || i.h == boneRightToeBase)
-			if feet || toes {
-				markUnitWeight(c, i.pay+32)
-			}
-		}
-	}
+	markFadeWeights(c, x, a, y)
 	// H-1006: the 36 bones Bone036..Bone001 of the placed gadget with the
 	// Kiba chain: XYZ on a ray at 10 deg * (k - 1) in the plane of the
 	// Transform, then u32 0, quaternion = q_Transform * Rz(10 deg * (k - 1) -
@@ -1201,6 +1198,74 @@ func scoreWholeList(c *cur, keyAt, y int) {
 		}
 	}
 }
+
+// markFadeWeights marks the weight of the world-frame feet and toes: fade in
+// sin(pi/2 t / 0.30 s) on the key (0, 3) and on the toes (0, 1), fade out
+// 1 - sin(pi/2 t / 0.20 s) on the key (0, 0) (H-1002, H-1003; Y11S4 H-1856).
+func markFadeWeights(c *cur, x, a byte, y int) {
+	if x != 0 || y != 0 {
+		return
+	}
+	for _, i := range c.listItems {
+		if i.t != 0x00 {
+			continue
+		}
+		feet := (a == 3 || a == 0) && (i.h == boneLeftFoot || i.h == boneRightFoot)
+		toes := a == 1 && (i.h == boneLeftToeBase || i.h == boneRightToeBase)
+		if feet || toes {
+			markUnitWeight(c, i.pay+32)
+		}
+	}
+}
+
+// markListConstants gives the constant level to the words of a Y11S4 list that
+// hold one value on every item of the 208 rounds (H-1865). Each one is
+// checked: a word that differs stays probable.
+func markListConstants(c *cur, y int) {
+	if c.bad {
+		return
+	}
+	type key struct {
+		t    byte
+		h    uint32
+		x, a int
+	}
+	is := func(at int, want ...uint32) bool {
+		for k, w := range want {
+			if binary.LittleEndian.Uint32(c.b[at+4*k:]) != w {
+				return false
+			}
+		}
+		return true
+	}
+	for _, i := range c.listItems {
+		switch (key{i.t, i.h, c.listX, c.listA}) {
+		case key{0x0B, socketMGHolster, 0, 1}, key{0x0B, socketMGHolsterSide, 0, 1},
+			key{0x0B, boneLeftFoot, 1, 3}, key{0x0B, boneRightFoot, 1, 3}:
+			if is(i.pay+14, f32One, f32One) {
+				c.relevel(i.pay+14, i.pay+22, levelConstant)
+			}
+		case key{0x0B, socketShoulderButt, 2, 1}:
+			if is(i.pay+14, 0, f32One) {
+				c.relevel(i.pay+14, i.pay+22, levelConstant)
+			}
+		case key{0x00, boneLeftFoot, 0, 0}, key{0x00, boneRightFoot, 0, 0}:
+			if y == 0x0101 && is(i.pay+32, f32One) {
+				c.relevel(i.pay+32, i.pay+36, levelConstant)
+			}
+		case key{0x03, socketMuzzle, 1, 1}:
+			if binary.LittleEndian.Uint16(c.b[i.pay:]) == 1 {
+				c.relevel(i.pay, i.pay+2, levelConstant)
+			}
+			if is(i.pay+14, f32One) {
+				c.relevel(i.pay+14, i.pay+18, levelConstant)
+			}
+		}
+	}
+}
+
+// y11s4 reports whether the file is of Y11S4 or later.
+func (c *cur) y11s4() bool { return c.code >= format.CodeY11S4 }
 
 // listItemsAre reports whether the list holds exactly the items of type t
 // and hashes hs, in that order.
@@ -1698,7 +1763,13 @@ func scorePBlock(c *cur, h uint32, l int) {
 			}
 			markStowedWeapon(c, start+40, weaponCliplessY11S3) // H-1200
 		} else {
-			c.o.spans = append(c.o.spans, span{start + 12, start + 16, levelProbable}) // state duration (r=0.970, Y11S4)
+			// Y11S4: nominal duration of the state in progress (H-1857).
+			nominal := c.y11s4() && weaponNominalState(binary.LittleEndian.Uint32(c.b[start+4:]))
+			lv := levelProbable
+			if nominal {
+				lv = levelDecoded
+			}
+			c.o.spans = append(c.o.spans, span{start + 12, start + 16, lv})
 		}
 	}
 	if !c.bad && h == 0xF288B395 && sz == 24 && hasTwoSub && n1 == 8 && n2 == 8 {
@@ -1927,8 +1998,10 @@ func gPolyline(c *cur) {
 			// w = 1: top point of the rope above the pawn (H-1021); w = 0:
 			// anchor at the start of the rappel (H-1022).
 			c.take(16, levelDecoded)
-		} else if c.listsChecked && (w == 2 || w == 4) {
-			// End of the rappel (H-1022): the XYZ is 0 on every such vertex.
+		} else if c.y11s4() && w == 0 {
+			c.take(16, levelDecoded) // anchor at the start of the rappel (H-1864)
+		} else if (c.listsChecked || c.y11s4()) && (w == 2 || w == 4) {
+			// End of the rappel (H-1022, H-1864): the XYZ is 0 on every such vertex.
 			c.takeZero(12)
 			c.take(4, levelDecoded)
 		} else if w == 0 || w == 1 || w == 2 || w == 4 {
@@ -2185,6 +2258,15 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 					if c.listsChecked {
 						c.take(1, levelDecoded)  // 1 = the carrier aims (IsAiming, H-1026)
 						c.take(4, levelProbable) // aim fraction 0..1 (H-1026)
+					} else if c.y11s4() {
+						// The aim fraction is checked at its two ends: 0 not
+						// aiming, 1 aim established (H-1858).
+						c.take(1, levelDecoded)
+						if fv == 0 || fv == 1 {
+							c.take(4, levelDecoded)
+						} else {
+							c.take(4, levelProbable)
+						}
 					} else {
 						c.take(5, levelProbable) // active flag + blend 0..1 (H-441)
 					}
@@ -2211,6 +2293,11 @@ func gD266Tags(c *cur, y11s3Plus, short0A bool) {
 				// byte is decoded when its other bits are 0.
 				lv := levelIf(tag == 0x03 && (c.b[c.p] == 0 || c.b[c.p] == 0x10), levelProbable)
 				if lv != levelFramed && c.listsChecked {
+					lv = levelDecoded
+				}
+				// Y11S4: 0 = does not aim. 0x10 is on 99.7 % of the values,
+				// as often as the carrier aims: probable (H-1859).
+				if tag == 0x03 && c.y11s4() && c.b[c.p] == 0 {
 					lv = levelDecoded
 				}
 				c.take(1, lv)

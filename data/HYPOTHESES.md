@@ -1363,6 +1363,33 @@ An *update* is the median gap between two `SoundChannel` entries that are not em
 | H-1837 | Update of a weapon, `[u64 player][u64 weapon][4 x u32]`, first u32 = place of the weapon: `0x02325860` in hand | At a shot: 97.1 % / 96.8 %; another weapon of the player 0.0 % / 0.1 % | validated |
 | H-1838 | `0x6FA387E3`, `0x8E904DC4`, `0xFB24C4BB`, `0x88BE4F87`, `0x41712CC8`: stowed | 2.6 % / 2.8 % of the shots come from such a weapon, all of them from two of the places | validated |
 
+## H-1850..H-1879: lists, weapon, rope and socket names outside the Y11S4 player block (pass y11s4)
+
+**Source: replays.** `EntityChannel` updates of Y11S4. Study: 131 rounds from 19 matches. Blind: 77 rounds from 11 matches. One build, one recorder. Several of these rules were known for Y11S1 and Y11S3 and had never been checked on Y11S4; each one is opened alone.
+
+| ID | Hypothesis | Evidence (blind) | Status |
+|---|---|---|---|
+| H-1850 | Lists, `SOCKET_ATT_Gun3rd` on the key (2, 2): one of three offsets, fixed by the operator and the slot in hand (H-1004) | 100 %; another player 0 % on the offsets that are not zero | probable: it depends on the weapon, its sense is not proven |
+| H-1851 | The same on the key (2, 1): position of an entity whose last component is `0x9A86604C` (H-761) | 19.2 %. With the component anywhere in the chain: 99.3 % within 1 cm (another moment 13.8 %) | rejected as written; the second reading was not announced, probable |
+| H-1852 | Frame flag Y of the feet list: `0x0101` = frame of the pawn, 0 = world (H-502, H-760) | 99.97 % to 100 % in the four directions; quaternions 99.3 % (older pose 3.0 %), 92.8 % with the pawns within 5 m of the origin | validated |
+| H-1853 | Byte a of the hand lists: 3 = the pawn is within 15.75 m of the point of view, 0 = farther (H-1000), while the point of view does not aim | 97.5 % (wrong point of view 59.0 %) | validated; not a rule of the tool, which does not read the point of view |
+| H-1854 | The same while it aims | 93.6 % | probable |
+| H-1855 | The same for the feet in world frame | 3 gives near 96.1 %; far gives 0 in 33.4 % only | probable |
+| H-1856 | Weight of the feet and toes in world frame: sine fade in of 0.30 s on the key (0, 3), fade out of 0.20 s on (0, 0) (H-1002, H-1003) | 97.8 % and 99.3 % within 10 % (linear ramp 10.4 % and 8.9 %); same weight on the two feet and on the toes 100 % | validated. The key (0, 3) also fades out, in 0.20 s (92.8 % of 9 966) |
+| H-1857 | Weapon block `0x3D215B63` `+0x00C` f32 = nominal duration of the state in progress, s (states 4, 5, 6, 12, 13, 33; Y11S3 has it at `+0x014`, H-1201) | Never longer: 99.9 % to 100 %. Equal: 97.7 %, 91.8 %, 99.1 %, 98.5 % (6, 12, 13, 33); bursts 97.5 % (another burst 0.1 %) | validated. On 24 rounds of Y11S3 the state never lasts longer either, but it often ends sooner: equal in 78 % to 87 %, bursts 44.6 % |
+| H-1858 | Weapon D, tag `0x04`: flag 1 = the bearer aims; f32 1 = aim established, 0 = not aiming or for less than 0.5 s (H-1026) | 99.9 %, 98.7 % (flag 0), 100.0 %, 99.9 %. Another player 35.9 %, 75.4 %, 30.4 %, 79.8 % | validated; between 0 and 1 probable |
+| H-1859 | Weapon D, tag `0x03`: 0 = the bearer does not aim, `0x10` = he aims (H-1027) | 0: 98.3 % while 0.7 % of these records are of a bearer who does not aim. `0x10`: 99.5 %, the same as its base rate | 0 validated; `0x10` probable |
+| H-1860 | Pawn property `0xA5B2F3A5` = pitch rate of the aim, degrees per second, opposite sign | Same sign 97.8 % (chance 50 %), correlation 0.73, 0.48 in one match | probable: what it is, not its exact value |
+| H-1861 | Player D `0xA644FE30` = speed, m/s | Correlation 0.77, median ratio 1.05 | probable |
+| H-1862 | Tail of the hand items (4, 1): the weapon is held on the left, because the pawn leans left | (4, 1) gives a left lean 98.6 %; a left lean gives (4, 1) in 75.9 % (announced 88 %) | probable one way; the reverse is rejected |
+| H-1863 | Rope `0xEB0B476D`, w = 1: top point of the rope (H-1021) | A leaning attacker within 1 m 99.5 %; with one leaning attacker only, 80.7 % (announced 82 %). Fixed height 256 / 256 | probable |
+| H-1864 | w = 0: anchor at the start of the rappel; w = 2 and 4: its end, with a null XYZ (H-1022) | 265 / 265, 262 / 262, 20 089 / 20 089 | validated |
+| H-1865 | Words of the lists that hold one value: frame flag 0 outside the feet list, weights of the holsters, of the shoulder butt, of the muzzle and of the feet in the frame of the pawn, index 1 of the muzzle | 100 %, 157 084 to 17 274 885 items each | constant, no sense claimed |
+| H-1866 | `0x83D81C2B` = `SOCKET_ATT_RightShoulderButt`: the stock of the weapon at the shoulder | Exact CRC-32. Present with a primary weapon 98.7 %, with a handgun 1.0 % | validated |
+| H-1867 | `0x092BA12D` = `SOCKET_FX_Muzzle` | Exact CRC-32. The object attached is the barrel attachment of the weapon 1 319 / 1 319 (other attachments 0 %) | validated |
+| H-1868 | `0x8750526E` = `SOCKET_ATT_BackSight` | Exact CRC-32, carried by the sight of the weapon 26 / 26 | validated |
+| H-1868 | `0x4A1A5A79` = `SOCKET_ATT_FrontSight`, `0x0A7DF37A` = `SOCKET_ATT_RHand`, `0xD5ADDA99` = `SOCKET_ATT_LHand` | Exact CRC-32. Front sight 15 / 15 in 14 rounds; no independent source for the hands | probable |
+
 ## H-1880..H-1899: falls, item phases and placed objects in the Y11S4 player block (pass y11s4)
 
 **Source: replays.** Block `0x1DA01F18`, offsets after the hash. Study: 131 rounds from 19 matches. Blind: 77 rounds from 11 matches. One build, one recorder: a word that is always 0 here may move elsewhere. Controls: the truth of another player of the round, and the truth shifted in time. Most of these words are latched (they keep the last event), so the time control is weak for a zero; the share by event says more.
