@@ -71,7 +71,7 @@ func (b *builder) recordMoves(label string, t float64, blob []byte, pos vec, out
 	}
 	if t > out {
 		if v := m.vault[label]; v != nil {
-			v.end, v.hasEnd, v.to = out, true, pos
+			v.end, v.hasEnd, v.to, v.dz = out, true, pos, pos[2]-v.from[2]
 			delete(m.vault, label)
 		}
 		if e := m.effect[label]; e != nil {

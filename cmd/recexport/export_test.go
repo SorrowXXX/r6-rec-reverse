@@ -395,6 +395,7 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		rec.Record{Frame: 505, Data: update(alpha.pawn(), animation(1)...)},
 		rec.Record{Frame: 510, Data: update(objRef+2, shot([3]float32{1, 0, 3.5}, [3]float32{0, 1, 0}, 10)...)},
 		rec.Record{Frame: 515, Data: update(objRef+2, shot([3]float32{1, 0, 3.5}, [3]float32{0, 1, 0}, 10)...)}, // same shot, 20 ms later
+		rec.Record{Frame: 520, Data: update(objRef+2, shot([3]float32{1, 0, 3.5}, [3]float32{0, 0, 1}, 10)...)}, // the next bullet: another direction
 		rec.Record{Frame: 520, Data: update(objRef+1, append([]byte{0x80, 0x05}, append(floats(3, 4, 5, 0), 1)...)...)},
 		rec.Record{Frame: 525, Data: update(objRef+1, u64s([]byte{0x30}, alpha.account)...)},
 		rec.Record{Frame: 526, Data: update(objRef+1, u64s([]byte{0x30}, bravo.account)...)}, // captured by bravo
@@ -600,7 +601,8 @@ func TestExportContent(t *testing.T) {
 			{"0.2", "", "", "1", "", "", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", "", "", ""},
 			{"0.24", "", "8000000009", "12", "P1", "0.5", "0", "2", "", "", ""}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
-		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5", "0", "1", "0", "10", "7000000009", "", ""}},
+		"shots.csv": {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5", "0", "1", "0", "10", "7000000009", "", ""},
+			{"2.08", "P1", "O3", "1", "0", "3.5", "1", "0", "13.5", "0", "0", "1", "10", "7000000009", "", ""}},
 		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1", "H1", "", "", "", "0", "1", "0"}},
 		"hits.csv":          {worldHeaders["hits.csv"], {"H1", "2.12", "1", "2", "3", "0", "0", "1", "floor", "false", "", "1", "0", "map", "", "", ""}},
 		"map_states.csv":    {worldHeaders["map_states.csv"], {"2.124", "0", "0", "0", "0", "32768", "MAP1"}},

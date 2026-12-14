@@ -72,28 +72,11 @@ func (b *builder) site() {
 
 // scoreboard sets the scoreboard columns of the players: the totals of the match
 // at the end of the round, and what the round added. The prelude of the HUD stream
-// holds the totals at the start of the round (H-1501). The link
-// account -> PlayerStatsViewModel is read directly, like in lives().
+// holds the totals at the start of the round (H-1501).
 func (b *builder) scoreboard() {
-	account := map[uint64]uint64{}
-	stats := map[uint64]uint64{} // PlayerViewModel -> PlayerStatsViewModel
-	for i := range b.ops {
-		op := &b.ops[i]
-		switch {
-		case op.IsSet() && op.Hash == format.PropAccountID && account[op.Obj] == 0:
-			account[op.Obj], _ = op.U64()
-		case op.IsRef() && op.Hash == format.PropPlayerStatsVM && op.Ref2 != 0 && stats[op.Obj] == 0:
-			stats[op.Obj] = op.Ref2
-		}
-	}
-	owner := map[uint64]*player{}
-	for vm, s := range stats {
-		if p := b.byAccount[account[vm]]; p != nil {
-			owner[s] = p
-		}
-	}
+	owner := b.statsOwners()
 	type value struct {
-		start, end   uint32
+		start, end   int32
 		hasStart, ok bool
 	}
 	values := map[*player]*[4]value{}
@@ -105,7 +88,7 @@ func (b *builder) scoreboard() {
 		if !ok || p == nil || !op.IsSet() || len(op.Val) != 4 {
 			continue
 		}
-		v := binary.LittleEndian.Uint32(op.Val)
+		v := int32(binary.LittleEndian.Uint32(op.Val)) // signed: the score can fall below 0
 		if values[p] == nil {
 			values[p] = &[4]value{}
 		}
@@ -123,13 +106,35 @@ func (b *builder) scoreboard() {
 			if !s.ok {
 				continue
 			}
-			p.scoreboard[k] = strconv.FormatUint(uint64(s.end), 10)
+			p.scoreboard[k] = strconv.Itoa(int(s.end))
 			if s.hasStart {
-				p.scoreboard[4+k] = strconv.FormatInt(int64(s.end)-int64(s.start), 10)
+				p.scoreboard[4+k] = strconv.Itoa(int(s.end) - int(s.start))
 			}
 		}
 	}
 	b.info.Confidence["players.scoreboard"] = probable
+}
+
+// statsOwners gives the player of each PlayerStatsViewModel. A player who leaves
+// and comes back has several (H-1916).
+func (b *builder) statsOwners() map[uint64]*player {
+	account, vm := map[uint64]uint64{}, map[uint64]uint64{} // vm: PlayerStatsViewModel -> PlayerViewModel
+	for i := range b.ops {
+		op := &b.ops[i]
+		switch {
+		case op.IsSet() && op.Hash == format.PropAccountID && account[op.Obj] == 0:
+			account[op.Obj], _ = op.U64()
+		case op.IsRef() && op.Hash == format.PropPlayerStatsVM && op.Ref2 != 0 && vm[op.Ref2] == 0:
+			vm[op.Ref2] = op.Obj
+		}
+	}
+	out := map[uint64]*player{}
+	for s, o := range vm {
+		if p := b.byAccount[account[o]]; p != nil {
+			out[s] = p
+		}
+	}
+	return out
 }
 
 // winCondition sets how a Bomb round was won, from the winner, the deaths, the

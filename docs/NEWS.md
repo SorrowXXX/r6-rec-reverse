@@ -12,8 +12,22 @@
   what and by whom) and `moves` (vaults, climbs, falls). Two more tables gather what was
   only in `technique/`: `reinforcements`, one row per wall or hatch, and `map_hazards`, the
   fire extinguishers and gas pipes that go off, now with a name and who shot them. The
-  summary `players.csv` has five more totals. The export is faster: up to 3 times on one match. The export
-  format is now 0.4.
+  summary `players.csv` has five more totals. The export is faster: up to 3 times on one match.
+  Fixed after a user compared the export with his own
+  recordings: `shots.csv` has one row per bullet (it kept one every 0.1 s and lost 20 to
+  25 % of the shots), so `damage.csv` finds 6 to 10 % more hits and `wounds.csv` more
+  authors, and `damage_dealt` and `hits` rise a little; the health lost in the preparation
+  phase is exported; the openings made by Sledge's hammer and Buck's Skeleton Key have a
+  size (it was 0 x 0). New in `kills.csv`: `credited_to`, the player who gets the kill on
+  the scoreboard when someone else finishes. A check of every table against the others, on
+  1 340 rounds, fixed more: the author of a bullet hit is found for 1 000 more hits, also
+  when the file has no impact; a shot goes to the player who holds the weapon, not to the
+  one next to him; `bullets_fired` counts the shots fired while loading a shotgun shell by
+  shell; the Skeleton Key, the Airjab, the Shock Drone and the Evil Eye have their own name
+  or owner in `shots.csv`; the scoreboard of a player who leaves and comes back is no longer
+  stopped at his return; the planter and the player who disables the defuser are named in
+  every season; a cancelled round no longer shows a death for everyone. The export format is
+  now 0.4.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
   is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
   and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure

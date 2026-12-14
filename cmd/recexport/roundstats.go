@@ -72,9 +72,14 @@ func (r *round) plantPlace() (t float64, at vec, ok bool) {
 // in one update; a larger fall is a magazine taken out (H-1508).
 const maxShotDrop = 10
 
+// shotToCount is the longest time between a shot and the fall of a count of the
+// HUD (H-1913, H-1914).
+const shotToCount = 0.25
+
 // bulletsFired counts, for each player, the rounds that leave his two weapons:
-// the falls of the count of inventory.csv, except during a reload (taking the
-// magazine out also lowers the count) and except falls of more than 10 (H-1508).
+// the falls of the count of inventory.csv, except falls of more than 10 and,
+// during a reload (taking the magazine out also lowers the count), falls with no
+// shot (H-1508, H-1913).
 func (r *round) bulletsFired() map[string]int {
 	out := map[string]int{}
 	for k, n := range r.ammoSpentBySlot() {
@@ -94,6 +99,15 @@ func (r *round) ammoSpentBySlot() map[[2]string]int {
 		}
 		k := key{x[2], x[3]}
 		reloads[k] = append(reloads[k], [2]float64{fnum(x[0]), end})
+	}
+	// A weapon loaded one shell at a time also fires during its reload.
+	shots := map[key][]float64{}
+	for _, x := range r.worldRows["shots.csv"] { // t, player, ..., slot
+		k := key{x[1], x[shotSlot]}
+		shots[k] = append(shots[k], fnum(x[0]))
+	}
+	for _, s := range shots {
+		sort.Float64s(s)
 	}
 	out := map[key]int{}
 	last := map[key]int{}
@@ -119,9 +133,14 @@ func (r *round) ammoSpentBySlot() map[[2]string]int {
 				break
 			}
 		}
-		if !reloading {
-			out[k] += prev - n
+		if reloading {
+			s := shots[k]
+			i := sort.SearchFloat64s(s, t-shotToCount)
+			if prev-n > 1 || i == len(s) || s[i] > t+shotToCount {
+				continue
+			}
 		}
+		out[k] += prev - n
 	}
 	return out
 }

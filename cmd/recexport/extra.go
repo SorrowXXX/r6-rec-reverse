@@ -464,7 +464,7 @@ func (r *round) extraTables() map[string][][]string {
 	}
 	dmg := [][]string{{"t", "clock", "player", "target", "damage", "health", "x", "y", "z"}}
 	for _, d := range r.damageRows {
-		dmg = append(dmg, append([]string{num(d.t), clockAt(r.timers, d.t), d.player, d.target, strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+		dmg = append(dmg, append([]string{num(d.t), clockAt(r.timers, d.t), d.player, d.target, strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.place()...))
 	}
 	trades := [][]string{{"t", "clock", "player", "target", "traded", "delay"}}
 	for _, x := range r.tradeRows {
