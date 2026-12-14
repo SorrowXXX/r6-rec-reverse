@@ -1,7 +1,10 @@
 // coverage: measure how much of a decompressed .rec replay is understood.
 //
-// Every byte gets a level: unknown < framed (structure known) < probable
-// (meaning guessed) < decoded (meaning confirmed). The file is read with the
+// Every byte gets a level: unknown < framed (structure known) < constant
+// (holds the one value it always holds, checked on this record; unused as far
+// as the replays show) < probable (meaning guessed) < decoded (meaning
+// confirmed). understood = decoded + probable; accounted = understood +
+// constant. The file is read with the
 // pass-1 model: a prelude (one block per section) followed by sections
 // [hash][a][b][u8 0][cnt][u32 0] + entries [tick][len][0][payload]; each
 // section payload is read by its grammar (see grammar_*.go). The report gives
@@ -12,10 +15,15 @@
 //
 // Usage:
 //
-//	coverage [-json out.json] [-top 20] [-dump out.bin] [-shuffle] <file.rec | dir> ...
+//	coverage [-json out.json] [-top 20] [-dump out.bin] [-shuffle] [-census out.txt] <file.rec | dir> ...
 //
 // -shuffle is a control: it shuffles every entry payload (keeping the frame)
 // before reading; the grammars should then accept almost nothing.
+//
+// -census lists, per read site, the bytes the grammars read without a meaning
+// and whether they ever change: the measurement behind the constant level.
+// -consts writes consts_blocks.go, the constant bytes of the P-packet blocks,
+// from the same measurement on the files given.
 //
 // Directories are walked recursively for *.rec files; results are aggregated.
 // -dump writes the decompressed binary of the first file (for xxd / scripts).
@@ -23,6 +31,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -36,13 +45,31 @@ import (
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
-type levelCounts [4]int64
+type levelCounts [numLevels]int64
 
-func (c levelCounts) total() int64 { return c[0] + c[1] + c[2] + c[3] }
+func (c levelCounts) total() int64 {
+	var t int64
+	for _, n := range c {
+		t += n
+	}
+	return t
+}
+
+// understood is decoded + probable: bytes whose meaning is known or guessed.
+func (c levelCounts) understood() int64 { return c[levelDecoded] + c[levelProbable] }
+
+// accounted is understood + constant: nothing is left to explain in these
+// bytes as far as the sample shows. Constant bytes are not understood.
+func (c levelCounts) accounted() int64 { return c.understood() + c[levelConstant] }
+
+// notAccounted is framed + unknown: the work queue.
+func (c levelCounts) notAccounted() int64 { return c[levelFramed] + c[levelUnknown] }
 
 func (c levelCounts) MarshalJSON() ([]byte, error) {
 	return json.Marshal(map[string]int64{
-		"unknown": c[0], "framed": c[1], "probable": c[2], "decoded": c[3], "total": c.total(),
+		"unknown": c[levelUnknown], "framed": c[levelFramed], "constant": c[levelConstant],
+		"probable": c[levelProbable], "decoded": c[levelDecoded],
+		"understood": c.understood(), "accounted": c.accounted(), "total": c.total(),
 	})
 }
 
@@ -99,7 +126,11 @@ func main() {
 	dump := flag.String("dump", "", "write the decompressed binary of the first file here")
 	minGap := flag.Int("mingap", 64, "minimum unknown run length reported as a gap")
 	shuffle := flag.Bool("shuffle", false, "control: shuffle entry payloads before reading them")
+	censusOut := flag.String("census", "", "write the census of the bytes read without a meaning (constant / varying, per read site) to this file")
+	constsOut := flag.String("consts", "", "write the constant table of the P-packet blocks (consts_blocks.go) measured on the given files")
 	flag.Parse()
+	censusOn = *censusOut != "" || *constsOut != ""
+	censusSites = *censusOut != ""
 	if flag.NArg() == 0 {
 		fmt.Fprintln(os.Stderr, "usage: coverage [-json out.json] [-top N] [-dump out.bin] <file.rec|dir> ...")
 		os.Exit(1)
@@ -128,13 +159,36 @@ func main() {
 				fmt.Fprintln(os.Stderr, err)
 			}
 		}
+		theCensus.file = int32(fi)
 		s := newScanner(raw)
+		s.setCode(repFile.Header.Get("code"))
 		if repFile.Container != nil {
 			s.preludeKinds = repFile.Container.PreludeKinds
 			s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
 		}
 		s.shuffle = *shuffle
 		s.run()
+		if !s.framed && repFile.Container != nil {
+			// Dissect V4/V7 files (before Y8S4): read the container streams
+			// in the prelude + sections layout instead.
+			if view, kinds, classes := containerView(repFile.Container); len(view) > 0 {
+				raw = view
+				if fi == 0 && *dump != "" {
+					// The rebuilt layout is what the grammars read.
+					if err := os.WriteFile(*dump, raw, 0o644); err != nil {
+						fmt.Fprintln(os.Stderr, err)
+					}
+				}
+				s = newScanner(raw)
+				s.setCode(repFile.Header.Get("code"))
+				s.preludeKinds, s.maxPrelude = kinds, len(kinds)
+				s.view = true
+				s.secClasses = classes
+				s.hasTimeTable = len(repFile.Container.FrameTimes) > 0
+				s.shuffle = *shuffle
+				s.run()
+			}
+		}
 		if !s.framed {
 			fmt.Fprintf(os.Stderr, "warning: %s does not follow the prelude + sections model\n", filepath.Base(path))
 		}
@@ -221,7 +275,7 @@ func main() {
 		rep.RecordTypes = append(rep.RecordTypes, *st)
 	}
 	sort.Slice(rep.RecordTypes, func(i, j int) bool {
-		return rep.RecordTypes[i].Levels[0]+rep.RecordTypes[i].Levels[1] > rep.RecordTypes[j].Levels[0]+rep.RecordTypes[j].Levels[1]
+		return rep.RecordTypes[i].Levels.notAccounted() > rep.RecordTypes[j].Levels.notAccounted()
 	})
 	for k, st := range hashStats {
 		st.Files = len(hashFiles[k])
@@ -231,6 +285,31 @@ func main() {
 	rep.LargestGaps, rep.FramedRuns = trimGaps(gaps), trimGaps(runs)
 
 	printReport(&rep, *top)
+
+	if *constsOut != "" {
+		f, err := os.Create(*constsOut)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		w := bufio.NewWriter(f)
+		theCensus.writeGo(w, len(rep.Files))
+		w.Flush()
+		f.Close()
+		fmt.Fprintf(os.Stderr, "constant table written to %s\n", *constsOut)
+	}
+	if *censusOut != "" {
+		f, err := os.Create(*censusOut)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		w := bufio.NewWriter(f)
+		theCensus.write(w)
+		w.Flush()
+		f.Close()
+		fmt.Fprintf(os.Stderr, "census written to %s\n", *censusOut)
+	}
 
 	if *jsonOut != "" {
 		b, _ := json.MarshalIndent(rep, "", "  ")
@@ -318,8 +397,19 @@ func pct(c levelCounts) string {
 	if t == 0 {
 		return "empty"
 	}
-	return fmt.Sprintf("decoded %5.1f%%  probable %5.1f%%  framed %5.1f%%  unknown %5.1f%%",
-		100*float64(c[3])/t, 100*float64(c[2])/t, 100*float64(c[1])/t, 100*float64(c[0])/t)
+	return fmt.Sprintf("decoded %5.1f%%  probable %5.1f%%  constant %5.1f%%  framed %5.1f%%  unknown %5.1f%%  | understood %5.1f%%  accounted %6.2f%%",
+		100*float64(c[levelDecoded])/t, 100*float64(c[levelProbable])/t, 100*float64(c[levelConstant])/t,
+		100*float64(c[levelFramed])/t, 100*float64(c[levelUnknown])/t,
+		100*float64(c.understood())/t, floorPct(c.accounted(), c.total()))
+}
+
+// floorPct is 100*n/t rounded down to 2 decimals, so that 100.00 is printed
+// only when every byte is counted.
+func floorPct(n, t int64) float64 {
+	if t == 0 {
+		return 0
+	}
+	return math.Floor(1e4*float64(n)/float64(t)) / 100
 }
 
 func mb(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/1e6) }
@@ -327,6 +417,8 @@ func mb(n int64) string { return fmt.Sprintf("%.1f MB", float64(n)/1e6) }
 func printReport(rep *report, top int) {
 	fmt.Printf("\n=== COVERAGE — %d file(s), %s decompressed ===\n", len(rep.Files), mb(rep.Levels.total()))
 	fmt.Printf("TOTAL                            %s\n", pct(rep.Levels))
+	fmt.Printf("understood = decoded + probable: %s ; accounted = decoded + probable + constant: %s ; left (framed + unknown): %s\n",
+		mb(rep.Levels.understood()), mb(rep.Levels.accounted()), mb(rep.Levels.notAccounted()))
 	var names []string
 	for name := range rep.ByRegion {
 		if name != "prelude" {
@@ -363,15 +455,16 @@ func printReport(rep *report, top int) {
 			mb(g.Bytes), 100*float64(g.BytesOK)/math.Max(1, float64(g.Bytes)))
 	}
 
-	fmt.Printf("\n--- Record types by not-understood bytes (top %d) ---\n", top)
-	fmt.Printf("%-24s %8s %8s %10s %9s %9s %8s\n", "record", "count", "parsed", "bytes", "decoded", "probable", "framed")
+	fmt.Printf("\n--- Record types by bytes not accounted for (top %d) ---\n", top)
+	fmt.Printf("%-24s %8s %8s %10s %9s %9s %9s %8s\n", "record", "count", "parsed", "bytes", "decoded", "probable", "constant", "framed")
 	for i, r := range rep.RecordTypes {
 		if i >= top {
 			break
 		}
 		t := float64(r.Levels.total())
-		fmt.Printf("%-24s %8d %7.1f%% %10s %8.1f%% %8.1f%% %7.1f%%\n", r.Key, r.Count, 100*float64(r.Parsed)/float64(r.Count), mb(r.Levels.total()),
-			100*float64(r.Levels[3])/t, 100*float64(r.Levels[2])/t, 100*float64(r.Levels[0]+r.Levels[1])/t)
+		fmt.Printf("%-24s %8d %7.1f%% %10s %8.1f%% %8.1f%% %8.1f%% %7.1f%%\n", r.Key, r.Count, 100*float64(r.Parsed)/float64(r.Count), mb(r.Levels.total()),
+			100*float64(r.Levels[levelDecoded])/t, 100*float64(r.Levels[levelProbable])/t, 100*float64(r.Levels[levelConstant])/t,
+			100*float64(r.Levels.notAccounted())/t)
 	}
 
 	fmt.Printf("\n--- Unknown property hashes (top %d) ---\n", top)

@@ -12,13 +12,20 @@ import (
 type level uint8
 
 const (
-	levelUnknown  level = iota // nothing known
-	levelFramed                // structure / boundaries known, meaning not
-	levelProbable              // meaning guessed from value patterns
-	levelDecoded               // meaning confirmed against ground truth
+	levelUnknown level = iota // nothing known
+	levelFramed               // structure / boundaries known, meaning not
+	// levelConstant: the bytes hold the one value they hold on every record of
+	// the sample (fixed for all files, or fixed per round / entity class where
+	// the grammar says so), and the grammar checked that value on this record.
+	// The meaning is "unused / reserved as far as the replays show": the byte
+	// is accounted for, not understood (H-600).
+	levelConstant
+	levelProbable // meaning guessed from value patterns
+	levelDecoded  // meaning confirmed against ground truth
+	numLevels     = int(levelDecoded) + 1
 )
 
-var levelNames = [...]string{"unknown", "framed", "probable", "decoded"}
+var levelNames = [...]string{"unknown", "framed", "constant", "probable", "decoded"}
 
 func (l level) String() string { return levelNames[l] }
 
@@ -81,11 +88,25 @@ type scanner struct {
 	secs         []section
 	blocks       []preludeBlock
 	preludeKinds []uint32                // deterministic channel hash per prelude block from V7/V8 Track Directory
+	hud          *hudGraph               // HUDChannel object graph (H-569), nil before the pre-pass
+	snd          *soundKeys              // SoundChannel List 7 keys (H-572), nil before the pre-pass
+	fx           *fxLive                 // FXChannel live ids (H-573), nil before the pre-pass
+	decalFX      map[int]uint8           // DecalChannel records seen by the FXChannel (H-578)
 	hasTimeTable bool                    // true when entry ticks are calibrated by the V7/V8 Frame Time Table
 	ctrlLayout   format.ControllerLayout // file-wide ControllerChannel layout (Y11S1, Y11S3, or Y11S4)
+	updEra       format.UpdateEra        // file-wide FC-UPDATE group layout (H-451)
 	tlLayout     int                     // file-wide TimelineChannel layout (0=auto, 1=Y11S3+ typed, 2=Y11S2 5-list, 3=Y11S1 57/41 B)
 	framed       bool
 	shuffle      bool // control: shuffle entry payloads before reading them
+	maxPrelude   int  // prelude blocks to try (0 = 40); set for container views
+	view         bool // the bytes are a container view (containerView), not file bytes
+	// secClasses, when aligned with secs, gives the entity class of each
+	// V4 entity stream section (container views, see containerView).
+	secClasses []uint32
+	codeVer    int                 // header code (0 if unknown)
+	roundFirst map[roundKey]uint64 // values seen first in this round (takeRoundConst)
+	preY10     []format.PreY10Era  // pre-Y9S2 update layouts to try (nil from Y9S2 on)
+	hudV4      *format.HudStateV4  // V4 HUD tree after the records read so far (gHud)
 }
 
 func newScanner(b []byte) *scanner {
@@ -98,6 +119,7 @@ func newScanner(b []byte) *scanner {
 		spawnChain:  map[uint64][]uint32{},
 		spawnAsset:  map[uint64]uint64{},
 		spawnParent: map[uint64]uint64{},
+		roundFirst:  map[roundKey]uint64{},
 	}
 }
 
@@ -170,15 +192,49 @@ type out struct {
 	spans   []span
 	tlvs    []tlvHit
 	records []recordRef
+	cen     []censusSpan // framed reads, for -census
+	// first is the scanner's table of values seen first in this round (file)
+	// for the fields that hold one value per round; pend holds the values
+	// this entry saw first, added to the table when the entry is committed.
+	first map[roundKey]uint64
+	pend  []roundVal
 }
 
-func (o *out) reset() { o.spans, o.tlvs, o.records = o.spans[:0], o.tlvs[:0], o.records[:0] }
+func (o *out) reset() {
+	o.spans, o.tlvs, o.records = o.spans[:0], o.tlvs[:0], o.records[:0]
+	o.cen, o.pend = o.cen[:0], o.pend[:0]
+}
+
+// roundKey names a field that holds one value per round and class: class is
+// the block or component hash (or any id the grammar gives the class), off the
+// field offset in it.
+type roundKey struct {
+	class uint64
+	off   int
+}
+
+type roundVal struct {
+	k roundKey
+	v uint64
+}
 
 type cur struct {
 	b    []byte
 	p, e int
 	bad  bool
 	o    *out
+	era  format.UpdateEra // FC-UPDATE group layout of the file (H-451)
+	// cls is the entity class of the record being read (its SPAWN asset id,
+	// or its class hash when it has none; 0 outside entity records). cenSub
+	// splits one read site of the census by a tag the grammar sets.
+	cls    uint64
+	cenSub uint32
+	// listKey / listItem: key of the list being read and index of its item
+	// (H-612); listKey 0 when the list key holds no b byte.
+	listKey  uint64
+	listItem int
+	// ref is the entity ref of the record being read (0 outside records).
+	ref uint64
 }
 
 func (c *cur) need(n int) bool {
@@ -193,6 +249,9 @@ func (c *cur) u8() int {
 	if !c.need(1) {
 		return 0
 	}
+	if censusOn {
+		c.site(1)
+	}
 	v := c.b[c.p]
 	c.p++
 	return int(v)
@@ -201,6 +260,9 @@ func (c *cur) u8() int {
 func (c *cur) u16() int {
 	if !c.need(2) {
 		return 0
+	}
+	if censusOn {
+		c.site(2)
 	}
 	v := binary.LittleEndian.Uint16(c.b[c.p:])
 	c.p += 2
@@ -211,6 +273,9 @@ func (c *cur) u32() uint32 {
 	if !c.need(4) {
 		return 0
 	}
+	if censusOn {
+		c.site(4)
+	}
 	v := binary.LittleEndian.Uint32(c.b[c.p:])
 	c.p += 4
 	return v
@@ -219,6 +284,9 @@ func (c *cur) u32() uint32 {
 func (c *cur) u64() uint64 {
 	if !c.need(8) {
 		return 0
+	}
+	if censusOn {
+		c.site(8)
 	}
 	v := binary.LittleEndian.Uint64(c.b[c.p:])
 	c.p += 8
@@ -232,8 +300,128 @@ func (c *cur) take(n int, l level) {
 	}
 	if l > levelFramed {
 		c.o.spans = append(c.o.spans, span{c.p, c.p + n, l})
+	} else if censusOn {
+		c.site(n)
 	}
 	c.p += n
+}
+
+// takeConst advances over len(want) bytes. They are constant when they equal
+// want on this record, the value the sample always shows there (H-600); any
+// other value leaves them framed.
+func (c *cur) takeConst(want ...byte) {
+	n := len(want)
+	if !c.need(n) {
+		return
+	}
+	if string(c.b[c.p:c.p+n]) == string(want) {
+		c.o.spans = append(c.o.spans, span{c.p, c.p + n, levelConstant})
+	} else if censusOn {
+		c.site(n)
+	}
+	c.p += n
+}
+
+// takeZero is takeConst for n zero bytes.
+func (c *cur) takeZero(n int) {
+	if !c.need(n) {
+		return
+	}
+	for i := 0; i < n; i++ {
+		if c.b[c.p+i] != 0 {
+			if censusOn {
+				c.site(n)
+			}
+			c.p += n
+			return
+		}
+	}
+	c.o.spans = append(c.o.spans, span{c.p, c.p + n, levelConstant})
+	c.p += n
+}
+
+// takeConstU32 is takeConst for one little-endian u32.
+func (c *cur) takeConstU32(v uint32) {
+	c.takeConst(byte(v), byte(v>>8), byte(v>>16), byte(v>>24))
+}
+
+// constAt marks [a, a+len(want)) constant when the bytes equal want (fields
+// already read, or inside a block taken as framed).
+func (c *cur) constAt(a int, want ...byte) {
+	if c.bad || a < 0 || a+len(want) > c.e {
+		return
+	}
+	if string(c.b[a:a+len(want)]) == string(want) {
+		c.o.spans = append(c.o.spans, span{a, a + len(want), levelConstant})
+	}
+}
+
+// takeRoundConst advances over n <= 8 bytes of a field that holds one value
+// per round for its class (key k). They are constant when they equal the value
+// the field had on the first record of this round that was read exactly
+// (H-600); a later different value leaves them framed.
+func (c *cur) takeRoundConst(k roundKey, n int) {
+	if !c.need(n) {
+		return
+	}
+	if c.roundConstAt(k, c.p, n) {
+		c.o.spans = append(c.o.spans, span{c.p, c.p + n, levelConstant})
+	} else if censusOn {
+		c.site(n)
+	}
+	c.p += n
+}
+
+// roundConstAt reports whether the n <= 8 bytes at a equal the value seen
+// first in this round for key k (and records the value if it is the first).
+func (c *cur) roundConstAt(k roundKey, a, n int) bool {
+	if n <= 0 || n > 8 || a < 0 || a+n > c.e {
+		return false
+	}
+	var v uint64
+	for i := 0; i < n; i++ {
+		v |= uint64(c.b[a+i]) << (8 * uint(i))
+	}
+	if w, ok := c.o.first[k]; ok {
+		return w == v
+	}
+	for _, pv := range c.o.pend {
+		if pv.k == k {
+			return pv.v == v
+		}
+	}
+	c.o.pend = append(c.o.pend, roundVal{k, v})
+	return true
+}
+
+// pawnOpKey tags the operator of a pawn in the round table ("OP"): the
+// Operators tag value (category 0x039758B9) of its P-packet (H-614).
+const pawnOpKey = -0x4F50
+
+// setPawnOp records v as the operator of the pawn being read, unless the round
+// already holds one.
+func (c *cur) setPawnOp(v uint32) {
+	if c.ref == 0 {
+		return
+	}
+	if _, ok := c.pawnOp(); !ok {
+		c.o.pend = append(c.o.pend, roundVal{roundKey{c.ref, pawnOpKey}, uint64(v)})
+	}
+}
+
+// pawnOp returns the operator of the pawn being read, if a P-packet of this
+// round named it.
+func (c *cur) pawnOp() (uint32, bool) {
+	k := roundKey{c.ref, pawnOpKey}
+	if w, ok := c.o.first[k]; ok {
+		return uint32(w), true
+	}
+	for _, pv := range c.o.pend {
+		if pv.k == k {
+			return uint32(pv.v), true
+		}
+	}
+	return 0, false
 }
 
 // markBack marks [a, c.p) at level l (fields already read).
@@ -243,15 +431,28 @@ func (c *cur) markBack(a int, l level) {
 	}
 }
 
-type savePoint struct{ p, ns, nt, nr int }
+// markAt marks [a, z) at level l (fields already read).
+func (c *cur) markAt(a, z int, l level) {
+	if !c.bad && l > levelFramed {
+		c.o.spans = append(c.o.spans, span{a, z, l})
+	}
+}
+
+// structLevel is the level of the structural words of a record body: counts,
+// lengths, presence masks and type tags whose value is checked by reading the
+// record exactly to its last byte (H-452).
+const structLevel = levelDecoded
+
+type savePoint struct{ p, ns, nt, nr, nc, np int }
 
 func (c *cur) save() savePoint {
-	return savePoint{c.p, len(c.o.spans), len(c.o.tlvs), len(c.o.records)}
+	return savePoint{c.p, len(c.o.spans), len(c.o.tlvs), len(c.o.records), len(c.o.cen), len(c.o.pend)}
 }
 
 func (c *cur) restore(sp savePoint) {
 	c.p, c.bad = sp.p, false
 	c.o.spans, c.o.tlvs, c.o.records = c.o.spans[:sp.ns], c.o.tlvs[:sp.nt], c.o.records[:sp.nr]
+	c.o.cen, c.o.pend = c.o.cen[:sp.nc], c.o.pend[:sp.np]
 }
 
 // try runs alternatives until one succeeds (and, if exact, ends at c.e).
@@ -274,6 +475,14 @@ func (s *scanner) commit(o *out) {
 	}
 	s.tlvs = append(s.tlvs, o.tlvs...)
 	s.records = append(s.records, o.records...)
+	for _, pv := range o.pend {
+		if _, ok := s.roundFirst[pv.k]; !ok {
+			s.roundFirst[pv.k] = pv.v
+		}
+	}
+	if censusOn {
+		theCensus.add(s, o.cen)
+	}
 }
 
 // ---- File model (H-300a) -----------------------------------------------------
@@ -283,7 +492,11 @@ func (s *scanner) commit(o *out) {
 // read exactly to the end of the file.
 func (s *scanner) frameFile() bool {
 	n := len(s.b)
-	for x := 1; x <= 40; x++ {
+	maxX := 40
+	if s.maxPrelude > 0 {
+		maxX = s.maxPrelude
+	}
+	for x := 1; x <= maxX; x++ {
 		p := 0
 		var blocks []preludeBlock
 		ok := true
@@ -325,9 +538,69 @@ func (s *scanner) frameFile() bool {
 			}
 			s.regions = append(s.regions, Region{secName(sc.hash), sc.off, sc.end})
 		}
+		s.scoreFraming(p)
 		return true
 	}
 	return false
+}
+
+// scoreFraming scores the words of the file framing (H-300a) once the file
+// reads as blocks, trailer at p and sections to its last byte (H-602):
+//
+//   - block length, block count, section kind, entry count and entry length
+//     decide how many bytes follow and which grammar reads them; the walk ends
+//     exactly on the last byte of the file (structLevel, H-452 rule);
+//   - the zero words the walk checks, the zero word after each entry length
+//     and the high byte of the two open section header words are constant
+//     (checked here, H-600);
+//   - the trailer word N is the tick of the last entry of the file.
+//
+// A container view (Y6S1 to Y8S2) writes these words itself, with zero in
+// the open ones: there they are constant by construction (view).
+func (s *scanner) scoreFraming(p int) {
+	zero := func(a, n int) {
+		for i := a; i < a+n; i++ {
+			if s.b[i] != 0 {
+				return
+			}
+		}
+		s.mark(a, a+n, levelConstant)
+	}
+	for _, bl := range s.blocks {
+		s.mark(bl.off-8, bl.off-4, structLevel) // block length
+		zero(bl.off-4, 4)
+	}
+	zero(p, 4)
+	s.mark(p+8, p+12, structLevel) // block count
+	zero(p+12, 4)
+	last := -1
+	for _, sc := range s.secs {
+		if s.grammarFor(sc.hash) != nil {
+			s.mark(sc.off, sc.off+4, structLevel) // channel kind
+		}
+		if s.view {
+			zero(sc.off+4, 8)
+		} else {
+			zero(sc.off+7, 1)
+			zero(sc.off+11, 1)
+		}
+		zero(sc.off+12, 1)
+		s.mark(sc.off+13, sc.off+17, structLevel) // entry count
+		zero(sc.off+17, 4)
+		for _, en := range sc.entries {
+			s.mark(en[0]+4, en[0]+8, structLevel) // payload length
+			zero(en[0]+8, 4)
+			if en[1] > last {
+				last = en[1]
+			}
+		}
+	}
+	switch n := int(s.u32(p + 4)); {
+	case s.view && n == len(s.blocks):
+		s.mark(p+4, p+8, levelConstant) // written by the view
+	case !s.view && n == last:
+		s.mark(p+4, p+8, levelProbable) // N: last tick of the round
+	}
 }
 
 func (s *scanner) walkSections(p int) ([]section, bool) {
@@ -367,7 +640,7 @@ func (s *scanner) grammarFor(h uint32) grammar {
 	case secRecords:
 		return s.gRecords
 	case secProps:
-		return s.gOps
+		return s.gHud
 	case secD354:
 		return s.gD354
 	case sec3D6A:
@@ -376,6 +649,8 @@ func (s *scanner) grammarFor(h uint32) grammar {
 		return s.g35C4
 	case sec6F97, sec832D, secF43A, secC1C2, sec6742, sec1C78:
 		return func(c *cur, _ string) { s.gSmall(h, c) }
+	case secEntityV4:
+		return func(c *cur, _ string) { s.gEntityV4(c, 0) }
 	}
 	return nil
 }
@@ -404,16 +679,24 @@ func (s *scanner) run() {
 		return
 	}
 	s.framed = true
+	if censusSites {
+		s.censusFraming()
+	}
 	if s.shuffle {
 		s.shufflePayloads()
 	}
 	s.detectControllerLayout()
+	s.detectUpdateEra()
 	s.detectTimelineLayout()
+	s.collectHUDGraph()
+	s.collectSoundKeys()
+	s.collectFXLive()
+	s.collectDecalFX()
 	present := map[uint32]bool{}
 	for _, sc := range s.secs {
 		present[sc.hash] = true
 	}
-	var o out
+	o := out{first: s.roundFirst}
 	// Prelude: one block per section (H-300a); each block is read by the
 	// grammar of its section (H-300b, probable). When V7/V8 Track Directory
 	// metadata is present, preludeKinds gives the channel deterministically.
@@ -464,10 +747,14 @@ func (s *scanner) run() {
 			pst.BytesOK += int64(bl.n)
 		}
 	}
-	for _, sc := range s.secs {
+	for i, sc := range s.secs {
 		g := s.grammarFor(sc.hash)
 		if g == nil {
 			continue
+		}
+		if sc.hash == secEntityV4 && len(s.secClasses) == len(s.secs) {
+			cls := s.secClasses[i]
+			g = func(c *cur, _ string) { s.gEntityV4(c, cls) }
 		}
 		name := secName(sc.hash)
 		st := s.stat(name)

@@ -3,6 +3,7 @@ package format
 import (
 	"encoding/binary"
 	"hash/crc32"
+	"sync"
 )
 
 const maxAnimSchemaN = 1 << 20
@@ -28,6 +29,32 @@ func ComputeAnimSchemaHash(n int) uint32 {
 		rem -= int64(chunk)
 	}
 	return crc
+}
+
+// maxAnimSchemaVars bounds AnimSchemaVars: the largest schema measured has 251
+// variables (Y9S2 player block, H-454).
+const maxAnimSchemaVars = 4096
+
+var (
+	animSchemaVarsOnce sync.Once
+	animSchemaVarsMap  map[uint32]int
+)
+
+// AnimSchemaVars returns n when h == ComputeAnimSchemaHash(n) for some
+// n <= 4096: the variable count of a P-packet anim block schema (H-455).
+func AnimSchemaVars(h uint32) (int, bool) {
+	animSchemaVarsOnce.Do(func() {
+		animSchemaVarsMap = make(map[uint32]int, maxAnimSchemaVars+1)
+		var crc uint32
+		for n := 0; n <= maxAnimSchemaVars; n++ {
+			if _, dup := animSchemaVarsMap[crc]; !dup {
+				animSchemaVarsMap[crc] = n
+			}
+			crc = crc32.Update(crc, crc32.IEEETable, zeroChunk4K[:16])
+		}
+	})
+	n, ok := animSchemaVarsMap[h]
+	return n, ok
 }
 
 // ============================================================================
