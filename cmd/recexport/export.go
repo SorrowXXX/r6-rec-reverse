@@ -239,7 +239,9 @@ type builder struct {
 
 	defuserLog []defuserUpdate // updates of the defuser in the world, objective.go
 	ropeLog    []ropeSample    // rope polylines, rappel.go
-	ropeAnchor map[string]vec  // last anchor of each rope
+	ropeStays  []*ropeStay     // stays of the players on a rope
+	ropeOpen   map[string]*ropeStay
+	ropeAnchor map[string]vec // last anchor of each rope
 	bodyFrames map[string][]bodyFrame
 	// holeExtra: for each row of holes.csv, the columns read in world() and
 	// written after the deduced ones: player and object that made the hole

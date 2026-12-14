@@ -7,8 +7,8 @@ import (
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
-// Rappels (H-1664): the time on a rope comes from the stance of the player
-// (posture.csv "rappel"), the rope from the rope entities, whose updates give
+// Rappels (H-1664, H-1921): the time on a rope comes from the movement of the
+// player (posture.csv "rappel") and from his rope phase, the rope from the rope entities, whose updates give
 // the anchor on the roof, the top of the rope at the edge and its bottom at the
 // harness of the player.
 
@@ -116,32 +116,51 @@ func (b *builder) readRope(t float64, label string, pay []byte) {
 	}
 }
 
+// ropeStay is a stay of a player on a rope. end < 0: not over.
+type ropeStay struct {
+	player string
+	t, end float64
+	phased bool // the rope phase is known in this season
+	window bool // he swings in by a window or onto a balcony
+}
+
+// recordRappel follows the stays on a rope, one update of a player at a time.
+// A player who takes his phone on the rope (drone, camera) has the movement
+// "phone" and no longer "rappel", but he keeps his rope phase: he is still there.
+func (b *builder) recordRappel(label string, t float64, movement string, blob []byte) {
+	m, phased := format.DecodePlayerMoves(blob)
+	s := b.ropeOpen[label]
+	on := movement == "rappel" || movement == "phone" && s != nil && phased && m.RopePhase != format.RopeNone
+	if !on {
+		if s != nil {
+			s.end = t
+			delete(b.ropeOpen, label)
+		}
+		return
+	}
+	if s == nil {
+		if b.ropeOpen == nil {
+			b.ropeOpen = map[string]*ropeStay{}
+		}
+		s = &ropeStay{player: label, t: t, end: -1, phased: phased}
+		b.ropeOpen[label] = s
+		b.ropeStays = append(b.ropeStays, s)
+	}
+	if phased && m.RopePhase == format.RopeWindow {
+		s.window = true
+	}
+}
+
 // rappels writes rappels.csv: one row per stay on a rope. The rope is the one
 // whose bottom is nearest to the player while he is on it (median distance).
 // "outward" is the horizontal direction from the anchor to the top of the rope:
-// out of the building. "end" says how it ended: death, top (inside, less than
-// 1.5 m below the top of the rope: over the edge), window (inside, lower),
-// released (outside: let go), or empty when the round ends first. The player is
-// inside when, 1 s after, he is more than 0.3 m behind the plane of the wall.
+// out of the building. "end" says how it ended: death, window (the rope phase
+// of a swing in, by a window or onto a balcony), top (1 s after, more than 0.3 m behind the plane of the
+// wall and less than 1.5 m below the top of the rope: over the edge), released
+// (let go), or empty when the round ends first. Without the rope phase, window
+// is behind the wall and lower than top.
 func (b *builder) rappels() {
-	type span struct {
-		player string
-		t, end float64
-	}
-	var spans []span
-	open := map[string]float64{}
-	for _, r := range b.worldRows["posture.csv"] {
-		t, l := fnum(r[0]), r[1]
-		if _, on := open[l]; r[2] == "rappel" && !on {
-			open[l] = t
-		} else if r[2] != "rappel" && on {
-			spans = append(spans, span{l, open[l], t})
-			delete(open, l)
-		}
-	}
-	for l, t := range open {
-		spans = append(spans, span{l, t, -1})
-	}
+	spans := b.ropeStays
 	sort.Slice(spans, func(i, j int) bool {
 		if spans[i].t != spans[j].t {
 			return spans[i].t < spans[j].t
@@ -225,13 +244,15 @@ func (b *builder) rappels() {
 		case s.end < 0:
 		case dead && d <= s.end+0.5:
 			row[12] = "death"
+		case s.window:
+			row[12] = "window"
 		case hasRope:
 			if p, ok := at(s.player, s.end+1); ok {
 				behind := dot3(sub3(p, lip), out)
 				switch {
 				case behind < -0.3 && p[2] > lip[2]-1.5:
 					row[12] = "top"
-				case behind < -0.3:
+				case behind < -0.3 && !s.phased:
 					row[12] = "window"
 				default:
 					row[12] = "released"

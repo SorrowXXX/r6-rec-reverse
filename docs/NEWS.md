@@ -25,7 +25,9 @@
   one next to him; `bullets_fired` counts the shots fired while loading a shotgun shell by
   shell; the Skeleton Key, the Airjab, the Shock Drone and the Evil Eye have their own name
   or owner in `shots.csv`; the scoreboard of a player who leaves and comes back is no longer
-  stopped at his return; the planter and the player who disables the defuser are named in
+  stopped at his return; in `rappels.csv` a player who looks at
+  a drone or a camera from his rope is still on it (one row in seven was a false cut), and
+  `end` no longer mixes up `window` and `released`; the planter and the player who disables the defuser are named in
   every season; a cancelled round no longer shows a death for everyone. A round takes about
   40 % less space, and is easier to read. **This changes files that scripts may read**:
   - each round has a `kills.csv` with everything about a kill, in place of `kill_details.csv`

@@ -346,6 +346,7 @@ func (b *builder) world(hz float64) {
 					posture[p.label] = k
 					add("posture.csv", append([]string{num(t)}, row...)...)
 				}
+				b.recordRappel(p.label, t, a.LocoName(), blob)
 			}
 			if hasBlob {
 				b.recordHit(p.label, t, blob)
