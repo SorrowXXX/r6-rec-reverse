@@ -96,6 +96,27 @@ rappel, plant, disable, revive), `ItemIcons` and `OperatorSpawnAssets`. On the 1
 Y11S3 rounds, `Planting()` finds the 116 plant starts of the timeline and nothing
 else, and the 16 revives have the expected roles.
 
+## Decoding passes of December 2026
+
+Meaning of the `EntityChannel` words (H-700 to H-1364), then Y11S4 and the sounds
+(H-1720 to H-1894). "Before" is the code after #23; both columns are measured on the
+same rounds, the study rounds and the blind ones together.
+
+| | Y11S1, 79 rounds | | Y11S3, 47 rounds | | Y11S4, 208 rounds | |
+|---|---:|---:|---:|---:|---:|---:|
+| | before | after | before | after | before | after |
+| decoded | 31.8 % | **49.3 %** | 33.5 % | **53.2 %** | 35.6 % | **53.3 %** |
+| probable | 25.6 % | 15.2 % | 27.7 % | 13.7 % | 40.1 % | 20.3 % |
+| constant | 6.3 % | 6.5 % | 6.8 % | 7.3 % | 21.0 % | 23.0 % |
+| framed | 36.3 % | 28.9 % | 32.0 % | 25.8 % | 3.2 % | 3.3 % |
+| `EntityChannel` decoded | 28.8 % | **49.8 %** | 31.3 % | **52.4 %** | 33.7 % | **51.9 %** |
+| `SoundChannel` decoded | 43.4 % | 43.4 % | 43.5 % | **58.3 %** | 42.7 % | **63.7 %** |
+
+In Y11S4 decoded + probable goes down (75.7 % to 73.6 %): words that never change
+moved from `probable` to `constant`. `-shuffle`: 0.1 % decoded in the three seasons.
+The Y11S4 rounds come from one recorder and one build, so a word that is constant
+there may move in other files.
+
 ## Accounted bytes per season
 
 A fifth level, `constant`, holds the bytes that carry one fixed value, checked

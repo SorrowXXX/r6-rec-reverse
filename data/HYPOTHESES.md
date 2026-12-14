@@ -1309,7 +1309,7 @@ Not used: H-1725, H-1738, H-1743.
 
 ## H-1820..H-1839: where a sound is and where it points, Y11S3 and Y11S4 (pass y11s4)
 
-**Source: replays.** Study: the 131 study rounds of Y11S4 and 47 rounds of Y11S3. Blind: 77 rounds from 11 matches of Y11S4 and 357 rounds from 41 matches of Y11S3, never opened by the decoder. Each season is judged alone, with the thresholds written before. Controls: the same player 20 s later, and another player at the same time (average of the others; for H-1821 and H-1822, the best of the ten). Figures below are Y11S4 / Y11S3. These rules replace the general readings H-1782, H-1785, H-1786 and H-1787: the tool checks each record against the other channels, and a record that does not agree stays probable.
+**Source: replays.** Study: the 131 study rounds of Y11S4 and 47 rounds of Y11S3. Blind: 77 rounds from 11 matches of Y11S4 and 357 rounds of Y11S3 (41 match ids in the headers), never opened by the decoder. Each season is judged alone, with the thresholds written before. Controls: the same player 20 s later, and another player at the same time (average of the others; for H-1821 and H-1822, the best of the ten). Figures below are Y11S4 / Y11S3. These rules replace the general readings H-1782, H-1785, H-1786 and H-1787: the tool checks each record against the other channels, and a record that does not agree stays probable.
 
 An *update* is the median gap between two `SoundChannel` entries that are not empty (the number of ticks per second changes from one season to the next). A *pooled* object has `id >> 40` not zero and is never created in the round; a *map* object has an id below 2^40.
 
