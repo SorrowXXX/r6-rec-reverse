@@ -20,8 +20,8 @@ const (
 // Y11S4 word +140 holds 2 on the last block with the old weapon and 1 on the
 // first block with the new one, so the two values are exchanged here.
 //
-// Not mapped in Y11S4, left at 0: ReviveRole (no revive in the measured rounds)
-// and ActionDuration (+588 was tested and rejected).
+// ReviveRole and ActionDuration were found on a later set of rounds (H-1703,
+// H-1704): the first rounds had no revive.
 func DecodeY11S4PlayerActions(blob []byte) (a PlayerActions, ok bool) {
 	if len(blob) != y11s4PlayerBlockLen || binary.LittleEndian.Uint32(blob) != y11s4PlayerBlockHash {
 		return a, false
@@ -45,6 +45,7 @@ func DecodeY11S4PlayerActions(blob []byte) (a PlayerActions, ok bool) {
 		ObservationPhase: w(100),
 		Hands:            w(112),
 		ReloadPhase:      w(652),
+		ActionDuration:   f32(blob, 4+588),
 		ShotPhase:        w(608),
 		WeaponClass:      w(428),
 		FireMode:         w(612),
@@ -52,6 +53,7 @@ func DecodeY11S4PlayerActions(blob []byte) (a PlayerActions, ok bool) {
 		RappelState:      w(36),
 		RappelPhase:      w(176),
 		Locomotion:       w(96),
+		ReviveRole:       w(196),
 	}, true
 }
 

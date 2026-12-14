@@ -18,6 +18,7 @@ type healthRow struct {
 	label       string
 	health, max int
 	state       string
+	cause, by   string // deduced, see deduced.go
 }
 
 type timerRow struct {
@@ -38,9 +39,14 @@ type objectRow struct {
 	kind, name string
 	owner      string // last owner read in the file, see owners.csv
 	width      float64
+	follows    string // deduced, see deduced.go
+	droppedBy  string // deduced, see deduced.go
+	endCause   string // deduced, see deduced.go
+	endedBy    string // deduced, see deduced.go
 }
 
 type soundRow struct {
+	kind     string // deduced, see deduced.go
 	t        float64
 	end      string // "" = no end in the file
 	id       string // "" = not a content id
@@ -158,7 +164,7 @@ func (b *builder) timer() {
 func (b *builder) health(p *player, samples []format.LifeSample) {
 	for _, s := range samples {
 		if t, ok := b.seconds(s.Tick); ok {
-			b.healths = append(b.healths, healthRow{t, p.label, s.Health, s.MaxHealth, format.LifeStateName(s.State)})
+			b.healths = append(b.healths, healthRow{t: t, label: p.label, health: s.Health, max: s.MaxHealth, state: format.LifeStateName(s.State)})
 		}
 	}
 	if len(samples) > 0 {
@@ -216,6 +222,24 @@ func (b *builder) objects() {
 					contentID(s.Slots[format.SlotPrimaryGadget]), contentID(s.Slots[format.SlotSecondaryGadget]),
 				}
 				b.info.Confidence["players.loadout"] = probable // slot names H-101
+				for i, slot := range []uint32{format.SlotPrimaryWeapon, format.SlotSecondaryWeapon, format.SlotPrimaryGadget, format.SlotSecondaryGadget} {
+					kind := "Weapon"
+					if i >= 2 {
+						kind = "Gadget"
+					}
+					p.loadoutNames[i] = uidName(s.Slots[slot], kind)
+					if p.loadoutNames[i] != "" {
+						p.loadoutLevels[i] = levelList
+					} else {
+						p.loadoutNames[i], p.loadoutLevels[i] = deducedLoadoutName(s.Slots[slot], i, b.season)
+					}
+				}
+				b.info.Confidence["players.loadout_names"] = probable // H-1101, H-1102
+				p.equip.gadgetWeapon = s.Slots[format.SlotGadgetWeapon]
+				if !p.inHeader && p.operator == "" {
+					p.operator = operatorOfAbility(s.Slots[format.SlotPrimaryGadget])
+				}
+				p.fixLoadout()
 			}
 			continue
 		}
@@ -228,6 +252,9 @@ func (b *builder) objects() {
 		}
 		o := objectRow{t: t, label: fmt.Sprintf("O%d", len(b.objectRows)+1), typeID: s.ArchetypeUID}
 		o.kind, o.name = objectKind(s, weapons)
+		if o.name == "" {
+			o.name = uidName(s.ArchetypeUID, contentTypes...)
+		}
 		o.width = format.BarricadeArchetypeWidths[s.ArchetypeUID]
 		if s.Removed {
 			if e, ok := b.seconds(s.EndTick); ok {
@@ -389,7 +416,7 @@ func (b *builder) sounds() {
 
 // extraTables returns the CSV files written next to players, positions and events.
 func (r *round) extraTables() map[string][][]string {
-	health := [][]string{{"t", "player", "health", "max_health", "state"}}
+	health := [][]string{{"t", "player", "health", "max_health", "state", "cause", "by"}}
 	positive := func(v int) string {
 		if v < 0 {
 			return ""
@@ -397,7 +424,7 @@ func (r *round) extraTables() map[string][][]string {
 		return strconv.Itoa(v)
 	}
 	for _, h := range r.healths {
-		health = append(health, []string{num(h.t), h.label, positive(h.health), positive(h.max), h.state})
+		health = append(health, []string{num(h.t), h.label, positive(h.health), positive(h.max), h.state, h.cause, h.by})
 	}
 	timer := [][]string{{"t", "seconds"}}
 	for _, x := range r.timers {
@@ -407,21 +434,45 @@ func (r *round) extraTables() map[string][][]string {
 	for _, s := range r.spectates {
 		spect = append(spect, []string{num(s.t), s.player, s.target})
 	}
-	objs := [][]string{{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width"}}
+	objs := [][]string{{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by", "end_cause", "ended_by"}}
 	for _, o := range r.objectRows {
 		width := ""
 		if o.width > 0 {
 			width = num(o.width)
 		}
-		objs = append(objs, []string{num(o.t), o.end, o.label, strconv.FormatUint(o.typeID, 10), o.kind, o.name, o.owner, width})
+		objs = append(objs, []string{num(o.t), o.end, o.label, r.objectType(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
 	}
-	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z"}}
+	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}}
 	for _, s := range r.soundRows {
-		snd = append(snd, append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...))
+		snd = append(snd, append(append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...), s.kind))
 	}
-	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd}
+	dmg := [][]string{{"t", "clock", "player", "target", "damage", "health", "x", "y", "z"}}
+	for _, d := range r.damageRows {
+		dmg = append(dmg, append([]string{num(d.t), clockAt(r.timers, d.t), d.player, d.target, strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.cells()...))
+	}
+	trades := [][]string{{"t", "clock", "player", "target", "traded", "delay"}}
+	for _, x := range r.tradeRows {
+		trades = append(trades, []string{num(x.t), clockAt(r.timers, x.t), x.player, x.target, x.traded, num(x.delay)})
+	}
+	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd,
+		"damage.csv": dmg, "trades.csv": trades}
 	for name, h := range worldHeaders {
 		out[name] = append([][]string{h}, r.worldRows[name]...)
 	}
+	r.writeCombatTables(out)
 	return out
+}
+
+// objectType is the type_id written in objects.csv. A weapon charm is an object
+// of its own whose type is the charm id; like the skins and finishes, it is
+// almost always a choice of one player kept from match to match, so it is left
+// empty (identity.json has these ids).
+func (r *round) objectType(uid uint64) string {
+	if r.cosmeticIDs[uid] {
+		return ""
+	}
+	if info, ok := format.LookupUID(uid); ok && (info.Type == "Charm" || info.Type == "WeaponSkin" || info.Type == "WeaponAttachmentSkin") {
+		return ""
+	}
+	return contentID(uid)
 }

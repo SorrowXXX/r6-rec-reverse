@@ -46,6 +46,13 @@ func buildTestAnimBlob(schemaHash uint32, stance, loco, gait uint32, lean, ads, 
 			binary.LittleEndian.PutUint32(blob[88:], 12)
 			binary.LittleEndian.PutUint32(blob[220:], math.Float32bits(4.5))
 		}
+	case 0x93FD52AC:
+		if dead {
+			binary.LittleEndian.PutUint32(blob[16:], 256)
+		}
+		binary.LittleEndian.PutUint32(blob[44:], hit.DamageType)
+		binary.LittleEndian.PutUint32(blob[56:], hit.HitSide)
+		binary.LittleEndian.PutUint32(blob[60:], hit.HitZone)
 	case 0x2405010A:
 		if dead {
 			binary.LittleEndian.PutUint32(blob[64:], 6)
@@ -136,9 +143,9 @@ func TestDecodeLastHitDeathReactionAndReinforcingCrossSeason(t *testing.T) {
 		t.Fatalf("IsReinforcing(Y11S4) = (%v, %v), want (4.5, true)", dur, ok)
 	}
 
-	// Headshot kills across Y11S1, Y11S3, Y11S4.
+	// Headshot kills across Y11S1, Y11S2, Y11S3, Y11S4.
 	hs := format.HitInfo{DamageType: 0, HitSide: 1, HitZone: 1}
-	for _, hash := range []uint32{0x42D554AB, 0x2405010A, 0x1DA01F18} {
+	for _, hash := range []uint32{0x42D554AB, 0x93FD52AC, 0x2405010A, 0x1DA01F18} {
 		deadBlob := buildTestAnimBlob(hash, 1, 6, 5, 0, 0, 0, true, hs, false)
 		dr, ok := format.DecodeDeathReaction(deadBlob)
 		if !ok || dr.DamageType != 0 || dr.HitSide != 1 || dr.HitZone != 1 {
@@ -148,6 +155,11 @@ func TestDecodeLastHitDeathReactionAndReinforcingCrossSeason(t *testing.T) {
 		if !ok || !lh.IsHead() || lh.HitZoneRegion() != "head" || lh.HitSideName() != "front" || lh.DamageTypeName() != "ar" {
 			t.Fatalf("0x%08X DecodeLastHit = (%+v, %v)", hash, lh, ok)
 		}
+	}
+
+	// Y11S2: the death marker needs the dead locomotion state (6 at +68).
+	if _, ok := format.DecodeDeathReaction(buildTestAnimBlob(0x93FD52AC, 1, 0, 5, 0, 0, 0, true, hs, false)); ok {
+		t.Fatal("Y11S2 DecodeDeathReaction matched a living player")
 	}
 
 	// Y11S3 reinforcing.

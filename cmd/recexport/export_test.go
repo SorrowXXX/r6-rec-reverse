@@ -1,11 +1,14 @@
 package main
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/binary"
 	"encoding/csv"
 	"encoding/json"
+	"encoding/xml"
 	"fmt"
+	"io"
 	"io/fs"
 	"math"
 	"os"
@@ -31,9 +34,10 @@ type testPlayer struct {
 	inHeader bool
 }
 
-func (p testPlayer) pawn() uint64 { return 0xF0000000 + p.account%1000 }
-func (p testPlayer) vm() uint64   { return 0xA1000000 + p.account%1000 }
-func (p testPlayer) life() uint64 { return 0xB2000000 + p.account%1000 }
+func (p testPlayer) pawn() uint64  { return 0xF0000000 + p.account%1000 }
+func (p testPlayer) vm() uint64    { return 0xA1000000 + p.account%1000 }
+func (p testPlayer) life() uint64  { return 0xB2000000 + p.account%1000 }
+func (p testPlayer) stats() uint64 { return 0xB3000000 + p.account%1000 }
 
 var (
 	alpha   = testPlayer{7711223344556601, "ZzAlphaSecret", "0", "3", "ASH", true}
@@ -262,6 +266,23 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		set(0xD3, format.PropIsAttacker, []byte{1}),
 		set(0xD3, format.PropOperatorPortraitSm, u64s(nil, portrait)))
 
+	// Scoreboard at the start of the round (alpha and bravo only), and two site
+	// votes: type 1 is the site of the round.
+	for _, p := range []struct {
+		tp                           testPlayer
+		score, kills, deaths, assist uint32
+	}{{alpha, 100, 1, 0, 2}, {bravo, 50, 0, 1, 0}} {
+		vmOps = append(vmOps, ref(p.tp.vm(), format.PropPlayerStatsVM, p.tp.stats(), 0xA191A518),
+			set(p.tp.stats(), propMatchScore, u32s(nil, p.score)), set(p.tp.stats(), propMatchKills, u32s(nil, p.kills)),
+			set(p.tp.stats(), format.PropMatchDeaths, u32s(nil, p.deaths)), set(p.tp.stats(), propMatchAssists, u32s(nil, p.assist)))
+	}
+	vmOps = append(vmOps,
+		ref(0xE5, 0x895EF590, 0xE6, 0x426A31A4), set(0xE6, propLocationName, []byte("2F Office<br/>2F Bedroom")), set(0xE6, propVotingType, u32s(nil, 2)),
+		ref(0xE7, 0x895EF590, 0xE8, 0x426A31A4), set(0xE8, propLocationName, []byte("1F Bar<br/>1F Gaming Room")), set(0xE8, propVotingType, u32s(nil, 1)),
+		set(0xE9, propLocationName, []byte("EXT Park")), // an attacker spawn, of nobody
+		ref(alpha.vm(), propSpawnLocationVM, 0xEA, 0x69642CED), set(0xEA, propLocationName, []byte("Helipad")),
+		ref(bravo.vm(), propSpawnLocationVM, 0xEB, 0x69642CED), set(0xEB, propLocationName, []byte("")))
+
 	// alpha has 30 rounds and 2 gadgets.
 	vmOps = append(vmOps,
 		ref(alpha.vm(), format.PropPlayerLoadoutVM, 0xC1, 0),
@@ -303,7 +324,11 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		rec.Record{Frame: 306, Data: lifeState(noName, 3)},
 		rec.Record{Frame: 308, Data: lifeHealth(noName, 0, 31)}, // dead 2 frames later: not revived
 		rec.Record{Frame: 310, Data: lifeState(noName, 4)},
-		rec.Record{Frame: 405, Data: feed(1, alpha.name, noName.name, 0)}, // 95 frames late
+		rec.Record{Frame: 320, Data: hud(0, set(alpha.stats(), propMatchScore, u32s(nil, 300)), set(alpha.stats(), propMatchKills, u32s(nil, 3)),
+			set(bravo.stats(), format.PropMatchDeaths, u32s(nil, 2)),
+			set(alpha.vm(), propHasBeenDiscovered, []byte{1}), set(bravo.vm(), propHasLeft, []byte{1}))},
+		rec.Record{Frame: 330, Data: hud(0, set(alpha.vm(), propHasBeenDiscovered, []byte{1}))}, // still spotted: no new event
+		rec.Record{Frame: 405, Data: feed(1, alpha.name, noName.name, 0)},                       // 95 frames late
 		rec.Record{Frame: 500, Data: lifeState(missing, 3)},
 		rec.Record{Frame: 700, Data: lifeHealth(missing, 2, 20)}) // revived
 	// bravo, dead, watches noName and then nobody.
@@ -457,9 +482,19 @@ func exportFixture(t *testing.T) (in, out, stderr string) {
 	return in, out, se.String()
 }
 
+// roundPath is the folder of a round of the n-th match, whatever its map.
+func roundPath(t *testing.T, out string, n int, round string) string {
+	t.Helper()
+	m, err := filepath.Glob(filepath.Join(out, fmt.Sprintf("match-%02d*", n)))
+	if err != nil || len(m) != 1 {
+		t.Fatalf("match %d in %s: %v %v", n, out, m, err)
+	}
+	return filepath.Join(m[0], round)
+}
+
 func TestExportContent(t *testing.T) {
 	_, out, stderr := exportFixture(t)
-	r1 := filepath.Join(out, "match-01", "round-01")
+	r1 := roundPath(t, out, 1, "round-01")
 
 	in := readInfo(t, filepath.Join(r1, "round.json"))
 	if in.Season != "Y11S1" || in.Map != "Oregon" || in.Mode != "Bomb" || in.MatchType != "Ranked" || in.Round != 1 ||
@@ -474,7 +509,8 @@ func TestExportContent(t *testing.T) {
 		t.Errorf("bans = %v", in.Bans)
 	}
 	for k, want := range map[string]string{"round": confirmed, "phases": confirmed, "positions.xyz": confirmed, "bans.side": confirmed,
-		"bans.operator": probable, "t": probable, "events.weapon": probable, "map": probable} {
+		"bans.operator": probable, "t": probable, "events.weapon": probable, "map": probable,
+		"site": probable, "players.scoreboard": probable, "win_condition": deduced} {
 		if in.Confidence[k] != want {
 			t.Errorf("confidence of %s = %q, want %q", k, in.Confidence[k], want)
 		}
@@ -490,28 +526,56 @@ func TestExportContent(t *testing.T) {
 		t.Errorf("match fields: %+v", in)
 	}
 
-	loadout := []string{"5000000001", "5000000002", "5000000003", "5000000004"}
-	wantPlayers := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id"},
-		append([]string{"P1", "0", "attack", "ASH", "6000000006"}, loadout...), append([]string{"P2", "1", "defense", "MIRA", "6000000006"}, loadout...),
-		append([]string{"P3", "1", "defense", "DOC", "6000000006"}, loadout...), append([]string{"P4", "", "", "", ""}, loadout...)}
+	if in.Site == nil || *in.Site != "1F Bar, 1F Gaming Room" {
+		t.Errorf("site = %v", in.Site)
+	}
+	// Defense won after a plant, with no disabled defuser: not a known condition.
+	if in.WinCondition == nil || *in.WinCondition != winUnknown {
+		t.Errorf("win condition = %v", in.WinCondition)
+	}
+
+	loadout := []string{"5000000001", "5000000002", "5000000003", "5000000004", "", "", "", ""} // ids, then names (not in the UID list)
+	noStart := make([]string, len(startHeader))
+	row := func(head []string, board ...string) []string {
+		if board == nil {
+			board = make([]string, 9)
+		}
+		levels := []string{"", "", "", ""} // no name, so no level
+		return append(append(append(append(head, loadout...), board...), levels...), noStart...)
+	}
+	wantPlayers := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
+		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
+		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn",
+		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level",
+		"primary_weapon_magazine", "primary_weapon_loaded", "primary_weapon_reserve",
+		"secondary_weapon_magazine", "secondary_weapon_loaded", "secondary_weapon_reserve",
+		"primary_gadget_count", "primary_gadget_max", "secondary_gadget_count", "secondary_gadget_max",
+		"gadget_weapon_id", "gadget_weapon", "gadget_weapon_level"},
+		row([]string{"P1", "0", "attack", "ASH", "6000000006"}, "300", "3", "0", "2", "200", "2", "0", "0", "Helipad"),
+		row([]string{"P2", "1", "defense", "MIRA", "6000000006"}, "50", "0", "2", "0", "0", "0", "1", "0", ""),
+		row([]string{"P3", "1", "defense", "DOC", "6000000006"}), row([]string{"P4", "", "", "", ""})}
+	copy(wantPlayers[1][len(wantPlayers[1])-len(startHeader):], []string{"30", "30", "90"}) // the first HUD values of P1
 	if got := readCSV(t, filepath.Join(r1, "players.csv")); !reflect.DeepEqual(got, wantPlayers) {
 		t.Errorf("players = %v", got)
 	}
 
-	wantEvents := [][]string{{"t", "type", "player", "target", "weapon", "weapon_id", "headshot", "confidence"},
-		{"0", "phase", "", "prep", "", "", "", confirmed},
-		{"0.4", "phase", "", "action", "", "", "", confirmed},
-		{"0.8", "dbno", "", "P2", "", "", "", confirmed}, // Y11S1 does not say who
-		{"1", "defuser", "", "planted", "", "", "", probable},
-		{"1.2", "death", "P2", "", "", "", "", confirmed},
-		{"1.2", "kill", "P1", "P2", "AK-12", "1366019220", "true", confirmed},
-		{"1.224", "dbno", "", "P3", "", "", "", confirmed},
-		{"1.24", "death", "P3", "", "", "", "", confirmed}, // player without a name
-		{"1.24", "kill", "P1", "P3", "AK-12", "1366019220", "false", confirmed},
-		{"2", "dbno", "", "P4", "", "", "", confirmed},
-		{"2.4", "kill", "P4", "P1", "", "", "false", probable}, // not in the killfeed
-		{"2.8", "revive", "", "P4", "", "", "", probable},
-		{"3.6", "phase", "", "end", "", "", "", confirmed}}
+	wantEvents := [][]string{eventHeader,
+		{"0", "", "phase", "", "", "prep", "", "", "", confirmed},
+		{"0.4", "3:00", "phase", "", "", "action", "", "", "", confirmed},
+		{"0.8", "3:00", "dbno", "", "P2", "", "", "", "", confirmed}, // Y11S1 does not say who
+		{"1", "3:00", "defuser", "", "", "planted", "", "", "", probable},
+		{"1.2", "3:00", "death", "", "P2", "", "", "", "", confirmed},
+		{"1.2", "3:00", "kill", "P1", "P2", "", "AK-12", "1366019220", "true", confirmed},
+		{"1.224", "3:00", "dbno", "", "P3", "", "", "", "", confirmed},
+		{"1.24", "3:00", "death", "", "P3", "", "", "", "", confirmed}, // player without a name
+		{"1.24", "3:00", "kill", "P1", "P3", "", "AK-12", "1366019220", "false", confirmed},
+		{"1.28", "3:00", "spotted", "", "P1", "", "", "", "", probable},
+		{"1.28", "3:00", "player_left", "P2", "", "", "", "", "", probable},
+		{"2", "3:00", "dbno", "", "P4", "", "", "", "", confirmed},
+		{"2.4", "3:00", "kill", "P4", "P1", "", "", "", "false", probable}, // not in the killfeed
+		{"2.8", "3:00", "revive", "", "P4", "", "", "", "", probable},
+		{"3.6", "3:00", "phase", "", "", "end", "", "", "", confirmed}}
+
 	if got := readCSV(t, filepath.Join(r1, "events.csv")); !reflect.DeepEqual(got, wantEvents) {
 		t.Errorf("events:\n got %v\nwant %v", got, wantEvents)
 	}
@@ -519,29 +583,30 @@ func TestExportContent(t *testing.T) {
 	for name, want := range map[string][][]string{
 		"timer.csv":      {{"t", "seconds"}, {"0.4", "180"}},
 		"spectating.csv": {{"t", "player", "target"}, {"1.4", "P2", "P3"}, {"1.8", "P2", ""}},
-		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width"},
-			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", ""}},
-		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2"},
-			{"0.2", "", "", "1", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", ""}},
+		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by", "end_cause", "ended_by"},
+			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", "", "", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", "", "", "", "", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", "", "", "", "", ""}},
+		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", ""},
+			{"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
-		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5"}},
-		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1"}},
+		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5", "0", "1", "0", "10", "7000000009", "", ""}},
+		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1", "H1", "", "", "", "0", "1", "0"}},
+		"hits.csv":          {worldHeaders["hits.csv"], {"H1", "2.12", "1", "2", "3", "0", "0", "1", "floor", "false", "", "1", "0", "map", "", "", ""}},
 		"map_states.csv":    {worldHeaders["map_states.csv"], {"2.124", "0", "0", "0", "0", "32768", "MAP1"}},
 		"owners.csv":        {worldHeaders["owners.csv"], {"2.1", "O2", "P1"}, {"2.104", "O2", "P2"}},
 		"panels.csv":        {worldHeaders["panels.csv"], {"MAP1", "0", "0", "0", "0", "1", "0"}},
-		"posture.csv":       {worldHeaders["posture.csv"], {"2.02", "P1", "crouching", "0", "false", "idle", "ground"}},
+		"posture.csv":       {worldHeaders["posture.csv"], {"2.02", "P1", "crouching", "0", "false", "idle", "ground", "", ""}},
 		"actions.csv":       {worldHeaders["actions.csv"]}, // the Y11S1 block has no action decoder
-		"pings.csv":         {worldHeaders["pings.csv"], {"2.08", "P1", "red", "1", "2", "3"}},
-		"impacts.csv":       {worldHeaders["impacts.csv"], {"2.08", "4", "5", "6", "P2"}},
-		"effects.csv":       {worldHeaders["effects.csv"], {"2.08", "", "E1", "755139546", "frag", "7", "8", "9"}},
+		"pings.csv":         {worldHeaders["pings.csv"], {"2.08", "P1", "red", "1", "2", "3", "", ""}},
+		"impacts.csv":       {worldHeaders["impacts.csv"], {"2.08", "4", "5", "6", "P2", "0", "", "0", "0", "0", ""}},
+		"effects.csv":       {worldHeaders["effects.csv"], {"2.08", "", "E1", "755139546", "frag", "7", "8", "9", "", ""}},
 		"effect_points.csv": {worldHeaders["effect_points.csv"]},
 		"watching.csv":      {worldHeaders["watching.csv"], {"1.6", "P1", "O2", "", "", ""}, {"2", "P1", "", "", "", ""}},
-		"reloads.csv":       {worldHeaders["reloads.csv"], {"0.52", "0.56", "P1", "primary_weapon"}},
+		"reloads.csv":       {worldHeaders["reloads.csv"], {"0.52", "0.56", "P1", "primary_weapon", "30", "30", "30", "true", "5000000001", ""}},
 		"equipped.csv":      {worldHeaders["equipped.csv"], {"0.48", "P1", "primary_weapon", "2"}},
 		"inventory.csv": {worldHeaders["inventory.csv"], {"0.48", "P1", "primary_weapon", "30", "90", "30"},
 			{"0.48", "P1", "secondary_gadget", "2", "", ""}},
 	} {
-		if got := readCSV(t, filepath.Join(r1, name)); !reflect.DeepEqual(got, want) {
+		if got := readCSV(t, tablePath(r1, strings.TrimSuffix(name, ".csv"))); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n got %v\nwant %v", name, got, want)
 		}
 	}
@@ -551,7 +616,7 @@ func TestExportContent(t *testing.T) {
 			p4 = append(p4, h)
 		}
 	}
-	if want := [][]string{{"0.4", "P4", "100", "100", "alive"}, {"2", "P4", "100", "100", "dbno"}, {"2.8", "P4", "20", "100", "wounded"}}; !reflect.DeepEqual(p4, want) {
+	if want := [][]string{{"0.4", "P4", "100", "100", "alive", "", ""}, {"2", "P4", "100", "100", "dbno", "", ""}, {"2.8", "P4", "20", "100", "wounded", "", ""}}; !reflect.DeepEqual(p4, want) {
 		t.Errorf("health of P4 = %v", p4)
 	}
 
@@ -567,19 +632,19 @@ func TestExportContent(t *testing.T) {
 	}
 
 	// Labels are stable in a match, a new player gets the next one.
-	got := readCSV(t, filepath.Join(out, "match-01", "round-03", "players.csv"))
+	got := readCSV(t, filepath.Join(roundPath(t, out, 1, "round-03"), "players.csv"))
 	if got[1][0] != "P5" || got[2][0] != "P2" || got[3][0] != "P1" {
 		t.Errorf("round 3 labels = %v", got)
 	}
 	// They start again at P1 in the next match.
-	if got = readCSV(t, filepath.Join(out, "match-02", "round-01", "players.csv")); got[1][0] != "P1" || got[1][3] != "MIRA" {
+	if got = readCSV(t, filepath.Join(roundPath(t, out, 2, "round-01"), "players.csv")); got[1][0] != "P1" || got[1][3] != "MIRA" {
 		t.Errorf("match 2 labels = %v", got)
 	}
 	// The damaged file is reported and skipped.
 	if !strings.Contains(stderr, "SKIPPED "+matchSecret+"-R02.rec") {
 		t.Errorf("no message for the damaged file:\n%s", stderr)
 	}
-	if _, err := os.Stat(filepath.Join(out, "match-01", "round-02")); err == nil {
+	if _, err := os.Stat(roundPath(t, out, 1, "round-02")); err == nil {
 		t.Error("the damaged file has an output folder")
 	}
 }
@@ -621,7 +686,7 @@ func TestObjectKind(t *testing.T) {
 
 func TestOtherSeasonIsNeverConfirmed(t *testing.T) {
 	_, out, _ := exportFixture(t)
-	dir := filepath.Join(out, "match-03", "round-01")
+	dir := roundPath(t, out, 3, "round-01")
 	in := readInfo(t, filepath.Join(dir, "round.json"))
 	if in.Season != "Y11S4" || len(in.Warnings) == 0 || !strings.Contains(in.Warnings[0], "season Y11S4 is not the measured season") {
 		t.Errorf("season %q, warnings %v", in.Season, in.Warnings)
@@ -638,11 +703,11 @@ func TestOtherSeasonIsNeverConfirmed(t *testing.T) {
 		"1 defuser P1 planted":         true,
 	}
 	for _, e := range readCSV(t, filepath.Join(dir, "events.csv"))[1:] {
-		if e[1] == "kill" {
+		if e[2] == "kill" {
 			kills++
 		}
-		delete(want, strings.Join(e[:4], " "))
-		if e[7] != probable {
+		delete(want, strings.Join([]string{e[0], e[2], e[3], e[4] + e[5]}, " "))
+		if e[9] != probable {
 			t.Errorf("event %v", e)
 		}
 	}
@@ -660,7 +725,7 @@ func TestOtherSeasonIsNeverConfirmed(t *testing.T) {
 		t.Errorf("players with positions: %v", players)
 	}
 	for k, v := range in.Confidence {
-		if v != probable {
+		if v != probable && v != deduced {
 			t.Errorf("confidence of %s = %s", k, v)
 		}
 	}
@@ -686,11 +751,11 @@ func TestExportHasNoIdentity(t *testing.T) {
 		text := rel
 		if !d.IsDir() {
 			files++
-			b, err := os.ReadFile(path)
+			b, err := fileText(path)
 			if err != nil {
 				return err
 			}
-			text += "\n" + string(b)
+			text += "\n" + b
 		}
 		for _, s := range secrets {
 			if strings.Contains(strings.ToLower(text), strings.ToLower(s)) {
@@ -702,7 +767,7 @@ func TestExportHasNoIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 4 * (9 + len(worldHeaders)); files != want {
+	if want := 4*(12+len(worldHeaders)+len(combatTables)) + 7; files != want { // + the tables of all rounds, their workbook and README.txt
 		t.Errorf("%d files written, want %d", files, want)
 	}
 	// Control: the secrets are in the input, so the search above can find them.
@@ -735,7 +800,7 @@ func TestUUIDFileNames(t *testing.T) {
 		t.Fatalf("exit code %d\n%s", code, se.String())
 	}
 	for round, want := range map[string]string{"round-01": "P1", "round-11": "P2"} {
-		dir := filepath.Join(out, "match-01", round)
+		dir := roundPath(t, out, 1, round)
 		if got := readCSV(t, filepath.Join(dir, "players.csv")); got[1][0] != want {
 			t.Errorf("%s: first label %s, want %s", round, got[1][0], want)
 		}
@@ -765,12 +830,16 @@ func TestOtherFileNames(t *testing.T) {
 	if code := run([]string{in, "-o", out}, &so, &se); code != 0 {
 		t.Fatalf("exit code %d\n%s", code, se.String())
 	}
-	for dir, want := range map[string]string{"match-01/round-01": "P1", "match-01/round-02": "P2", "match-02/round-03": "P1"} {
-		if got := readCSV(t, filepath.Join(out, dir, "players.csv")); got[1][0] != want {
+	for _, c := range []struct {
+		match       int
+		round, want string
+	}{{1, "round-01", "P1"}, {1, "round-02", "P2"}, {2, "round-03", "P1"}} {
+		dir, want := roundPath(t, out, c.match, c.round), c.want
+		if got := readCSV(t, filepath.Join(dir, "players.csv")); got[1][0] != want {
 			t.Errorf("%s: first label %s, want %s", dir, got[1][0], want)
 		}
 		for _, f := range []string{"round.json", "events.csv", "players.csv", "positions.csv"} {
-			b, err := os.ReadFile(filepath.Join(out, dir, f))
+			b, err := os.ReadFile(filepath.Join(dir, f))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -824,7 +893,7 @@ func TestWithIdentity(t *testing.T) {
 	if n != 4 {
 		t.Errorf("%d identity files, want 4", n)
 	}
-	raw, err := os.ReadFile(filepath.Join(out, "match-01", "round-01", identityFile))
+	raw, err := os.ReadFile(filepath.Join(roundPath(t, out, 1, "round-01"), identityFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -852,13 +921,21 @@ func TestHzZeroKeepsEveryUpdate(t *testing.T) {
 	if code := run([]string{"-hz", "0", "-o", out, filepath.Join(in, matchSecret, matchSecret+"-R01.rec")}, &so, &se); code != 0 {
 		t.Fatalf("exit code %d\n%s", code, se.String())
 	}
-	if got := len(readCSV(t, filepath.Join(out, "match-01", "round-01", "positions.csv"))); got != 1+101 {
+	if got := len(readCSV(t, filepath.Join(roundPath(t, out, 1, "round-01"), "positions.csv"))); got != 1+101 {
 		t.Errorf("%d lines, want 102", got)
 	}
 }
 
 func TestBadArguments(t *testing.T) {
-	for _, a := range [][]string{{}, {"x"}, {"-o", "y"}, {"-hz", "-1", "-o", "y", "x"}, {"-hz", "NaN", "-o", "y", "x"}} {
+	missing := filepath.Join(t.TempDir(), "missing")
+	var so, se bytes.Buffer
+	if code := run([]string{missing}, &so, &se); code != 1 {
+		t.Errorf("run(missing folder) = %d, want 1", code)
+	}
+	if _, err := os.Stat(missing + "-export"); err == nil {
+		t.Errorf("an output folder was created for a missing input")
+	}
+	for _, a := range [][]string{{}, {"-o", "y"}, {"-hz", "-1", "-o", "y", "x"}, {"-hz", "NaN", "-o", "y", "x"}} {
 		var so, se bytes.Buffer
 		if code := run(a, &so, &se); code != 2 {
 			t.Errorf("run(%v) = %d, want 2", a, code)
@@ -879,5 +956,288 @@ func TestDefenseWon(t *testing.T) {
 		if got := b.defenseWon(); got != c.want {
 			t.Errorf("winner %v: %v, want %v", c.winner, got, c.want)
 		}
+	}
+}
+
+func TestMapCamera(t *testing.T) {
+	cam := format.SpawnHeader{Components: []uint32{format.CompObservable}}
+	if !isMapCamera(cam) {
+		t.Error("map camera not recognised")
+	}
+	for _, h := range []format.SpawnHeader{
+		{ArchetypeUID: 238373642557, Components: []uint32{format.CompObservable}}, // a camera of a player
+		{Components: []uint32{format.CompObservable, format.CompThrown}},
+		{},
+	} {
+		if isMapCamera(h) {
+			t.Errorf("%+v taken for a map camera", h)
+		}
+	}
+	magic := []byte{0x60, 0x73, 0x85, 0xFE}
+	for _, c := range []struct {
+		body []byte
+		want string
+	}{
+		{[]byte{0x80, 0x08, 0x00, 0xC0}, inWorld},
+		{[]byte{0x80, 0x08, 0x00, 0x00}, inWorld},
+		{[]byte{0x80, 0x08, 0x00, 0x40}, isBroken},
+		{[]byte{0xC0, 0x08, 0x00, 0x40, 1, 2, 3}, isBroken},
+		{[]byte{0x80, 0x08, 0x00, 0xA0}, ""},
+		{[]byte{0xC0, 0x1F, 0x00, 0x40}, ""},
+		{[]byte{0x40, 0x08, 0x00, 0x40}, ""},
+		{[]byte{0x80, 0x08}, ""},
+	} {
+		if got, _ := cameraState(append(append([]byte{}, magic...), c.body...)); got != c.want {
+			t.Errorf("% X: %q, want %q", c.body, got, c.want)
+		}
+	}
+}
+
+func TestDropModeWritesNextToInput(t *testing.T) {
+	const id = "0a1b2c3d-1111-2222-3333-444455556666"
+	in := filepath.Join(t.TempDir(), "MatchReplay")
+	writeFile(t, filepath.Join(in, id+"-0.rec"), testReplay(t, "Y11S1_Alpha03", 0, standardTimeline(), alpha, bravo))
+	for _, want := range []string{in + "-export", in + "-export (2)"} {
+		var so, se bytes.Buffer
+		if code := run([]string{in}, &so, &se); code != 0 {
+			t.Fatalf("exit code %d\n%s", code, se.String())
+		}
+		if _, err := os.Stat(filepath.Join(want, "match-01-oregon", "round-01", "players.csv")); err != nil {
+			t.Errorf("no result in %s: %v", want, err)
+		}
+		if !strings.Contains(so.String(), "Result: "+want) {
+			t.Errorf("output does not name %s:\n%s", want, so.String())
+		}
+	}
+}
+
+func TestDropModeWithoutReplays(t *testing.T) {
+	in := filepath.Join(t.TempDir(), "empty")
+	if err := os.Mkdir(in, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var so, se bytes.Buffer
+	if code := run([]string{in}, &so, &se); code != 1 {
+		t.Errorf("exit code %d, want 1", code)
+	}
+	if _, err := os.Stat(in + "-export"); err == nil {
+		t.Errorf("an output folder was created without any replay")
+	}
+}
+
+func TestNoArgumentsPrintsHelp(t *testing.T) {
+	var so, se bytes.Buffer
+	if code := run(nil, &so, &se); code != 2 || !strings.Contains(so.String(), "drag your replay folder") {
+		t.Errorf("exit code %d, output %q", code, so.String())
+	}
+}
+
+func TestDropModeFallsBackToDocuments(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can write anywhere")
+	}
+	const id = "0a1b2c3d-1111-2222-3333-444455556666"
+	locked := t.TempDir()
+	in := filepath.Join(locked, "MatchReplay")
+	writeFile(t, filepath.Join(in, id+"-0.rec"), testReplay(t, "Y11S1_Alpha03", 0, standardTimeline(), alpha, bravo))
+	if err := os.Chmod(locked, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(locked, 0o755)
+	home := t.TempDir()
+	if err := os.Mkdir(filepath.Join(home, "Documents"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	var so, se bytes.Buffer
+	if code := run([]string{in}, &so, &se); code != 0 {
+		t.Fatalf("exit code %d\n%s", code, se.String())
+	}
+	want := filepath.Join(home, "Documents", "MatchReplay-export")
+	if _, err := os.Stat(filepath.Join(want, "match-01-oregon", "round-01", "players.csv")); err != nil {
+		t.Errorf("no result in %s: %v", want, err)
+	}
+}
+
+// fileText is the content of a written file; for round.xlsx, the text of every
+// part of the zip, so that a search sees what Excel shows.
+func fileText(path string) (string, error) {
+	b, err := os.ReadFile(path)
+	if err != nil || filepath.Ext(path) != ".xlsx" {
+		return string(b), err
+	}
+	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		return "", err
+	}
+	var all strings.Builder
+	for _, f := range z.File {
+		all.WriteString(f.Name + "\n")
+		rc, err := f.Open()
+		if err != nil {
+			return "", err
+		}
+		part, err := io.ReadAll(rc)
+		rc.Close()
+		if err != nil {
+			return "", err
+		}
+		all.Write(part)
+	}
+	return all.String(), nil
+}
+
+// readXLSX reads back the sheets of a workbook written by writeXLSX.
+func readXLSX(t *testing.T, path string) (names []string, sheets [][][]string) {
+	t.Helper()
+	z, err := zip.OpenReader(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	part := func(name string) []byte {
+		for _, f := range z.File {
+			if f.Name == name {
+				rc, err := f.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer rc.Close()
+				b, err := io.ReadAll(rc)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return b
+			}
+		}
+		t.Fatalf("%s: no part %s", path, name)
+		return nil
+	}
+	var wb struct {
+		Sheets []struct {
+			Name string `xml:"name,attr"`
+		} `xml:"sheets>sheet"`
+	}
+	if err := xml.Unmarshal(part("xl/workbook.xml"), &wb); err != nil {
+		t.Fatal(err)
+	}
+	for i, sh := range wb.Sheets {
+		names = append(names, sh.Name)
+		var ws struct {
+			Rows []struct {
+				N     int `xml:"r,attr"`
+				Cells []struct {
+					Ref  string `xml:"r,attr"`
+					Type string `xml:"t,attr"`
+					V    string `xml:"v"`
+					T    string `xml:"is>t"`
+				} `xml:"c"`
+			} `xml:"sheetData>row"`
+		}
+		if err := xml.Unmarshal(part(fmt.Sprintf("xl/worksheets/sheet%d.xml", i+1)), &ws); err != nil {
+			t.Fatal(err)
+		}
+		var rows [][]string
+		for k, r := range ws.Rows {
+			if r.N != k+1 {
+				t.Fatalf("%s: row %d numbered %d", sh.Name, k+1, r.N)
+			}
+			var row []string
+			for _, c := range r.Cells {
+				col := 0
+				for _, ch := range strings.TrimRight(c.Ref, "0123456789") {
+					col = col*26 + int(ch-'A'+1)
+				}
+				for len(row) < col-1 {
+					row = append(row, "")
+				}
+				switch c.Type {
+				case "inlineStr":
+					row = append(row, c.T)
+				case "b":
+					row = append(row, map[string]string{"1": "true", "0": "false"}[c.V])
+				default:
+					row = append(row, c.V)
+				}
+			}
+			rows = append(rows, row)
+		}
+		sheets = append(sheets, rows)
+	}
+	return names, sheets
+}
+
+func TestXLSXHasEveryTable(t *testing.T) {
+	_, out, _ := exportFixture(t)
+	dir := roundPath(t, out, 1, "round-01")
+	names, sheets := readXLSX(t, filepath.Join(dir, "round.xlsx"))
+	csvs, err := filepath.Glob(filepath.Join(dir, "*.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	more, err := filepath.Glob(filepath.Join(dir, technicalDir, "*.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	csvs = append(csvs, more...)
+	if len(names) != len(csvs) || names[0] != "events" || names[1] != "players" || names[2] != "damage" {
+		t.Fatalf("sheets %v for %d CSV files", names, len(csvs))
+	}
+	for i, name := range names {
+		want := readCSV(t, tablePath(dir, name))
+		got := sheets[i]
+		if len(got) != len(want) {
+			t.Errorf("%s: %d rows, CSV has %d", name, len(got), len(want))
+			continue
+		}
+		for k := range want {
+			w := want[k]
+			for len(w) > 0 && w[len(w)-1] == "" {
+				w = w[:len(w)-1]
+			}
+			if !reflect.DeepEqual(got[k], w) && !(len(got[k]) == 0 && len(w) == 0) {
+				t.Errorf("%s row %d: %q, CSV has %q", name, k+1, got[k], w)
+				break
+			}
+		}
+	}
+}
+
+func TestXLSXCells(t *testing.T) {
+	for _, c := range []struct {
+		in        string
+		num, long bool
+	}{
+		{"0", true, false}, {"-12.5", true, false}, {"81.264", true, false},
+		{"431308949290", true, true}, {"99999999999", true, false}, {"123456789012345", true, true},
+		{"1234567890123456", false, false}, // 16 digits: Excel would round it
+		{"007", false, false}, {"1e5", false, false}, {"P1", false, false}, {"", false, false}, {"-", false, false}, {"1.", false, false},
+	} {
+		if num, long := cellNumber(c.in); num != c.num || long != c.long {
+			t.Errorf("cellNumber(%q) = %v, %v", c.in, num, long)
+		}
+	}
+	for j, want := range map[int]string{0: "A", 25: "Z", 26: "AA", 27: "AB", 701: "ZZ", 702: "AAA"} {
+		if got := column(j); got != want {
+			t.Errorf("column(%d) = %s, want %s", j, got, want)
+		}
+	}
+	if got := xmlText("a<b>&\"c\x01\td"); got != "a&lt;b&gt;&amp;&quot;c\td" {
+		t.Errorf("xmlText: %q", got)
+	}
+}
+
+func TestXLSXIsTheSameEachTime(t *testing.T) {
+	sheets := []sheet{{"events", [][]string{{"t", "type"}, {"1.5", "kill"}}}, {"it's", [][]string{{"a"}}}}
+	var a, b bytes.Buffer
+	if err := encodeXLSX(&a, sheets); err != nil {
+		t.Fatal(err)
+	}
+	if err := encodeXLSX(&b, sheets); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(a.Bytes(), b.Bytes()) {
+		t.Error("two encodings of the same tables differ")
 	}
 }

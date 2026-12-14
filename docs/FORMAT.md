@@ -193,6 +193,10 @@ sizes: bit0 36, bit2 12, bit3 12, bit4 24, bit5 24, bit1 7,
 81 491 458 / 81 491 458 bytes read (H-311). The pass-0 "41-byte fixed record"
 is kind 3 of bit 7.
 
+Before Y8S2 the payload has no mask byte: the lists 0, 2, 3, 4, 5, 1, 6
+are always present in that order with the same record sizes, and there
+is no list 7 (H-481, probable; `DecodeFXSpawnsVersioned` selects by code).
+
 List 7 is the life cycle of **effect instances** (pass 2, H-327, structure
 validated on 24 rounds; meaning "render effect" not tested):
 
@@ -358,6 +362,12 @@ entry payload = [u16 n] n × record
 record        = [entity ref u64][size u32][archetype u32 0xFE8573xx][body: size-4 bytes]   (H-001)
 ```
 
+Before the u32 switch the size field is u16 (H-480, probable):
+`record = [entity ref u64][size u16][archetype u32][body: size-4 bytes]`.
+u16 is measured up to code 8211379 (Y9S1) and u32 from code 8365666
+(a Y9S2 beta build); `format.WalkEntitiesU16` and
+`EntityRecordsInEntryForCode` select the layout.
+
 Every entry is filled exactly (39 561 / 39 561 on 8 dumps; 100 % on 79 rounds
 with `cmd/coverage`). Archetypes: `0x60` FC-UPDATE, `0x61` SPAWN, `0x62`
 SPAWN-like object, `0x63` destruction (size 4, no body; the ref is never seen
@@ -458,6 +468,7 @@ Pass 2:
 | `+0x050`, `+0x088`, `+0x298`, `+0x29C` | ≠ 0 only for Blackbeard, Blitz, Buck, IQ, Nomad | probable (H-226) |
 | `+0x0A4`, `+0x0A8`, `+0x220`, `+0x230` | ≠ 0 only in attack (28 operators) | probable (H-226) |
 | `+0x078` | object in hand (1, 2, 3, 4, 9, 0xB) | probable (H-226) |
+| `+0x118` | melee word: 0 outside a blow; 5, 6 or 7 during a knife, punch, kunai, shield or hammer blow (0.84 s; hammer 1.5 s), contact 0.25 s after it turns non-zero (hammer 0.55 s). Same word at `+0x114` in Y11S2 (`0x93FD52AC`) and `+0x120` in Y11S3 (`0x2405010A`). 4 557 / 4 570 blows of the destruction data (melee, punch, sledgehammer causes) and 12 / 12 melee kills on 725 Y11S1 to Y11S3 rounds; blind (357 Y11S3 rounds): 2 191 / 2 192 melee hits explained by a blow | validated (H-1620, H-1621) |
 | `+0x08C`, `+0x098`, `+0x0CC` | name hashes `Undefined`, `Started`, `Finished` `0x5F39C96A`, `Intro`, `Outro` `0xD39CCF1A` | names probable (H-116); **not a round state**: `+0x098` cycles Undefined → Started → Finished → Undefined in ≈ 5 s mid-round (63 changes) |
 
 - Weapon block `0xAA075363` (H-228, probable, strong): `+0x00` = 0x10 and
@@ -550,6 +561,48 @@ Archetype `0x62` (H-211, probable): 127-byte body = SPAWN body (n = 1, class
 `0x351CA56E`, m = 0) + full transform `[S=0x1F][XYZ+pad][quat][u8 1][u16
 0x8000][u8 0]`. About 17 records per round (in the prelude block) have class
 `0x725A7F58` or `0x2959F6D0` instead (2 883 / 3 260 conforming).
+
+### Object UIDs (H-1100..H-1104)
+
+Many 64-bit little-endian values of the streams are UIDs of game objects:
+weapons, gadgets, weapon attachments, skins, FX, decals, destruction inputs,
+animations. `format.LookupUID` names them from `format/uids.csv`, built from
+the public list `uidToName.txt` of ArtemisDevGroup/Chisel (MIT, 2024, see
+`THIRD_PARTY_NOTICES.md`). Only UIDs seen in at least two matches of the
+reference replays are kept. The list dates from 2024: newer objects (for
+example PMR90A2, Reaper MK2, XK23) and many weapon-slot UIDs are missing.
+
+- **Identity (H-1100, validated on 52 held-out rounds, 14 matches):** the
+  values are real UIDs, not chance. A round holds 373 (Y11S1) and 400 (Y11S3)
+  distinct UIDs (median), against 0 to 17 with shuffled bytes or a
+  transformed UID list. 96 % of the occurrences are in `EntityChannel`, then
+  `FXChannel`, `DecalChannel`, the prelude and `HUDChannel`.
+- **Weapons (H-1101, validated):** the `PrimaryWeapon` / `SecondaryWeapon`
+  pair values of a player SPAWN are `InstanceOf-<weapon>` UIDs of the
+  operator's loadout (568 / 568). The kill-feed weapon is one of the killer's
+  two named weapons (219 / 227; the 8 others are weapons missing from the list).
+- **Attachments (H-1102, validated):** in the SPAWN pairs
+  `[value u64][key u32][category u32 = 0]`, the value of the keys `Sight`,
+  `Grip`, `Barrel`, `Magazine`, `Underbarrel`, `WeaponSkin` and
+  `WeaponAttachmentSkinSet` is a UID of the matching type
+  (`WeaponAttachmentSight`, …; 10 463 agreements, 0 disagreements). A value of
+  0 is probably an empty slot. `WeaponAttachmentSkin` UIDs are never pair values;
+  they sit 16 bytes after an attachment UID, probably in the 17-byte tail of
+  the attachment's own SPAWN (probable).
+- **Gadgets (H-1103, validated):** an operator's unique gadget UID only
+  appears in rounds where that operator is played (169 / 169; 0 of 2 468 in
+  the control).
+- **Impacts (H-1104, probable):** `FX_Impact_<Material>` (`FXChannel`) and
+  `DecalInfo_<Material>_DecalInfo-{Blocked,Penetrated,Exit}`
+  (`DecalChannel`) of the same position agree on the material in 81 to 88 %
+  of the cases (21 % at random). The meaning "material hit" has no ground
+  truth in the replay.
+
+Coverage: the SPAWN pairs above and the SPAWN asset ids that are named
+`Weapon` or `Gadget` UIDs are `decoded`. Any
+other named UID of at least 2^33 is `probable` (object known, role of the
+field not known). UIDs below 2^33 have the form `[u32][u32 1]` and are not
+marked, because they cannot be told apart from a 32-bit value followed by a 1.
 
 ## Movement Packets (analyzer view)
 
@@ -1410,6 +1463,8 @@ The uncompressed prefix before the zstd frames in Y8S4+ (Dissect v8) is a 6-sect
 
 Each Directory entry is 36 bytes (`[id u32][offset u64][size u64][size_copy u64][u32][u32]`). Each backing starts with `mode u32` (`0` = direct uncompressed range export; `1` = contiguous `200VRPMC` zstd envelopes). This explains the pass-1 file model (`H-300`): prelude blocks are registry `BasePayload`s with deterministic channel hashes in `registry_meta`; `(0, N, x, 0)` is `BlockPayload`'s `[first_frame u32][last_frame u32][stream_count u64]`; section `(a, b)` is `stream.key u64`; entry `flags=0` is the high u32 of `size u64`; and `frame` indexes the Frame Time Table (`seconds f64`).
 
+The Y6S1 files (code 6185636) use an earlier envelope, V4 (H-482, probable): the same concatenated 256 KiB zstd frames and trailer table, but a different trailer magic (`49 CC D5 76 F4 05 5A 22`), a frame time table of `(seconds f64, frame u32)` pairs, no history section, and per-entity streams under kind `0x97324344` instead of a merged EntityChannel; the V4 entity records themselves are H-483 (spawn, probable) and H-484 (updates, framed).
+
 ### `ControllerChannel` 3-season bit layouts (Y11S1 / Y11S3 / Y11S4, H-411)
 
 | Field | Y11S1 | Y11S3 | Y11S4 |
@@ -1551,3 +1606,58 @@ by `DetectAnimBlob`.
   interrupted revive writes no event. `PlayerLifeState` 3 → 2 alone is not a revive: it
   was also seen once 0.03 s before a death.
 - **SPAWN of a player**: the asset id identifies the operator (`OperatorSpawnAssets`).
+
+## Combat, weapons and world for `recexport` (H-1600..H-1671)
+
+Parsers changed in `format/` by this pass. Evidence and blind checks: H-1600..H-1611,
+H-1630..H-1641 and H-1660..H-1671 in `data/HYPOTHESES.md`.
+
+**Last hit in the player animation table** (`DecodeLastHit`, `DecodeDeathReaction`).
+Y11S2 (`0x93FD52AC`) now reads like Y11S3: damage class `+44`, side `+56`, zone `+60`
+(Y11S1 and Y11S4: `+48`, `+60`, `+64`). Y11S2 death marker: `+16` = 256 with the
+locomotion word `+68` = 6. The words change at a loss of health; a loss with no change
+repeats the previous hit. Zones: 1 and 17 head, 2 to 7 arms, 8 to 10 torso and pelvis,
+11 to 16 legs. Side: 1 front, 2 back, 3 left, 4 right, 6 blast.
+
+**Correction to Pass 6**: the class word `+428` is not one value per weapon (84 of 105
+weapons have several values on the blind rounds). Its meaning is unknown; `recexport`
+writes it as a raw code.
+
+**Weapon in hand** (`IsWeaponChain`, `DecodeWeaponUpdate`, `format/weapons.go`). An
+entity whose SPAWN chain ends with `ClassWeapon`, with only `F7D56BD9` (12 B),
+`24A9CE56` (lists) and `B2133B51` (P packet) before it. A `0x60` update reads with the
+H-500 dispatch: transform, the 12-byte group, the lists, the P packet (weapon block),
+then the weapon D group (`F8017953`), which ends the record. The D group is tried with
+the Y11S3+ tag sizes first, then with the older ones. Tag `0x0A` of the D group:
+
+| Field | Type | Meaning |
+|---|---|---|
+| flags | u16 | `0x1000`: four u64 ids follow |
+| ids | 4 × u64 | only when `flags & 0x1000` |
+| code | u32 | 0 = one round fired |
+| | u32 | unknown |
+| seconds | f32 | with code 0: time between two rounds (60 / rate of fire); the shortest time allowed for a weapon not fired in automatic mode |
+
+The holder of a weapon is the player whose pawn reference is followed by the weapon's
+own reference in one of its updates (H-1632).
+
+**Player SPAWN table**: key `0x3FAFE46C` (category `0x0A`) is the weapon that fires
+the operator's ability (`SlotGadgetWeapon`), 0 for operators without one (H-1639).
+
+**RealBlast hole group** (`RealBlastHole.SourceRef`). At `+33` of each group header
+(68 bytes before the hole-count sentinel) is the entity reference of what dealt the
+damage: a player's pawn, or a grenade, charge or BU-GI, which may have just left the
+world. A u32 0 follows 8 bytes later, then the source UID at `+49` (H-1666). A group
+whose first byte is `0xFE` instead of a header (`Collapsed`) is a part of the entity
+that falls whole: a piece of a map panel, a barricade or a reinforcement (H-1668).
+
+**No hole size.** The FXChannel parameter `0x4AB8E3F1` (kind 3) on the debris effect of
+an impact is a vector of 4 bytes on a 1/255 lattice, constant for a class of material,
+whatever the weapon and the distance: it is not a size. A hole has only its source
+class and its `scale`, which falls in steps with the shooter's distance (H-1669).
+
+**Animation lists of a player update** (`PlayerAnimLists`, `format/anim.go`): the lists
+group L (H-203) of player updates holds the animation graph states. A melee blow shows
+as state `07 75F94D30` in slot `0x0B`, or two nodes `0B 75FC5A8B` with state
+`07 B675F36C` in slot `0x02` (0.80 s). It misses many blows (Skopós, shields, some
+players): `recexport` uses the melee word above instead (H-1624, not exported).

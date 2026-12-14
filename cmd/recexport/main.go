@@ -5,7 +5,11 @@
 //
 //	recexport [-hz 10] [-with-identity] -o <output folder> <replay folder or .rec file>…
 //
-// Output: <output folder>/match-01/round-01/{round.json,players.csv,positions.csv,events.csv}
+// Without -o, the result goes to a new folder next to the first input, named
+// "<input>-export". On Windows this lets a user drop the replay folder onto
+// recexport.exe; the window then stays open until Enter is pressed.
+//
+// Output: <output folder>/match-01/round-01/{round.json,round.xlsx,events.csv,players.csv,positions.csv,…}
 package main
 
 import (
@@ -17,25 +21,43 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	code := run(os.Args[1:], os.Stdout, os.Stderr)
+	waitIfOwnWindow(os.Stdout)
+	os.Exit(code)
 }
+
+const dropHelp = `recexport reads Rainbow Six Siege replays (.rec) and writes
+Excel files (round.xlsx), CSV and JSON, without any player name.
+
+How to use it: drag your replay folder onto recexport.exe.
+The game keeps replays in the MatchReplay folder of the game folder.
+The result is written next to that folder, in "<folder>-export",
+or in your Documents folder if the game folder is protected.
+
+This program only reads your replays and writes the new folder.
+It does not connect to the internet.
+
+For the options, run: recexport -h`
 
 func run(args []string, stdout, stderr io.Writer) int {
 	fl := flag.NewFlagSet("recexport", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	out := fl.String("o", "", "output folder (must be empty or not exist yet)")
 	hz := fl.Float64("hz", 10, "maximum position rows per second and per player (0 = keep every update)")
+	noXLSX := fl.Bool("no-xlsx", false, "write no xlsx file (round.xlsx, "+summaryBook+"): faster, for scripts that read the CSV and JSON files")
 	withIdentity := fl.Bool("with-identity", false, "also write "+identityFile+": names, account ids, team names, date, match id (personal data, do not share)")
 	fl.Usage = func() {
-		fmt.Fprintln(stderr, "usage: recexport [-hz 10] [-with-identity] -o <output folder> <replay folder or .rec file>…")
+		fmt.Fprintln(stderr, "usage: recexport [-hz 10] [-no-xlsx] [-with-identity] -o <output folder> <replay folder or .rec file>…")
 		fl.PrintDefaults()
 	}
 	// The flag package stops at the first path; go on so that options can also
@@ -54,7 +76,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		in = append(in, fl.Arg(0))
 		args = fl.Args()[1:]
 	}
-	if len(in) == 0 || *out == "" || !(*hz >= 0 && *hz <= 1e6) {
+	if len(in) == 0 && *out == "" && len(fl.Args()) == 0 && fl.NFlag() == 0 {
+		fmt.Fprintln(stdout, dropHelp)
+		return 2
+	}
+	if len(in) == 0 || !(*hz >= 0 && *hz <= 1e6) {
 		fl.Usage()
 		return 2
 	}
@@ -68,42 +94,67 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "recexport: no .rec file found")
 		return 1
 	}
+	if *out == "" {
+		o, err := defaultOutput(in[0])
+		if err != nil {
+			fmt.Fprintln(stderr, "recexport:", err)
+			return 1
+		}
+		*out = o
+	}
 	if err := prepareOutput(*out); err != nil {
 		fmt.Fprintln(stderr, "recexport:", err)
 		return 1
 	}
 
 	var tot totals
+	sum := newSummary()
 	skipped := 0
-	for i, m := range matches {
-		dir := filepath.Join(*out, fmt.Sprintf("match-%02d", i+1))
-		lb := newLabeler() // labels start again at P1 in every match
-		for _, rf := range m {
-			name := filepath.Base(rf.path)
-			r, err := readRound(rf.path, lb, *hz, *withIdentity)
-			if err != nil {
-				skipped++
-				fmt.Fprintf(stderr, "SKIPPED %s: %v\n", name, err)
-				continue
-			}
-			// The file name counts the recorded files: it is not the round number
-			// when the recording starts in the middle of a match.
-			n := rf.round
-			if r.info.Round > 0 {
-				n = r.info.Round
-			}
-			if err := writeRound(filepath.Join(dir, fmt.Sprintf("round-%02d", n)), r); errors.Is(err, errRoundExists) {
-				skipped++
-				fmt.Fprintf(stderr, "SKIPPED %s: %v\n", name, err)
-				continue
-			} else if err != nil {
-				fmt.Fprintf(stderr, "recexport: cannot write the result of %s: %v\n", name, err)
-				return 1
-			}
-			for _, w := range r.info.Warnings {
-				fmt.Fprintf(stderr, "warning %s: %s\n", name, w)
-			}
-			tot.add(r)
+	// The matches are read at the same time, the rounds of a match one after
+	// the other (the labels P1, P2… of a match depend on the order), and the
+	// rounds are written by other workers. Messages and tables keep the order
+	// of the matches.
+	workers := runtime.GOMAXPROCS(0)
+	w := newRoundWriter(workers, !*noXLSX)
+	results := make([]chan matchResult, len(matches))
+	for i := range results {
+		results[i] = make(chan matchResult, 1)
+	}
+	sem := make(chan struct{}, min(workers, maxReaders))
+	go func() {
+		for i, m := range matches {
+			sem <- struct{}{}
+			go func() {
+				defer func() { <-sem }()
+				results[i] <- exportMatch(i+1, m, *out, *hz, *withIdentity, w)
+			}()
+		}
+	}()
+	for i := range matches {
+		res := <-results[i]
+		for _, l := range res.log {
+			fmt.Fprintln(stderr, l)
+		}
+		skipped += res.skipped
+		tot.merge(res.tot)
+		sum.merge(res.sum)
+	}
+	if name, err := w.wait(); err != nil {
+		fmt.Fprintf(stderr, "recexport: cannot write the result of %s: %v\n", name, err)
+		return 1
+	}
+	if tot.rounds > 0 {
+		if err := sum.write(*out, !*noXLSX); err != nil {
+			fmt.Fprintln(stderr, "recexport: cannot write the tables of all rounds:", err)
+			return 1
+		}
+	}
+	if abs, err := filepath.Abs(*out); err == nil {
+		fmt.Fprintf(stdout, "Result: %s\n", abs)
+		if tot.rounds > 0 && !*noXLSX {
+			fmt.Fprintf(stdout, "Start with %s: every round in one workbook.\n", filepath.Join(abs, summaryBook))
+		} else if tot.rounds > 0 {
+			fmt.Fprintf(stdout, "Start with %s: one row per round.\n", filepath.Join(abs, "rounds.csv"))
 		}
 	}
 	fmt.Fprintf(stdout, "%d matches, %d rounds exported, %d files skipped\n", len(matches), tot.rounds, skipped)
@@ -123,6 +174,81 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// maxReaders is the number of matches read at the same time. A replay being
+// read takes about 250 MB; past 6 readers the export is not faster (the
+// writers are busy) and only takes more memory.
+const maxReaders = 6
+
+// matchResult is what the export of one match gives to the tables of all
+// rounds and to the messages.
+type matchResult struct {
+	log     []string
+	skipped int
+	tot     totals
+	sum     *summary
+}
+
+// exportMatch reads the rounds of a match in order and queues them to w.
+func exportMatch(m int, files []roundFile, out string, hz float64, withIdentity bool, w *roundWriter) matchResult {
+	res := matchResult{sum: &summary{}}
+	folder := ""       // named after the map of the first round read
+	lb := newLabeler() // labels start again at P1 in every match
+	used := map[string]bool{}
+	for _, rf := range files {
+		if w.failed() {
+			break
+		}
+		name := filepath.Base(rf.path)
+		r, err := readRound(rf.path, lb, hz, withIdentity)
+		if err != nil {
+			res.skipped++
+			res.log = append(res.log, fmt.Sprintf("SKIPPED %s: %v", name, err))
+			continue
+		}
+		// The file name counts the recorded files: it is not the round number
+		// when the recording starts in the middle of a match.
+		n := rf.round
+		if r.info.Round > 0 {
+			n = r.info.Round
+		}
+		if folder == "" {
+			folder = matchFolder(m, r.info.Map)
+		}
+		roundDir := fmt.Sprintf("round-%02d", n)
+		dir := filepath.Join(out, folder, roundDir)
+		if used[dir] {
+			res.skipped++
+			res.log = append(res.log, fmt.Sprintf("SKIPPED %s: %v", name, errRoundExists))
+			continue
+		}
+		used[dir] = true
+		for _, x := range r.info.Warnings {
+			res.log = append(res.log, fmt.Sprintf("warning %s: %s", name, x))
+		}
+		res.tot.add(r)
+		res.sum.add(m, n, folder+"/"+roundDir, r)
+		if !w.write(dir, name, r) {
+			break
+		}
+	}
+	return res
+}
+
+func (t *totals) merge(o totals) {
+	if t.events == nil {
+		t.events, t.confirmed = map[string]int{}, map[string]int{}
+	}
+	t.rounds += o.rounds
+	t.positions += o.positions
+	t.rows += o.rows
+	for k, v := range o.events {
+		t.events[k] += v
+	}
+	for k, v := range o.confirmed {
+		t.confirmed[k] += v
+	}
 }
 
 type totals struct {
@@ -237,6 +363,60 @@ func headerMatch(path string) (id string, round int) {
 	return r.Header.Get("id"), n + 1
 }
 
+// defaultOutput creates and returns the output folder used without -o:
+// "<folder>-export" next to a replay folder (or next to the folder of a single
+// file), with " (2)", " (3)"… added when that name is taken. When that place
+// cannot be written, for example under C:\Program Files without administrator
+// rights, the folder is made in the user's Documents folder instead.
+func defaultOutput(in string) (string, error) {
+	abs, err := filepath.Abs(in)
+	if err != nil {
+		return "", err
+	}
+	st, err := os.Stat(abs)
+	if err != nil {
+		return "", err
+	}
+	if !st.IsDir() {
+		abs = filepath.Dir(abs)
+	}
+	name := filepath.Base(abs) + "-export"
+	p, err := makeFree(filepath.Dir(abs), name)
+	if err == nil {
+		return p, nil
+	}
+	home, herr := os.UserHomeDir()
+	if herr != nil {
+		return "", err
+	}
+	docs := filepath.Join(home, "Documents")
+	if st, serr := os.Stat(docs); serr != nil || !st.IsDir() {
+		docs = home
+	}
+	if p, err2 := makeFree(docs, name); err2 == nil {
+		return p, nil
+	}
+	return "", fmt.Errorf("cannot create the output folder (%v), use -o", err)
+}
+
+// makeFree creates dir/name, or dir/name (2)… when the name is taken.
+func makeFree(dir, name string) (string, error) {
+	for i := 1; i < 1000; i++ {
+		p := filepath.Join(dir, name)
+		if i > 1 {
+			p = filepath.Join(dir, fmt.Sprintf("%s (%d)", name, i))
+		}
+		err := os.Mkdir(p, 0o755)
+		if err == nil {
+			return p, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+	}
+	return "", errors.New("no free name for the output folder")
+}
+
 // prepareOutput creates the output folder and refuses one that has any content.
 func prepareOutput(dir string) error {
 	ents, err := os.ReadDir(dir)
@@ -247,4 +427,66 @@ func prepareOutput(dir string) error {
 		return err
 	}
 	return os.MkdirAll(dir, 0o755)
+}
+
+// roundWriter writes rounds with a few workers. The first error stops it.
+type roundWriter struct {
+	jobs chan roundJob
+	wg   sync.WaitGroup
+	mu   sync.Mutex
+	err  error
+	name string
+}
+
+type roundJob struct {
+	dir, name string
+	r         *round
+}
+
+func newRoundWriter(workers int, xlsx bool) *roundWriter {
+	if workers < 1 {
+		workers = 1
+	}
+	w := &roundWriter{jobs: make(chan roundJob, workers)}
+	for range workers {
+		w.wg.Add(1)
+		go func() {
+			defer w.wg.Done()
+			for j := range w.jobs {
+				if w.failed() {
+					continue
+				}
+				if err := writeRound(j.dir, j.r, xlsx); err != nil {
+					w.mu.Lock()
+					if w.err == nil {
+						w.err, w.name = err, j.name
+					}
+					w.mu.Unlock()
+				}
+			}
+		}()
+	}
+	return w
+}
+
+func (w *roundWriter) failed() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.err != nil
+}
+
+// write queues a round; false when a round could not be written.
+func (w *roundWriter) write(dir, name string, r *round) bool {
+	if w.failed() {
+		return false
+	}
+	w.jobs <- roundJob{dir, name, r}
+	return true
+}
+
+// wait waits for the rounds queued and returns the first error.
+func (w *roundWriter) wait() (string, error) {
+	close(w.jobs)
+	w.wg.Wait()
+	return w.name, w.err
 }

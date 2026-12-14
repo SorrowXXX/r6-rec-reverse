@@ -13,22 +13,29 @@ type ItemName struct {
 // throws or deploys within 1.5 s. Shared grenades are named by the effect kind that
 // follows the throw (effects.csv). The ids are shared with Y11S3 (ItemIcons).
 // Shared deployables are named by their ItemIcons texture in the game's GUI
-// textures and the side that uses them.
+// textures and the side that uses them. Ids 109, 123, 127, 133, 202, 223, 229,
+// 514, 521, 525, 567 and 570 are named by the gadget of the loadout (H-1705): every
+// player who used the item carried that gadget.
 var ItemNames = map[uint32]ItemName{
 	100: {"Frag Grenade", "", false},
 	101: {"Stun Grenade", "", false},
 	102: {"Smoke Grenade", "", false},
 	104: {"Nitro Cell", "", false},
+	109: {"Cluster Charge", "Fuze", false},
 	112: {"Black Eye", "Valkyrie", false},
 	115: {"Grzmot Mine", "Ela", true},
 	116: {"Impact Grenade", "", false},
 	121: {"Gu Mine", "Lesion", false},
 	122: {"EE-ONE-D", "Lion", false},
+	123: {"Candela", "Ying", false}, // thrown
+	127: {"Prisma", "Alibi", false},
 	128: {"Proximity Alarm", "", false},
 	129: {"Rtila Electroclaw", "Kaid", true},
 	132: {"Mag-NET", "Wamai", true},
+	133: {"Impact EMP Grenade", "", false},
 	200: {"Breach Charge", "", false},
 	201: {"Deployable Shield", "", false},
+	202: {"Armor Pack", "Rook", false},
 	203: {"Signal Disruptor", "Mute", true},
 	204: {"Claymore", "", false},
 	205: {"Exothermic Charge", "Thermite", false},
@@ -40,7 +47,9 @@ var ItemNames = map[uint32]ItemName{
 	213: {"Defuser", "", false},
 	215: {"Welcome Mat", "Frost", false},
 	219: {"Black Mirror", "Mira", false},
+	223: {"Candela", "Ying", false}, // placed on a surface
 	226: {"Bulletproof Camera", "", false},
+	229: {"Hard Breach Charge", "", false},
 	231: {"Observation Blocker", "", false},
 	230: {"Volcan Canister", "Goyo", true},
 	300: {"Drone", "", false},
@@ -48,7 +57,10 @@ var ItemNames = map[uint32]ItemName{
 	504: {"Flash Shield", "Blitz", false},
 	502: {"Rifle-mounted gadget (Airjab Launcher, Skeleton Key)", "", false},
 	506: {"Electronics Detector", "IQ", false},
+	514: {"Eyenox Model III", "Jackal", false},
 	520: {"Logic Bomb", "Dokkaebi", false},
+	521: {"ERC-7", "Vigil", false},
+	525: {"HEL Presence Reduction", "Nokk", false},
 	526: {"Glance Smart Glasses", "Warden", false},
 	533: {"Banshee", "Melusi", false},
 	535: {"S.E.L.M.A. Aqua Breacher", "Ace", true},
@@ -59,9 +71,11 @@ var ItemNames = map[uint32]ItemName{
 	554: {"R.O.U. Projector System", "Sens", false},
 	562: {"BU-GI Auto Breacher", "Ram", true},
 	565: {"DeathMARK Tracker", "Deimos", false},
+	567: {"V10 Pantheon Shells", "Skopos", false},
 	568: {"V10 Pantheon Shells", "Skopos", false},
 	569: {"H.U.L.L. Adaptable Shield", "Blackbeard", false},
-	573: {"Stim Pistol", "Doc", false},
+	570: {"H.U.L.L. Adaptable Shield", "Blackbeard", false},
+	573: {"E-HEAL Monitor", "Doc", false}, // since Y11S4, his stim pistol before
 	576: {"T.R.I.P. Connector", "Denari", true},
 	578: {"Soliton Radar MK III", "Solid Snake", false},
 }

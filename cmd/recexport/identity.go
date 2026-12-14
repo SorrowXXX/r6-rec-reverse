@@ -19,6 +19,20 @@ type identity struct {
 	TeamNames [2]string        `json:"team_names"`
 	Recorder  recorder         `json:"recorded_by"`
 	Players   []identityPlayer `json:"players"`
+	// WeaponCosmetics are the skin, attachment finish and charm of each weapon
+	// in hand (H-1638): a player's combination is almost always his own and
+	// stays the same from match to match, so it is not in the CSV files.
+	WeaponCosmetics []weaponCosmetic `json:"weapon_cosmetics"`
+}
+
+// weaponCosmetic is the look of one weapon of weapons.csv.
+type weaponCosmetic struct {
+	WeaponObject     string `json:"weapon_object"`
+	Player           string `json:"player"`
+	WeaponID         string `json:"weapon_id"`
+	SkinID           string `json:"skin_id"`
+	AttachmentSkinID string `json:"attachment_skin_id"`
+	CharmID          string `json:"charm_id"`
 }
 
 // Ids are strings: they do not fit in the numbers of JavaScript.
@@ -44,6 +58,8 @@ func (b *builder) identity() *identity {
 		TeamNames: [2]string{h.Get("teamname0"), h.Get("teamname1")},
 		Recorder:  recorder{AccountID: h.Get("recordingplayerid"), ProfileID: h.Get("recordingprofileid")},
 		Players:   []identityPlayer{},
+
+		WeaponCosmetics: append([]weaponCosmetic{}, b.cosmetics...),
 	}
 	if a, err := strconv.ParseUint(id.Recorder.AccountID, 10, 64); err == nil && a != 0 {
 		id.Recorder.Player = b.labelOf(a)

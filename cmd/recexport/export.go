@@ -43,6 +43,7 @@ const (
 )
 
 type roundInfo struct {
+	FormatVersion    string            `json:"format_version"` // see layout.go
 	Season           string            `json:"season"`
 	GameVersion      string            `json:"game_version"`
 	GameBuild        *uint64           `json:"game_build"`
@@ -60,7 +61,9 @@ type roundInfo struct {
 	ScoreBefore      *score            `json:"score_before"`
 	ScoreAfter       *score            `json:"score_after"`
 	WinnerTeam       *int              `json:"winner_team"`
-	MatchResult      *uint64           `json:"match_result"` // raw value, meaning unknown
+	WinCondition     *string           `json:"win_condition"` // see outcome.go
+	Site             *string           `json:"site"`          // bomb site, two rooms
+	MatchResult      *uint64           `json:"match_result"`  // raw value, meaning unknown
 	Phases           []phase           `json:"phases"`
 	Bans             []ban             `json:"bans"`
 	Confidence       map[string]string `json:"confidence"`
@@ -87,6 +90,11 @@ type playerRow struct {
 	label, team, side, operator string
 	portrait                    string
 	loadout                     [4]string // primary, secondary, primary gadget, secondary gadget
+	loadoutNames                [4]string // the same, named from the UID list
+	loadoutLevels               [4]string // where each name comes from: list, validated, deduced, probable
+	scoreboard                  [8]string // score, kills, deaths, assists of the match, then of the round
+	spawn                       string    // attackers: chosen spawn point
+	equip                       playerEquip
 }
 
 type posRow struct {
@@ -118,8 +126,18 @@ type round struct {
 	spectates    []spectateRow
 	objectRows   []objectRow
 	soundRows    []soundRow
+	damageRows   []damageRow           // deduced, combat.go
+	lossRows     []lossRow             // deduced, wounds.go
+	tradeRows    []tradeRow            // deduced, combat.go
+	woundRows    []woundRow            // wounds.go
+	killRows     []killDetail          // wounds.go
+	downRows     []downRow             // wounds.go
+	scoreRows    []scoreRow            // wounds.go
+	clutchRows   []clutchRow           // deduced, wounds.go
+	healRows     []healRow             // deduced, heals.go
 	worldRows    map[string][][]string // see world.go
 	personal     *identity             // nil without -with-identity
+	cosmeticIDs  map[uint64]bool       // skins, finishes and charms of the weapons: never written, see objectType
 	rawPositions int                   // position updates read, before the -hz sampling
 }
 
@@ -174,6 +192,7 @@ type builder struct {
 	noTime    int
 	ctrl      []format.ControllerElem
 	refs      map[uint64]bool // entity references of the round
+	weapons   []*weaponTrack  // weapons in hand, equipment.go
 
 	endPhaseTick int // start of the end phase, -1 if unknown
 
@@ -182,6 +201,20 @@ type builder struct {
 	downs    []format.TimelineEventY11S3 // Y11S3+: who downed whom
 	revives  []format.TimelineEventY11S3 // Y11S3+: who revived whom
 	plants   []format.TimelineEventY11S3 // Y11S3+: defuser actions
+
+	hitWords  map[string][]hitSample // last hit of each player's animation table, see wounds.go
+	cosmetics []weaponCosmetic       // identity.json only, see equipment.go
+
+	meleeTrack meleeTrack // melee blows, see melee.go
+
+	defuserLog []defuserUpdate // updates of the defuser in the world, objective.go
+	ropeLog    []ropeSample    // rope polylines, rappel.go
+	ropeAnchor map[string]vec  // last anchor of each rope
+	bodyFrames map[string][]bodyFrame
+	// holeExtra: for each row of holes.csv, the columns read in world() and
+	// written after the deduced ones: player and object that made the hole
+	// (H-1666), cut type, scale and flag (H-1668).
+	holeExtra [][]string
 }
 
 var seasonRe = regexp.MustCompile(`^Y\d{1,2}S\d`)
@@ -195,7 +228,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 		return nil, errors.New("the content of this file does not have the known structure (unknown season, or damaged file)")
 	}
 	b := &builder{
-		round:     &round{},
+		round:     &round{cosmeticIDs: map[uint64]bool{}},
 		r:         r,
 		f:         f,
 		ops:       format.HUDOps(r.Data, f),
@@ -219,25 +252,46 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.settings()
 	b.participants(lb)
 	b.objects()
+	b.absentPlayers()
 	b.timeline()
 	b.phases()
 	b.defuser()
 	b.bans()
 	b.timer()
 	b.lives()
+	b.scoreboard()
+	b.site()
+	b.spawns()
+	b.statusEvents()
 	b.kills()
+	b.dropLeaverDeaths()
 	b.spectating()
 	b.sounds()
 	b.world(hz)
 	b.effects()
 	b.pingsAndImpacts()
 	b.inventory()
+	b.weaponTables()
+	b.objective()
 	b.worldConfidence()
 	b.samples(hz)
+	b.rappels()
+	b.deduce()
+	b.damages()
 	if b.noTime > 0 {
 		b.warn("%d items have no time in the time table and were left out", b.noTime)
 	}
 	sort.SliceStable(b.events, func(i, j int) bool { return b.events[i].t < b.events[j].t })
+	b.winCondition()
+	b.trades()
+	b.scoreChanges()
+	b.losses()
+	b.wounds()
+	b.killDetails()
+	b.downEnds()
+	b.clutches()
+	b.heals()
+	b.melee()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
 	}
@@ -286,6 +340,7 @@ func (b *builder) headerInt(key string) (int, bool) {
 // no row for it, except the round number (H-335).
 func (b *builder) header() {
 	in, c := &b.info, b.info.Confidence
+	in.FormatVersion = formatVersion
 	if in.Season = b.season; in.Season != "" {
 		c["season"] = probable
 	}
@@ -761,7 +816,7 @@ func (b *builder) timeline() {
 		case b.season == "Y11S2":
 			var fr format.TimelineY11S2Frame
 			fr, err = format.DecodeTimelineY11S2(p)
-			evs = fr.Kills
+			evs = append(append(fr.Kills, fr.Downs...), fr.Revives...)
 		default:
 			evs, err = format.DecodeTimelineY11S3(p)
 		}
@@ -829,6 +884,9 @@ func (b *builder) kills() {
 		// An id without a name is written only if it cannot be an entity
 		// reference: those of the created entities are below 2^32.
 		e.weapon = format.Weapons[k.weapon].Name
+		if e.weapon == "" {
+			e.weapon = format.UniqueGadgets[k.weapon] // a kill with an ability
+		}
 		if e.weapon == "" {
 			e.weapon = gadgetKills[k.weapon]
 		}
@@ -933,7 +991,8 @@ func (b *builder) samples(hz float64) {
 
 var errRoundExists = errors.New("another file has the same match and round number")
 
-func writeRound(dir string, r *round) error {
+// writeRound writes the files of a round in dir; round.xlsx only if xlsx.
+func writeRound(dir string, r *round, xlsx bool) error {
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return err
 	}
@@ -943,6 +1002,63 @@ func writeRound(dir string, r *round) error {
 		}
 		return err
 	}
+	// The tables, in the order of the sheets of round.xlsx.
+	sheets := []sheet{}
+	rows := [][]string{eventHeader}
+	for _, e := range r.events {
+		rows = append(rows, eventRow(e, eventClock(r.timers, e)))
+	}
+	sheets = append(sheets, sheet{"events", rows})
+
+	rows = [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id",
+		"primary_weapon", "secondary_weapon", "primary_gadget", "secondary_gadget",
+		"score", "kills", "deaths", "assists", "round_score", "round_kills", "round_deaths", "round_assists", "spawn",
+		"primary_weapon_level", "secondary_weapon_level", "primary_gadget_level", "secondary_gadget_level"}}
+	rows[0] = append(rows[0], startHeader...)
+	for _, p := range r.players {
+		row := append(append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...), p.loadoutNames[:]...)
+		row = append(append(row, p.scoreboard[:]...), p.spawn)
+		row = append(row, p.loadoutLevels[:]...)
+		rows = append(rows, append(row, p.startCells()...))
+	}
+	sheets = append(sheets, sheet{"players", rows})
+
+	rows = [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch"}}
+	for _, p := range r.positions {
+		yaw, pitch := "", ""
+		if p.hasAim {
+			yaw, pitch = num(p.yaw), num(p.pitch)
+		}
+		rows = append(rows, []string{num(p.t), p.label, num(p.x), num(p.y), num(p.z), yaw, pitch})
+	}
+	sheets = append(sheets, sheet{"positions", rows})
+
+	extra := r.extraTables()
+	names := make([]string, 0, len(extra))
+	for name := range extra {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		sheets = append(sheets, sheet{strings.TrimSuffix(name, ".csv"), extra[name]})
+	}
+	sort.SliceStable(sheets, func(i, j int) bool { return tableRank(sheets[i].name) < tableRank(sheets[j].name) })
+
+	useGameNames(sheets)
+
+	// An Excel sheet has at most 1 048 576 rows: a longer table is cut in
+	// round.xlsx only, the CSV file keeps every row.
+	book := make([]sheet, len(sheets))
+	for i, sh := range sheets {
+		book[i] = sh
+		if len(sh.rows) > xlsxMaxRows {
+			book[i].rows = sh.rows[:xlsxMaxRows]
+			r.info.Warnings = append(r.info.Warnings, fmt.Sprintf(
+				"%s has %d rows, more than an Excel sheet can hold: round.xlsx has the first %d, %s.csv has them all",
+				sh.name, len(sh.rows)-1, xlsxMaxRows-1, sh.name))
+		}
+	}
+
 	var js strings.Builder
 	enc := json.NewEncoder(&js)
 	enc.SetEscapeHTML(false)
@@ -953,42 +1069,23 @@ func writeRound(dir string, r *round) error {
 	if err := os.WriteFile(filepath.Join(dir, "round.json"), []byte(js.String()), 0o644); err != nil {
 		return err
 	}
-
-	rows := [][]string{{"player", "team", "side", "operator", "portrait_id", "primary_weapon_id", "secondary_weapon_id", "primary_gadget_id", "secondary_gadget_id"}}
-	for _, p := range r.players {
-		rows = append(rows, append([]string{p.label, p.team, p.side, p.operator, p.portrait}, p.loadout[:]...))
-	}
-	if err := writeCSV(filepath.Join(dir, "players.csv"), rows); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, technicalDir), 0o755); err != nil {
 		return err
 	}
-
-	rows = [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch"}}
-	for _, p := range r.positions {
-		yaw, pitch := "", ""
-		if p.hasAim {
-			yaw, pitch = num(p.yaw), num(p.pitch)
+	for _, sh := range sheets {
+		if err := writeCSV(tablePath(dir, sh.name), sh.rows); err != nil {
+			return err
 		}
-		rows = append(rows, []string{num(p.t), p.label, num(p.x), num(p.y), num(p.z), yaw, pitch})
-	}
-	if err := writeCSV(filepath.Join(dir, "positions.csv"), rows); err != nil {
-		return err
-	}
-
-	rows = [][]string{{"t", "type", "player", "target", "weapon", "weapon_id", "headshot", "confidence"}}
-	for _, e := range r.events {
-		rows = append(rows, []string{num(e.t), e.kind, e.player, e.target, e.weapon, e.weaponID, e.headshot, e.confidence})
 	}
 	if r.personal != nil {
 		if err := writeIdentity(dir, r.personal); err != nil {
 			return err
 		}
 	}
-	for name, t := range r.extraTables() {
-		if err := writeCSV(filepath.Join(dir, name), t); err != nil {
-			return err
-		}
+	if !xlsx {
+		return nil
 	}
-	return writeCSV(filepath.Join(dir, "events.csv"), rows)
+	return writeXLSX(filepath.Join(dir, "round.xlsx"), book)
 }
 
 func num(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }

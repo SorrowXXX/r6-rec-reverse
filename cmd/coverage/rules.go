@@ -673,6 +673,22 @@ var slotHashes = map[uint32]knownHash{
 	0x33E7DDEF: {"WeaponAttachmentSkinSet", Probable},
 }
 
+// spawnPairUIDType gives, for a SPAWN pair key, the object type its u64 value
+// must have in format.LookupUID (H-1102, validated: 7 attachment keys, 10 463
+// agreements and 0 disagreements on 52 held-out rounds; H-1101 for the weapon
+// slots). A pair whose value has that type is decoded.
+var spawnPairUIDType = map[uint32]string{
+	0xC2CFDC64: "Weapon",                      // PrimaryWeapon
+	0x70D8A5B4: "Weapon",                      // SecondaryWeapon
+	0x486B73A0: "WeaponAttachmentSight",       // Sight
+	0x94C8A274: "WeaponAttachmentGrip",        // Grip
+	0x9DCD3281: "WeaponAttachmentBarrel",      // Barrel
+	0xCEFA4DB2: "WeaponAttachmentMagazine",    // Magazine
+	0x6490DD28: "WeaponAttachmentUnderbarrel", // Underbarrel
+	0x02302D3D: "WeaponSkin",                  // WeaponSkin
+	0x33E7DDEF: "WeaponAttachmentSkinSet",     // WeaponAttachmentSkinSet
+}
+
 // Section hashes (pass 1 file model, H-300a) = crc32("<Name>Channel") (H-110,
 // validated pass 2). The file is a prelude (one block per section) followed by
 // sections [hash][a][b][u8 0][cnt][u32 0] + entries.
