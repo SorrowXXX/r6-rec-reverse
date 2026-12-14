@@ -53,6 +53,8 @@ type soundRow struct {
 	category uint32
 	player   string
 	xyz      []string // "" if the game gave no position
+	material string   // surface, "" = not written with this sound
+	family   string   // family of the weapon in hand, same
 }
 
 // maxContentID: the ids of the game content seen in 126 rounds are below 2^41.
@@ -379,13 +381,25 @@ func (b *builder) sounds() {
 		for _, p := range fr.Positions {
 			where[p.SoundObj] = toVec(p.Pos).place()
 		}
+		// Only the switches written with the sound count: the objects are recycled,
+		// and the values of an earlier sound stay on them (H-1902).
+		material, family := map[uint64]string{}, map[uint64]string{}
+		for _, s := range fr.Switches {
+			switch s.Group {
+			case format.SwitchMaterial:
+				material[s.SoundObj] = format.SoundMaterial(s.Value)
+			case format.SwitchWeaponFamily:
+				family[s.SoundObj] = format.SoundWeaponFamily(s.Value)
+			}
+		}
 		for _, e := range fr.Events {
 			who := byPawn[e.SoundObj]
 			if who == "" {
 				who = byPawn[e.CarrierRef]
 			}
 			open[key{e.SoundObj, e.KeyA, e.Seq}] = len(b.soundRows)
-			row := soundRow{t: t, category: e.Category, player: who, xyz: where[e.SoundObj]}
+			row := soundRow{t: t, category: e.Category, player: who, xyz: where[e.SoundObj],
+				material: material[e.SoundObj], family: family[e.SoundObj]}
 			if row.xyz == nil {
 				row.xyz = []string{"", "", ""}
 			}
@@ -410,7 +424,9 @@ func (b *builder) sounds() {
 		b.info.Confidence["sounds.sound_id"] = probable  // H-331
 		b.info.Confidence["sounds.category"] = probable
 		b.info.Confidence["sounds.player"] = probable
-		b.info.Confidence["sounds.xyz"] = probable // H-336
+		b.info.Confidence["sounds.xyz"] = probable           // H-336
+		b.info.Confidence["sounds.material"] = probable      // H-504, H-1902
+		b.info.Confidence["sounds.weapon_family"] = probable // H-504, H-1788
 	}
 }
 
@@ -442,9 +458,9 @@ func (r *round) extraTables() map[string][][]string {
 		}
 		objs = append(objs, []string{num(o.t), o.end, o.label, r.objectType(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
 	}
-	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}}
+	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind", "material", "weapon_family"}}
 	for _, s := range r.soundRows {
-		snd = append(snd, append(append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...), s.kind))
+		snd = append(snd, append(append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...), s.kind, s.material, s.family))
 	}
 	dmg := [][]string{{"t", "clock", "player", "target", "damage", "health", "x", "y", "z"}}
 	for _, d := range r.damageRows {

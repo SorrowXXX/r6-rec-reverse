@@ -652,6 +652,12 @@ hash,name,value,context,status
 0x2F796D8B,sw_physic_mat_metalobject_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 62 occ., 11r/3m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
 0xE1A25145,sw_physic_mat_woodthin_nb,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 26 occ., 2r/1m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
 0xAB34A9F1,sw_physic_mat_glasstv_b,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 7 occ., 3r/2m); Sound List 3 enum of 1C73C779; sw_physic_mat. (H-504, H-509)",probable
+0xA1491A05,sw_physic_mat_granite_nb,switch,"SoundChannel List 3 (Wwise FNV-1); enum of 1C73C779; sw_physic_mat. Found by its hash (H-1903)",probable
+0x1252D5A0,sw_physic_mat_metalladder_nb,switch,"SoundChannel List 3 (Wwise FNV-1); enum of 1C73C779; sw_physic_mat. Found by its hash (H-1903)",probable
+0x6746964E,sw_physic_mat_asphaltwet_nb,switch,"SoundChannel List 3 (Wwise FNV-1); enum of 1C73C779; sw_physic_mat. Found by its hash (H-1903)",probable
+0x74A90372,sw_physic_mat_rooftop_nb,switch,"SoundChannel List 3 (Wwise FNV-1); enum of 1C73C779; sw_physic_mat. Found by its hash (H-1903)",probable
+0x9AD75AD0,sw_physic_mat_waterpuddle_nb,switch,"SoundChannel List 3 (Wwise FNV-1); enum of 1C73C779; sw_physic_mat. Found by its hash (H-1903)",probable
+0x7E1CBD94,sw_physic_mat_bache_b,switch,"SoundChannel List 3 (Wwise FNV-1); enum of 1C73C779; sw_physic_mat. Found by its hash (H-1903)",probable
 0x6E948338,sw_physic_matdebris_metal,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 1276 occ., 22r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
 0xA5EE7034,sw_physic_matdebris_mixed,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 9766 occ., 49r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable
 0xB478AF0F,sw_physic_matdebris_paper,switch,"pass 5: SoundChannel List 3 (Wwise FNV-1, 12793 occ., 48r/7m); Sound List 3 enum of E23C7634; sw_physic_matdebris. (H-504, H-509)",probable

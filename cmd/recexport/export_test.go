@@ -366,7 +366,11 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 			{SoundObj: objRef, SoundUID: 0x8400000000000001, KeyA: 1, Seq: 2, CarrierRef: objRef, Category: 1},                                    // not a content id
 			{SoundObj: objRef, SoundUID: alpha.pawn(), KeyA: 1, Seq: 3, CarrierRef: objRef, Category: 1},                                          // entity reference
 			{SoundObj: objRef, SoundUID: 0xF0ABCDEF, KeyA: 1, Seq: 4, CarrierRef: objRef, Category: 1},                                            // reference of an unknown entity
-		}, Positions: []format.SoundPosition{{SoundObj: alpha.pawn(), Pos: [3]float32{0.5, 0, 2}}}})},
+		}, Positions: []format.SoundPosition{{SoundObj: alpha.pawn(), Pos: [3]float32{0.5, 0, 2}}},
+			Switches: []format.SoundSwitch{{SoundObj: alpha.pawn(), Group: format.SwitchMaterial, Value: 0xBF312EC0},
+				{SoundObj: alpha.pawn(), Group: format.SwitchWeaponFamily, Value: 0x60F7A92F}}})},
+		rec.Record{Frame: 60, Data: rectest.EncodeSoundChannel(format.SoundFrame{Events: []format.SoundEvent{ // no switch with it: those of frame 50 are not for this sound
+			{SoundObj: alpha.pawn(), SoundUID: 8000000009, KeyA: 1, Seq: 6, CarrierRef: alpha.pawn(), Category: 12}}})},
 		rec.Record{Frame: 75, Data: rectest.EncodeSoundChannel(format.SoundFrame{Stops: []format.SoundStop{{SoundObj: alpha.pawn(), KeyA: 1, Seq: 2}}})})
 	add(format.WorldChannel, nil,
 		rec.Record{Frame: 0, Data: rectest.EncodeWorldChannel(format.WorldFrame{HasPhaseMask: true, PhaseMask: format.PhasePrep})},
@@ -592,8 +596,9 @@ func TestExportContent(t *testing.T) {
 		"spectating.csv": {{"t", "player", "target"}, {"1.4", "P2", "P3"}, {"1.8", "P2", ""}},
 		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by", "end_cause", "ended_by"},
 			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", "", "", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", "", "", "", "", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", "", "", "", "", ""}},
-		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", ""},
-			{"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", ""}},
+		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind", "material", "weapon_family"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", "", "carpet", "smg"},
+			{"0.2", "", "", "1", "", "", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", "", "", ""},
+			{"0.24", "", "8000000009", "12", "P1", "0.5", "0", "2", "", "", ""}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
 		"shots.csv":         {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5", "0", "1", "0", "10", "7000000009", "", ""}},
 		"holes.csv":         {worldHeaders["holes.csv"], {"2.12", "1", "2", "3", "0", "0", "1", "map", "", "9000000009", "MAP1", "H1", "", "", "", "0", "1", "0"}},
