@@ -104,6 +104,7 @@ type scanner struct {
 	// V4 entity stream section (container views, see containerView).
 	secClasses []uint32
 	codeVer    int                 // header code (0 if unknown)
+	places     *soundPlaces        // sound positions and directions that another channel proves
 	roundFirst map[roundKey]uint64 // values seen first in this round (takeRoundConst)
 	preY10     []format.PreY10Era  // pre-Y9S2 update layouts to try (nil from Y9S2 on)
 	hudV4      *format.HudStateV4  // V4 HUD tree after the records read so far (gHud)
@@ -712,6 +713,7 @@ func (s *scanner) run() {
 	s.detectTimelineLayout()
 	s.collectHUDGraph()
 	s.collectSoundKeys()
+	s.collectSoundPlaces()
 	s.collectFXLive()
 	s.collectDecalFX()
 	present := map[uint32]bool{}

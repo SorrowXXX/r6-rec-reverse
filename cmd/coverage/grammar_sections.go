@@ -243,7 +243,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				if s.isPlayerRef(id) {
 					c.take(12, levelDecoded)
 				} else {
-					c.take(12, levelProbable)
+					c.take(12, s.soundPlaceLevel(1, c.p-8)) // H-1820..H-1835
 				}
 				c.take(4, levelFramed)
 			case 2: // [id8][fx fy fz 0]: 3D unit forward vector (H-336 validated for player pawns)
@@ -255,7 +255,7 @@ func (s *scanner) gD354Era(c *cur, l0Prefix, nOpts, l5Size, l6Size int) {
 				if s.isPlayerRef(id) {
 					c.take(12, levelDecoded)
 				} else {
-					c.take(12, levelProbable)
+					c.take(12, s.soundPlaceLevel(2, c.p-8)) // H-1820..H-1835
 				}
 				// w of the forward vector: 0.0 on every record, with the sign
 				// bit set on 22 of 5 964 432 (a computed zero, H-567, H-600).

@@ -1307,7 +1307,7 @@ Not used: H-1725, H-1738, H-1743.
 | H-1780 | `ControllerChannel`, 3 low bits of the first flag byte of a player: 1 alive, 0 or 2 dead | 209 759 / 209 759 and 83 800 / 83 800, 100 % both ways | validated. 2 is a short state right after the death, when nobody is watched yet (2 911 / 2 911): probable |
 | H-1781 | `ControllerChannel`, byte present with `0x20`: 255 = this player is not the recorder | 573 868 / 573 868 and 792 / 792 | validated |
 | H-1782 | `SoundChannel` list 1 `+8`: position of the sound, on a living player (1.6 m) when the object is not an entity | 89.9 % (announced 90 %); 20 s later 5.3 % | probable. The nearest player is the bearer of the weapon heard in 85.0 % only: rejected |
-| H-1783 | The same for a spawned entity: its position | Not attached 95.3 % within 0.3 m (another entity 0.2 %); attached 92.9 %, very uneven between matches | validated for entities that are not attached; not yet a rule of the tool |
+| H-1783 | The same for a spawned entity: its position | Not attached 95.3 % within 0.3 m (another entity 0.2 %); attached 92.9 %, very uneven between matches | validated for entities that are not attached; the rule of the tool is H-1834 |
 | H-1784 | The same far from every player: position of an impact | 28.3 % (20 s later 0.1 %) | rejected as a general reading |
 | H-1785 | List 2 `+8`, flat vector: heading of the body of the bearer | 88.9 % (announced 90 %), another player 6.0 % | probable |
 | H-1786 | List 2 `+8`, tilted vector: direction of the barrel | Within 10 degrees of the bullet 84.9 % (announced 85 %), random shot 5.0 % | probable |
@@ -1337,3 +1337,28 @@ Not used: H-1725, H-1738, H-1743.
 | H-1809 | List 4 `0xC283BAA6` only with the MBZ-19, `0x5950ACEE` only with Kapkan | 4 / 4 and 3 / 4 rounds, never without | probable |
 | H-1809 | `FXChannel` `0x8277E0CE`, `0x98ECFF59`, `0xEFEBCFCF` come with Denari | Absent from the 15 rounds with him | rejected |
 | H-1810 | List 4 `0xFB13007A`: 1 = emitter outside, listener inside | No independent source of inside and outside | not tested |
+
+## H-1820..H-1839: where a sound is and where it points, Y11S3 and Y11S4 (pass y11s4)
+
+**Source: replays.** Study: the 131 study rounds of Y11S4 and 47 rounds of Y11S3. Blind: 77 rounds from 11 matches of Y11S4 and 357 rounds from 41 matches of Y11S3, never opened by the decoder. Each season is judged alone, with the thresholds written before. Controls: the same player 20 s later, and another player at the same time (average of the others; for H-1821 and H-1822, the best of the ten). Figures below are Y11S4 / Y11S3. These rules replace the general readings H-1782, H-1785, H-1786 and H-1787: the tool checks each record against the other channels, and a record that does not agree stays probable.
+
+An *update* is the median gap between two `SoundChannel` entries that are not empty (the number of ticks per second changes from one season to the next). A *pooled* object has `id >> 40` not zero and is never created in the round; a *map* object has an id below 2^40.
+
+| ID | Hypothesis | Evidence (blind) | Status |
+|---|---|---|---|
+| H-1820 | List 1 `+8`, pooled object linked to a weapon: within 0.5 m of the place of that weapon on its bearer | 97.2 % / 96.8 % (20 s later 0.7 % / 0.9 %, another player 0.0 %). Worst match 95.9 % / 94.7 % | validated. The test does not tell one slot of the body from the next one |
+| H-1821 | The same for an object that is not linked to a weapon: on the body of a player | 95.1 % / 93.8 % (20 s later 1.1 % / 1.3 %) | validated. It proves the player, not the part of his body: the places of his weapons are closer than 0.5 m |
+| H-1822 | The same for an object that has weapon parameters but no link: at the place of a weapon | 92.7 % / 96.2 % (20 s later 1.0 % / 1.1 %). Worst match 77.2 % / 92.7 % | validated |
+| H-1823 | The same, first sound of the object of category 10 without a carrier: on a point of the `FXChannel` (0.3 m) | 90.2 % / 91.1 % (20 s later 0.2 % / 0.1 %) | validated, reading object by object |
+| H-1824 | List 4 `0x51E1C244` and `0x9AD37751` give the side and the role of the player found by H-1821 | 100 % (chance 44 % and 29 %) | validated in Y11S4; agrees with H-1792 and H-1793 |
+| H-1825 | List 2 `+8`, flat vector: heading of the body of that player, within 3 degrees | 99.0 % / 97.2 % (another player 2.2 %, 20 s later 4.3 % / 4.1 %) | validated |
+| H-1826 | List 2 `+8`, tilted vector, weapon in hand and ready for 8 updates: aim of the bearer, within 10 degrees | 92.4 % / 92.3 % (another player 3.1 %, 20 s later 10.0 % / 9.3 %, 0.2 % / 0.3 % when the aim has turned) | validated. Fails with shields and grenade launchers |
+| H-1827 | The same when the weapon is found by H-1822 | 93.4 % / 93.5 % (another player 3.1 % / 3.2 %) | validated. Fails with shields |
+| H-1828 | The direction of a stowed weapon is not the aim | At most 15.4 % agree in any of the four places | validated; what it is stays open |
+| H-1829 | The direction of a weapon in hand while sprinting is a fixed carry pose | 72.2 % / 70.3 %; assault rifles only, 0 % for shotguns and submachine guns | probable |
+| H-1831 | List 2 `+8` of a map object points to the listener (file recorded by a player) | Y11S4 77.6 % (announced 80 %): one object high in the air never does. Y11S3 98.3 %, on 16 rounds only | rejected in Y11S4, probable in Y11S3; not a rule of the tool |
+| H-1832 | The same in the file of a spectator: the directions point to the eyes of one player | Y11S3 91.5 %; a player is found 60 % of the time; 4 matches at 0 % (the same object) | probable |
+| H-1834 | List 1 `+8` of a spawned entity that is not attached: its position, within 0.3 m | 99.0 % / 98.6 % (another entity 0.1 %) | validated |
+| H-1835 | List 2 `+8` of the same: +Y axis of its quaternion, within 3 degrees | 96.7 % / 95.6 % (another entity 2.1 % / 2.2 %, 20 s later 6.8 % / 6.2 %) | validated |
+| H-1837 | Update of a weapon, `[u64 player][u64 weapon][4 x u32]`, first u32 = place of the weapon: `0x02325860` in hand | At a shot: 97.1 % / 96.8 %; another weapon of the player 0.0 % / 0.1 % | validated |
+| H-1838 | `0x6FA387E3`, `0x8E904DC4`, `0xFB24C4BB`, `0x88BE4F87`, `0x41712CC8`: stowed | 2.6 % / 2.8 % of the shots come from such a weapon, all of them from two of the places | validated |

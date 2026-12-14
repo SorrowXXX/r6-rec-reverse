@@ -40,35 +40,52 @@ func soundList7(b []byte, p, e int) ([]soundKey, bool) {
 func soundList7Era(b []byte, p, e int, era [4]int) ([]soundKey, bool) {
 	le := binary.LittleEndian
 	var keys []soundKey
-	if p+2 > e {
+	ok := walkSound(b, p, e, era, func(list, a int) {
+		if list == 7 {
+			keys = append(keys, soundKey{le.Uint64(b[a:]), le.Uint32(b[a+8:])})
+		}
+	})
+	if !ok {
 		return nil, false
+	}
+	return keys, true
+}
+
+// walkSound walks one Sound payload in one era and gives f the list and the
+// offset of each record. It returns false as soon as the payload does not read,
+// so f can see records of a payload that is refused later.
+func walkSound(b []byte, p, e int, era [4]int, f func(list, a int)) bool {
+	le := binary.LittleEndian
+	if p+2 > e {
+		return false
 	}
 	mask := int(le.Uint16(b[p:]))
 	p += 2
 	if mask&0xFF00 != 0 {
-		return nil, false
+		return false
 	}
 	for i := 0; i < 8; i++ {
 		if mask>>uint(i)&1 == 0 {
 			continue
 		}
 		if p+2 > e {
-			return nil, false
+			return false
 		}
 		n := int(le.Uint16(b[p:]))
 		p += 2
 		for k := 0; k < n; k++ {
+			a := p
 			switch i {
 			case 0:
 				p += era[0]
 				for j := 0; j < era[1]; j++ {
 					if p >= e || b[p] > 1 {
-						return nil, false
+						return false
 					}
 					p++
 					if b[p-1] == 1 {
 						if p >= e {
-							return nil, false
+							return false
 						}
 						p++
 						if b[p-1] != 0xFF {
@@ -81,20 +98,17 @@ func soundList7Era(b []byte, p, e int, era [4]int) ([]soundKey, bool) {
 			case 6:
 				p += era[3]
 			case 7:
-				if p+12 > e {
-					return nil, false
-				}
-				keys = append(keys, soundKey{le.Uint64(b[p:]), le.Uint32(b[p+8:])})
 				p += 12
 			default:
 				p += d354Size[i]
 			}
 			if p > e {
-				return nil, false
+				return false
 			}
+			f(i, a)
 		}
 	}
-	return keys, p == e
+	return p == e
 }
 
 // collectSoundKeys runs the pre-pass over the SoundChannel entries and the

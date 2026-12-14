@@ -1723,6 +1723,33 @@ a weapon that is not in hand, except FMG-9, MBZ-19 and XK23.
   labelled as distances and zones before.
 - **`DecalChannel`**: `+0` is the entity that was hit, when it is one; the other values are the map.
 
+### Positions and directions of the sounds, Y11S3 and Y11S4 (H-1820..H-1838)
+
+`SoundChannel` list 1 is `[u64 object][f32 x, y, z]…` and list 2 `[u64 object][f32 x, y, z]…` (a unit
+vector). What they say depends on the object:
+
+| object | position (list 1) | direction (list 2) |
+|---|---|---|
+| spawned entity that is not attached | the entity | its +Y axis |
+| pooled, linked to a weapon | the place of the weapon on its bearer | flat: heading of the body. Tilted, weapon in hand and ready: the aim |
+| pooled, weapon parameters but no link | the place of a weapon on a player | the same |
+| pooled, sound of category 10 without a carrier | an effect of the `FXChannel` | open |
+| pooled, others | the body of a player | flat: heading of the body |
+| pooled, surface switch `0x5AE9D507` | open | open |
+| map object (id below 2^40) | open | open |
+
+The engine recycles the pooled objects. An object is linked to the weapon that carries its last
+list 0 sound, until a list 3 switch or one of the list 4 parameters `0xA644FE30`, `0x1F68B577`,
+`0x51E1C244`. The parameters `0x475BB68B`, `0x1C53D90C`, `0xB1EE8E2C`, `0x33502672`, `0xF634093A`
+belong to a weapon.
+
+A weapon says where it is in its own updates: `[u64 player][u64 weapon][4 x u32]`. The first u32 is
+`0x02325860` for a weapon in hand, and `0x6FA387E3`, `0x8E904DC4`, `0xFB24C4BB`, `0x88BE4F87` or
+`0x41712CC8` for a stowed one.
+
+Open: direction of a stowed weapon, of a weapon that reloads or of a sprinting player, sounds of
+attached entities and of surfaces.
+
 ## Combat, weapons and world for `recexport` (H-1600..H-1671)
 
 Parsers changed in `format/` by this pass. Evidence and blind checks: H-1600..H-1611,
