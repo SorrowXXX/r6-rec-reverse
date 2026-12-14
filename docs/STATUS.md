@@ -14,16 +14,18 @@ Every byte of a decompressed replay is given a level:
 
 Measured on 79 rounds (12 matches, Y11S1, 4.26 GB decompressed):
 
-| | Pass 0 | Pass 1 | Pass 2 | After #1 | After #2 | Pass 5 | Now |
+| | Pass 0 | Pass 1 | Pass 2 | After #1 | After #2 | Pass 5 | 9 December |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | decoded | 11.5 % | 11.0 % | 16.6 % | 19.3 % | 19.3 % | 19.4 % | **22.9 %** |
 | probable | 0.5 % | 10.4 % | 19.4 % | 23.2 % | 24.4 % | 24.4 % | **26.2 %** |
 | framed | 72.2 % | 78.6 % | 63.9 % | 57.5 % | 56.2 % | 56.2 % | **50.9 %** |
 | unknown | 15.8 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | 0.0 % | **0.0 %** |
 
-"Now" is the code after the merges of 5 to 9 December 2026 (#5 to #26).
+"9 December" is the code after the merges of 5 to 9 December 2026 (#5 to #26). For the
+latest figures (49.3 % decoded), see
+[Decoding passes of December 2026](#decoding-passes-of-december-2026).
 
-By channel, now (same 79 rounds). Every entry of every channel is read
+By channel, on 9 December (same 79 rounds). Every entry of every channel is read
 exactly to its last byte; what is missing is the meaning of the `framed` bytes.
 
 | Channel | Share of the file | decoded | probable | framed |

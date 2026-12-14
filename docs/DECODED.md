@@ -66,9 +66,9 @@ validated independently.
 | Season | State |
 |---|---|
 | Y11S1 | measured here, on 79 rounds |
-| Y11S3 | measured here, on 191 rounds recorded by a spectator |
+| Y11S3 | measured here, on 191 rounds recorded by a spectator (latest figures on 47 of them) |
 | Y11S4 | measured here, on 208 rounds from 30 matches recorded by a player (one game build) |
-| Y6S1 | the file opens and its entity entries are cut up, reported by a contributor on 10 rounds; meaning not checked yet |
+| Y6S1, Y7S4, Y8S1, Y8S2, Y8S4, Y9S1, Y9S2, Y10S3 | every channel is read, reported by a contributor on 1 to 10 rounds per season ([figures](STATUS.md#accounted-bytes-per-season)); not checked on a second set of files |
 | Y8S1 to Y11S3 | reported by a contributor on 38 rounds, not re-checked by the maintainer |
 
 ## Good to know
