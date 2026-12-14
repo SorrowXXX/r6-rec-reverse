@@ -63,6 +63,11 @@ The numbers: [docs/STATUS.md](docs/STATUS.md).
 
 ## News
 
+- **15 December 2026, v0.4.0**: a faster export and smaller folders, with one table for the
+  kills (scripts may have to change); every bullet in `shots.csv`, and 12 to 18 %
+  more hits in `damage.csv`; who is blinded, concussed or burned, and by whom; reinforcements,
+  vaults and falls; the room of each player (`1F Bar`), read in Y11S1 and Y11S2 and deduced
+  from the position in Y11S3 and Y11S4 on 10 maps. [What changed](docs/NEWS.md).
 - **14 December 2026, decoding**: about half of the data is now known for sure, up from
   23 % in Y11S1, and the decoder reads files from eight older seasons, back to Y6S1.
   `recexport` does not change. [Details](docs/NEWS.md).
