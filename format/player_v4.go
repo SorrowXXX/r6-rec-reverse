@@ -307,6 +307,9 @@ func playerHeadListV4(b []byte) (PlayerHeadV4, bool) {
 		case 0x0A:
 			// [0A][2 B][u8 k][f32], 8 more bytes when k&0x08.
 			l := 8
+			if p+l > len(b) {
+				return h, false
+			}
 			if b[p+3]&0x08 != 0 {
 				l = 16
 			}

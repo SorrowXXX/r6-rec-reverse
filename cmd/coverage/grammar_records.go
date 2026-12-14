@@ -1169,7 +1169,7 @@ func scoreListItem(c *cur, t byte, h uint32, n int, idxLevel level) {
 			c.take(8, levelFramed)
 		}
 	} else if t == 0x07 && n == 18 {
-		c.takeZero(4)     // u32 0 on every item (H-239, H-475)
+		c.takeZero(4)       // u32 0 on every item (H-239, H-475)
 		scoreListTail(c, h) // low byte of the tail word 0xFFFFFFxx (H-470, H-612)
 		c.takeConst(0xFF, 0xFF, 0xFF)
 	} else {

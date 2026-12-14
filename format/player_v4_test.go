@@ -213,3 +213,19 @@ func TestDecodePlayerUpdateV4UIDGroups(t *testing.T) {
 		t.Fatalf("0x18: ok=%v u=%+v", ok, u)
 	}
 }
+
+// TestPlayerHeadListV4Truncated: a list that ends inside a 0x0A item is
+// refused, not read past its end (input found by fuzzing).
+func TestPlayerHeadListV4Truncated(t *testing.T) {
+	DecodePlayerUpdateV4([]byte("`000X \n00"))
+
+	item := []byte{1, 0x0A, 0, 0, 0x08, 0, 0, 0x80, 0x3F, 1, 2, 3, 4, 5, 6, 7, 8}
+	for n := range item {
+		if _, ok := playerHeadListV4(item[:n:n]); ok {
+			t.Errorf("list cut to %d of %d bytes accepted", n, len(item))
+		}
+	}
+	if h, ok := playerHeadListV4(item); !ok || h.Len != len(item) {
+		t.Errorf("whole list: ok = %v, length %d, want %d", ok, h.Len, len(item))
+	}
+}
