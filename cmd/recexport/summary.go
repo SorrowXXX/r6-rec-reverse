@@ -36,9 +36,7 @@ func newSummary() *summary {
 			"kills", "headshots", "deaths", "downs", "bullets_fired", "hits", "damage_dealt", "damage_taken", "trades", "traded",
 			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon",
 			"reinforcements", "blinded", "concussed", "enemies_blinded", "enemies_concussed"}},
-		kills: [][]string{{"match", "round", "t", "clock", "player", "player_operator", "target", "target_operator",
-			"weapon", "headshot", "confidence", "distance", "player_x", "player_y", "player_z", "target_x", "target_y", "target_z",
-			"player_room", "target_room", "credited_to"}},
+		kills:  [][]string{append([]string{"match", "round"}, killHeader...)},
 		damage: [][]string{{"match", "round", "t", "clock", "player", "target", "damage", "health", "x", "y", "z"}},
 		trades: [][]string{{"match", "round", "t", "clock", "player", "target", "traded", "delay"}},
 	}
@@ -54,10 +52,10 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		}
 		return *p
 	}
-	team, side, op := map[string]string{}, map[string]string{}, map[string]string{}
+	team, side := map[string]string{}, map[string]string{}
 	attack := ""
 	for _, p := range r.players {
-		team[p.label], side[p.label], op[p.label] = p.team, p.side, p.operator
+		team[p.label], side[p.label] = p.team, p.side
 		if p.side == "attack" && p.team != "" {
 			attack = p.team
 		}
@@ -66,7 +64,6 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		kills, headshots, deaths, downs, hits, dealt, taken, trades, traded  int
 		reinforcements, blinded, concussed, enemiesBlinded, enemiesConcussed int
 	}
-	pos := indexPositions(r.positions)
 	st := map[string]*stats{}
 	for _, p := range r.players {
 		st[p.label] = &stats{}
@@ -77,10 +74,8 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		}
 		return &stats{} // a label with no row in players.csv
 	}
-	// Who the scoreboard credits: the downer when someone else finishes (H-1604).
-	credited := map[[2]string]string{}
-	for _, k := range r.killRows {
-		credited[[2]string{num(k.t), k.target}] = k.credited
+	for _, k := range r.killTable() {
+		s.kills = append(s.kills, append([]string{match, rnd}, k...))
 	}
 	kills, planted := 0, false
 	for _, e := range r.events {
@@ -93,23 +88,6 @@ func (s *summary) add(m, n int, folder string, r *round) {
 					get(e.player).headshots++
 				}
 			}
-			row := []string{match, rnd, num(e.t), clockAt(r.timers, e.t), e.player, op[e.player],
-				e.target, op[e.target], e.weapon, e.headshot, e.confidence}
-			a, okA := pos.at(e.player, e.t)
-			v, okV := pos.at(e.target, e.t)
-			dist, pa, pv := "", []string{"", "", ""}, []string{"", "", ""}
-			if okA {
-				pa = a.cells()
-			}
-			if okV {
-				pv = v.cells()
-			}
-			if okA && okV {
-				dist = num(roundTo(a.dist(v), 100))
-			}
-			row = append(append(append(row, dist), pa...), pv...)
-			row = append(row, r.rooms.at(e.player, e.t), r.rooms.at(e.target, e.t), credited[[2]string{num(e.t), e.target}])
-			s.kills = append(s.kills, row)
 		case "death":
 			get(e.player).deaths++
 		case "dbno":
@@ -313,7 +291,7 @@ EVERY DETAIL
   Each folder match-XX-<map>/round-YY has the full detail of the round:
   events, positions, shots, health, pings... and round.xlsx with one sheet per
   table. Its sub-folder "technique" has the raw tables of the map and of the
-  objects (gadgets, holes, sounds...).
+  objects (gadgets, holes, sounds...), as CSV files only.
   round.json says how sure each field is ("confirmed", "probable",
   "deduced") and lists the warnings of the round.
   In every table, "player" is the player who acts and "target" a player the

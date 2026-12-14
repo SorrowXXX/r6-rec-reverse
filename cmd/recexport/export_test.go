@@ -597,9 +597,9 @@ func TestExportContent(t *testing.T) {
 		"spectating.csv": {{"t", "player", "target"}, {"1.4", "P2", "P3"}, {"1.8", "P2", ""}},
 		"objects.csv": {{"t", "t_end", "object", "type_id", "kind", "name", "owner", "width", "follows", "dropped_by", "end_cause", "ended_by"},
 			{"0", "2.4", "O1", strconv.FormatUint(format.DefuserArchetype, 10), "defuser", "", "", "", "", "", "", ""}, {"0", "", "O2", "7000000007", "drone", "", "P2", "", "", "", "", ""}, {"0", "", "O3", "7000000009", "weapon", "", "", "", "", "", "", ""}},
-		"sounds.csv": {{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind", "material", "weapon_family"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", "", "carpet", "smg"},
-			{"0.2", "", "", "1", "", "", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", "", "", ""}, {"0.2", "", "", "1", "", "", "", "", "", "", ""},
-			{"0.24", "", "8000000009", "12", "P1", "0.5", "0", "2", "", "", ""}},
+		"sounds.csv": {{"t", "t_end", "sound_ids", "category", "player", "x", "y", "z", "kind", "material", "weapon_family", "layers"}, {"0.2", "0.3", "8000000008", "4", "P1", "0.5", "0", "2", "", "carpet", "smg", "1"},
+			{"0.2", "", "", "1", "", "", "", "", "", "", "", "1"}, {"0.2", "", "", "1", "", "", "", "", "", "", "", "1"}, {"0.2", "", "", "1", "", "", "", "", "", "", "", "1"},
+			{"0.24", "", "8000000009", "12", "P1", "0.5", "0", "2", "", "", "", "1"}},
 		"object_states.csv": {worldHeaders["object_states.csv"], {"2.08", "O2", "world", "true", "3", "4", "5", "0"}},
 		"shots.csv": {worldHeaders["shots.csv"], {"2.04", "P1", "O3", "1", "0", "3.5", "1", "10", "3.5", "0", "1", "0", "10", "7000000009", "", ""},
 			{"2.08", "P1", "O3", "1", "0", "3.5", "1", "0", "13.5", "0", "0", "1", "10", "7000000009", "", ""}},
@@ -781,7 +781,7 @@ func TestExportHasNoIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 4*(12+len(worldHeaders)+len(combatTables)) + 7; files != want { // + the tables of all rounds, their workbook and README.txt
+	if want := 4*(10+len(worldHeaders)+len(combatTables)) + 7; files != want { // + the tables of all rounds, their workbook and README.txt
 		t.Errorf("%d files written, want %d", files, want)
 	}
 	// Control: the secrets are in the input, so the search above can find them.
@@ -1182,6 +1182,7 @@ func readXLSX(t *testing.T, path string) (names []string, sheets [][][]string) {
 	return names, sheets
 }
 
+// round.xlsx has every table but the technical ones, which are CSV files only.
 func TestXLSXHasEveryTable(t *testing.T) {
 	_, out, _ := exportFixture(t)
 	dir := roundPath(t, out, 1, "round-01")
@@ -1190,12 +1191,7 @@ func TestXLSXHasEveryTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	more, err := filepath.Glob(filepath.Join(dir, technicalDir, "*.csv"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	csvs = append(csvs, more...)
-	if len(names) != len(csvs) || names[0] != "events" || names[1] != "players" || names[2] != "damage" {
+	if len(names) != len(csvs) || names[0] != "events" || names[1] != "players" || names[2] != "kills" {
 		t.Fatalf("sheets %v for %d CSV files", names, len(csvs))
 	}
 	for i, name := range names {

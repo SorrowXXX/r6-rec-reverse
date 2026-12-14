@@ -25,9 +25,20 @@
   one next to him; `bullets_fired` counts the shots fired while loading a shotgun shell by
   shell; the Skeleton Key, the Airjab, the Shock Drone and the Evil Eye have their own name
   or owner in `shots.csv`; the scoreboard of a player who leaves and comes back is no longer
-  stopped at his return; the planter and the player who disables the defuser are named in
-  every season; a cancelled round no longer shows a death for everyone. The export format is
-  now 0.4.
+  stopped at his return; in `rappels.csv` a player who looks at
+  a drone or a camera from his rope is still on it (one row in seven was a false cut), and
+  `end` no longer mixes up `window` and `released`; the planter and the player who disables the defuser are named in
+  every season; a cancelled round no longer shows a death for everyone. A round takes about
+  40 % less space, and is easier to read. **This changes files that scripts may read**:
+  - each round has a `kills.csv` with everything about a kill, in place of `kill_details.csv`
+    and of the round's `trades.csv`. The `kills.csv` of all rounds has the same columns;
+  - the round's `damage.csv` is gone: `wounds.csv` has the same hits, with two new things,
+    the `cause` and the impact `x`, `y`, `z`. `damage.csv` and `trades.csv` of all rounds stay;
+  - `technique/sounds.csv` has one row per noise, and no longer one per sound played together:
+    `sound_id` is now `sound_ids`, and `layers` counts them;
+  - `round.xlsx` no longer has the tables of the `technique` folder, which stay as CSV files.
+
+  The export format is now 0.4.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
   is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
   and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure

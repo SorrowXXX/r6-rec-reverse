@@ -7,18 +7,18 @@ import (
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
-// damageRow is a row of damage.csv: a loss of health linked to the shot that
+// damageRow is a row of the damage.csv of all rounds: a loss of health linked to the shot that
 // caused it (deduced, H-1506).
 type damageRow struct {
 	t              float64
 	player, target string // shooter, player hit
 	damage, health int
 	at             vec    // impact on the player, noPlace if the file has none
-	weapon         string // object of the shot (objects.csv), not written in damage.csv
+	weapon         string // object of the shot (objects.csv), not written there
 	gadget         string // name of the gadget under the weapon that fired, if any
 }
 
-// tradeRow is a row of trades.csv (deduced, H-1507).
+// tradeRow is a row of the trades.csv of all rounds (deduced, H-1507).
 type tradeRow struct {
 	t      float64 // the trade kill
 	player string  // who trades
@@ -215,6 +215,7 @@ func (b *builder) trades() {
 		}
 	}
 	if len(b.tradeRows) > 0 {
+		b.info.Confidence["kills.traded"] = deduced
 		b.info.Confidence["trades"] = deduced
 	}
 }
