@@ -406,43 +406,64 @@ func readV4HeaderAndMeta(r *binReader) (*Container, error) {
 	return c, nil
 }
 
+// readV8Directory reads a directory and decodes its backings.
 func readV8Directory(data []byte, r *binReader, dec *zstd.Decoder, decodedBudget *int) ([]DirEntry, map[uint32][]byte, error) {
+	entries, err := readV8Entries(data, r)
+	if err != nil {
+		return nil, nil, err
+	}
+	backings := make(map[uint32][]byte, len(entries))
+	for _, e := range entries {
+		b := data[e.Offset : e.Offset+e.Size]
+		n, err := v8BackingSize(b, decodedBudget)
+		if err != nil {
+			return nil, nil, fmt.Errorf("rec: V8 backing %d: %w", e.ID, err)
+		}
+		if backings[e.ID], err = appendV8Backing(make([]byte, 0, n), b, dec); err != nil {
+			return nil, nil, fmt.Errorf("rec: V8 backing %d: %w", e.ID, err)
+		}
+	}
+	return entries, backings, nil
+}
+
+// readV8Entries reads the rows of a directory and leaves r after its backings.
+func readV8Entries(data []byte, r *binReader) ([]DirEntry, error) {
 	cnt, err := r.u32()
 	if err != nil || cnt > MaxRows {
-		return nil, nil, ErrHeader
+		return nil, ErrHeader
 	}
 	if r.rem() < int(cnt)*36 {
-		return nil, nil, ErrHeader
+		return nil, ErrHeader
 	}
 	entries := make([]DirEntry, cnt)
 	maxEnd := uint64(r.off) + uint64(cnt)*36
 	for i := uint32(0); i < cnt; i++ {
 		id, err := r.u32()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		off, err := r.u64()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		sz, err := r.u64()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		q10, err := r.u64()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		i18, err := r.u32()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		i1c, err := r.u32()
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if sz < 4 || off > uint64(len(data)) || sz > uint64(len(data))-off {
-			return nil, nil, fmt.Errorf("rec: V8 backing %d extent out of bounds", id)
+			return nil, fmt.Errorf("rec: V8 backing %d extent out of bounds", id)
 		}
 		entries[i] = DirEntry{ID: id, Offset: off, Size: sz, FieldQ10: q10, FieldI18: i18, FieldI1C: i1c}
 		if off+sz > maxEnd {
@@ -450,82 +471,73 @@ func readV8Directory(data []byte, r *binReader, dec *zstd.Decoder, decodedBudget
 		}
 	}
 	if maxEnd > uint64(len(data)) {
-		return nil, nil, ErrHeader
-	}
-	backings := make(map[uint32][]byte, cnt)
-	for _, e := range entries {
-		rawBacking := data[e.Offset : e.Offset+e.Size]
-		payload, err := decodeV8Backing(rawBacking, dec, decodedBudget)
-		if err != nil {
-			return nil, nil, fmt.Errorf("rec: V8 backing %d: %w", e.ID, err)
-		}
-		backings[e.ID] = payload
-	}
-	r.off = int(maxEnd)
-	return entries, backings, nil
-}
-
-func decodeV8Backing(b []byte, dec *zstd.Decoder, decodedBudget *int) ([]byte, error) {
-	if len(b) < 4 {
 		return nil, ErrHeader
 	}
-	mode := binary.LittleEndian.Uint32(b[:4])
-	switch mode {
-	case 0:
-		// Direct uncompressed backing.
-		rawLen := len(b) - 4
-		if *decodedBudget+rawLen > MaxDecodedBytes {
-			return nil, errors.New("decoded payload budget exceeded")
+	r.off = int(maxEnd)
+	return entries, nil
+}
+
+// v8BackingSize checks the envelopes of a backing and returns its decoded size,
+// taken from the budget, so that it can be decoded straight into one buffer.
+func v8BackingSize(b []byte, decodedBudget *int) (int, error) {
+	if len(b) < 4 {
+		return 0, ErrHeader
+	}
+	total := 0
+	switch mode := binary.LittleEndian.Uint32(b[:4]); mode {
+	case 0: // Direct uncompressed backing.
+		total = len(b) - 4
+		if *decodedBudget+total > MaxDecodedBytes {
+			return 0, errors.New("decoded payload budget exceeded")
 		}
-		*decodedBudget += rawLen
-		out := make([]byte, rawLen)
-		copy(out, b[4:])
-		return out, nil
-	case 1:
-		// Chunked 200VRPMC ZSTD backing. A first pass checks the envelopes and
-		// adds up the decoded sizes, so that the chunks are decoded straight into
-		// one buffer of the right size.
-		total := 0
+	case 1: // Chunked 200VRPMC ZSTD backing.
 		for cur := 4; cur < len(b); {
 			if cur+16 > len(b) || !bytes.Equal(b[cur:cur+8], cmprV002) {
-				return nil, fmt.Errorf("invalid 200VRPMC envelope at offset %d", cur)
+				return 0, fmt.Errorf("invalid 200VRPMC envelope at offset %d", cur)
 			}
 			rawSz := binary.LittleEndian.Uint32(b[cur+8:])
 			packedSz := binary.LittleEndian.Uint32(b[cur+12:])
 			cur += 16
 			if rawSz == 0 || rawSz > MaxChunkBytes || packedSz == 0 || packedSz > MaxChunkBytes {
-				return nil, fmt.Errorf("invalid 200VRPMC chunk sizes raw=%d packed=%d", rawSz, packedSz)
+				return 0, fmt.Errorf("invalid 200VRPMC chunk sizes raw=%d packed=%d", rawSz, packedSz)
 			}
 			if cur+int(packedSz) > len(b) {
-				return nil, errors.New("truncated 200VRPMC chunk")
+				return 0, errors.New("truncated 200VRPMC chunk")
 			}
 			if *decodedBudget+total+int(rawSz) > MaxDecodedBytes {
-				return nil, errors.New("decoded payload budget exceeded")
+				return 0, errors.New("decoded payload budget exceeded")
 			}
 			total += int(rawSz)
 			cur += int(packedSz)
 		}
-		out := make([]byte, 0, total)
-		for cur := 4; cur < len(b); {
-			rawSz := binary.LittleEndian.Uint32(b[cur+8:])
-			packedSz := binary.LittleEndian.Uint32(b[cur+12:])
-			cur += 16
-			before := len(out)
-			var err error
-			out, err = dec.DecodeAll(b[cur:cur+int(packedSz)], out)
-			if err != nil {
-				return nil, err
-			}
-			if uint32(len(out)-before) != rawSz {
-				return nil, fmt.Errorf("200VRPMC decoded size %d != header %d", len(out)-before, rawSz)
-			}
-			cur += int(packedSz)
-		}
-		*decodedBudget += total
-		return out, nil
 	default:
-		return nil, fmt.Errorf("unsupported V8 backing codec mode %d", mode)
+		return 0, fmt.Errorf("unsupported V8 backing codec mode %d", mode)
 	}
+	*decodedBudget += total
+	return total, nil
+}
+
+// appendV8Backing decodes a backing checked by v8BackingSize at the end of out,
+// which must have the room: the decoder never goes past the capacity.
+func appendV8Backing(out, b []byte, dec *zstd.Decoder) ([]byte, error) {
+	if binary.LittleEndian.Uint32(b[:4]) == 0 {
+		return append(out, b[4:]...), nil
+	}
+	for cur := 4; cur < len(b); {
+		rawSz := int(binary.LittleEndian.Uint32(b[cur+8:]))
+		packedSz := int(binary.LittleEndian.Uint32(b[cur+12:]))
+		cur += 16
+		before := len(out)
+		var err error
+		if out, err = dec.DecodeAll(b[cur:cur+packedSz], out); err != nil {
+			return nil, err
+		}
+		if len(out)-before != rawSz {
+			return nil, fmt.Errorf("200VRPMC decoded size %d != header %d", len(out)-before, rawSz)
+		}
+		cur += packedSz
+	}
+	return out, nil
 }
 
 func unwrapBasePayload(raw []byte) ([]byte, error) {
@@ -733,7 +745,7 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 		}
 		c.Blocks[i] = Block{BlockKey: bk, BackingID: id}
 	}
-	blkEntries, blkBackings, err := readV8Directory(data, r, dec, &decodedBudget)
+	blkEntries, err := readV8Entries(data, r)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -749,7 +761,11 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 		size += len(regBackings[e.ID])
 	}
 	for _, e := range blkEntries {
-		size += len(blkBackings[e.ID])
+		n, err := v8BackingSize(data[e.Offset:e.Offset+e.Size], &decodedBudget)
+		if err != nil {
+			return nil, nil, fmt.Errorf("rec: V8 backing %d: %w", e.ID, err)
+		}
+		size += n
 	}
 	streamBuf := make([]byte, 0, size)
 	c.PreludeKinds = make([]uint32, 0, len(regEntries))
@@ -760,12 +776,14 @@ func parseV8Container(data []byte) (*Container, []byte, error) {
 	blkAt := make(map[uint32][]byte, len(blkEntries))
 	for _, e := range blkEntries {
 		at := len(streamBuf)
-		streamBuf = append(streamBuf, blkBackings[e.ID]...)
+		if streamBuf, err = appendV8Backing(streamBuf, data[e.Offset:e.Offset+e.Size], dec); err != nil {
+			return nil, nil, fmt.Errorf("rec: V8 backing %d: %w", e.ID, err)
+		}
 		blkAt[e.ID] = streamBuf[at:len(streamBuf):len(streamBuf)]
 	}
 
-	// The records of the blocks point into streamBuf, the copy that is kept,
-	// so that the decoded backings are freed when this returns.
+	// The records of the blocks point into streamBuf: the blocks, most of the
+	// file, are decoded there and never copied.
 	totalRecords := 0
 	for i := range c.Blocks {
 		raw, ok := blkAt[c.Blocks[i].BackingID]

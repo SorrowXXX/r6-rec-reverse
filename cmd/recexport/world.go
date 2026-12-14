@@ -351,6 +351,13 @@ func (b *builder) world(hz float64) {
 				b.recordHit(p.label, t, blob)
 				pp, has := playerPos[p.label]
 				b.recordMelee(p.label, t, blob, pp, has, false)
+				if has {
+					out, gone := deadAt[p.label]
+					if !gone {
+						out = math.Inf(1)
+					}
+					b.recordMoves(p.label, t, blob, pp, out)
+				}
 				if a, ok := format.DecodePlayerActions(blob); ok {
 					if a.WeaponClass != 0 {
 						mode[p] = [2]uint32{a.WeaponClass, a.FireMode}
@@ -812,6 +819,10 @@ var worldHeaders = map[string][]string{
 	"openings.csv":         {"opening", "hit", "t", "t_end", "x", "y", "z", "holes", "floor", "width", "height", "area", "bottom", "top", "class", "crossed"},
 	"crossings.csv":        {"t", "player", "hit", "x", "y", "z", "rise", "stance", "way"},
 	"defuser_actions.csv":  {"t", "t_end", "player", "action", "result", "seconds_left", "x", "y", "z"},
+	"moves.csv":            {"t", "t_end", "clock", "player", "kind", "dz", "x", "y", "z", "end_x", "end_y", "end_z", "room"},
+	"player_effects.csv":   {"t", "t_end", "clock", "player", "effect", "duration", "source", "object", "by", "x", "y", "z", "room"},
+	"map_hazards.csv":      {"t", "t_end", "clock", "kind", "player", "x", "y", "z", "room", "players"},
+	"reinforcements.csv":   {"t", "t_end", "clock", "player", "on", "result", "x", "y", "z", "room", "object"},
 	"melee.csv": {"t", "clock", "player", "kind", "t_hit", "x", "y", "z", "yaw", "pitch",
 		"target", "target_player", "object", "hit", "hit_x", "hit_y", "hit_z", "holes", "through"},
 }

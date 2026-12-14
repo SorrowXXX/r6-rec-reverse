@@ -7,7 +7,13 @@
   `player_room` and `target_room` in `kills.csv`. Y11S3 and Y11S4 files have no room name:
   there it is deduced from the position, on 10 maps (not on Villa and Outback). New in `sounds.csv`: `material`, the
   floor of a footstep or the surface of an impact, and `weapon_family`, the weapon in hand
-  of the player who makes the sound. Fixed after a user compared the export with his own
+  of the player who makes the sound. New
+  in each round folder: `player_effects` (who is blinded, concussed, gassed or burned, by
+  what and by whom) and `moves` (vaults, climbs, falls). Two more tables gather what was
+  only in `technique/`: `reinforcements`, one row per wall or hatch, and `map_hazards`, the
+  fire extinguishers and gas pipes that go off, now with a name and who shot them. The
+  summary `players.csv` has five more totals. The export is faster: up to 3 times on one match.
+  Fixed after a user compared the export with his own
   recordings: `shots.csv` has one row per bullet (it kept one every 0.1 s and lost 20 to
   25 % of the shots), so `damage.csv` finds 6 to 10 % more hits and `wounds.csv` more
   authors, and `damage_dealt` and `hits` rise a little; the health lost in the preparation

@@ -110,24 +110,24 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var tot totals
 	sum := newSummary()
 	skipped := 0
-	// The matches are read at the same time, the rounds of a match one after
-	// the other (the labels P1, P2… of a match depend on the order), and the
-	// rounds are written by other workers. Messages and tables keep the order
-	// of the matches.
+	// The rounds are read at the same time, also those of one match (they only
+	// wait for each other to give the labels P1, P2…, see labelTurn), and are
+	// written by other workers. Messages and tables keep the order of the matches.
 	workers := runtime.GOMAXPROCS(0)
 	w := newRoundWriter(workers, !*noXLSX)
 	results := make([]chan matchResult, len(matches))
 	for i := range results {
 		results[i] = make(chan matchResult, 1)
 	}
-	sem := make(chan struct{}, min(workers, maxReaders))
 	go func() {
+		sem := make(chan struct{}, min(workers, maxReaders))
 		for i, m := range matches {
-			sem <- struct{}{}
-			go func() {
-				defer func() { <-sem }()
-				results[i] <- exportMatch(i+1, m, *out, *hz, *withIdentity, w)
-			}()
+			rounds := make([]chan readResult, len(m))
+			for j := range rounds {
+				rounds[j] = make(chan readResult)
+			}
+			go func() { results[i] <- exportMatch(i+1, m, rounds, *out, w) }()
+			readMatch(m, rounds, *hz, *withIdentity, w, sem)
 		}
 	}()
 	for i := range matches {
@@ -176,10 +176,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// maxReaders is the number of matches read at the same time. A replay being
-// read takes about 250 MB; past 6 readers the export is not faster (the
-// writers are busy) and only takes more memory.
-const maxReaders = 6
+// maxReaders is the number of rounds read at the same time. A replay being
+// read takes about 250 MB; with more readers the export is hardly faster and
+// only takes more memory.
+const maxReaders = 8
 
 // matchResult is what the export of one match gives to the tables of all
 // rounds and to the messages.
@@ -190,18 +190,57 @@ type matchResult struct {
 	sum     *summary
 }
 
-// exportMatch reads the rounds of a match in order and queues them to w.
-func exportMatch(m int, files []roundFile, out string, hz float64, withIdentity bool, w *roundWriter) matchResult {
-	res := matchResult{sum: &summary{}}
-	folder := ""       // named after the map of the first round read
+// readResult is a round read, or the reason why it is not.
+type readResult struct {
+	r   *round
+	err error
+}
+
+// readMatch starts the reading of the rounds of a match, in order, as soon as sem
+// has room, and sends each one on its channel. It must be received: a round
+// keeps its place in sem until then, so that the rounds read do not pile up in
+// memory when the writers are slower.
+func readMatch(files []roundFile, out []chan readResult, hz float64, withIdentity bool, w *roundWriter, sem chan struct{}) {
 	lb := newLabeler() // labels start again at P1 in every match
+	var prev chan struct{}
+	for i, rf := range files {
+		turn := &labelTurn{prev: prev, done: make(chan struct{})}
+		prev = turn.done
+		sem <- struct{}{}
+		go func() {
+			defer func() { <-sem }()
+			if w.failed() { // the export stops, see exportMatch
+				turn.end()
+				out[i] <- readResult{err: errStopped}
+				return
+			}
+			r, err := readRound(rf.path, lb, turn, hz, withIdentity)
+			out[i] <- readResult{r, err}
+		}()
+	}
+}
+
+var errStopped = errors.New("stopped: a round could not be written")
+
+// exportMatch takes the rounds of a match in order and queues them to w.
+func exportMatch(m int, files []roundFile, rounds []chan readResult, out string, w *roundWriter) matchResult {
+	res := matchResult{sum: &summary{}}
+	folder := "" // named after the map of the first round read
 	used := map[string]bool{}
-	for _, rf := range files {
+	next := 0
+	defer func() {
+		for _, c := range rounds[next:] { // after a break
+			<-c
+		}
+	}()
+	for i, rf := range files {
 		if w.failed() {
 			break
 		}
 		name := filepath.Base(rf.path)
-		r, err := readRound(rf.path, lb, hz, withIdentity)
+		got := <-rounds[i]
+		next = i + 1
+		r, err := got.r, got.err
 		if err != nil {
 			res.skipped++
 			res.log = append(res.log, fmt.Sprintf("SKIPPED %s: %v", name, err))
@@ -352,15 +391,15 @@ func headerMatch(path string) (id string, round int) {
 			id, round = "", 0 // readRound reports the damaged file
 		}
 	}()
-	r, err := rec.Open(path)
+	h, err := rec.OpenHeader(path)
 	if err != nil {
 		return "", 0
 	}
-	n, err := strconv.Atoi(r.Header.Get("roundnumber"))
+	n, err := strconv.Atoi(h.Get("roundnumber"))
 	if err != nil || n < 0 {
 		return "", 0
 	}
-	return r.Header.Get("id"), n + 1
+	return h.Get("id"), n + 1
 }
 
 // defaultOutput creates and returns the output folder used without -o:

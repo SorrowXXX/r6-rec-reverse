@@ -34,7 +34,8 @@ func newSummary() *summary {
 			"action_seconds", "kills", "planted", "plant_t", "plant_clock", "plant_x", "plant_y", "plant_z"}},
 		players: [][]string{{"match", "round", "player", "team", "side", "operator", "spawn",
 			"kills", "headshots", "deaths", "downs", "bullets_fired", "hits", "damage_dealt", "damage_taken", "trades", "traded",
-			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon"}},
+			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon",
+			"reinforcements", "blinded", "concussed", "enemies_blinded", "enemies_concussed"}},
 		kills: [][]string{{"match", "round", "t", "clock", "player", "player_operator", "target", "target_operator",
 			"weapon", "headshot", "confidence", "distance", "player_x", "player_y", "player_z", "target_x", "target_y", "target_z",
 			"player_room", "target_room", "credited_to"}},
@@ -61,7 +62,10 @@ func (s *summary) add(m, n int, folder string, r *round) {
 			attack = p.team
 		}
 	}
-	type stats struct{ kills, headshots, deaths, downs, hits, dealt, taken, trades, traded int }
+	type stats struct {
+		kills, headshots, deaths, downs, hits, dealt, taken, trades, traded  int
+		reinforcements, blinded, concussed, enemiesBlinded, enemiesConcussed int
+	}
 	pos := indexPositions(r.positions)
 	st := map[string]*stats{}
 	for _, p := range r.players {
@@ -147,6 +151,28 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		s.trades = append(s.trades, []string{match, rnd, num(x.t), clockAt(r.timers, x.t), x.player, x.target, x.traded, num(x.delay)})
 	}
 
+	for _, w := range r.worldRows["reinforcements.csv"] {
+		if w[5] == "done" {
+			get(w[3]).reinforcements++
+		}
+	}
+	for _, e := range r.worldRows["player_effects.csv"] {
+		target, by := e[3], e[8]
+		enemy := by != "" && by != target && team[by] != team[target]
+		switch e[4] {
+		case "blinded":
+			get(target).blinded++
+			if enemy {
+				get(by).enemiesBlinded++
+			}
+		case "concussion":
+			get(target).concussed++
+			if enemy {
+				get(by).enemiesConcussed++
+			}
+		}
+	}
+
 	winner, winnerSide := "", ""
 	if in.WinnerTeam != nil {
 		winner = strconv.Itoa(*in.WinnerTeam)
@@ -183,7 +209,8 @@ func (s *summary) add(m, n int, folder string, r *round) {
 			strconv.Itoa(bullets[p.label]), strconv.Itoa(x.hits),
 			strconv.Itoa(x.dealt), strconv.Itoa(x.taken), strconv.Itoa(x.trades), strconv.Itoa(x.traded)}
 		row = append(row, p.scoreboard[4:]...)
-		s.players = append(s.players, append(row, p.loadoutNames[0], p.loadoutNames[1]))
+		s.players = append(s.players, append(row, p.loadoutNames[0], p.loadoutNames[1], strconv.Itoa(x.reinforcements),
+			strconv.Itoa(x.blinded), strconv.Itoa(x.concussed), strconv.Itoa(x.enemiesBlinded), strconv.Itoa(x.enemiesConcussed)))
 	}
 }
 
