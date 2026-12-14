@@ -1389,3 +1389,12 @@ Two filters were tuned on the study rounds and are part of the claims. A *fall* 
 | H-1891 | `+0x1DC` f32 = duration of that effect, s | 74.1 % (24), 87.5 % (28) | probable |
 | H-1893 | `+0x22C` in a vault = quarter of the aim around the body: 0 more than 45 degrees to the left, 2 to the right | 99.5 % and 99.7 %, 5 degrees around the limit left out (another player 0.0 % and 0.1 %) | validated for 0 and 2. 1 is too frequent to be told from chance; on foot the reading fails |
 | H-1894 | `+0x1BC` = 1: thrown by an Airjab of Nomad; `+0x1C0` f32 = distance covered, m | 5 / 5 | probable (few rounds) |
+
+## Room of each player (14 December 2026)
+
+Measured on 326 rounds: 172 of Y11S1 (22 matches) and 154 of Y11S2 (19 matches). The room expected at a place (cells of 1 x 1 x 1.5 m) is learned on the other rounds of the same map and season, then compared with the room written for the player. "Inside" = cells where 98 % of the other rounds agree on one room; the other cells are borders between two rooms.
+
+| Id | Hypothesis | Evidence | Status |
+|---|---|---|---|
+| H-1900 | `PlayerViewModel.Location` (`0xA7E8EB9D`) points to a `LocationViewModel` (`0xE60C3641`) whose `LocationName` (`0xCA9998AF`) is the room of the player's body: element 0 of the array (op `0x26`) is the name in text (`1F Bar`, `EXT Garden`), element 1 is always 0, and the string id before them is always `FF x 8` | Inside: 99.87 % of 1.30 M positions in Y11S1 and 99.89 % of 1.10 M in Y11S2; another player at the same time 5.3 % and 5.1 %. Borders: 81 % and 80 %. At a kill, killer and victim: 3 000 / 3 013 inside. While the player watches a drone or a camera: 1 353 / 1 353 inside. No name in 39 rounds of Y11S3 and 21 of Y11S4 | probable (not tested by an independent validator) |
+| H-1901 | The `Location` of an `ObservationalToolsViewModel` is the room of the drone or camera in use | Deduced from the name of the class | probable (not measured) |

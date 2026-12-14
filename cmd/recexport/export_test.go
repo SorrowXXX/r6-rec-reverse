@@ -79,6 +79,12 @@ func set(obj uint64, hash uint32, val []byte) hudOp {
 	return append(b, val...)
 }
 
+// arraySet sets one element of an array of the object of the operation before.
+func arraySet(hash, idx uint32, val []byte) hudOp {
+	b := append(u32s([]byte{format.OpArraySet}, hash, idx), byte(len(val)))
+	return append(b, val...)
+}
+
 func ref(obj uint64, hash uint32, to uint64, class uint32) hudOp {
 	b := u32s(u64s([]byte{format.OpRefObj}, obj), hash)
 	return u32s(u64s(b, to), class)
@@ -281,7 +287,8 @@ func testReplay(t *testing.T, version string, roundIdx int, timeline [][]byte, p
 		ref(0xE7, 0x895EF590, 0xE8, 0x426A31A4), set(0xE8, propLocationName, []byte("1F Bar<br/>1F Gaming Room")), set(0xE8, propVotingType, u32s(nil, 1)),
 		set(0xE9, propLocationName, []byte("EXT Park")), // an attacker spawn, of nobody
 		ref(alpha.vm(), propSpawnLocationVM, 0xEA, 0x69642CED), set(0xEA, propLocationName, []byte("Helipad")),
-		ref(bravo.vm(), propSpawnLocationVM, 0xEB, 0x69642CED), set(0xEB, propLocationName, []byte("")))
+		ref(bravo.vm(), propSpawnLocationVM, 0xEB, 0x69642CED), set(0xEB, propLocationName, []byte("")),
+		ref(alpha.vm(), propLocation, 0xEC, 0xE60C3641), set(0xEC, propLocationName, u64s(nil, 1<<64-1)), arraySet(propLocationName, 0, []byte("1F Bar")))
 
 	// alpha has 30 rounds and 2 gadgets.
 	vmOps = append(vmOps,
@@ -621,12 +628,12 @@ func TestExportContent(t *testing.T) {
 	}
 
 	// 10 Hz on 4 ms frames: the last update of each 0.1 s interval.
-	wantPos := [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch"},
-		{"0.096", "P1", "0.24", "0", "2", "", ""},
-		{"0.196", "P1", "0.49", "0", "2", "", ""},
-		{"0.296", "P1", "0.74", "0", "2", "", ""},
-		{"0.396", "P1", "0.99", "0", "2", "", ""},
-		{"2", "P4", "7", "8", "9", "", ""}}
+	wantPos := [][]string{{"t", "player", "x", "y", "z", "yaw", "pitch", "room"},
+		{"0.096", "P1", "0.24", "0", "2", "", "", "1F Bar"},
+		{"0.196", "P1", "0.49", "0", "2", "", "", "1F Bar"},
+		{"0.296", "P1", "0.74", "0", "2", "", "", "1F Bar"},
+		{"0.396", "P1", "0.99", "0", "2", "", "", "1F Bar"},
+		{"2", "P4", "7", "8", "9", "", "", ""}}
 	if got := readCSV(t, filepath.Join(r1, "positions.csv")); !reflect.DeepEqual(got, wantPos) {
 		t.Errorf("positions = %v", got)
 	}

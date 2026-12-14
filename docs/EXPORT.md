@@ -76,7 +76,7 @@ explains them in a few lines.
 |---|---|---|
 | `rounds.csv` | round | `match`, `round`, `folder` (the round folder), `season`, `map`, `mode`, `match_type`, `site`, `attack_team`, `winner_team`, `winner_side`, `win_condition`, `score_team0`, `score_team1` (after the round), `action_seconds` (length of the action phase), `kills`, `planted`, `plant_t`, `plant_clock` and `plant_x`, `plant_y`, `plant_z`: when and where the defuser was planted (where it was put down, H-1509). `plant_clock` is the time left in the action phase, before the timer jumps to the 45 s of the defuser |
 | `players.csv` | player and round | `match`, `round`, `player`, `team`, `side`, `operator`, `spawn`, `kills` and `headshots` (kill feed), `deaths`, `downs` (players he downed), `bullets_fired` (rounds that left his weapons, deduced, H-1508), `hits` (his shots that made a player of the other team lose health, and the shot of each of his kills with a primary or secondary weapon, also on a downed player with no health left), `damage_dealt` (health lost by the other team because of him: shots, explosions, fire, gas, gadgets), `damage_taken` (all the health he lost, also when the author is unknown); the three are deduced from the same losses as `wounds.csv`, so they count more than the rows of `damage.csv`. What he does to himself or to a teammate is not in `damage_dealt` (see `by` in `wounds.csv`), and a boost that wears off (`overheal`) is in no total. The health above the normal that a shot takes is counted, `trades` (kills back he made), `traded` (his death was traded), `round_score`, `round_kills`, `round_deaths`, `round_assists` (the game's scoreboard), `primary_weapon`, `secondary_weapon` |
-| `kills.csv` | kill | `match`, `round`, `t`, `clock` (timer on screen), `player` and `player_operator` (killer), `target` and `target_operator`, `weapon`, `headshot`, `confidence`, `distance` in metres between the two players, and their positions `player_x`, `player_y`, `player_z`, `target_x`, `target_y`, `target_z` (last row of `positions.csv` at or before `t`; empty if unknown) |
+| `kills.csv` | kill | `match`, `round`, `t`, `clock` (timer on screen), `player` and `player_operator` (killer), `target` and `target_operator`, `weapon`, `headshot`, `confidence`, `distance` in metres between the two players, and their positions `player_x`, `player_y`, `player_z`, `target_x`, `target_y`, `target_z` (last row of `positions.csv` at or before `t`; empty if unknown), `player_room` and `target_room`: the room of each, as in `positions.csv` (Y11S1 and Y11S2 only) |
 | `damage.csv` | hit | `match`, `round`, `t`, `clock`, then the columns of the round's `damage.csv` |
 | `trades.csv` | trade | `match`, `round`, `t`, `clock`, then the columns of the round's `trades.csv` |
 
@@ -90,7 +90,7 @@ numbers and `true`/`false` are booleans; a number with more than 15 digits stays
 text, because Excel would round it. A sheet holds at most 1 048 575 rows: a longer
 table is cut in `round.xlsx` only, with a warning.
 
-**`round.json`**: `format_version` (`"0.3"`: it changes when a file, a column or
+**`round.json`**: `format_version` (`"0.4"`: it changes when a file, a column or
 the meaning of a value changes), season, game version and build, map, mode, match type, playlist,
 game settings, round number, planned rounds and overtime, score before and after
 the round, winning team, `win_condition`, bomb `site`, phases with their duration,
@@ -136,6 +136,7 @@ of the game; `null` means not in the file. We do not know what `match_result` me
 | `x`, `y`, `z` | position in metres, `z` is up |
 | `yaw` | where the player looks, in degrees: 0 = +x, 90 = +y |
 | `pitch` | in degrees, positive = up |
+| `room` | the room or outside area where the player is, as the game names it: `1F Bar`, `EXT Garden` (H-1900). It is the room of the body, also while the player uses a drone or a camera. **Y11S1 and Y11S2 only**: the files of Y11S3 and Y11S4 have no room name, and the column is empty. Also empty after the death, and for a moment when the game gives none |
 
 A row is written only when the game writes something new for this player. No
 row means no change. The last position and the last aim known are repeated.
@@ -483,8 +484,8 @@ Everything is in metres and seconds, with `z` up, so you can draw a round from s
 6. Add what you need: `shots.csv`, `pings.csv`, `inventory.csv`, `watching.csv`, and in
    `technique/`: `holes.csv` and `panels.csv`, `effects.csv`, `sounds.csv`.
 
-You must bring the map: the files have no floor plan, no walls, no room names and no
-floors, only the name of the map and positions. Line up your own plan with a few known
+You must bring the map: the files have no floor plan, no walls and no floors, only the
+name of the map, positions and, in Y11S1 and Y11S2, the name of the room of each player. Line up your own plan with a few known
 positions. The bomb site is in `round.json` (`site`), as the game names its two rooms.
 
 ## Report a bug
