@@ -7,7 +7,13 @@
   `player_room` and `target_room` in `kills.csv`. Y11S3 and Y11S4 files have no room name:
   there it is deduced from the position, on 10 maps (not on Villa and Outback). New in `sounds.csv`: `material`, the
   floor of a footstep or the surface of an impact, and `weapon_family`, the weapon in hand
-  of the player who makes the sound. The export format is now 0.4.
+  of the player who makes the sound. Fixed after a user compared the export with his own
+  recordings: `shots.csv` has one row per bullet (it kept one every 0.1 s and lost 20 to
+  25 % of the shots), so `damage.csv` finds 6 to 10 % more hits and `wounds.csv` more
+  authors, and `damage_dealt` and `hits` rise a little; the health lost in the preparation
+  phase is exported; the openings made by Sledge's hammer and Buck's Skeleton Key have a
+  size (it was 0 x 0). New in `kills.csv`: `credited_to`, the player who gets the kill on
+  the scoreboard when someone else finishes. The export format is now 0.4.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
   is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
   and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure

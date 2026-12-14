@@ -213,3 +213,59 @@ func LifeTimeline(ops []Op, lifeObj uint64, actionStart int) ([]LifeSample, []Li
 	}
 	return samples, events
 }
+
+// PrepLife returns the health series of one PlayerLifeViewModel object during
+// the preparation phase, when he loses health in it: the state before the first
+// loss, then one sample per tick where the health, its maximum or the state
+// changes, up to actionStart. It is nil without a loss. LifeTimeline starts at
+// the action phase because the attackers still hold the end state of the
+// previous round until their reset, about 2 s before it (H-322). The reset is
+// no loss: it writes the maximum in the same tick, or health 0 with the state
+// LifeWounded, or takes a leftover boost down to the full health (H-1911).
+func PrepLife(ops []Op, lifeObj uint64, actionStart int) []LifeSample {
+	if lifeObj == 0 {
+		return nil
+	}
+	cur := LifeSample{Health: -1, MaxHealth: -1, State: -1}
+	var out []LifeSample
+	for i := 0; i < len(ops); {
+		tick := ops[i].Tick
+		if tick > actionStart {
+			break
+		}
+		prev, maxWritten, written := cur, false, false
+		for ; i < len(ops) && ops[i].Tick == tick; i++ {
+			op := &ops[i]
+			if op.Obj != lifeObj || !op.IsSet() {
+				continue
+			}
+			v, ok := op.U32()
+			if !ok {
+				continue
+			}
+			switch op.Hash {
+			case PropHealth:
+				cur.Health = int(v)
+			case PropMaxHealth:
+				cur.MaxHealth, maxWritten = int(v), true
+			case PropPlayerLifeState:
+				cur.State = int(v)
+			default:
+				continue
+			}
+			cur.Tick, cur.Off, written = max(tick, 0), op.Off, true
+		}
+		if !written || tick < 0 {
+			continue
+		}
+		changed := cur.Health != prev.Health || cur.MaxHealth != prev.MaxHealth || cur.State != prev.State
+		loss := prev.Health > cur.Health && cur.Health < cur.MaxHealth && !maxWritten && !(cur.Health == 0 && cur.State == LifeWounded)
+		if out == nil && loss {
+			out = append(out, prev)
+		}
+		if out != nil && changed {
+			out = append(out, cur)
+		}
+	}
+	return out
+}

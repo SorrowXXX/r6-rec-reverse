@@ -690,7 +690,7 @@ func (b *builder) lives() {
 			linked[p.account] = true
 			samples, evs := format.LifeTimeline(b.ops, life, start)
 			revived += b.revived(p, samples)
-			b.health(p, samples)
+			b.health(p, append(format.PrepLife(b.ops, life, start), samples...))
 			for _, e := range evs {
 				kind := "dbno"
 				if e.State == format.LifeDead {
