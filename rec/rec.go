@@ -15,7 +15,6 @@
 package rec
 
 import (
-	"bufio"
 	"bytes"
 	"errors"
 	"io"
@@ -75,28 +74,48 @@ type Replay struct {
 
 // Open reads and decodes the .rec file at path.
 func Open(path string) (*Replay, error) {
-	f, err := os.Open(path)
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
-	return Decode(f)
+	return decode(raw)
+}
+
+// OpenHeader reads the header of the .rec file at path. The content of a V8 file
+// is not decompressed: it can be damaged even if the header is readable.
+func OpenHeader(path string) (Header, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return Header{}, err
+	}
+	if bytes.HasPrefix(raw, v8Magic) && len(raw) <= MaxFileBytes {
+		if c, err := readHeaderAndMeta(&binReader{b: raw}); err == nil && c.Version == 8 {
+			return c.Header, nil
+		}
+	}
+	r, err := decode(raw)
+	if err != nil {
+		return Header{}, err
+	}
+	return r.Header, nil
 }
 
 // Decode reads a whole replay from in.
 func Decode(in io.Reader) (*Replay, error) {
-	br := bufio.NewReader(in)
-	magic, err := br.Peek(4)
+	raw, err := io.ReadAll(in)
 	if err != nil {
 		return nil, err
 	}
+	return decode(raw)
+}
+
+func decode(raw []byte) (*Replay, error) {
+	if len(raw) < 4 {
+		return nil, io.EOF
+	}
 	var containerErr error
-	switch {
+	switch magic := raw[:4]; {
 	case bytes.Equal(magic, dissectMagic):
-		raw, err := io.ReadAll(br)
-		if err != nil {
-			return nil, err
-		}
 		if c, data, err := DecodeContainer(raw); err == nil {
 			return &Replay{Header: c.Header, Data: data, Chunked: true, Container: c}, nil
 		} else if !errors.Is(err, ErrNotContainer) {
@@ -112,10 +131,6 @@ func Decode(in io.Reader) (*Replay, error) {
 		}
 		return &Replay{Header: h, Data: data, Chunked: true, ContainerErr: containerErr}, nil
 	case bytes.Equal(magic, zstdMagic):
-		raw, err := io.ReadAll(br)
-		if err != nil {
-			return nil, err
-		}
 		if c, data, err := DecodeContainer(raw); err == nil {
 			return &Replay{Header: c.Header, Data: data, Chunked: false, Container: c}, nil
 		} else if !errors.Is(err, ErrNotContainer) {

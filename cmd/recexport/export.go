@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 	"github.com/SorrowXXX/r6-rec-reverse/rec"
@@ -148,6 +149,31 @@ type labeler struct{ byKey map[string]string }
 
 func newLabeler() *labeler { return &labeler{map[string]string{}} }
 
+// labelTurn lets one round after the other use the labeler of a match, while the
+// rest of the rounds is read at the same time. A nil turn never waits.
+type labelTurn struct {
+	prev <-chan struct{} // closed when the round before has its labels, nil for the first one
+	done chan struct{}
+	once sync.Once
+}
+
+func (t *labelTurn) wait() {
+	if t != nil && t.prev != nil {
+		<-t.prev
+	}
+}
+
+// end lets the next round go on. A round that cannot be read ends its turn too,
+// after the rounds before it.
+func (t *labelTurn) end() {
+	if t != nil {
+		t.once.Do(func() {
+			t.wait()
+			close(t.done)
+		})
+	}
+}
+
 func (l *labeler) get(key string) string {
 	s, ok := l.byKey[key]
 	if !ok {
@@ -159,7 +185,8 @@ func (l *labeler) get(key string) string {
 
 // readRound opens one replay. A file that breaks a parser is an error like any
 // other: the remaining files are still exported.
-func readRound(path string, lb *labeler, hz float64, withIdentity bool) (out *round, err error) {
+func readRound(path string, lb *labeler, turn *labelTurn, hz float64, withIdentity bool) (out *round, err error) {
+	defer turn.end()
 	defer func() {
 		if p := recover(); p != nil {
 			out, err = nil, fmt.Errorf("unreadable data (%v)", p)
@@ -169,7 +196,7 @@ func readRound(path string, lb *labeler, hz float64, withIdentity bool) (out *ro
 	if err != nil {
 		return nil, err
 	}
-	return buildRound(r, lb, hz, withIdentity)
+	return buildRound(r, lb, turn, hz, withIdentity)
 }
 
 // player is one participant. Account, pawn and names stay in memory only.
@@ -208,6 +235,7 @@ type builder struct {
 	cosmetics []weaponCosmetic       // identity.json only, see equipment.go
 
 	meleeTrack meleeTrack // melee blows, see melee.go
+	moveTrack  moveTrack  // vaults, falls and effects, see moves.go
 
 	defuserLog []defuserUpdate // updates of the defuser in the world, objective.go
 	ropeLog    []ropeSample    // rope polylines, rappel.go
@@ -221,7 +249,7 @@ type builder struct {
 
 var seasonRe = regexp.MustCompile(`^Y\d{1,2}S\d`)
 
-func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*round, error) {
+func buildRound(r *rec.Replay, lb *labeler, turn *labelTurn, hz float64, withIdentity bool) (*round, error) {
 	if r.Container == nil || len(r.Container.FrameTimes) == 0 {
 		return nil, errors.New("this file has no readable time table (season too old, or damaged file)")
 	}
@@ -252,7 +280,9 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	}
 	b.header()
 	b.settings()
+	turn.wait()
 	b.participants(lb)
+	turn.end()
 	b.objects()
 	b.absentPlayers()
 	b.timeline()
@@ -295,6 +325,7 @@ func buildRound(r *rec.Replay, lb *labeler, hz float64, withIdentity bool) (*rou
 	b.clutches()
 	b.heals()
 	b.melee()
+	b.moves()
 	for _, p := range b.players {
 		b.round.players = append(b.round.players, p.playerRow)
 	}

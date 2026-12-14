@@ -54,6 +54,8 @@ validated independently.
 | Defuser disabled | who disables it, and when |
 | Hits & damage | incoming hit side (front/back/left/right/blast), weapon damage class, and hit region (head, torso, pelvis, arms, legs) |
 | Reinforcing | when a player is reinforcing a wall or hatch (`IsReinforcing`) |
+| Vaults, climbs and falls | when, and the height of a fall |
+| Effects on a player | blinded, concussed, in gas or burning, and for how long |
 
 ## Not yet
 

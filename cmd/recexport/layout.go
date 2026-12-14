@@ -22,8 +22,8 @@ const technicalDir = "technique"
 // comes last.
 var tableOrder = []string{
 	"events", "players", "damage", "trades", "kill_details", "downs", "wounds", "melee", "clutches",
-	"heals", "health", "score_changes", "timer",
-	"defuser_carriers", "defuser_actions", "rappels", "blasts", "crossings", "openings",
+	"heals", "player_effects", "health", "score_changes", "timer",
+	"defuser_carriers", "defuser_actions", "reinforcements", "rappels", "moves", "map_hazards", "blasts", "crossings", "openings",
 	"positions", "shots", "weapons", "impacts", "pings", "watching", "spectating",
 	"posture", "reloads", "inventory", "equipped", "actions",
 	"objects", "object_states", "owners", "effects", "effect_points",

@@ -7,7 +7,13 @@
   `player_room` and `target_room` in `kills.csv`. Y11S3 and Y11S4 files have no room name:
   there it is deduced from the position, on 10 maps (not on Villa and Outback). New in `sounds.csv`: `material`, the
   floor of a footstep or the surface of an impact, and `weapon_family`, the weapon in hand
-  of the player who makes the sound. The export format is now 0.4.
+  of the player who makes the sound. New
+  in each round folder: `player_effects` (who is blinded, concussed, gassed or burned, by
+  what and by whom) and `moves` (vaults, climbs, falls). Two more tables gather what was
+  only in `technique/`: `reinforcements`, one row per wall or hatch, and `map_hazards`, the
+  fire extinguishers and gas pipes that go off, now with a name and who shot them. The
+  summary `players.csv` has five more totals. The export is faster: up to 3 times on one match. The export
+  format is now 0.4.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
   is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
   and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure
