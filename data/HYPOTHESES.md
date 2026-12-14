@@ -163,7 +163,7 @@ Pass B independent validation & Pass 5 reverse-engineering corpus: **49 `Y11S4_A
 | scoreboard | Kills between rounds = killfeed | 402/420. The 11 diverging kills are credited to the player who downed the victim *(post hoc)* | probable |
 | H-414 | Timeline kill (1), DBNO (5) | 336/336 and 106/106 (next player: 0/106) | validated |
 | H-414 | Timeline plant (10): flag 1 = start, 2 = planted | 14 plants, 6.98 to 7.05 s after the start | probable |
-| H-414 | Timeline team kill (2), revive (7), suicide (3) | 1, 1 and 0 cases. The revive is consistent: same team, `PlayerLifeState` 3 → 2 one tick later | probable (not enough cases) |
+| H-414 | Timeline team kill (2), revive (7), suicide (3) | 1, 1 and 0 cases; later 5 suicides in 885 rounds (4 in Y11S3, 1 in Y11S4), each with a killfeed line without killer 1 or 2 ticks later. The revive is consistent: same team, `PlayerLifeState` 3 → 2 one tick later | probable (not enough cases) |
 | defuser | Plant tick; `0x1227E7A1` = time since the plant / 45 s | 14/14; 1 490/1 490 (over 40 s: 220) | validated |
 | defuser | Disabled when the countdown stops before the end phase | 6/6 disables, 0/8 other plants; agrees with the 6 Y11S1 plants *(post hoc)*; `DefuserState.DisabledTick` | probable |
 | H-333 | Spectated account | observer dead, target alive, same team 798/798 each (other account: 375 and 221) | validated |

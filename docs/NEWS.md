@@ -1,5 +1,8 @@
 # News
 
+- **Not released yet.** `recexport` exports the suicides of Y11S3 and Y11S4: a `kill` with
+  the same `player` and `target`, and its weapon. They were only a `death` before. A
+  suicide, in any season, no longer counts in the `kills` of the summary `players.csv`.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
   is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
   and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure

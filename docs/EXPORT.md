@@ -546,7 +546,9 @@ map, the score and the operators.
 - Which team made a ban is not exported.
 - A kill and the matching death are two separate events. Their times can differ by
   some hundredths of a second.
-- A player who kills themself appears as `player` and `target` of the same `kill`.
+- A player who kills themself appears as `player` and `target` of the same `kill`. It
+  does not count in the `kills` of the summary `players.csv`, but it is a row of `kills.csv`
+  and counts in the `kills` of `rounds.csv`.
 - A player who leaves can get a `death` without a `kill`. It is marked `probable`.
 - Sometimes a player is missing from the file header. Their team, side and
   operator are then empty.

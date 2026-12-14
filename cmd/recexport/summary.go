@@ -77,7 +77,7 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		switch e.kind {
 		case "kill":
 			kills++
-			if e.player != "" {
+			if e.player != "" && e.player != e.target { // a suicide is no kill of the player
 				get(e.player).kills++
 				if e.headshot == "true" {
 					get(e.player).headshots++

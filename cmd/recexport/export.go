@@ -831,6 +831,8 @@ func (b *builder) timeline() {
 			switch e.Kind {
 			case 1, 2:
 				b.killList = append(b.killList, kill{int(e.Tick), e.Actor.PlayerID, e.Target.PlayerID, e.WeaponID, e.Headshot})
+			case 3: // a suicide has no killer seat: the killer is the victim, as in a Y11S2 kill of oneself
+				b.killList = append(b.killList, kill{int(e.Tick), e.Target.PlayerID, e.Target.PlayerID, e.WeaponID, false})
 			case 5:
 				b.downs = append(b.downs, e)
 			case 7:
@@ -900,7 +902,8 @@ func (b *builder) kills() {
 		for _, m := range feed {
 			d := b.delay(k.tick, m.Tick)
 			if d >= -killfeedEarly && d <= killfeedLate && m.IsHeadshot == k.headshot &&
-				b.isName(m.VictimName, k.victim) && b.isName(m.KillerName, k.killer) {
+				b.isName(m.VictimName, k.victim) &&
+				(b.isName(m.KillerName, k.killer) || k.killer == k.victim && m.KillerName == "") { // the killfeed names no killer for a suicide
 				same = true
 				break
 			}
