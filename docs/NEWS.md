@@ -1,6 +1,17 @@
 # News
 
-- **14 December 2026: recexport v0.4.0.** `format_version` is 0.4.
+- **15 December 2026: recexport v0.4.0.** `format_version` is 0.4.
+  - Smaller folders, about 30 % less space per round than v0.3.0, and easier to read. **This
+    changes files that scripts may read**:
+    - each round has a `kills.csv` with everything about a kill, in place of
+      `kill_details.csv` and of the round's `trades.csv`. The `kills.csv` of all rounds has
+      the same columns, after `match` and `round`;
+    - the round's `damage.csv` is gone: `wounds.csv` has the same hits, with two new things,
+      the `cause` and the impact `x`, `y`, `z`. `damage.csv` and `trades.csv` of all rounds
+      stay;
+    - `technique/sounds.csv` has one row per noise, and no longer one per sound played
+      together: `sound_id` is now `sound_ids`, and `layers` counts them;
+    - `round.xlsx` no longer has the tables of the `technique` folder, which stay as CSV files.
   - New columns: the room of each player, `room` in `positions.csv`, `player_room` and
     `target_room` in `kills.csv`. In Y11S1 and Y11S2 it is the name written by the game
     (`1F Bar`, `EXT Garden`). Y11S3 and Y11S4 files have no room name: there it is deduced
@@ -27,6 +38,9 @@
     player who leaves and comes back is no longer stopped at their return; the planter and the
     player who disables the defuser are named in every season; a cancelled round no longer
     shows a death for everyone.
+  - Fixed in `rappels.csv`: a player who looks at a drone or a camera from their rope is still
+    on it (one row in seven was a false cut), and `end` no longer mixes up `window` and
+    `released`.
   - With both, compared with v0.3.0: 12 to 18 % more rows in `damage.csv`, 35 % fewer wounds
     without an author, 6 to 8 % more `damage_dealt` and 8 to 12 % more `hits`.
   - The suicides of Y11S3 and Y11S4 are a `kill` with the same `player` and `target`, and its

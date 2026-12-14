@@ -10,7 +10,7 @@ import (
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
 
-// Combat details: where each hit lands (wounds.csv), the kills (kill_details.csv),
+// Combat details: where each hit lands (wounds.csv), the kills (kills.csv),
 // the downs (downs.csv), the scoreboard in time (score_changes.csv) and the
 // clutches (clutches.csv).
 
@@ -128,18 +128,22 @@ type woundRow struct {
 	lethal             bool
 	hit                []string
 	words              string // new, same, death
+	cause              string // lossRow.cause
+	at                 vec    // impact of a bullet, noPlace if none
 }
 
 // lossRow is a loss of health and who caused it. The wounds and the damage
 // totals of players.csv are made from it.
 type lossRow struct {
 	t              float64
-	target, by     string // by: the killer, the shooter of damage.csv, or health.by
+	target, by     string // by: the killer, the shooter of damageRow, or health.by
 	damage, health int
-	cause          string // health.csv, or "bullet" for a row of damage.csv
+	cause          string // health.csv, or "bullet" for a damageRow
 	weapon         string
 	lethal         bool   // the loss that kills
 	kill           *event // its kill, if any
+	at             vec    // impact of a bullet, noPlace if none
+	otherShot      bool   // the shot linked to the loss is not one of the killer
 }
 
 // losses lists every loss of health. The author is, in this order: the killer of
@@ -188,9 +192,10 @@ func (b *builder) losses() {
 		if t, ok := out[h.label]; ok && h.t > t+sameEvent || near(swaps[h.label], h.t, 0.2) {
 			continue
 		}
-		l := lossRow{t: h.t, target: h.label, by: h.by, damage: prev - h.health, health: h.health, cause: h.cause}
-		if d, ok := shot[key{h.t, h.label}]; ok {
-			l.by, l.cause, l.weapon = d.player, "bullet", objName[d.weapon]
+		l := lossRow{t: h.t, target: h.label, by: h.by, damage: prev - h.health, health: h.health, cause: h.cause, at: noPlace}
+		d, linked := shot[key{h.t, h.label}]
+		if linked {
+			l.by, l.cause, l.weapon, l.at = d.player, "bullet", objName[d.weapon], d.at
 			if d.gadget != "" {
 				l.weapon = d.gadget
 			}
@@ -202,6 +207,7 @@ func (b *builder) losses() {
 			if k.player != "" {
 				l.by = k.player
 			}
+			l.otherShot = linked && l.by != d.player
 		}
 		b.lossRows = append(b.lossRows, l)
 	}
@@ -214,11 +220,11 @@ func (b *builder) losses() {
 // wounds adds a row for each loss of health: where the hit landed, who caused it
 // and with what.
 func (b *builder) wounds() {
-	if len(b.hitWords) == 0 {
-		return
-	}
 	for _, l := range b.lossRows {
-		w := woundRow{t: l.t, player: l.target, by: l.by, weapon: l.weapon, damage: l.damage, health: l.health, lethal: l.lethal}
+		w := woundRow{t: l.t, player: l.target, by: l.by, weapon: l.weapon, damage: l.damage, health: l.health, lethal: l.lethal, cause: l.cause, at: l.at}
+		if l.otherShot { // the kill feed is right: nothing is known of this shot
+			w.cause, w.at = "", noPlace
+		}
 		hi, how := b.lossHit(l.target, l.t)
 		if w.lethal {
 			hi, how = b.deathHit(l.target, l.t)
@@ -232,8 +238,12 @@ func (b *builder) wounds() {
 	sort.SliceStable(b.woundRows, func(i, j int) bool { return b.woundRows[i].t < b.woundRows[j].t })
 	if len(b.woundRows) > 0 {
 		c := b.info.Confidence
-		c["wounds.hit"] = probable
+		if len(b.hitWords) > 0 {
+			c["wounds.hit"] = probable
+		}
 		c["wounds.by"] = deduced
+		c["wounds.cause"] = deduced
+		c["wounds.xyz"] = deduced // H-1506
 	}
 }
 
@@ -299,7 +309,7 @@ func (b *builder) scoreChanges() {
 	}
 }
 
-// killDetail is a row of kill_details.csv.
+// killDetail is what kills.csv says of a kill besides the row of events.csv.
 type killDetail struct {
 	t              float64
 	player, target string
@@ -376,10 +386,10 @@ func (b *builder) killDetails() {
 	}
 	if len(b.killRows) > 0 {
 		c := b.info.Confidence
-		c["kill_details.hit"] = probable
-		c["kill_details.weapon_slot"] = probable
-		c["kill_details.credited_to"] = probable
-		c["kill_details.rappel"] = probable
+		c["kills.hit"] = probable
+		c["kills.weapon_slot"] = probable
+		c["kills.credited_to"] = probable
+		c["kills.rappel"] = probable
 	}
 }
 
@@ -620,8 +630,65 @@ func (b *builder) clutches() {
 	}
 }
 
+// killHeader is the header of kills.csv, after the columns match and round in the
+// one of all rounds.
+var killHeader = []string{"t", "clock", "player", "player_operator", "target", "target_operator",
+	"weapon", "headshot", "confidence", "distance", "player_x", "player_y", "player_z", "target_x", "target_y", "target_z",
+	"player_room", "target_room", "credited_to", "weapon_slot", "zone", "region", "side", "damage_class", "hit_words",
+	"killer_rappel", "victim_rappel", "traded", "delay"}
+
+// killTable gives one row per kill of events.csv, in the same order.
+func (r *round) killTable() [][]string {
+	op := map[string]string{}
+	for _, p := range r.players {
+		op[p.label] = p.operator
+	}
+	pos := indexPositions(r.positions)
+	details, trades := map[[2]string]killDetail{}, map[[2]string]tradeRow{}
+	for _, k := range r.killRows {
+		details[[2]string{num(k.t), k.target}] = k
+	}
+	for _, x := range r.tradeRows {
+		trades[[2]string{num(x.t), x.target}] = x
+	}
+	var out [][]string
+	for _, e := range r.events {
+		if e.kind != "kill" {
+			continue
+		}
+		row := []string{num(e.t), clockAt(r.timers, e.t), e.player, op[e.player],
+			e.target, op[e.target], e.weapon, e.headshot, e.confidence}
+		a, okA := pos.at(e.player, e.t)
+		v, okV := pos.at(e.target, e.t)
+		dist, pa, pv := "", []string{"", "", ""}, []string{"", "", ""}
+		if okA {
+			pa = a.cells()
+		}
+		if okV {
+			pv = v.cells()
+		}
+		if okA && okV {
+			dist = num(roundTo(a.dist(v), 100))
+		}
+		row = append(append(append(row, dist), pa...), pv...)
+		k, ok := details[[2]string{num(e.t), e.target}]
+		if !ok {
+			k.hit = hitCells(format.HitInfo{}, false)
+		}
+		row = append(row, r.rooms.at(e.player, e.t), r.rooms.at(e.target, e.t), k.credited, k.slot)
+		row = append(append(row, k.hit...), k.words, k.killerRappel, k.victimRappel)
+		if x, ok := trades[[2]string{num(e.t), e.target}]; ok {
+			row = append(row, x.traded, num(x.delay))
+		} else {
+			row = append(row, "", "")
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
 // combatTables are the tables of this file.
-var combatTables = []string{"wounds.csv", "kill_details.csv", "downs.csv", "score_changes.csv", "clutches.csv", "heals.csv"}
+var combatTables = []string{"kills.csv", "wounds.csv", "downs.csv", "score_changes.csv", "clutches.csv", "heals.csv"}
 
 // writeCombatTables adds the tables of this file to out.
 func (r *round) writeCombatTables(out map[string][][]string) {
@@ -633,19 +700,13 @@ func (r *round) writeCombatTables(out map[string][][]string) {
 		return ""
 	}
 	{
-		rows := [][]string{{"t", "clock", "player", "by", "weapon", "damage", "health", "lethal", "zone", "region", "side", "damage_class", "hit_words"}}
+		rows := [][]string{{"t", "clock", "player", "by", "weapon", "damage", "health", "lethal", "zone", "region", "side", "damage_class", "hit_words", "cause", "x", "y", "z"}}
 		for _, w := range r.woundRows {
-			rows = append(rows, append(append([]string{num(w.t), clockAt(r.timers, w.t), w.player, w.by, w.weapon, strconv.Itoa(w.damage), strconv.Itoa(w.health), strconv.FormatBool(w.lethal)}, w.hit...), w.words))
+			rows = append(rows, append(append([]string{num(w.t), clockAt(r.timers, w.t), w.player, w.by, w.weapon, strconv.Itoa(w.damage), strconv.Itoa(w.health), strconv.FormatBool(w.lethal)}, w.hit...), append([]string{w.words, w.cause}, w.at.place()...)...))
 		}
 		out["wounds.csv"] = rows
 	}
-	{
-		rows := [][]string{{"t", "clock", "player", "target", "weapon_slot", "credited_to", "zone", "region", "side", "damage_class", "hit_words", "killer_rappel", "victim_rappel"}}
-		for _, k := range r.killRows {
-			rows = append(rows, append(append([]string{num(k.t), clockAt(r.timers, k.t), k.player, k.target, k.slot, k.credited}, k.hit...), k.words, k.killerRappel, k.victimRappel))
-		}
-		out["kill_details.csv"] = rows
-	}
+	out["kills.csv"] = append([][]string{killHeader}, r.killTable()...)
 	{
 		rows := [][]string{{"t", "clock", "player", "target", "player_source", "end", "t_end", "finished_by", "revived_by", "credited_to", "bleed_progress"}}
 		for _, d := range r.downRows {

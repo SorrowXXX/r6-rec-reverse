@@ -63,7 +63,8 @@ The numbers: [docs/STATUS.md](docs/STATUS.md).
 
 ## News
 
-- **14 December 2026, v0.4.0**: a faster export; every bullet in `shots.csv`, and 12 to 18 %
+- **15 December 2026, v0.4.0**: a faster export and smaller folders, with one table for the
+  kills (scripts may have to change); every bullet in `shots.csv`, and 12 to 18 %
   more hits in `damage.csv`; who is blinded, concussed or burned, and by whom; reinforcements,
   vaults and falls; the room of each player (`1F Bar`), read in Y11S1 and Y11S2 and deduced
   from the position in Y11S3 and Y11S4 on 10 maps. [What changed](docs/NEWS.md).

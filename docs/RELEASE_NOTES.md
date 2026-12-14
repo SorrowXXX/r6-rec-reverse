@@ -2,12 +2,17 @@
 without any player name. Windows: unzip, then drag your `MatchReplay` folder onto
 `recexport.exe`. Instructions: [Export your replays](https://github.com/SorrowXXX/r6-rec-reverse#export-your-replays).
 
+**Using a script on these files? Some tables of the round folders change in v0.4.0: see
+"Files that change" below.**
+
 **What is new in v0.4.0**
 
 - **Faster.** The rounds of a match are now read in parallel. On our test computer (8 rounds
-  at a time), one match goes from 2.5 to 0.7 s and 208 rounds from 17 to 7.5 s. A folder of
-  many small matches gains less, about 10 %. It uses more memory: 1.6 GB for one match
-  instead of 0.6 GB, about 2.2 GB for a large folder.
+  at a time), one match goes from 2.8 to 0.7 s and 208 rounds from 17 to 8 s. A folder of
+  many small matches gains less, about 15 to 25 %. It uses more memory: 1.7 GB for one match
+  instead of 0.6 GB, about 2.1 GB for a large folder.
+- **Smaller and easier to read.** A round takes about 30 % less space, with more data in it.
+  Everything about a kill is now in one table.
 - **Every bullet, and more hits with their author.** `shots.csv` kept one shot every 0.1 s and
   lost 20 to 26 % of them. It now has one row per bullet, so `damage.csv` finds 12 to 18 %
   more hits, and 35 % fewer wounds have no author in `wounds.csv`.
@@ -41,6 +46,18 @@ without any player name. Windows: unzip, then drag your `MatchReplay` folder ont
   weapon in hand of the player who makes the sound (`rifle`, `smg`, `lmg`, `handgun` or
   `shotgun`). Both are nearly always empty for shots: the game does not write them there.
 
+Files that change:
+
+- **`kills.csv` in each round folder** replaces `kill_details.csv` and the round's
+  `trades.csv`: weapon slot, body part, rappel, trade and delay are on the row of the kill.
+  The `kills.csv` of all rounds gets the same columns, added at the end.
+- **The round's `damage.csv` is gone.** `wounds.csv` has the same hits: `player` is the one
+  who is hit (`target` in `damage.csv`) and `by` the author. It gets the `cause` and the
+  impact `x`, `y`, `z`. The `damage.csv` and `trades.csv` of all rounds stay.
+- **`technique/sounds.csv` has one row per noise.** The game plays several sounds at once for
+  one step or one impact. `sound_id` becomes `sound_ids`, and `layers` counts them.
+- **`round.xlsx` no longer has the tables of the `technique` folder.** They stay as CSV files.
+
 Changes to existing data, for every season:
 
 - `damage_dealt` rises by 6 to 8 % and `hits` by 8 to 12 % in `players.csv`, because more hits
@@ -53,7 +70,10 @@ Changes to existing data, for every season:
 - `openings.csv`: the holes made by Sledge's hammer and Buck's Skeleton Key have a size. It
   was 0 x 0.
 - `events.csv`: the player who plants or disables the defuser is named in every season.
-- `kill_details.csv` and `downs.csv`: `credited_to` was sometimes wrong or empty when
+- `rappels.csv`: a player who looks at a drone or a camera from their rope is still on it. The
+  table ended their stay there: one row in seven was a false cut. `end` no longer mixes up
+  `window` (swings in, by a window or over the rail of a balcony) and `released`.
+- `credited_to`, for a kill and in `downs.csv`, was sometimes wrong or empty when
   two kills came at almost the same moment.
 - The suicides of Y11S3 and Y11S4 are now a `kill` with the same `player` and `target`, and
   its weapon. They were only a `death` before. A suicide, in any season, no longer counts in
@@ -61,8 +81,7 @@ Changes to existing data, for every season:
 - The score of a player who leaves and comes back no longer stops at their return, and a
   cancelled round no longer shows a death for everyone.
 - `kind` in `technique/effects.csv` has two new values, `fire_extinguisher` and `gas_pipe`.
-- The new columns are the last ones of each table, and no column was removed or renamed.
-- The CSV and JSON files are about 17 % bigger.
+- In the other tables, the new columns are the last ones, and no column is removed or renamed.
 - `format_version` in `round.json` is now 0.4.
 
 Every table was checked against the others on 1 340 rounds of the four seasons: the kills

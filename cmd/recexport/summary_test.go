@@ -44,19 +44,15 @@ func TestSummaryTables(t *testing.T) {
 		t.Errorf("kills.csv:\n got %v\nwant %v", gotKills, wantKills)
 	}
 
-	// credited_to is the column of kill_details.csv, kill by kill.
-	var wantCredit, gotCredit []string
+	// The kills.csv of a round has the same columns, without match and round.
+	want := [][]string{append([]string{"match", "round"}, killHeader...)}
 	for _, r := range rounds[1:] {
-		for _, k := range readCSV(t, filepath.Join(out, filepath.FromSlash(r[2]), "kill_details.csv"))[1:] {
-			wantCredit = append(wantCredit, k[5])
+		for _, k := range readCSV(t, filepath.Join(out, filepath.FromSlash(r[2]), "kills.csv"))[1:] {
+			want = append(want, append([]string{r[0], r[1]}, k...))
 		}
 	}
-	kills := readCSV(t, filepath.Join(out, "kills.csv"))
-	for _, k := range kills[1:] {
-		gotCredit = append(gotCredit, k[len(k)-1])
-	}
-	if h := kills[0][len(kills[0])-1]; h != "credited_to" || !reflect.DeepEqual(gotCredit, wantCredit) {
-		t.Errorf("kills.csv %s:\n got %v\nwant %v", h, gotCredit, wantCredit)
+	if got := readCSV(t, filepath.Join(out, "kills.csv")); !reflect.DeepEqual(got, want) {
+		t.Errorf("kills.csv:\n got %v\nwant the kills of the rounds %v", got, want)
 	}
 
 	r1 := rounds[1]
