@@ -1120,11 +1120,14 @@ func writeRound(dir string, r *round, xlsx bool) error {
 
 	// An Excel sheet has at most 1 048 576 rows: a longer table is cut in
 	// round.xlsx only, the CSV file keeps every row.
-	book := make([]sheet, len(sheets))
-	for i, sh := range sheets {
-		book[i] = sh
+	var book []sheet
+	for _, sh := range sheets {
+		if technical[sh.name] {
+			continue
+		}
+		book = append(book, sh)
 		if len(sh.rows) > xlsxMaxRows {
-			book[i].rows = sh.rows[:xlsxMaxRows]
+			book[len(book)-1].rows = sh.rows[:xlsxMaxRows]
 			r.info.Warnings = append(r.info.Warnings, fmt.Sprintf(
 				"%s has %d rows, more than an Excel sheet can hold: round.xlsx has the first %d, %s.csv has them all",
 				sh.name, len(sh.rows)-1, xlsxMaxRows-1, sh.name))

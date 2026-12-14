@@ -17,11 +17,11 @@ const formatVersion = "0.4"
 // of the objects, which most people do not need.
 const technicalDir = "technique"
 
-// tableOrder is the order of the tables in round.xlsx: what a player reads first,
-// then the analysis tables, then the technical ones. A table not listed here
-// comes last.
+// tableOrder is the order of the tables: what a player reads first, then the
+// analysis tables, then the technical ones, which are not in round.xlsx. A table
+// not listed here comes last.
 var tableOrder = []string{
-	"events", "players", "damage", "trades", "kill_details", "downs", "wounds", "melee", "clutches",
+	"events", "players", "kills", "wounds", "downs", "melee", "clutches",
 	"heals", "player_effects", "health", "score_changes", "timer",
 	"defuser_carriers", "defuser_actions", "reinforcements", "rappels", "moves", "map_hazards", "blasts", "crossings", "openings",
 	"positions", "shots", "weapons", "impacts", "pings", "watching", "spectating",
@@ -30,7 +30,8 @@ var tableOrder = []string{
 	"sounds", "holes", "hits", "collapses", "panels", "map_states", "weapon_states",
 }
 
-// technical are the tables written in technicalDir.
+// technical are the tables written in technicalDir. They are CSV files only: they
+// made two thirds of the size of round.xlsx.
 var technical = map[string]bool{
 	"objects": true, "object_states": true, "owners": true, "effects": true, "effect_points": true,
 	"sounds": true, "holes": true, "hits": true, "collapses": true, "panels": true, "map_states": true,

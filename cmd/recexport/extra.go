@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/SorrowXXX/r6-rec-reverse/format"
 )
@@ -421,13 +422,71 @@ func (b *builder) sounds() {
 	}
 	if len(b.soundRows) > 0 {
 		b.info.Confidence["sounds.t_end"] = b.conf(true) // H-330
-		b.info.Confidence["sounds.sound_id"] = probable  // H-331
+		b.info.Confidence["sounds.sound_ids"] = probable // H-331
 		b.info.Confidence["sounds.category"] = probable
 		b.info.Confidence["sounds.player"] = probable
 		b.info.Confidence["sounds.xyz"] = probable           // H-336
 		b.info.Confidence["sounds.material"] = probable      // H-504, H-1902
 		b.info.Confidence["sounds.weapon_family"] = probable // H-504, H-1788
 	}
+}
+
+// noise is a row of sounds.csv: the sounds that the game starts together for one
+// step, one shot or one impact.
+type noise struct {
+	soundRow
+	ids    []string // known ids, each one once, in the order of the file
+	layers int      // sounds in the file
+}
+
+// noises puts together the sounds of the same category and player that start at
+// the same time and place. Two sounds with another kind, surface or weapon stay
+// apart, and so does a sound with no position: nothing says what it belongs to.
+func noises(rows []soundRow) []noise {
+	type key struct {
+		t        float64
+		category uint32
+		player   string
+		x, y, z  string
+	}
+	fits := func(a, b string) bool { return a == "" || b == "" || a == b }
+	fill := func(a *string, b string) {
+		if *a == "" {
+			*a = b
+		}
+	}
+	at := map[key][]int{}
+	var out []noise
+next:
+	for _, s := range rows {
+		k := key{s.t, s.category, s.player, s.xyz[0], s.xyz[1], s.xyz[2]}
+		if s.xyz[0] != "" {
+			for _, i := range at[k] {
+				n := &out[i]
+				if !fits(n.kind, s.kind) || !fits(n.material, s.material) || !fits(n.family, s.family) {
+					continue
+				}
+				fill(&n.kind, s.kind)
+				fill(&n.material, s.material)
+				fill(&n.family, s.family)
+				if n.end == "" || s.end != "" && fnum(s.end) > fnum(n.end) {
+					n.end = s.end
+				}
+				if s.id != "" && !slices.Contains(n.ids, s.id) {
+					n.ids = append(n.ids, s.id)
+				}
+				n.layers++
+				continue next
+			}
+			at[k] = append(at[k], len(out))
+		}
+		n := noise{soundRow: s, layers: 1}
+		if s.id != "" {
+			n.ids = []string{s.id}
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 // extraTables returns the CSV files written next to players, positions and events.
@@ -458,20 +517,13 @@ func (r *round) extraTables() map[string][][]string {
 		}
 		objs = append(objs, []string{num(o.t), o.end, o.label, r.objectType(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
 	}
-	snd := [][]string{{"t", "t_end", "sound_id", "category", "player", "x", "y", "z", "kind", "material", "weapon_family"}}
-	for _, s := range r.soundRows {
-		snd = append(snd, append(append([]string{num(s.t), s.end, s.id, strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...), s.kind, s.material, s.family))
+	snd := [][]string{{"t", "t_end", "sound_ids", "category", "player", "x", "y", "z", "kind", "material", "weapon_family", "layers"}}
+	for _, n := range noises(r.soundRows) {
+		s := n.soundRow
+		snd = append(snd, append(append([]string{num(s.t), s.end, strings.Join(n.ids, " "), strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...),
+			s.kind, s.material, s.family, strconv.Itoa(n.layers)))
 	}
-	dmg := [][]string{{"t", "clock", "player", "target", "damage", "health", "x", "y", "z"}}
-	for _, d := range r.damageRows {
-		dmg = append(dmg, append([]string{num(d.t), clockAt(r.timers, d.t), d.player, d.target, strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.place()...))
-	}
-	trades := [][]string{{"t", "clock", "player", "target", "traded", "delay"}}
-	for _, x := range r.tradeRows {
-		trades = append(trades, []string{num(x.t), clockAt(r.timers, x.t), x.player, x.target, x.traded, num(x.delay)})
-	}
-	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd,
-		"damage.csv": dmg, "trades.csv": trades}
+	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd}
 	for name, h := range worldHeaders {
 		out[name] = append([][]string{h}, r.worldRows[name]...)
 	}
