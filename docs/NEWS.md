@@ -1,5 +1,14 @@
 # News
 
+- **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
+  is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
+  and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure
+  (lengths, counts, ids) that is now checked at each reading, not new meaning. New or confirmed: falls, vaults, rappels from start to end,
+  item and reload phases, state of the weapon, last hit, last object placed, and, in Y11S3
+  and Y11S4, which player or object a sound comes from. The decoder (`coverage`) also reads
+  eight older seasons, from Y6S1 to Y10S3: the work of a contributor, measured on 1 to
+  10 rounds per season and not checked on a second set of files. The export is the same as
+  in v0.3.0. Figures: [STATUS.md](STATUS.md).
 - **13 December 2026: recexport v0.3.0.** Reads Y11S4 (Operation Vital Signal), tested on 208
   rounds. New table `heals.csv`: one row per heal, with its source, its author and the
   distance. It reads Doc's new E-HEAL Monitor and the revive by his Healing Patch, and the

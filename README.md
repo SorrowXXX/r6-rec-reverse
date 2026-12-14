@@ -47,13 +47,25 @@ Only download it from this repository.
 
 ## Where the decoding is
 
-Every byte of a file is cut into known parts. We know for sure what **23 %** of
-the data means and have a good idea for **26 %** more (79 rounds of Y11S1; Y11S3
-is close). What is read, season by season: [docs/DECODED.md](docs/DECODED.md).
+Every byte of a file is cut into known parts. We know for sure what about **half**
+of the data means, and have a good idea for 14 to 20 % more:
+
+| Season | Known for sure | Good idea |
+|---|---:|---:|
+| Y11S1 (79 rounds) | **49 %** | 15 % |
+| Y11S3 (47 rounds) | **53 %** | 14 % |
+| Y11S4 (208 rounds) | **53 %** | 20 % |
+
+The decoder also reads files from eight older seasons, from Y6S1 to Y10S3 (1 to 10
+rounds each); the export was not tested on them.
+What is read, season by season: [docs/DECODED.md](docs/DECODED.md).
 The numbers: [docs/STATUS.md](docs/STATUS.md).
 
 ## News
 
+- **14 December 2026, decoding**: about half of the data is now known for sure, up from
+  23 % in Y11S1, and the decoder reads files from eight older seasons, back to Y6S1.
+  `recexport` does not change. [Details](docs/NEWS.md).
 - **13 December 2026, v0.3.0**: reads Y11S4 (Operation Vital Signal), new table of
   heals, and more complete damage totals: explosions, fire and the killing blow now
   count (55 to 81 % more than in v0.2.3). [What changed](docs/NEWS.md).
