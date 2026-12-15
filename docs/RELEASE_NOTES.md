@@ -41,10 +41,41 @@ without any player name. Windows: unzip, then drag your `MatchReplay` folder ont
     `round.json` says so. Do you have Y11S1 or Y11S2 replays on these two maps or on
     Oregon? They would help: [open an issue](https://github.com/SorrowXXX/r6-rec-reverse/issues)
     (never post a `.rec` file publicly: it contains the names of every player).
-- **`technique/sounds.csv`: two new columns.** `material` is the floor of a footstep or
+- **Abilities, drones and cameras: what the game knows about them**, for the four Y11
+  seasons. Only one new table; the rest goes into the tables that already said the same
+  kind of thing, so a round folder does not get a file per topic.
+  - `gauges.csv` (new): the gauges of the abilities of 25 operators and of their drones,
+    as the game shows them: cooldown, charge, refill, battery (Lion's scan, Deimos's
+    DeathMark, Solid Snake's battery, the Shock Drones of Twitch, Echo's Yokai...).
+  - `player_effects.csv` also lists the effects that the game shows on each player, and who
+    gives them: jammed by Mute, scanned by Lion, tracked by Deimos, in Grim's bees, in
+    Fenrir's Dread Mine, hit by Thorn's Razorbloom, seen by Solid Snake's radar, healed by Doc,
+    boosted by Finka, and about 15 more, with the game's number of the effect and its counter.
+    It also tells what happens to each player's drones and cameras: destroyed, in Mozzie's
+    warning zone, hacking a gadget with Brava's drone, losing its signal, a camera that
+    connects.
+  - `watching.csv`: **where the player looks** through each camera and drone, `yaw` and
+    `pitch` in degrees, as in `positions.csv`, with a row at each change of direction.
+    Checked on the pings made through a camera, which go where the centre of the screen
+    points: less than 1° off for the cameras of the map, Black Eye, Evil Eye and
+    Bulletproof Camera, about 5° for drones (their camera is above their position). Empty
+    for Echo's Yokai and for a camera on a floor that looks straight up. The width of the
+    view is not in the files.
+  - `events.csv`: every revive started, `revive_try`, and whether it worked (`done` or
+    `stopped`); `downs.csv` counts them in `revive_tries`.
+  - `actions.csv`: what players pick up (`pickup`: their drone, Black Eye, Shock Wire, the
+    defuser...).
+  - `pings.csv`: the marks of Solis (`scan`), the team that sees each ping (`channel`) and
+    what a smart ping points at (`target_object`: barbed wire, camera, drone...).
+  - `reloads.csv`: `type`, an empty magazine, a partial reload, or shell by shell.
+  - `reinforcements.csv`: `left`, how many reinforcements the defense has left after each one.
+  - `technique/effects.csv`: the name of the effect (Frag Grenade, Candela, Jäger's
+    interceptions, Kapkan's traps, Wamai's catches...), its operator and the player.
+- **`technique/sounds.csv`: three new columns.** `material` is the floor of a footstep or
   the surface that is hit (`concrete`, `carpet`, `metalgrill`...). `weapon_family` is the
   weapon in hand of the player who makes the sound (`rifle`, `smg`, `lmg`, `handgun` or
   `shotgun`). Both are nearly always empty for shots: the game does not write them there.
+  `range_m` is the distance at which the game stops a sound, for about 2 % of the sounds.
 
 Files that change:
 
@@ -81,6 +112,10 @@ Changes to existing data, for every season:
 - The score of a player who leaves and comes back no longer stops at their return, and a
   cancelled round no longer shows a death for everyone.
 - `kind` in `technique/effects.csv` has two new values, `fire_extinguisher` and `gas_pipe`.
+- New kinds of rows in existing tables: `revive_try` in `events.csv`, `pickup` in
+  `actions.csv`, `scan` in `pings.csv`, the effects of the game and the drone and camera
+  states in `player_effects.csv`, the changes of direction in `watching.csv`. A script that
+  counts the rows of these tables should filter on the type.
 - In the other tables, the new columns are the last ones, and no column is removed or renamed.
 - `format_version` in `round.json` is now 0.4.
 
@@ -88,8 +123,9 @@ Every table was checked against the others on 1 340 rounds of the four seasons: 
 and deaths agree with the scoreboard of the game for every player. Some bullets leave no
 trace in the file, so a few hits still have no author.
 
-The rooms, the two sound columns and the four new tables are `probable` or `deduced`, not
-`confirmed`: see the confidence levels in `round.json` and the
+The rooms, the sound columns, the new tables, the effects of the game, the gauges and the
+directions of view are `probable` or `deduced`, not `confirmed`. Each name was found on one
+set of rounds and checked on another one: see the confidence levels in `round.json` and the
 [details](https://github.com/SorrowXXX/r6-rec-reverse/blob/main/docs/EXPORT.md).
 
 Thanks to the user who compared the export with their own recordings (shots, damage), to
