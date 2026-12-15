@@ -708,10 +708,16 @@ func (r *round) writeCombatTables(out map[string][][]string) {
 	}
 	out["kills.csv"] = append([][]string{killHeader}, r.killTable()...)
 	{
-		rows := [][]string{{"t", "clock", "player", "target", "player_source", "end", "t_end", "finished_by", "revived_by", "credited_to", "bleed_progress"}}
+		rows := [][]string{{"t", "clock", "player", "target", "player_source", "end", "t_end", "finished_by", "revived_by", "credited_to", "bleed_progress", "revive_tries"}}
 		for _, d := range r.downRows {
+			tries := 0 // revive_try of events.csv on this down (H-1929)
+			for _, v := range r.reviveRows {
+				if t := fnum(v[0]); v[4] == d.target && t >= d.t-0.5 && (!d.hasEnd || t <= d.tEnd+0.5) {
+					tries++
+				}
+			}
 			rows = append(rows, []string{num(d.t), clockAt(r.timers, d.t), d.player, d.target, d.source, d.end, cell(d.hasEnd, num(d.tEnd)),
-				d.finishedBy, d.revivedBy, d.credited, cell(d.hasProgress, num(roundTo(d.progress, 1000)))})
+				d.finishedBy, d.revivedBy, d.credited, cell(d.hasProgress, num(roundTo(d.progress, 1000))), strconv.Itoa(tries)})
 		}
 		out["downs.csv"] = rows
 	}

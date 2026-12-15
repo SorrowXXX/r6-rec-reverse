@@ -1,6 +1,9 @@
 package format
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"math"
+)
 
 // ControllerLayout identifies the seasonal ControllerChannel bitmask schema.
 type ControllerLayout int
@@ -73,10 +76,15 @@ type ControllerElem struct {
 	Pawn             uint64 // entity ref of the player's pawn
 	SpectatedAccount uint64 // spectated player's account id64
 	ListItems        []ControllerListItem
-	Layout           ControllerLayout
-	hasPawn          bool
-	hasSpectated     bool
-	hasObserved      bool
+	// Floats are the 2 x f32 of the element (Y11S1 g&0x08, Y11S3 0x1000,
+	// Y11S4 g&0x04), HasFloats when present: the yaw and the pitch, in radians,
+	// that the player adds to the camera or drone he looks through (H-1934).
+	Floats       [2]float32
+	HasFloats    bool
+	Layout       ControllerLayout
+	hasPawn      bool
+	hasSpectated bool
+	hasObserved  bool
 }
 
 // HasPawn reports whether the element carries the pawn reference.
@@ -149,7 +157,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 				el.hasObserved = true
 			}
 			if el.G&0x08 != 0 {
-				c.bytes(8)
+				el.readFloats(c)
 			}
 			if el.G&0x02 != 0 {
 				el.Pawn = c.u64()
@@ -190,7 +198,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 				el.hasObserved = true
 			}
 			if flags&0x1000 != 0 {
-				c.bytes(8)
+				el.readFloats(c)
 			}
 			if flags&0x0200 != 0 {
 				c.bytes(8)
@@ -228,7 +236,7 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 				el.hasObserved = true
 			}
 			if el.G&0x04 != 0 {
-				c.bytes(8)
+				el.readFloats(c)
 			}
 			if el.G&0x01 != 0 {
 				el.Pawn = c.u64()
@@ -253,6 +261,13 @@ func parseControllerLayout(b []byte, p, e, tick int, layout ControllerLayout, ou
 		return out[:n0], false
 	}
 	return out, true
+}
+
+func (el *ControllerElem) readFloats(c *cursor) {
+	if v := c.bytes(8); v != nil {
+		el.Floats = [2]float32{math.Float32frombits(binary.LittleEndian.Uint32(v)), math.Float32frombits(binary.LittleEndian.Uint32(v[4:]))}
+		el.HasFloats = true
+	}
 }
 
 func readControllerList(c *cursor) []ControllerListItem {

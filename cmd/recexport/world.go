@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -97,6 +98,24 @@ type entity struct {
 	from    float64 // creation and removal times
 	to      float64
 	weapon  *weaponTrack // a weapon in hand, equipment.go
+	view    bool         // has a camera that a player can look through
+	poses   []pose       // place and orientation over time, for a view
+}
+
+// pose is the place and orientation of an entity from time t.
+type pose struct {
+	t    float64
+	pos  vec
+	quat [4]float32
+}
+
+// poseAt returns the last pose at or before t.
+func (e *entity) poseAt(t float64) (pose, bool) {
+	i := sort.Search(len(e.poses), func(i int) bool { return e.poses[i].t > t })
+	if i == 0 {
+		return pose{}, false
+	}
+	return e.poses[i-1], true
 }
 
 func (e *entity) state() string {
@@ -265,10 +284,16 @@ func (b *builder) world(hz float64) {
 			if n := len(h.Components); n > 0 {
 				e.class = h.Components[n-1]
 			}
+			for _, c := range h.Components {
+				e.view = e.view || c == format.CompObservable
+			}
 			if h.HasQuat {
 				e.quat = h.Quat
 			}
 			e.pos, e.hasPos = toVec(h.Pos), h.HasPos && h.Pos != [3]float32{}
+			if e.view {
+				e.poses = append(e.poses, pose{t, e.pos, e.quat})
+			}
 			live[r.Ref] = e
 			history[r.Ref] = append(history[r.Ref], e)
 			all = append(all, e)
@@ -360,6 +385,7 @@ func (b *builder) world(hz float64) {
 					b.recordMoves(p.label, t, blob, pp, out)
 				}
 				if a, ok := format.DecodePlayerActions(blob); ok {
+					b.logAction(p.label, t, a)
 					if a.WeaponClass != 0 {
 						mode[p] = [2]uint32{a.WeaponClass, a.FireMode}
 					}
@@ -368,6 +394,8 @@ func (b *builder) world(hz float64) {
 						actions[p.label] = k
 						add("actions.csv", append([]string{num(t)}, row...)...)
 					}
+				} else if a, ok := format.DecodeY11S1PlayerActions(blob); ok {
+					b.logAction(p.label, t, a) // reload type only (H-743)
 				}
 			}
 			return
@@ -394,6 +422,9 @@ func (b *builder) world(hz float64) {
 			}
 			if x.HasPos && !e.held && x.Pos != [3]float32{} {
 				e.pos, e.hasPos = toVec(x.Pos), true
+			}
+			if e.view && (x.HasQuat || x.HasPos) {
+				e.poses = append(e.poses, pose{t, e.pos, e.quat})
 			}
 			if x.HasFlag {
 				e.placed = strconv.FormatBool(x.Flag == 1)
@@ -542,8 +573,37 @@ func (b *builder) world(hz float64) {
 			add("object_states.csv", append([]string{num(s[0].(float64)), c.label, s[1].(string), "true"}, where...)...)
 		}
 	}
-	b.watching(history, byPawn, deadAt)
+	b.watching(history, byPawn, deadAt, hz)
+	kinds := map[string]string{}
+	for i := range b.objectRows {
+		kinds[b.objectRows[i].label] = b.objectRows[i].kind
+	}
+	b.scans(func(ref uint64, t float64) (string, string) {
+		if p := byPawn[ref]; p != nil {
+			return p.label, "player"
+		}
+		for _, e := range history[ref] {
+			if t >= e.from && t <= e.to {
+				return e.label, kinds[e.label]
+			}
+		}
+		return "", ""
+	})
+	b.tools(func(ref uint64, t float64) string {
+		for _, e := range history[ref] {
+			if t >= e.from-0.5 && t <= e.to+0.5 {
+				if e.mapCam != nil && e.mapCam.label != "" {
+					return e.mapCam.label
+				}
+				return e.label
+			}
+		}
+		return ""
+	})
 }
+
+// pingChannels names the team that sees a ping (H-1928).
+var pingChannels = map[uint32]string{3: "attack", 4: "defense", 5: "all"}
 
 func stanceName(s int) string {
 	names := []string{"standing", "crouching", "prone", "rappel", "dbno"}
@@ -553,38 +613,192 @@ func stanceName(s int) string {
 	return names[s]
 }
 
-// watching adds the camera or drone a living player looks at (H-326).
-func (b *builder) watching(history map[uint64][]*entity, byPawn map[uint64]*player, deadAt map[string]float64) {
+// watching adds the camera or drone a living player looks at (H-326), and
+// where he looks through it (H-1934): a row at each change of object, and at
+// each change of direction, at most hz rows per second and per player.
+func (b *builder) watching(history map[uint64][]*entity, byPawn map[uint64]*player, deadAt map[string]float64, hz float64) {
 	last := map[string]string{}
+	lastRow := map[string][]string{}
+	cur := map[string]uint64{}
+	type pending struct {
+		row []string
+		bin int
+	}
+	waiting := map[string]*pending{}
+	flush := func(l string) {
+		if w := waiting[l]; w != nil {
+			b.table("watching.csv", w.row)
+			delete(waiting, l)
+		}
+	}
+	// hold keeps the last direction of each bin of 1/hz s.
+	hold := func(l string, t float64, row []string) {
+		bin := int(t * hz)
+		if w := waiting[l]; w != nil && (hz == 0 || bin != w.bin) {
+			flush(l)
+		}
+		waiting[l] = &pending{row, bin}
+	}
+	// at returns the entity that the player looks at, nil if none.
+	at := func(l string, ref uint64, t float64) *entity {
+		if d, dead := deadAt[l]; byPawn[ref] != nil || dead && t > d {
+			return nil
+		}
+		var found *entity
+		for _, e := range history[ref] {
+			if t >= e.from-0.5 && t <= e.to+0.5 {
+				found = e
+			}
+		}
+		return found
+	}
+	angles := map[string][2]float32{} // last angles of each player
+	since := map[string]float64{}     // time of his last element
+	lastView := map[string]string{}
+	viewOf := func(e *entity, t float64, a [2]float32) []string {
+		if yaw, pitch, ok := e.viewAt(t, a); ok {
+			b.info.Confidence["watching.yaw_pitch"] = probable // H-1934
+			return []string{num(roundTo(yaw, 10)), num(roundTo(pitch, 10))}
+		}
+		return []string{"", ""}
+	}
+	// turn adds a row when the direction changes because the object turns: a
+	// drone turns when the player turns, with the same angles.
+	turn := func(l string, from, to float64) {
+		a, ok := angles[l]
+		r := lastRow[l]
+		if !ok || r == nil || r[0] == "" || r[1] != "" {
+			return
+		}
+		e := at(l, cur[l], from)
+		if e == nil || e.mapCam != nil {
+			return
+		}
+		i := sort.Search(len(e.poses), func(i int) bool { return e.poses[i].t > from })
+		for ; i < len(e.poses) && e.poses[i].t < to; i++ {
+			t := e.poses[i].t
+			if at(l, cur[l], t) != e {
+				return
+			}
+			if v := viewOf(e, t, a); v[0] != "" && fmt.Sprint(v) != lastView[l] {
+				lastView[l] = fmt.Sprint(v)
+				hold(l, t, append(append([]string{num(t), l}, r...), v...))
+			}
+		}
+	}
 	for _, c := range b.ctrl {
 		l := b.labelOf(c.AccountID)
-		if !c.HasObserved() || c.Tick < 0 || l == "" {
+		if c.Tick < 0 || l == "" || !c.HasObserved() && !c.HasFloats {
 			continue
 		}
 		t, ok := b.seconds(c.Tick)
 		if !ok {
 			continue
 		}
+		turn(l, since[l], t)
+		since[l] = t
+		if c.HasObserved() {
+			if c.Observed != cur[l] {
+				delete(angles, l)
+			}
+			cur[l] = c.Observed
+		}
+		e := at(l, cur[l], t)
+		view := []string{"", ""}
+		if c.HasFloats {
+			angles[l] = c.Floats
+			if e != nil {
+				view = viewOf(e, t, c.Floats)
+			}
+		}
+		if !c.HasObserved() {
+			// A new direction for the same object.
+			if r := lastRow[l]; view[0] != "" && r != nil && r[0]+r[1] != "" && fmt.Sprint(view) != lastView[l] {
+				lastView[l] = fmt.Sprint(view)
+				hold(l, t, append(append([]string{num(t), l}, r...), view...))
+			}
+			continue
+		}
 		row := []string{"", "", "", ""}
-		if d, dead := deadAt[l]; byPawn[c.Observed] == nil && !(dead && t > d) {
-			for _, e := range history[c.Observed] {
-				if t < e.from-0.5 || t > e.to+0.5 {
-					continue
-				}
-				row = []string{e.label, "", "", ""}
-				if e.mapCam != nil && e.mapCam.label != "" {
-					row[0] = e.mapCam.label
-				}
-				if e.label == "" {
-					copy(row[1:], toVec(e.base.Pos).cells())
-				}
+		if e != nil {
+			row = []string{e.label, "", "", ""}
+			if e.mapCam != nil && e.mapCam.label != "" {
+				row[0] = e.mapCam.label
+			}
+			if e.label == "" {
+				copy(row[1:], toVec(e.base.Pos).cells())
 			}
 		}
 		if k := fmt.Sprint(row); k != last[l] && (last[l] != "" || row[0]+row[1] != "") {
-			last[l] = k
-			b.table("watching.csv", append([]string{num(t), l}, row...))
+			flush(l)
+			last[l], lastRow[l] = k, row
+			lastView[l] = fmt.Sprint(view)
+			b.table("watching.csv", append(append([]string{num(t), l}, row...), view...))
+		} else if view[0] != "" && k == last[l] && row[0]+row[1] != "" && fmt.Sprint(view) != lastView[l] {
+			lastView[l] = fmt.Sprint(view)
+			hold(l, t, append(append([]string{num(t), l}, row...), view...))
 		}
 	}
+	var ls []string
+	for l := range lastRow {
+		ls = append(ls, l)
+	}
+	sort.Strings(ls)
+	for _, l := range ls {
+		turn(l, since[l], math.Inf(1))
+		flush(l)
+	}
+	rows := b.worldRows["watching.csv"]
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, _ := strconv.ParseFloat(rows[i][0], 64)
+		c, _ := strconv.ParseFloat(rows[j][0], 64)
+		return a < c
+	})
+}
+
+// viewAt is the direction in which a player looks through the camera of e,
+// from the two angles of his controller (radians): the yaw and the pitch of
+// the camera at rest, plus the two angles (H-1934). The camera looks along the
+// +Y axis of a camera of the map, a drone or a character, along +Z for the
+// other cameras (Black Eye, Evil Eye, Bulletproof Camera...). A camera that
+// looks straight down takes its yaw from its -Y axis. Left out: Echo's Yokai,
+// and a camera that looks straight up, which do not match the pings.
+func (e *entity) viewAt(t float64, a [2]float32) (yaw, pitch float64, ok bool) {
+	name := format.GadgetArchetypes[e.uid].Name
+	if name == "" {
+		name = uidName(e.uid, contentTypes...) // as objects.csv
+	}
+	if !e.view || name == "Yokai" {
+		return 0, 0, false
+	}
+	q := e.base.Quat
+	if e.mapCam == nil {
+		p, ok := e.poseAt(t)
+		if !ok {
+			return 0, 0, false
+		}
+		q = p.quat
+	}
+	if q == [4]float32{} {
+		return 0, 0, false
+	}
+	front, side := [3]float32{0, 0, 1}, [3]float32{0, -1, 0}
+	if e.mapCam != nil || slices.Contains(e.base.Components, format.CompDriven) || slices.Contains(e.base.Components, format.ClassPlayer) {
+		front, side = [3]float32{0, 1, 0}, [3]float32{-1, 0, 0}
+	}
+	n := rotate(q, front)
+	switch {
+	case n[2] > 0.999 && front[2] == 1:
+		return 0, 0, false
+	case math.Abs(n[2]) > 0.999:
+		v := rotate(q, side)
+		yaw = math.Atan2(v[1], v[0])
+	default:
+		yaw = math.Atan2(n[1], n[0])
+	}
+	pitch = math.Asin(math.Max(-1, math.Min(1, n[2]))) + float64(a[1])
+	yaw = math.Mod(yaw+float64(a[0])+3*math.Pi, 2*math.Pi) - math.Pi
+	return yaw * 180 / math.Pi, pitch * 180 / math.Pi, true
 }
 
 // effectKinds names the effects whose asset matches a known event on Y11S1
@@ -693,7 +907,12 @@ func (b *builder) pingsAndImpacts() {
 							marked[p.TargetRef] = append(marked[p.TargetRef], len(b.worldRows["pings.csv"]))
 						}
 					}
-					b.table("pings.csv", append(append([]string{num(t), b.labelOf(p.OwnerID), p.KindName()}, toVec(p.Pos).cells()...), target, ""))
+					what := format.MarkerTargetObjects[p.TargetObjectID]
+					if what == "" && p.TargetObjectID != 0 {
+						what = strconv.FormatUint(p.TargetObjectID, 10)
+					}
+					row := append(append([]string{num(t), b.labelOf(p.OwnerID), p.KindName()}, toVec(p.Pos).cells()...), target, "")
+					b.table("pings.csv", append(row, pingChannels[p.Channel], what))
 				}
 			}
 		}
@@ -754,10 +973,16 @@ func (b *builder) inventory() {
 		return strconv.Itoa(v)
 	}
 	inv := format.Inventories(b.ops)
+	gauges := format.AbilityGauges(b.ops)
 	slots := map[int]string{2: "primary_weapon", 3: "secondary_weapon", 4: "gadget_launcher"}
 	found := 0
 	for _, vm := range order {
 		l := b.labelOf(account[vm])
+		for _, g := range gauges[vm] {
+			if t, ok := b.seconds(g.Tick); ok && l != "" {
+				b.table("gauges.csv", []string{num(t), l, g.Name, strconv.Itoa(g.Percent)})
+			}
+		}
 		v, ok := inv[vm]
 		if !ok || l == "" {
 			continue
@@ -803,13 +1028,14 @@ var worldHeaders = map[string][]string{
 	"map_states.csv":       {"t", "x", "y", "z", "yaw", "state", "panel"},
 	"posture.csv":          {"t", "player", "stance", "lean", "ads", "gait", "movement", "ladder", "crawling"},
 	"actions.csv":          {"t", "player", "action", "phase", "item_id", "item", "ability_ammo", "ability_charge", "tablet"},
-	"watching.csv":         {"t", "player", "object", "x", "y", "z"},
-	"effects.csv":          {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player"},
+	"watching.csv":         {"t", "player", "object", "x", "y", "z", "yaw", "pitch"},
+	"effects.csv":          {"t", "t_end", "effect", "effect_id", "kind", "x", "y", "z", "object", "player", "name", "operator", "operator_player"},
 	"effect_points.csv":    {"t", "effect", "x", "y", "z"},
-	"pings.csv":            {"t", "player", "kind", "x", "y", "z", "target", "t_cleared"},
+	"pings.csv":            {"t", "player", "kind", "x", "y", "z", "target", "t_cleared", "channel", "target_object", "object"},
 	"impacts.csv":          {"t", "x", "y", "z", "target", "type_code", "kind", "normal_x", "normal_y", "normal_z", "surface"},
 	"inventory.csv":        {"t", "player", "slot", "count", "reserve", "max"},
-	"reloads.csv":          {"t", "t_end", "player", "slot", "before", "after", "magazine", "refilled", "weapon_id", "weapon"},
+	"gauges.csv":           {"t", "player", "gauge", "percent"},
+	"reloads.csv":          {"t", "t_end", "player", "slot", "before", "after", "magazine", "refilled", "weapon_id", "weapon", "type"},
 	"equipped.csv":         {"t", "player", "slot", "slot_code"},
 	"weapons.csv":          weaponHeader,
 	"weapon_states.csv":    {"t", "player", "weapon_object", "state", "code"},
@@ -821,9 +1047,9 @@ var worldHeaders = map[string][]string{
 	"crossings.csv":        {"t", "player", "hit", "x", "y", "z", "rise", "stance", "way"},
 	"defuser_actions.csv":  {"t", "t_end", "player", "action", "result", "seconds_left", "x", "y", "z"},
 	"moves.csv":            {"t", "t_end", "clock", "player", "kind", "dz", "x", "y", "z", "end_x", "end_y", "end_z", "room"},
-	"player_effects.csv":   {"t", "t_end", "clock", "player", "effect", "duration", "source", "object", "by", "x", "y", "z", "room"},
+	"player_effects.csv":   {"t", "t_end", "clock", "player", "effect", "duration", "source", "object", "by", "x", "y", "z", "room", "status_code", "count"},
 	"map_hazards.csv":      {"t", "t_end", "clock", "kind", "player", "x", "y", "z", "room", "players"},
-	"reinforcements.csv":   {"t", "t_end", "clock", "player", "on", "result", "x", "y", "z", "room", "object"},
+	"reinforcements.csv":   {"t", "t_end", "clock", "player", "on", "result", "x", "y", "z", "room", "object", "left"},
 	"melee.csv": {"t", "clock", "player", "kind", "t_hit", "x", "y", "z", "yaw", "pitch",
 		"target", "target_player", "object", "hit", "hit_x", "hit_y", "hit_z", "holes", "through"},
 }

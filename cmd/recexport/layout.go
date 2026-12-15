@@ -25,7 +25,7 @@ var tableOrder = []string{
 	"heals", "player_effects", "health", "score_changes", "timer",
 	"defuser_carriers", "defuser_actions", "reinforcements", "rappels", "moves", "map_hazards", "blasts", "crossings", "openings",
 	"positions", "shots", "weapons", "impacts", "pings", "watching", "spectating",
-	"posture", "reloads", "inventory", "equipped", "actions",
+	"posture", "reloads", "inventory", "gauges", "equipped", "actions",
 	"objects", "object_states", "owners", "effects", "effect_points",
 	"sounds", "holes", "hits", "collapses", "panels", "map_states", "weapon_states",
 }
