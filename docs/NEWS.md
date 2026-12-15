@@ -1,20 +1,5 @@
 # News
 
-- **Not released yet.** `recexport` writes what the file says about abilities and was not
-  exported. New: the gauges of the abilities of 25 operators and of their drones (`gauges`:
-  cooldown, charge, refill). The rest goes into the tables that already said the same kind
-  of thing: in `player_effects`, the effects the game lists on each player and who gives
-  them (jammed by Mute, scanned by Lion, tracked by Deimos, in Grim's bees, in Fenrir's Dread
-  Mine, and about 25 more), the calls of Dokkaebi, and what happens to his drones and cameras
-  (destroyed, in Mozzie's warning zone, hacking with Brava's drone, losing signal); in
-  `events`, the revives tried and whether they worked (`revive_try`), with their number in
-  `downs`; in `actions`, what players pick up (`pickup`); in `pings`, the marks of Solis
-  (`scan`), the team and the object of each ping; in `reloads`, the type of each reload
-  (empty, partial, shell by shell); in `reinforcements`, the reinforcements left; in
-  `technique/effects`, the names of the effects of grenades, breaches and abilities, with
-  their operator (Jäger's interceptions, Kapkan's traps, Wamai's catches...); in `sounds`,
-  the range of a sound; in `watching`, where the player looks through each camera and drone
-  (`yaw`, `pitch`).
 - **15 December 2026: recexport v0.4.0.** `format_version` is 0.4.
   - Smaller folders, about 30 % less space per round than v0.3.0, and easier to read. **This
     changes files that scripts may read**:
@@ -61,6 +46,20 @@
   - The suicides of Y11S3 and Y11S4 are a `kill` with the same `player` and `target`, and its
     weapon. They were only a `death` before. A suicide, in any season, no longer counts in the
     `kills` of the summary `players.csv`.
+  - Abilities, drones and cameras. New table `gauges` (cooldown, charge, refill of the
+    abilities of 25 operators and of their drones). The rest goes into the tables that already
+    said the same kind of thing: in `player_effects`, the effects the game lists on each player
+    and who gives them (jammed by Mute, scanned by Lion, tracked by Deimos, in Grim's bees, in
+    Fenrir's Dread Mine, and about 25 more), the calls of Dokkaebi, and what happens to their
+    drones and cameras (destroyed, in Mozzie's warning zone, hacking with Brava's drone, losing
+    signal); in `watching`, where the player looks through each camera and drone (`yaw`,
+    `pitch`); in `events`, the revives tried and whether they worked (`revive_try`), with their
+    number in `downs`; in `actions`, what players pick up (`pickup`); in `pings`, the marks of
+    Solis (`scan`), the team and the object of each ping; in `reloads`, the type of each reload
+    (empty, partial, shell by shell); in `reinforcements`, the reinforcements left; in
+    `technique/effects`, the names of the effects of grenades, breaches and abilities, with
+    their operator (Jäger's interceptions, Kapkan's traps, Wamai's catches...); in
+    `technique/sounds`, the range of a sound.
 - **14 December 2026: decoding, no new `recexport`.** The share of the data whose meaning
   is confirmed goes from 23 % to 49 % in Y11S1 (79 rounds). It is 53 % in Y11S3 (47 rounds)
   and in Y11S4 (208 rounds). In Y11S1 about 9 of the 26 points are mostly structure
