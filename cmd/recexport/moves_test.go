@@ -88,13 +88,13 @@ func TestPlayerEffects(t *testing.T) {
 	b.worldRows["shots.csv"] = [][]string{shot}
 	b.moves()
 	want := [][]string{
-		{"10", "19", "", "P1", "concussion", "9", "Grzmot Mine", "O1", "P2", "0", "0", "0", ""},
-		{"20", "25", "", "P1", "concussion", "5", "fire_extinguisher", "", "P3", "0", "0", "0", ""},
-		{"30", "32", "", "P1", "gas", "", "Remote Gas Grenade", "O9", "P3", "0", "0", "0", ""},
-		{"40", "44.5", "", "P2", "blinded", "4.5", "Flash Shield", "", "P1", "0", "0", "0", ""},
-		{"44.5", "49.5", "", "P2", "blinded", "5", "Stun Grenade", "O2", "P1", "0", "0", "0", ""},
-		{"49.5", "", "", "P2", "99", "", "", "", "", "0", "0", "0", ""},
-		{"60", "61", "", "P3", "concussion", "10", "", "", "", "0", "0", "0", ""},
+		{"10", "19", "", "P1", "concussion", "9", "Grzmot Mine", "O1", "P2", "0", "0", "0", "", "", ""},
+		{"20", "25", "", "P1", "concussion", "5", "fire_extinguisher", "", "P3", "0", "0", "0", "", "", ""},
+		{"30", "32", "", "P1", "gas", "", "Remote Gas Grenade", "O9", "P3", "0", "0", "0", "", "", ""},
+		{"40", "44.5", "", "P2", "blinded", "4.5", "Flash Shield", "", "P1", "0", "0", "0", "", "", ""},
+		{"44.5", "49.5", "", "P2", "blinded", "5", "Stun Grenade", "O2", "P1", "0", "0", "0", "", "", ""},
+		{"49.5", "", "", "P2", "99", "", "", "", "", "0", "0", "0", "", "", ""},
+		{"60", "61", "", "P3", "concussion", "10", "", "", "", "0", "0", "0", "", "", ""},
 	}
 	if got := b.worldRows["player_effects.csv"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("player_effects.csv:\n got %q\nwant %q", got, want)

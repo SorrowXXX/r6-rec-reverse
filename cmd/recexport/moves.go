@@ -180,7 +180,13 @@ func (b *builder) moves() {
 		row := append([]string{num(r.t), endOf(r.hasEnd, r.end), clockAt(b.timers, r.t), r.player, name, d, r.source, r.object, r.by}, r.at.cells()...)
 		b.table("player_effects.csv", append(row, b.rooms.at(r.player, r.t)))
 	}
+	b.calls()
+	b.statuses()
+	b.actionExtras()
+	b.gadgetFX()
+	b.counters()
 	b.reinforcements()
+	b.gather()
 	c := b.info.Confidence
 	for table, levels := range map[string][][2]string{
 		"moves":          {{"", probable}},                                         // H-1226, H-1880, H-1905

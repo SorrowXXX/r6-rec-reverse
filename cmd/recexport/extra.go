@@ -55,6 +55,7 @@ type soundRow struct {
 	player   string
 	xyz      []string // "" if the game gave no position
 	material string   // surface, "" = not written with this sound
+	reach    float32  // audible range in m from the game, 0 = not given (H-1932)
 	family   string   // family of the weapon in hand, same
 }
 
@@ -400,7 +401,7 @@ func (b *builder) sounds() {
 			}
 			open[key{e.SoundObj, e.KeyA, e.Seq}] = len(b.soundRows)
 			row := soundRow{t: t, category: e.Category, player: who, xyz: where[e.SoundObj],
-				material: material[e.SoundObj], family: family[e.SoundObj]}
+				material: material[e.SoundObj], family: family[e.SoundObj], reach: e.MaxDistance}
 			if row.xyz == nil {
 				row.xyz = []string{"", "", ""}
 			}
@@ -475,6 +476,7 @@ next:
 				if s.id != "" && !slices.Contains(n.ids, s.id) {
 					n.ids = append(n.ids, s.id)
 				}
+				n.reach = max(n.reach, s.reach)
 				n.layers++
 				continue next
 			}
@@ -517,11 +519,11 @@ func (r *round) extraTables() map[string][][]string {
 		}
 		objs = append(objs, []string{num(o.t), o.end, o.label, r.objectType(o.typeID), o.kind, o.name, o.owner, width, o.follows, o.droppedBy, o.endCause, o.endedBy})
 	}
-	snd := [][]string{{"t", "t_end", "sound_ids", "category", "player", "x", "y", "z", "kind", "material", "weapon_family", "layers"}}
+	snd := [][]string{{"t", "t_end", "sound_ids", "category", "player", "x", "y", "z", "kind", "material", "weapon_family", "layers", "range_m"}}
 	for _, n := range noises(r.soundRows) {
 		s := n.soundRow
 		snd = append(snd, append(append([]string{num(s.t), s.end, strings.Join(n.ids, " "), strconv.FormatUint(uint64(s.category), 10), s.player}, s.xyz...),
-			s.kind, s.material, s.family, strconv.Itoa(n.layers)))
+			s.kind, s.material, s.family, strconv.Itoa(n.layers), positiveNum(s.reach)))
 	}
 	out := map[string][][]string{"health.csv": health, "timer.csv": timer, "spectating.csv": spect, "objects.csv": objs, "sounds.csv": snd}
 	for name, h := range worldHeaders {
@@ -543,4 +545,12 @@ func (r *round) objectType(uid uint64) string {
 		return ""
 	}
 	return contentID(uid)
+}
+
+// positiveNum writes a value of the game that is 0 when it is not given.
+func positiveNum(v float32) string {
+	if v <= 0 {
+		return ""
+	}
+	return num(float64(v))
 }

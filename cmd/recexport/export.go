@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -139,6 +140,7 @@ type round struct {
 	clutchRows   []clutchRow           // deduced, wounds.go
 	healRows     []healRow             // deduced, heals.go
 	worldRows    map[string][][]string // see world.go
+	reviveRows   [][]string            // revives tried: t, t_end, clock, player, downed, done, ...; abilities.go
 	personal     *identity             // nil without -with-identity
 	cosmeticIDs  map[uint64]bool       // skins, finishes and charms of the weapons: never written, see objectType
 	rawPositions int                   // position updates read, before the -hz sampling
@@ -220,8 +222,9 @@ type builder struct {
 	names     map[string]map[uint64]bool // name -> accounts that use it
 	noTime    int
 	ctrl      []format.ControllerElem
-	refs      map[uint64]bool // entity references of the round
-	weapons   []*weaponTrack  // weapons in hand, equipment.go
+	refs      map[uint64]bool        // entity references of the round
+	weapons   []*weaponTrack         // weapons in hand, equipment.go
+	actLog    map[string][]actSample // reload phase and pickup of PlayerActions, abilities.go
 
 	endPhaseTick int // start of the end phase, -1 if unknown
 
@@ -1081,6 +1084,16 @@ func writeRound(dir string, r *round, xlsx bool) error {
 	rows := [][]string{eventHeader}
 	for _, e := range r.events {
 		rows = append(rows, eventRow(e, eventClock(r.timers, e)))
+	}
+	if len(r.reviveRows) > 0 {
+		done := map[string]string{"true": "done", "false": "stopped"}
+		for _, v := range r.reviveRows { // after the events of the same time or earlier
+			i := 1
+			for i < len(rows) && fnum(rows[i][0]) <= fnum(v[0]) {
+				i++
+			}
+			rows = slices.Insert(rows, i, []string{v[0], v[2], "revive_try", v[3], v[4], done[v[5]], "", "", "", probable})
+		}
 	}
 	sheets = append(sheets, sheet{"events", rows})
 
