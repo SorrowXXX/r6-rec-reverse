@@ -18,7 +18,8 @@ docs/STATUS.md       coverage numbers and known issues
 docs/FORMAT.md       the format specification
 docs/CONTROLLED_REPLAYS.md   custom-game protocols that would settle the remaining fields
 data/HYPOTHESES.md   every hypothesis tested so far, with its evidence and status
-data/hashes.csv      named hashes (hash, name, value, context, status)
+data/hashes.csv      named hashes (hash, name, value, context, status);
+                     a hash can have two names: leave out the `wrong` one
 ```
 
 ## Usage

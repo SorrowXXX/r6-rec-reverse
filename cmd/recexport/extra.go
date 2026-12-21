@@ -352,12 +352,7 @@ func (b *builder) sounds() {
 		b.warn("no sound list in this file")
 		return
 	}
-	byPawn := map[uint64]string{}
-	for _, p := range b.players {
-		if p.pawn != 0 {
-			byPawn[p.pawn] = p.label
-		}
-	}
+	byPawn := b.byBody()
 	type key struct {
 		obj    uint64
 		a, seq uint16
@@ -395,9 +390,9 @@ func (b *builder) sounds() {
 			}
 		}
 		for _, e := range fr.Events {
-			who := byPawn[e.SoundObj]
+			who := bodyLabel(byPawn, e.SoundObj, t)
 			if who == "" {
-				who = byPawn[e.CarrierRef]
+				who = bodyLabel(byPawn, e.CarrierRef, t)
 			}
 			open[key{e.SoundObj, e.KeyA, e.Seq}] = len(b.soundRows)
 			row := soundRow{t: t, category: e.Category, player: who, xyz: where[e.SoundObj],

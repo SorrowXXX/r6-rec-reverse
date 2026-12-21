@@ -29,25 +29,12 @@ import (
 type swing struct {
 	label      string
 	start, end float64
-	shell      bool // Skopós's second body: the player's own position is not where she is
-	track      []bodyAt
 }
 
 // bodyAt is a position of the body that swings.
 type bodyAt struct {
 	t float64
 	p vec
-}
-
-// posAt is the position of the body nearest to t during the blow.
-func (s *swing) posAt(t float64) (vec, bool) {
-	best, ok := bodyAt{}, false
-	for _, a := range s.track {
-		if !ok || math.Abs(a.t-t) < math.Abs(best.t-t) {
-			best, ok = a, true
-		}
-	}
-	return best.p, ok
 }
 
 // Contact delays after the start of a blow, measured on the blows that left a
@@ -66,9 +53,8 @@ type meleeTrack struct {
 	swings []*swing
 }
 
-// recordMelee reads the melee word of an update of the body of label. pos is
-// the position of that body (the pawn, or Skopós's second body).
-func (b *builder) recordMelee(label string, t float64, blob []byte, pos vec, hasPos, shell bool) {
+// recordMelee reads the melee word of an update of the body label is in.
+func (b *builder) recordMelee(label string, t float64, blob []byte) {
 	st, ok := format.MeleeState(blob)
 	if !ok {
 		return
@@ -77,27 +63,20 @@ func (b *builder) recordMelee(label string, t float64, blob []byte, pos vec, has
 	if m.open == nil {
 		m.open = map[string]*swing{}
 	}
-	key := label
-	if shell {
-		key += "+"
-	}
-	s := m.open[key]
+	s := m.open[label]
 	if st == 0 {
 		if s != nil {
 			s.end = t
-			delete(m.open, key)
+			delete(m.open, label)
 		}
 		return
 	}
 	if s == nil {
-		s = &swing{label: label, start: t, shell: shell}
-		m.open[key] = s
+		s = &swing{label: label, start: t}
+		m.open[label] = s
 		m.swings = append(m.swings, s)
 	}
 	s.end = t
-	if hasPos && s.shell {
-		s.track = append(s.track, bodyAt{t, pos})
-	}
 }
 
 // meleeCandidate is a contact that can be the target of a blow.
@@ -148,12 +127,8 @@ func (b *builder) melee() {
 		return aimAt{}, false
 	}
 
-	// body is the position of the body that swings at t: the player's
-	// position, or Skopós's second body.
+	// body is the position of the player at t.
 	body := func(s *swing, t float64) (vec, bool) {
-		if s.shell {
-			return s.posAt(t)
-		}
 		a, ok := at(s.label, t)
 		return a.p, ok
 	}
@@ -277,11 +252,7 @@ func (b *builder) melee() {
 			}
 		}
 		row[4] = num(roundTo(tHit, 1000))
-		if s.shell {
-			if p, ok := s.posAt(tHit); ok {
-				copy(row[5:8], p.cells())
-			}
-		} else if a, ok := at(s.label, tHit); ok {
+		if a, ok := at(s.label, tHit); ok {
 			copy(row[5:8], a.p.cells())
 			if a.hasAim {
 				row[8], row[9] = num(a.yaw), num(a.pitch)

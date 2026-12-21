@@ -1,5 +1,24 @@
 # News
 
+- **22 December 2026: recexport v0.5.0.** `format_version` is 0.5.
+  - The `damage.csv` of all rounds has every loss of health with a known author, and no longer
+    only the bullets: explosions, fire, gas, gadgets, blows, and the shots found by the kill
+    feed. Two new columns, `cause` and `weapon`. The rows of a player against the other team now
+    add up to his `damage_dealt`. 38 to 66 % more rows. **A script that counts bullets must
+    keep the rows whose `cause` is `bullet`.**
+  - The weapon of a bullet is known for more than 99 % of the hits in `wounds.csv` and
+    `damage.csv`, up from 54 to 63 %.
+  - Skopós: her two bodies are followed. Her positions, aim and shots were missing or wrong
+    while she was in the second one.
+  - `bullets_fired`, `inventory.csv` and `ammo_spent` were too low, sometimes 0, for Skopós and
+    for a player who came back after a disconnection.
+  - New column `same_as` in `rounds.csv`: a round recorded by two players of the same game is
+    marked, so that totals do not count it twice.
+  - Checked on the game update of 15 December 2026 (Y11S4.1): 64 rounds, nothing to change in
+    the reading. Observation Blocker is named for Thorn.
+  - `player_effects.csv` has the same order of rows at each run.
+  - `data/hashes.csv` can have two names for one hash: the one to leave out has the status
+    `wrong` (38 hashes).
 - **15 December 2026: recexport v0.4.0.** `format_version` is 0.4.
   - Smaller folders, about 30 % less space per round than v0.3.0, and easier to read. **This
     changes files that scripts may read**:

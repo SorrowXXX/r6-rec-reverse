@@ -343,3 +343,6 @@ uid,slot,name,level,operators,from_season,to_season
 238373641966,secondary_gadget,Breach Charge,deduced,STRIKER,,
 266047371706,secondary_gadget,Impact Grenade,deduced,SENTRY,,
 402481160988,secondary_gadget,Bulletproof Camera,deduced,SENTRY,,
+466604624643,secondary_gadget,Observation Blocker,deduced,THORN,,
+238373640778,primary_weapon,FO-12,deduced,ELA,,
+238373639967,secondary_weapon,Keratos .357,deduced,WAMAI,,

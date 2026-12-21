@@ -250,6 +250,7 @@ type weaponTrack struct {
 	ref       uint64 // entity reference, never written
 	uid       uint64
 	holder    *player
+	body      uint64 // the body of the holder that has the weapon: Skopós has two
 	from      float64
 	att       format.WeaponAttachments
 	hasAtt    bool
@@ -283,27 +284,28 @@ func stateName(c uint32) string {
 
 // holderOf finds the player who holds a weapon: its update carries the pawn
 // reference of the player followed by its own reference (H-1632).
-func holderOf(pay []byte, ref uint64, byPawn map[uint64]*player) *player {
+func holderOf(pay []byte, ref uint64, byPawn map[uint64]*player) (*player, uint64) {
 	var self [8]byte
 	binary.LittleEndian.PutUint64(self[:], ref)
 	for k := 8; k+8 <= len(pay); {
 		i := bytes.Index(pay[k:], self[:])
 		if i < 0 {
-			return nil
+			return nil, 0
 		}
 		k += i
-		if p := byPawn[binary.LittleEndian.Uint64(pay[k-8:])]; p != nil {
-			return p
+		body := binary.LittleEndian.Uint64(pay[k-8:])
+		if p := byPawn[body]; p != nil {
+			return p, body
 		}
 		k++
 	}
-	return nil
+	return nil, 0
 }
 
 // weaponUpdate reads one update of a weapon in hand.
 func (b *builder) weaponUpdate(w *weaponTrack, t float64, pay []byte, chain []uint32, byPawn map[uint64]*player, mode map[*player][2]uint32) {
 	if w.holder == nil {
-		w.holder = holderOf(pay, w.ref, byPawn)
+		w.holder, w.body = holderOf(pay, w.ref, byPawn)
 	}
 	u, ok := format.DecodeWeaponUpdate(pay, chain)
 	if !ok {
@@ -344,7 +346,7 @@ var fireModes = map[uint32]string{0: "automatic", 3: "single"}
 
 // weaponTables writes weapons.csv and weapon_states.csv from the weapons in hand.
 func (b *builder) weaponTables() {
-	spent := b.round.ammoSpentBySlot()
+	falls := b.round.ammoFalls()
 	for _, w := range b.weapons {
 		if w.holder == nil && w.rounds == 0 {
 			continue
@@ -367,7 +369,13 @@ func (b *builder) weaponTables() {
 		}
 		row := []string{w.label, label, slot, id, name, strconv.Itoa(w.rounds), "", "", "", "", ""}
 		if slot == "primary_weapon" || slot == "secondary_weapon" {
-			row[6] = strconv.Itoa(spent[[2]string{label, slot}])
+			spent := 0
+			for _, f := range falls {
+				if f.player == label && f.slot == slot && (w.holder.shell == 0 || w.holder.inBody(w.body, f.t)) {
+					spent += f.n
+				}
+			}
+			row[6] = strconv.Itoa(spent)
 		}
 		if iv, n := float32(0), 0; len(w.intervals) > 0 {
 			for k, c := range w.intervals {

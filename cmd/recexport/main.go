@@ -137,7 +137,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		skipped += res.skipped
 		tot.merge(res.tot)
+		n := len(sum.rounds)
 		sum.merge(res.sum)
+		for _, r := range sum.rounds[n:] {
+			if first := r[len(r)-1]; first != "" {
+				fmt.Fprintf(stderr, "warning %s: same round as %s, recorded twice: see the column same_as of rounds.csv\n", r[2], first)
+			}
+		}
 	}
 	if name, err := w.wait(); err != nil {
 		fmt.Fprintf(stderr, "recexport: cannot write the result of %s: %v\n", name, err)

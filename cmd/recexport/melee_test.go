@@ -21,16 +21,16 @@ func TestMelee(t *testing.T) {
 	// P1 swings the hammer once. P2 punches with no position.
 	swing := func(label string, from, to float64) {
 		for t := from; t < to; t += 0.036 {
-			b.recordMelee(label, t, meleeBlob(5), vec{0, 0, 0}, true, false)
+			b.recordMelee(label, t, meleeBlob(5))
 		}
-		b.recordMelee(label, to, meleeBlob(0), vec{}, true, false)
+		b.recordMelee(label, to, meleeBlob(0))
 	}
 	swing("P3", 10, 10.84)
 	swing("P3", 20, 20.84)
 	swing("P3", 30, 30.84)
 	swing("P1", 40, 41.5)
-	b.recordMelee("P2", 50, meleeBlob(7), vec{}, false, false)
-	b.recordMelee("P2", 50.8, meleeBlob(0), vec{}, false, false)
+	b.recordMelee("P2", 50, meleeBlob(7))
+	b.recordMelee("P2", 50.8, meleeBlob(0))
 	aim := func(t float64) posRow { return posRow{t: t, label: "P3", hasAim: true, yaw: 90, pitch: -10} }
 	b.positions = []posRow{aim(9.9), {t: 19, label: "P4", x: 1}, aim(19.9), aim(29.9), {t: 39, label: "P1"}}
 	b.events = []event{{t: 20.23, kind: "kill", player: "P3", target: "P4", weapon: "Melee", weaponID: "3099101909"}}

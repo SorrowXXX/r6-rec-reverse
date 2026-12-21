@@ -3,6 +3,7 @@ package format
 import (
 	"bytes"
 	"encoding/binary"
+	"math"
 	"sort"
 )
 
@@ -29,6 +30,7 @@ type Stock struct {
 	Count   int    // rounds in the weapon, or gadgets left; -1 unknown
 	Reserve int    // rounds outside the weapon; -1 unknown or not a weapon
 	Max     int    // magazine size or maximum number of gadgets; -1 unknown
+	New     bool   // first value of another HUD object: not a change of the count before it (H-1935)
 }
 
 // Reload is one reload of a weapon.
@@ -47,15 +49,22 @@ type Inventory struct {
 	Equipped []Equipped
 }
 
-// Inventories returns the inventory of each PlayerViewModel object. The last link
-// of the file is used: the earlier ones belong to the previous round.
+// span is the time during which the HUD links a player to an object: [from, to).
+type span struct {
+	obj      uint64
+	from, to int
+}
+
+// Inventories returns the inventory of each PlayerViewModel object. The game can
+// make a new object for a weapon during the round (Skopós changes body, a player
+// picks his weapon up again): each object counts while it is linked (H-1935).
 func Inventories(ops []Op) map[uint64]Inventory {
 	type key struct {
 		obj  uint64
 		hash uint32
 	}
 	type val struct{ tick, v int }
-	refs := map[key]uint64{}
+	links := map[key][]span{}
 	sets := map[key][]val{}
 	var players []uint64
 	for i := range ops {
@@ -63,10 +72,16 @@ func Inventories(ops []Op) map[uint64]Inventory {
 		k := key{op.Obj, op.Hash}
 		if op.IsRef() {
 			if op.Ref2 != 0 {
-				if op.Hash == PropPlayerLoadoutVM && refs[k] == 0 {
+				l := links[k]
+				if op.Hash == PropPlayerLoadoutVM && len(l) == 0 {
 					players = append(players, op.Obj)
 				}
-				refs[k] = op.Ref2
+				if n := len(l); n == 0 || l[n-1].obj != op.Ref2 {
+					if n > 0 {
+						l[n-1].to = op.Tick
+					}
+					links[k] = append(l, span{op.Ref2, op.Tick, math.MaxInt})
+				}
 			}
 			continue
 		}
@@ -84,6 +99,39 @@ func Inventories(ops []Op) map[uint64]Inventory {
 		if s := sets[k]; len(s) == 0 || s[len(s)-1].v != v {
 			sets[k] = append(s, val{op.Tick, v})
 		}
+	}
+	// follow gives the objects at the end of a chain of links, in order of time.
+	follow := func(in []span, hash uint32) (out []span) {
+		for _, a := range in {
+			for _, x := range links[key{a.obj, hash}] {
+				x.from, x.to = max(x.from, a.from), min(x.to, a.to)
+				if x.from >= x.to {
+					continue
+				}
+				if n := len(out); n > 0 && out[n-1].obj == x.obj && out[n-1].to == x.from {
+					out[n-1].to = x.to
+				} else {
+					out = append(out, x)
+				}
+			}
+		}
+		return out
+	}
+	// during gives the values of a property while its object is linked. What the
+	// object already had is its value at the start of the link. The first object
+	// keeps the times of the file: it is often filled before it is linked.
+	during := func(x span, hash uint32, first bool) (out []val) {
+		for _, v := range sets[key{x.obj, hash}] {
+			if v.tick >= x.to {
+				break
+			}
+			if v.tick <= x.from && !first {
+				out = []val{{x.from, v.v}}
+				continue
+			}
+			out = append(out, v)
+		}
+		return out
 	}
 	// merge gives one Stock per tick where the count, the reserve or the maximum changes.
 	merge := func(slot string, count, reserve, most []val) (out []Stock) {
@@ -109,39 +157,62 @@ func Inventories(ops []Op) map[uint64]Inventory {
 	}
 	res := map[uint64]Inventory{}
 	for _, p := range players {
-		lo := refs[key{p, PropPlayerLoadoutVM}]
 		var inv Inventory
-		for _, s := range sets[key{lo, PropEquippedSlot}] {
-			inv.Equipped = append(inv.Equipped, Equipped{s.tick, s.v})
+		lo := follow([]span{{p, -1, math.MaxInt}}, PropPlayerLoadoutVM)
+		for _, l := range lo {
+			for _, s := range during(l, PropEquippedSlot, len(inv.Equipped) == 0) {
+				if n := len(inv.Equipped); n == 0 || inv.Equipped[n-1].Slot != s.v {
+					inv.Equipped = append(inv.Equipped, Equipped{s.tick, s.v})
+				}
+			}
+		}
+		// stocks adds the counts of a slot, object after object.
+		stocks := func(slot string, objs []span, count, reserve, most uint32) {
+			first := true
+			for _, x := range objs {
+				var left []val
+				if reserve != 0 {
+					left = during(x, reserve, first)
+				}
+				st := merge(slot, during(x, count, first), left, during(x, most, first))
+				if len(st) == 0 {
+					continue
+				}
+				if !first {
+					last := inv.Stocks[len(inv.Stocks)-1]
+					if last.Count == st[0].Count && last.Reserve == st[0].Reserve && last.Max == st[0].Max {
+						st = st[1:] // the new object only repeats the old one
+					} else {
+						st[0].New = true
+					}
+				}
+				inv.Stocks = append(inv.Stocks, st...)
+				first = false
+			}
 		}
 		for _, w := range []struct {
 			slot string
 			hash uint32
 		}{{"primary_weapon", PropPrimaryWeaponVM}, {"secondary_weapon", PropSecondaryWeaponVM}} {
-			vm := refs[key{lo, w.hash}]
-			am := refs[key{vm, PropWeaponAmmoVM}]
-			if vm == 0 || am == 0 {
-				continue
-			}
-			inv.Stocks = append(inv.Stocks, merge(w.slot, sets[key{am, PropAmmoInWeapon}], sets[key{am, PropAmmoLeft}], sets[key{am, PropMagazineSize}])...)
-			start := -1
-			for _, r := range sets[key{vm, PropIsReloading}] {
-				if r.v != 0 {
-					start = r.tick
-				} else if start >= 0 {
-					inv.Reloads = append(inv.Reloads, Reload{w.slot, start, r.tick})
-					start = -1
+			vms := follow(lo, w.hash)
+			stocks(w.slot, follow(vms, PropWeaponAmmoVM), PropAmmoInWeapon, PropAmmoLeft, PropMagazineSize)
+			for i, vm := range vms {
+				start := -1
+				for _, r := range during(vm, PropIsReloading, i == 0) {
+					if r.v != 0 {
+						start = r.tick
+					} else if start >= 0 {
+						inv.Reloads = append(inv.Reloads, Reload{w.slot, start, r.tick})
+						start = -1
+					}
 				}
 			}
 		}
-		for _, g := range []struct {
-			slot string
-			hash uint32
-		}{{"primary_gadget", PropPrimaryGadgetVM}, {"secondary_gadget", PropSecondaryGadgetVM}} {
-			if vm := refs[key{lo, g.hash}]; vm != 0 {
-				inv.Stocks = append(inv.Stocks, merge(g.slot, sets[key{vm, PropGadgetAmmo}], nil, sets[key{vm, PropGadgetMaxAmmo}])...)
-			}
-		}
+		// A gadget only gets another object when the player changes operator in the
+		// preparation phase: the last one is his.
+		last := func(l []span) []span { return l[max(0, len(l)-1):] }
+		stocks("primary_gadget", last(follow(lo, PropPrimaryGadgetVM)), PropGadgetAmmo, 0, PropGadgetMaxAmmo)
+		stocks("secondary_gadget", last(follow(lo, PropSecondaryGadgetVM)), PropGadgetAmmo, 0, PropGadgetMaxAmmo)
 		res[p] = inv
 	}
 	return res

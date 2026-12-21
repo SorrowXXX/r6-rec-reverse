@@ -140,6 +140,8 @@ type round struct {
 	clutchRows   []clutchRow           // deduced, wounds.go
 	healRows     []healRow             // deduced, heals.go
 	worldRows    map[string][][]string // see world.go
+	recording    string                // match id and round of the file, never written, see summary
+	newAmmo      map[[3]string]bool    // t, player, slot of the rows of inventory.csv where another HUD object starts (H-1935)
 	reviveRows   [][]string            // revives tried: t, t_end, clock, player, downed, done, ...; abilities.go
 	personal     *identity             // nil without -with-identity
 	cosmeticIDs  map[uint64]bool       // skins, finishes and charms of the weapons: never written, see objectType
@@ -206,8 +208,10 @@ type player struct {
 	playerRow
 	account  uint64
 	pawn     uint64
-	name     string // identity.json only
-	profile  string // identity.json only
+	shell    uint64     // second body of Skopós, 0 for the others
+	bodies   []bodySpan // which of the two he is in, see bodies.go
+	name     string     // identity.json only
+	profile  string     // identity.json only
 	inHeader bool
 }
 
@@ -272,6 +276,9 @@ func buildRound(r *rec.Replay, lb *labeler, turn *labelTurn, hz float64, withIde
 		names:     map[string]map[uint64]bool{},
 	}
 	b.info.Phases, b.info.Bans, b.info.Warnings, b.info.Settings = []phase{}, []ban{}, []string{}, []uint64{}
+	if id := r.Header.Get("id"); id != "" {
+		b.recording = id + " " + r.Header.Get("roundnumber")
+	}
 	b.info.Confidence = map[string]string{
 		"t":             probable, // exact time, H-400
 		"events.weapon": probable, // contributed table
@@ -288,6 +295,7 @@ func buildRound(r *rec.Replay, lb *labeler, turn *labelTurn, hz float64, withIde
 	turn.wait()
 	b.participants(lb)
 	turn.end()
+	b.findBodies()
 	b.objects()
 	b.absentPlayers()
 	b.timeline()
@@ -1010,6 +1018,9 @@ func (b *builder) samples(hz float64) {
 		}
 		pawns[p.pawn] = true
 		states[p.pawn] = &state{row: posRow{order: i, label: p.label}}
+		if p.shell != 0 { // the same rows go on in the other body
+			pawns[p.shell], states[p.shell] = true, states[p.pawn]
+		}
 	}
 	if len(shared) > 0 {
 		b.warn("%d characters are used by several players: positions left out for them", len(shared))
@@ -1018,10 +1029,14 @@ func (b *builder) samples(hz float64) {
 			delete(states, pawn)
 		}
 	}
+	bodies := b.byBody()
 	for _, s := range format.PlayerSamples(b.r.Data, b.f, pawns) {
 		st := states[s.Pawn]
 		t, ok := b.seconds(s.Tick)
 		if !ok {
+			continue
+		}
+		if p := bodies[s.Pawn]; p.shell != 0 && !p.inBody(s.Pawn, t) {
 			continue
 		}
 		bin := int(t * hz)
@@ -1042,6 +1057,7 @@ func (b *builder) samples(hz float64) {
 	}
 	for _, st := range states {
 		if st.pending {
+			st.pending = false // two bodies share one state
 			b.positions = append(b.positions, st.row)
 		}
 	}

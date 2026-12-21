@@ -196,9 +196,12 @@ func (b *builder) losses() {
 		d, linked := shot[key{h.t, h.label}]
 		if linked {
 			l.by, l.cause, l.weapon, l.at = d.player, "bullet", objName[d.weapon], d.at
-			if d.gadget != "" {
-				l.weapon = d.gadget
+			if d.weaponName != "" {
+				l.weapon = d.weaponName
 			}
+		}
+		if l.cause == "bullet" && l.weapon == "" {
+			l.weapon = b.weaponFired(l.by, l.t)
 		}
 		// A kill sets the health to 0, then the state to dead 0.03 to 0.05 s later.
 		k := b.killOf(h.label, h.t)
@@ -215,6 +218,18 @@ func (b *builder) losses() {
 	if len(b.lossRows) > 0 {
 		b.info.Confidence["players.damage"] = deduced
 	}
+}
+
+// weaponFired is the weapon of the last shot of a player before a loss of health
+// at t, within the time health.csv allows between the two (causes in deduced.go).
+func (b *builder) weaponFired(by string, t float64) string {
+	name, last := "", t-0.3
+	for _, r := range b.worldRows["shots.csv"] {
+		if s := fnum(r[0]); r[1] == by && len(r) > shotSlot && s >= last && s <= t+0.05 {
+			name, last = r[shotWeapon], s
+		}
+	}
+	return name
 }
 
 // wounds adds a row for each loss of health: where the hit landed, who caused it
