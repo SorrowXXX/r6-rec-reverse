@@ -162,6 +162,36 @@ func TestLossesAndTotals(t *testing.T) {
 	}
 }
 
+// damage.csv of all rounds has each loss with an author, its cause and its weapon,
+// without the wear of a boost (H-1936).
+func TestSummaryDamage(t *testing.T) {
+	b := combatBuilder()
+	shot := func(t, by, weapon string) []string {
+		r := make([]string, shotSlot+1)
+		r[0], r[1], r[shotWeapon], r[shotSlot] = t, by, weapon, "primary_weapon"
+		return r
+	}
+	b.worldRows["shots.csv"] = [][]string{shot("11.7", "P1", "P12"), shot("11.9", "P1", "R4-C"), shot("12.2", "P1", "P12"), shot("12", "P2", "MP5")}
+	b.healths = []healthRow{
+		{t: 1, label: "P3", health: 120, max: 100, state: "overheal"},
+		{t: 2, label: "P3", health: 100, max: 100, state: "overheal", cause: "overheal", by: "P3"},
+		{t: 10, label: "P3", health: 90, max: 100, state: "alive", cause: "gas", by: "P2"},
+		{t: 12, label: "P3", health: 70, max: 100, state: "alive", cause: "bullet", by: "P1"},
+		{t: 14, label: "P3", health: 60, max: 100, state: "alive"}, // unknown
+	}
+	b.losses()
+	b.wounds()
+	s := newSummary()
+	s.add(1, 1, "f", b.round)
+	got := []string{}
+	for _, r := range s.damage[1:] {
+		got = append(got, strings.Join([]string{r[2], r[4], r[5], r[6], r[7], r[11], r[12]}, " "))
+	}
+	if want := []string{"10 P2 P3 10 90 gas ", "12 P1 P3 20 70 bullet R4-C"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("damage = %q, want %q", got, want)
+	}
+}
+
 func TestDownEnds(t *testing.T) {
 	b := combatBuilder()
 	b.events = []event{

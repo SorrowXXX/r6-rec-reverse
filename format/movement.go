@@ -29,16 +29,106 @@ var playerListItemSize = map[int]int{0x00: 36, 0x04: 36, 0x03: 18, 0x07: 18, 0x0
 // position was seen: points near (0,0) are real.
 func PlayerSamples(b []byte, f *File, pawns map[uint64]bool) []PlayerSample {
 	var out []PlayerSample
+	chains := map[uint64][]uint32{} // components of the pawns that are not the usual ones
 	WalkEntities(b, f, func(r EntityRecord) {
-		if r.Kind != 0x60 || !pawns[r.Ref] {
+		if !pawns[r.Ref] {
 			return
 		}
-		if s, ok := playerUpdate(r.Payload, 4, len(r.Payload)); ok {
+		if r.Kind == 0x61 || r.Kind == 0x62 {
+			delete(chains, r.Ref)
+			if h, ok := DecodeSpawnHeader(r.Payload, 0); ok && len(h.Components) > 0 && h.Components[0] == CompObservable {
+				chains[r.Ref] = h.Components
+			}
+			return
+		}
+		if r.Kind != 0x60 {
+			return
+		}
+		if s, ok := playerUpdateOf(r.Payload, chains[r.Ref]); ok {
 			s.Tick, s.Pawn = r.Tick, r.Ref
 			out = append(out, s)
 		}
 	})
 	return out
+}
+
+// playerUpdateOf reads the update of a pawn made of the components of chain. The
+// bodies of Skopós have a camera (0x725A7F58) before the usual five components,
+// which moves the bit of each of them down by one (H-500, H-1938).
+func playerUpdateOf(b []byte, chain []uint32) (s PlayerSample, ok bool) {
+	if chain == nil {
+		return playerUpdate(b, 4, len(b))
+	}
+	c := &cursor{b: b, p: 4, e: len(b)}
+	m := c.u8()
+	if c.bad || len(chain) > 7 || m&(1<<uint(7-len(chain))-1) != 0 {
+		return s, false
+	}
+	if m&0x80 != 0 {
+		t := readTransform(c)
+		if c.bad {
+			return s, false
+		}
+		s.Pos, s.HasPos = t.Pos, t.HasPos
+	}
+	for i, h := range chain {
+		if m&(1<<uint(6-i)) == 0 {
+			continue
+		}
+		switch h {
+		case CompObservable:
+			skipCamera(c)
+		case 0xF7D56BD9:
+			c.bytes(12)
+		case 0x24A9CE56:
+			skipPlayerLists(c)
+		case 0xB2133B51:
+			skipPlayerPacket(c)
+		case 0xDDA8C5A6:
+			if mask := c.u32(); !c.bad && mask&2 != 0 && c.need(16) {
+				if q, unit := readUnitQuat(b, c.p); unit {
+					s.Yaw, s.Pitch = quatAngles(q)
+					s.HasAim = true
+				}
+			}
+			return s, s.HasPos || s.HasAim
+		default:
+			return s, s.HasPos
+		}
+		if c.bad {
+			break
+		}
+	}
+	return s, s.HasPos
+}
+
+// skipCamera skips the camera component 0x725A7F58 (H-230): its own reference, an
+// optional quaternion, the field of view and a tail of one of two sizes.
+func skipCamera(c *cursor) {
+	c.bytes(8)
+	switch f := c.u8(); {
+	case c.bad || f > 1:
+		c.bad = true
+		return
+	case f == 1:
+		c.bytes(16)
+	}
+	v := c.bytes(6) // f32 field of view in degrees, u16
+	if v == nil {
+		return
+	}
+	if fov := math.Float32frombits(binary.LittleEndian.Uint32(v)); !(fov >= 10 && fov <= 150) {
+		c.bad = true
+		return
+	}
+	switch c.u8() {
+	case 0:
+		c.bytes(8)
+	case 1:
+		c.bytes(104)
+	default:
+		c.bad = true
+	}
 }
 
 // playerUpdate reads an update body [M u8] + groups 0x80, 0x40, 0x20, 0x10, 0x08.

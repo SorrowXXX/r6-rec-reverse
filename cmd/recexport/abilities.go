@@ -1,7 +1,9 @@
 package main
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -620,6 +622,17 @@ var statusGadgets = map[uint32]string{
 // says the same thing, when both are there (H-1933).
 var sameEffect = map[string]string{"logic bomb": "call", "burning": "fire"}
 
+// sortRows sorts rows by time (first cell), then by their other cells, so that
+// two exports of the same file are the same.
+func sortRows(rows [][]string) {
+	slices.SortStableFunc(rows, func(a, b []string) int {
+		if c := cmp.Compare(fnum(a[0]), fnum(b[0])); c != 0 {
+			return c
+		}
+		return slices.Compare(a[1:], b[1:])
+	})
+}
+
 // gather puts the tables read for the abilities into the tables that already
 // say the same kind of thing, so that a round folder does not get one more file
 // for each (H-1933):
@@ -649,6 +662,9 @@ func (b *builder) gather() {
 			}
 		}
 	}
+	// These two are read object by object, in no fixed order.
+	sortRows(b.worldRows["status.csv"])
+	sortRows(b.worldRows["tool_states.csv"])
 	// The HUD's list: t, t_end, clock, player, status, code, state, count, operator, by, x, y, z, room.
 	for _, r := range b.worldRows["status.csv"] {
 		if other := sameEffect[r[4]]; other != "" {
@@ -688,7 +704,7 @@ func (b *builder) gather() {
 		row := []string{r[0], r[1], clockAt(b.timers, t), r[4], r[3] + " " + r[5], "", source, r[2], by}
 		pe = append(pe, append(append(row, at...), b.rooms.at(r[4], t), "", ""))
 	}
-	sort.SliceStable(pe, func(i, j int) bool { return fnum(pe[i][0]) < fnum(pe[j][0]) })
+	sortRows(pe)
 	b.worldRows["player_effects.csv"] = pe
 
 	// Marks of Solis: t, t_end, player, object, kind, x, y, z.

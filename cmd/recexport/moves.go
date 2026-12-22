@@ -57,6 +57,20 @@ type moveTrack struct {
 	effects []*effectRow
 }
 
+// changeBody forgets where the player was and what his body did: he goes on in his
+// other body, somewhere else (H-1937). This is no fall and no vault.
+func (b *builder) changeBody(label string, t float64) {
+	m := &b.moveTrack
+	delete(m.path, label)
+	delete(m.fall, label)
+	delete(m.vault, label)
+	if e := m.effect[label]; e != nil && !e.hasEnd {
+		e.end, e.hasEnd = t, true
+	}
+	delete(m.effect, label)
+	delete(b.meleeTrack.open, label)
+}
+
 // recordMoves reads an update of the body of label, at pos. out is the time the
 // player died or left, +Inf if he did not.
 func (b *builder) recordMoves(label string, t float64, blob []byte, pos vec, out float64) {

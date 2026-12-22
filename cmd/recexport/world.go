@@ -177,12 +177,8 @@ func isPanelRemoved(p []byte) bool {
 }
 
 func (b *builder) world(hz float64) {
-	byPawn := map[uint64]*player{}
-	for _, p := range b.players {
-		if p.pawn != 0 {
-			byPawn[p.pawn] = p
-		}
-	}
+	byPawn := b.byBody()
+	current := map[string]uint64{} // the body of each player at his last update
 	b.bodyFrames = map[string][]bodyFrame{}
 	deadAt := b.outAt()
 	add := func(name string, row ...string) { b.table(name, row) }
@@ -226,9 +222,6 @@ func (b *builder) world(hz float64) {
 	actions := map[string]string{}
 	mode := map[*player][2]uint32{} // weapon class and fire mode of the player block
 	created := 0
-	// The character of each player's pawn: Skopós's second body has the same
-	// character and the player class, and is no pawn.
-	characters := map[uint64][]string{}
 
 	flush := func(e *entity) {
 		if e.pending {
@@ -301,9 +294,12 @@ func (b *builder) world(hz float64) {
 				e.mapCam = &mapCamera{states: [][2]any{{t, inWorld}}}
 			}
 			if p := byPawn[r.Ref]; p != nil {
-				playerPos[p.label] = e.pos
-				characters[e.uid] = append(characters[e.uid], p.label)
-				return
+				if p.inBody(r.Ref, t) {
+					playerPos[p.label] = e.pos
+				}
+				if r.Ref == p.pawn { // Skopós's second body is an object of objects.csv
+					return
+				}
 			}
 			if a, ok := format.DecodeWeaponAttachments(r.Payload); ok {
 				for _, c := range []uint64{a.WeaponSkinUID, a.AttachmentFinishUID, a.CharmUID} {
@@ -348,6 +344,13 @@ func (b *builder) world(hz float64) {
 		}
 		x, okX := format.DecodeEntityTransform(r.Payload)
 		if p := byPawn[r.Ref]; p != nil {
+			if !p.inBody(r.Ref, t) {
+				return
+			}
+			if c, ok := current[p.label]; ok && c != r.Ref {
+				b.changeBody(p.label, t)
+			}
+			current[p.label] = r.Ref
 			if okX && x.HasPos {
 				playerPos[p.label] = toVec(x.Pos)
 			}
@@ -376,7 +379,7 @@ func (b *builder) world(hz float64) {
 			if hasBlob {
 				b.recordHit(p.label, t, blob)
 				pp, has := playerPos[p.label]
-				b.recordMelee(p.label, t, blob, pp, has, false)
+				b.recordMelee(p.label, t, blob)
 				if has {
 					out, gone := deadAt[p.label]
 					if !gone {
@@ -399,17 +402,6 @@ func (b *builder) world(hz float64) {
 				}
 			}
 			return
-		}
-		if e.class == format.ClassPlayerHash {
-			if c := characters[e.uid]; len(c) == 1 {
-				if blob, _, ok := format.DetectAnimBlob(r.Payload); ok {
-					pos, has := e.pos, e.hasPos
-					if okX && x.HasPos {
-						pos, has = toVec(x.Pos), true
-					}
-					b.recordMelee(c[0], t, blob, pos, has, true)
-				}
-			}
 		}
 		if okX {
 			if x.Attach {
@@ -869,12 +861,7 @@ func surfaceOf(n vec) string {
 }
 
 func (b *builder) pingsAndImpacts() {
-	byPawn := map[uint64]string{}
-	for _, p := range b.players {
-		if p.pawn != 0 {
-			byPawn[p.pawn] = p.label
-		}
-	}
+	byPawn := b.byBody()
 	bad := 0
 	if s := b.f.Section(format.MarkerChannel); s != nil {
 		type key struct {
@@ -902,7 +889,7 @@ func (b *builder) pingsAndImpacts() {
 					seen[k] = true
 					target := ""
 					if p.Flag != 0 {
-						target = byPawn[p.TargetRef]
+						target = bodyLabel(byPawn, p.TargetRef, t)
 						if target != "" {
 							marked[p.TargetRef] = append(marked[p.TargetRef], len(b.worldRows["pings.csv"]))
 						}
@@ -947,7 +934,7 @@ func (b *builder) pingsAndImpacts() {
 			}
 			for _, x := range d.Decals {
 				n := toVec(x.Normal)
-				row := append(append([]string{num(t)}, toVec(x.Pos).cells()...), byPawn[x.SurfaceUID], strconv.FormatUint(uint64(x.DecalType), 10), decalKinds[x.DecalType])
+				row := append(append([]string{num(t)}, toVec(x.Pos).cells()...), bodyLabel(byPawn, x.SurfaceUID, t), strconv.FormatUint(uint64(x.DecalType), 10), decalKinds[x.DecalType])
 				b.table("impacts.csv", append(append(row, num(roundTo(n[0], 1000)), num(roundTo(n[1], 1000)), num(roundTo(n[2], 1000))), surfaceOf(n)))
 			}
 		}
@@ -995,6 +982,12 @@ func (b *builder) inventory() {
 				p.noteStart(slot, s)
 			}
 			if t, ok := b.seconds(s.Tick); ok {
+				if s.New {
+					if b.newAmmo == nil {
+						b.newAmmo = map[[3]string]bool{}
+					}
+					b.newAmmo[[3]string{num(t), l, slot}] = true
+				}
 				b.table("inventory.csv", []string{num(t), l, slot, count(s.Count), count(s.Reserve), count(s.Max)})
 			}
 		}

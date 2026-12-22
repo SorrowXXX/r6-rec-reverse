@@ -63,6 +63,10 @@ The numbers: [docs/STATUS.md](docs/STATUS.md).
 
 ## News
 
+- **22 December 2026, v0.5.0**: `damage.csv` now has all the damage, not only the bullets, with
+  its cause and its weapon (scripts may have to change); Skopós is followed in both her
+  bodies; bullets no longer missing for some players; rounds recorded twice are marked;
+  checked on the game update of 15 December. [What changed](docs/NEWS.md).
 - **15 December 2026, v0.4.0**: a faster export and smaller folders, with one table for the
   kills (scripts may have to change); every bullet in `shots.csv`, and 12 to 18 %
   more hits in `damage.csv`; who is blinded, concussed or burned, and by whom; reinforcements,

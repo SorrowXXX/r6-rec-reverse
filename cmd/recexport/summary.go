@@ -16,10 +16,26 @@ const summaryBook = "all-rounds.xlsx"
 
 type summary struct {
 	rounds, players, kills, damage, trades [][]string
+
+	// recording has, for each row of rounds, what tells a recording of the same
+	// round by another player: match id of the file and round. Never written.
+	recording []string
+	first     map[string]string // recording -> folder of the first one
 }
 
 // merge adds the rows of o, a summary without headers, after those of s.
 func (s *summary) merge(o *summary) {
+	for i, key := range o.recording {
+		row := o.rounds[i]
+		if s.first == nil {
+			s.first = map[string]string{}
+		}
+		if f, seen := s.first[key]; key != "" && seen {
+			row[len(row)-1] = f
+		} else {
+			s.first[key] = row[2]
+		}
+	}
 	s.rounds = append(s.rounds, o.rounds...)
 	s.players = append(s.players, o.players...)
 	s.kills = append(s.kills, o.kills...)
@@ -31,13 +47,13 @@ func newSummary() *summary {
 	return &summary{
 		rounds: [][]string{{"match", "round", "folder", "season", "map", "mode", "match_type", "site",
 			"attack_team", "winner_team", "winner_side", "win_condition", "score_team0", "score_team1",
-			"action_seconds", "kills", "planted", "plant_t", "plant_clock", "plant_x", "plant_y", "plant_z"}},
+			"action_seconds", "kills", "planted", "plant_t", "plant_clock", "plant_x", "plant_y", "plant_z", "same_as"}},
 		players: [][]string{{"match", "round", "player", "team", "side", "operator", "spawn",
 			"kills", "headshots", "deaths", "downs", "bullets_fired", "hits", "damage_dealt", "damage_taken", "trades", "traded",
 			"round_score", "round_kills", "round_deaths", "round_assists", "primary_weapon", "secondary_weapon",
 			"reinforcements", "blinded", "concussed", "enemies_blinded", "enemies_concussed"}},
 		kills:  [][]string{append([]string{"match", "round"}, killHeader...)},
-		damage: [][]string{{"match", "round", "t", "clock", "player", "target", "damage", "health", "x", "y", "z"}},
+		damage: [][]string{{"match", "round", "t", "clock", "player", "target", "damage", "health", "x", "y", "z", "cause", "weapon"}},
 		trades: [][]string{{"match", "round", "t", "clock", "player", "target", "traded", "delay"}},
 	}
 }
@@ -98,9 +114,13 @@ func (s *summary) add(m, n int, folder string, r *round) {
 			planted = planted || e.target == "planted"
 		}
 	}
-	for _, d := range r.damageRows {
-		s.damage = append(s.damage, append([]string{match, rnd, num(d.t), clockAt(r.timers, d.t), d.player, d.target,
-			strconv.Itoa(d.damage), strconv.Itoa(d.health)}, d.at.place()...))
+	for _, w := range r.woundRows { // every loss of health with an author, H-1936
+		if w.by == "" || w.cause == "overheal" {
+			continue
+		}
+		row := append([]string{match, rnd, num(w.t), clockAt(r.timers, w.t), w.by, w.player,
+			strconv.Itoa(w.damage), strconv.Itoa(w.health)}, w.at.place()...)
+		s.damage = append(s.damage, append(row, w.cause, w.weapon))
 	}
 	// The shot that kills is a hit, also on a downed player with no health left.
 	shotKill := map[[2]string]bool{}
@@ -178,6 +198,8 @@ func (s *summary) add(m, n int, folder string, r *round) {
 		row := s.rounds[len(s.rounds)-1]
 		s.rounds[len(s.rounds)-1] = append(row, "", "", "", "", "")
 	}
+	s.rounds[len(s.rounds)-1] = append(s.rounds[len(s.rounds)-1], "") // same_as, see merge
+	s.recording = append(s.recording, r.recording)
 
 	bullets := r.bulletsFired()
 	for _, p := range r.players {
@@ -262,12 +284,14 @@ START HERE
   rounds.csv        one row per round: map, bomb site, winner, how the round was won, score
   players.csv       one row per player and per round: operator, kills, deaths, damage
   kills.csv         every kill: who, whom, weapon, headshot, time on the clock
-  damage.csv        every hit linked to a shot: who hit whom, health lost (deduced).
-                    The damage totals of players.csv count more: see EXPORT.md
+  damage.csv        every loss of health with a known author: who hit whom, how much,
+                    by what (bullet, fire, explosion...) (deduced)
   trades.csv        every kill back less than 5 s after a teammate's death (deduced)
 
   The columns "match" and "round" say where a row comes from. "folder" in
-  rounds.csv is the folder of the round.
+  rounds.csv is the folder of the round. "same_as" is filled when the folder
+  already has this round, recorded by another player: leave these rows out of
+  your totals.
 
 PLAYERS
   Players are P1, P2... with no name. A label is the same player for a whole

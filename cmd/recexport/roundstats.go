@@ -82,14 +82,21 @@ const shotToCount = 0.25
 // shot (H-1508, H-1913).
 func (r *round) bulletsFired() map[string]int {
 	out := map[string]int{}
-	for k, n := range r.ammoSpentBySlot() {
-		out[k[0]] += n
+	for _, f := range r.ammoFalls() {
+		out[f.player] += f.n
 	}
 	return out
 }
 
-// ammoSpentBySlot is bulletsFired for each player and weapon slot.
-func (r *round) ammoSpentBySlot() map[[2]string]int {
+// ammoFall is n rounds that leave a weapon of a player at t.
+type ammoFall struct {
+	t            float64
+	player, slot string
+	n            int
+}
+
+// ammoFalls lists the falls that bulletsFired counts.
+func (r *round) ammoFalls() []ammoFall {
 	type key = [2]string // player, slot
 	reloads := map[key][][2]float64{}
 	for _, x := range r.worldRows["reloads.csv"] { // t, t_end, player, slot
@@ -109,7 +116,7 @@ func (r *round) ammoSpentBySlot() map[[2]string]int {
 	for _, s := range shots {
 		sort.Float64s(s)
 	}
-	out := map[key]int{}
+	var out []ammoFall
 	last := map[key]int{}
 	for _, x := range r.worldRows["inventory.csv"] { // t, player, slot, count, reserve, max
 		if x[2] != "primary_weapon" && x[2] != "secondary_weapon" {
@@ -122,7 +129,7 @@ func (r *round) ammoSpentBySlot() map[[2]string]int {
 		k := key{x[1], x[2]}
 		prev, seen := last[k]
 		last[k] = n
-		if !seen || n >= prev || prev-n > maxShotDrop {
+		if !seen || n >= prev || prev-n > maxShotDrop || r.newAmmo[[3]string{x[0], x[1], x[2]}] {
 			continue
 		}
 		t := fnum(x[0])
@@ -140,7 +147,7 @@ func (r *round) ammoSpentBySlot() map[[2]string]int {
 				continue
 			}
 		}
-		out[k] += prev - n
+		out = append(out, ammoFall{t, x[1], x[2], prev - n})
 	}
 	return out
 }

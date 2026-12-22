@@ -15,7 +15,7 @@ type damageRow struct {
 	damage, health int
 	at             vec    // impact on the player, noPlace if the file has none
 	weapon         string // object of the shot (objects.csv), not written there
-	gadget         string // name of the gadget under the weapon that fired, if any
+	weaponName     string // of the loadout, or of the gadget under the weapon that fired
 }
 
 // tradeRow is a row of the trades.csv of all rounds (deduced, H-1507).
@@ -72,8 +72,8 @@ func (b *builder) damages() {
 	var lines []line
 	for _, r := range b.worldRows["shots.csv"] {
 		gun := ""
-		if len(r) > shotSlot && r[shotSlot] == "primary_gadget" {
-			gun = r[shotWeapon]
+		if len(r) > shotSlot {
+			gun = r[shotWeapon] // the name of the loadout: the object has often none
 		}
 		lines = append(lines, line{fnum(r[0]), rowVec(r, 3), rowVec(r, 6), r[1], r[2], gun})
 	}
@@ -149,7 +149,7 @@ func (b *builder) damages() {
 		if shot == nil {
 			continue
 		}
-		row := damageRow{t: h.t, player: shot.by, target: h.label, damage: prev - h.health, health: h.health, at: at, weapon: shot.obj, gadget: shot.gun}
+		row := damageRow{t: h.t, player: shot.by, target: h.label, damage: prev - h.health, health: h.health, at: at, weapon: shot.obj, weaponName: shot.gun}
 		b.damageRows = append(b.damageRows, row)
 	}
 	sort.SliceStable(b.damageRows, func(i, j int) bool { return b.damageRows[i].t < b.damageRows[j].t })

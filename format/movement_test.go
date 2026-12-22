@@ -113,3 +113,27 @@ func TestOperatorPortraitsOneToOne(t *testing.T) {
 		t.Errorf("%d operators, want 76", len(seen))
 	}
 }
+
+// Skopós's bodies have a camera before the usual components (H-1938).
+func TestPlayerUpdateWithCamera(t *testing.T) {
+	chain := []uint32{CompObservable, 0xF7D56BD9, 0x24A9CE56, 0xB2133B51, 0xDDA8C5A6, ClassPlayerHash}
+	f32 := func(b []byte, v ...float32) []byte {
+		for _, x := range v {
+			b = binary.LittleEndian.AppendUint32(b, math.Float32bits(x))
+		}
+		return b
+	}
+	b := []byte{0x60, 0x73, 0x85, 0xFE, 0x44}  // camera (0x40) and D (0x04)
+	b = append(b, make([]byte, 9)...)          // reference, no quaternion
+	b = append(f32(b, 65), 0, 0, 0)            // field of view, u16, short tail
+	b = append(b, make([]byte, 8)...)          // tail
+	b = binary.LittleEndian.AppendUint32(b, 2) // D: the aim
+	b = f32(b, 0, 0, float32(math.Sqrt2/2), float32(math.Sqrt2/2))
+	s, ok := playerUpdateOf(b, chain)
+	if !ok || !s.HasAim || s.HasPos || math.Abs(s.Yaw-180) > 0.01 || math.Abs(s.Pitch) > 0.01 {
+		t.Fatalf("%+v %v", s, ok)
+	}
+	if s, ok := playerUpdateOf(b, nil); ok && s.HasAim {
+		t.Fatalf("read as a usual pawn: %+v", s)
+	}
+}

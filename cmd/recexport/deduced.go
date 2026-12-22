@@ -1287,6 +1287,13 @@ func (b *builder) bodySwaps() map[string][]float64 {
 			out[r[1]] = append(out[r[1]], fnum(r[0]))
 		}
 	}
+	for _, p := range b.players {
+		for i, s := range p.bodies {
+			if i > 0 {
+				out[p.label] = append(out[p.label], s.t)
+			}
+		}
+	}
 	return out
 }
 
